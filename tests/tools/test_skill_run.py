@@ -390,3 +390,104 @@ def test_a_denied_list_does_not_leak_through_the_hint_beyond_the_index(isolated_
     (hidden / "SKILL.md").write_text("no frontmatter here")
     r = execute("skill", {"action": "run"}, deny={"skill:list"})
     assert not r.ok and "good-skill" in r.error and "hidden-skill" not in r.error
+
+
+def _scripted(name: str, body: str, script: str = "import sys; print('ran|' + '|'.join(sys.argv[1:]))\n") -> None:
+    _create(name=name, body=body)
+    Skill().run(action="add_file", name=name, subdir="scripts", filename="run.py", content=script)
+
+
+def test_a_run_with_another_actions_keys_and_no_args_quotes_the_documented_call(isolated_home: Path) -> None:
+    _scripted("gaps", 'Record it with `skill(action="run", name="gaps", args=["add", "<question>", "<missing>"])` once.')
+    r = Skill().run(action="run", name="gaps", subdir="scripts", tools=["terminal", "read_file"])
+    assert not r.ok
+    assert "nothing ran" in r.error
+    assert "`subdir`, `tools`" in r.error
+    assert 'skill(action="run", name="gaps", args=["add", "<question>", "<missing>"])' in r.error
+    assert "ran|" not in r.output
+
+
+def test_the_same_call_with_args_runs_and_ignores_the_stray_keys(isolated_home: Path) -> None:
+    _scripted("gaps", 'skill(action="run", name="gaps", args=["add", "<q>", "<m>"])')
+    r = Skill().run(action="run", name="gaps", subdir="scripts", tools=["terminal"], args=["add", "q", "m"])
+    assert r.ok, r.error
+    assert "ran|add|q|m" in r.output
+
+
+def test_without_a_documented_call_with_args_stray_keys_are_ignored(isolated_home: Path) -> None:
+    _scripted("bare", "prints argv")
+    r = Skill().run(action="run", name="bare", requires_env=["X"], old_string="a")
+    assert r.ok, r.error
+    assert "ran|" in r.output
+
+
+def test_a_skill_documented_without_args_still_runs_with_stray_keys(isolated_home: Path) -> None:
+    _scripted("brief", 'Run `skill(action="run", name="brief")` every morning.')
+    r = Skill().run(action="run", name="brief", tools=["terminal"])
+    assert r.ok, r.error
+    assert "ran|" in r.output
+
+
+def test_the_quote_stops_at_the_call(isolated_home: Path) -> None:
+    _scripted("gaps", 'Record: skill(action="run", name="gaps", args=["add", "q", "m"]) to keep it (always) now.')
+    r = Skill().run(action="run", name="gaps", subdir="scripts")
+    assert not r.ok
+    assert r.error.endswith('skill(action="run", name="gaps", args=["add", "q", "m"])')
+
+
+def test_a_skill_that_also_documents_a_call_without_args_runs_with_stray_keys(isolated_home: Path) -> None:
+    _scripted("brief", 'Daily: `skill(action="run", name="brief")`. Weekly: `skill(action="run", name="brief", args=["--week"])`.')
+    r = Skill().run(action="run", name="brief", tools=["terminal"])
+    assert r.ok, r.error
+    assert r.output.strip().endswith("ran|")
+
+
+def test_explicit_args_list_empty_with_stray_keys_is_refused(isolated_home: Path) -> None:
+    _scripted("gaps", 'skill(action="run", name="gaps", args=["add", "<q>", "<m>"])')
+    r = Skill().run(action="run", name="gaps", subdir="scripts", args=[])
+    assert not r.ok and "nothing ran" in r.error
+
+
+def test_schema_defaults_sent_explicitly_do_not_count_as_stray(isolated_home: Path) -> None:
+    _scripted("gaps", 'skill(action="run", name="gaps", args=["add", "<q>", "<m>"])')
+    r = Skill().run(action="run", name="gaps", tools=[], confirm_user_skill=False, output_schema="", args=[])
+    assert r.ok, r.error
+    r = Skill().run(action="run", name="gaps", confirm_user_skill="false")
+    assert r.ok, r.error
+
+
+def test_the_refusal_reaches_the_model_through_execute(isolated_home: Path) -> None:
+    from alpi import tools
+
+    _scripted("gaps", 'skill(action="run", name="gaps", args=["add", "<q>", "<m>"])')
+    r = tools.execute("skill", {"action": "run", "name": "gaps", "subdir": "scripts", "tools": ["terminal", "read_file"]})
+    assert not r.ok
+    assert "`subdir`, `tools`" in r.error
+
+
+def test_a_run_without_stray_keys_or_args_still_runs(isolated_home: Path) -> None:
+    _scripted("bare", "prints argv")
+    r = Skill().run(action="run", name="bare")
+    assert r.ok, r.error
+    assert "ran|" in r.output
+
+
+def test_a_prose_only_skill_with_stray_keys_still_returns_its_body(isolated_home: Path) -> None:
+    _create(name="prose", body="Step 1: follow me.")
+    r = Skill().run(action="run", name="prose", subdir="scripts", tools=["terminal"])
+    assert r.ok
+    assert "Step 1: follow me" in r.output
+
+
+def test_test_and_invoke_get_the_same_refusal_with_their_own_action(isolated_home: Path) -> None:
+    _scripted("gaps", 'skill(action="run", name="gaps", args=["add", "<q>", "<m>"])')
+    for action in ("test", "invoke"):
+        r = Skill().run(action=action, name="gaps", subdir="scripts")
+        assert not r.ok and "nothing ran" in r.error and f"`{action}` takes only" in r.error
+        assert f'skill(action="{action}", name="gaps", args=["add", "<q>", "<m>"])' in r.error
+
+
+def test_an_unknown_skill_with_stray_keys_keeps_the_not_found_error(isolated_home: Path) -> None:
+    r = Skill().run(action="run", name="ghost", subdir="scripts")
+    assert not r.ok
+    assert "not found" in r.error.lower()

@@ -48,6 +48,7 @@ created_at: 2026-04-20
 - Filenames match `[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}`; every subdirectory is flat.
 - `scripts/run.py` only for deterministic local code. A skill that depends on agent tools or MCP methods (`memory`, `schedule`, `email`, `bitbucket__…`) stays prose-only: `skill(action="run")` returns its `SKILL.md` and the agent calls the real tools. Tools and MCP methods are not importable Python APIs.
 - A scripted skill with `output_schema:` in its frontmatter treats that schema as the contract for stdout; `skill(action="test")` checks it and `invoke` requires it.
+- `run`, `test` and `invoke` take only `name` and `args`. A call to a scripted skill that carries another action's keys (`subdir`, `tools`, …) and no `args`, when its SKILL.md documents a call with `args` and none without, runs nothing and answers with that documented call: resend exactly that shape.
 
 ## Secrets and state
 

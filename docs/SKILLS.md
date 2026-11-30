@@ -408,6 +408,16 @@ limited to the ones the prompt's skills index shows. `run`, `view`, `validate`,
 action is only shown the names. Small models drop `name` in the later calls of a
 long turn, and a bare "required" made them repeat the same call.
 
+A `run`, `test` or `invoke` on a scripted skill that carries another action's
+parameters (`subdir`, `tools`, `requires_env`, `old_string`…) and no `args` runs
+nothing when the skill's SKILL.md documents a call with arguments: the refusal names
+those keys and quotes the first `skill(action="run", name="<name>", args=[…])` in
+SKILL.md, with the action the model sent. A skill that documents no such call, or
+also documents the call without arguments, runs as before with the stray keys
+ignored, as they are whenever `args` is given; a prose-only skill returns its
+SKILL.md. Models that slip into that shape resend it unchanged when they only see
+the script's own usage error.
+
 If the frontmatter declares `output_schema` (a one-line JSON object using
 `type` / `properties` / `required` / `items` / `enum`), `run` validates
 stdout against it. `test` runs the same path as a minimal harness for

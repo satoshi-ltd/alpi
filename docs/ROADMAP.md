@@ -87,6 +87,17 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
+- **TURN.RUNAWAY-REPLY** — A model stuck in a repetition loop does not reach the user as a 400K-character reply
+  `bug · alpi · agent · normal`
+  note: a replay of 2,923 real questions on `deepseek-v4.1-flash-1017` produced one 399,371-character reply after
+  652 s (a correct first paragraph, then "Ok. / Emit. / Write. / Final. / Go." for the rest) and three more of
+  9–41K characters that leak the model's planning and a `# HOST CONTEXT` block. The chat turn sends no
+  `max_tokens` (only compaction and summaries do, `engine.py`), so the provider's ceiling is the only bound; the whole
+  text is persisted to the session and delivered to the member.
+  accept: a turn's reply is bounded (an output-token cap per turn, configurable, and a cut when the same short line
+  repeats past a threshold); the cut reply says it was cut, is redacted and capped in the session like any other, and
+  a test drives a looping fake provider through `--once` and the host stream.
+
 ## In progress
 
 _None._
@@ -164,6 +175,12 @@ _None._
   values (root config, or per profile where they differ) and the next daily sweep removes the older journals.
 
 ### Verification
+
+- **SKILL.RUN-STRAY-ARGS-VERIFY** — The malformed `skill` runs stop losing knowledge gaps on the fleet
+  `verify · alpi · creator · normal`
+  depends: SKILL.RUN-STRAY-ARGS
+  accept: after deploying the release to the EC2, the 775-message draft sub-battery on Alexandra loses fewer gaps than
+  the 20 of 2026-11-29 (and the no-`args` runs recover within the turn).
 
 - **PROV.CHATGPT-PLAN-FLEET** — A deployed profile runs on the ChatGPT plan
   `verify · alpi · creator · normal`

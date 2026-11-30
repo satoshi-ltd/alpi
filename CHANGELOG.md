@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.19.52 — 2026-11-30 — a skill run with the wrong parameters is told the call the skill documents
+
+- A `skill` `run`, `test` or `invoke` on a scripted skill that carries another action's parameters (`subdir`, `tools`, `requires_env`, `old_string`…) and no `args` no longer starts the script when the skill's SKILL.md documents a call with arguments. The refusal names those parameters and quotes that documented call, so the agent can resend the right shape.
+- The same call with `args`, a skill whose SKILL.md documents no call with arguments or also documents one without, and a skill without a script behave as before; the stray parameters are ignored.
+- Why: on 2,923 real questions, a model sent 293 such runs to a gap-recording skill, got only the script's usage error, repeated the same call until the tool was exhausted, and lost the question in 53 turns.
+
 ## v0.19.51 — 2026-11-28 — interrupted edits leave the original file intact
 
 - `edit_file` now replaces the file atomically, so a failure or interruption before replacement leaves the original intact, also on a full disk. It keeps the file's permissions and owner and no longer promises a `.bak` file it never made.

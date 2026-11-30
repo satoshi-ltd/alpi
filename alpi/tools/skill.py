@@ -29,6 +29,7 @@ ALLOWED_SUBDIRS = {"scripts", "references", "assets", "secrets", "state"}
 
 _SCOPED_WRITE_ACTIONS = SKILL_AUTHORING_ACTIONS
 _NAMED_SKILL_ACTIONS = (SKILL_AUTHORING_ACTIONS - {"create"}) | {"view", "validate", "run", "test", "invoke"}
+_RUN_ACTIONS = frozenset({"run", "test", "invoke"})
 _NAME_HINT_MAX = 8
 
 NO_SCAN_SUBDIRS = {"secrets", "state"}
@@ -780,8 +781,9 @@ class Skill(Tool):
                 "type": "array",
                 "items": {"type": "string"},
                 "description": (
-                    "Extra CLI arguments forwarded to scripts/run.py "
-                    "(run only). Empty list = no extra args."
+                    "CLI arguments forwarded to scripts/run.py (run / test / "
+                    "invoke). These actions take only `name` and `args`; send "
+                    "`args` whenever the skill's documented call has them."
                 ),
                 "default": [],
             },
@@ -814,13 +816,26 @@ class Skill(Tool):
         args: list[str] | None = None,
     ) -> ToolResult:
         home = get_home()
-        result = self._dispatch(
-            home, action, name, category, description, body,
-            requires_env, requires_bins, requires_config, platforms,
-            tools, keywords, output_schema, fields, subdir, filename,
-            content, old_string, new_string, file, confirm_user_skill,
-            args,
-        )
+        result = None
+        if action in _RUN_ACTIONS and not args:
+            stray = [key for key, value in (
+                ("category", category), ("description", description), ("body", body),
+                ("requires_env", requires_env), ("requires_bins", requires_bins),
+                ("requires_config", requires_config), ("platforms", platforms), ("tools", tools),
+                ("keywords", keywords), ("output_schema", output_schema), ("fields", fields),
+                ("subdir", subdir), ("filename", filename), ("content", content),
+                ("old_string", old_string), ("new_string", new_string), ("file", file),
+                ("confirm_user_skill", confirm_user_skill),
+            ) if _given(value)]
+            result = _stray_run_refusal(home, action, name, stray) if stray else None
+        if result is None:
+            result = self._dispatch(
+                home, action, name, category, description, body,
+                requires_env, requires_bins, requires_config, platforms,
+                tools, keywords, output_schema, fields, subdir, filename,
+                content, old_string, new_string, file, confirm_user_skill,
+                args,
+            )
         _record_skill_usage(home, action, name, result.ok)
         return result
 
@@ -1463,6 +1478,43 @@ def _validate(home: Path, name: str) -> ToolResult:
 
 
 _RUN_TIMEOUT_SECONDS = 600
+
+
+def _given(value: object) -> bool:
+    if isinstance(value, str):
+        return bool(value.strip()) and value.strip().lower() not in ("false", "0")
+    return bool(value)
+
+
+def _documented_run_call(skill_dir: Path, name: str) -> str | None:
+    skill_md = skill_dir / "SKILL.md"
+    if _protected_target(skill_dir, skill_md, "SKILL.md"):
+        return None
+    try:
+        text = skill_md.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    call = r"""skill\(action=(["'])run\1, *name=(["'])""" + re.escape(name) + r"""\2"""
+    if re.search(call + r"\)", text):
+        return None
+    found = re.search(call + r""", *args=\[[^\]\n]{0,300}\]\)""", text)
+    return found.group(0) if found else None
+
+
+def _stray_run_refusal(home: Path, action: str, name: str, stray: list[str]) -> ToolResult | None:
+    skill_dir = _find_skill(home, name) if isinstance(name, str) and name.strip() else None
+    if skill_dir is None or not (skill_dir / "scripts" / "run.py").is_file():
+        return None
+    documented = _documented_run_call(skill_dir, name)
+    if documented is None:
+        return None
+    documented = re.sub(r"""action=(["'])run\1""", lambda m: f"action={m.group(1)}{action}{m.group(1)}", documented, count=1)
+    keys = ", ".join(f"`{key}`" for key in sorted(stray))
+    return ToolResult(ok=False, output="", error=(
+        f"nothing ran: `{action}` takes only `name` and `args`. This call carried {keys}, which belong to "
+        f"other actions, and no `args`. Send it again with only `name` and `args`, as the skill documents: "
+        f"{documented}"
+    ))
 
 
 def _run(home: Path, name: str, args: list[str]) -> ToolResult:
