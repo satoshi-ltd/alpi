@@ -75,6 +75,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "stream_max_duration_s": 600,
         "max_retries": 2,
         "retry_backoff_s": 1.5,
+        "max_output_tokens": 0,
+        "max_reply_chars": 80000,
         "prefetch": "",
     },
     "retention": {
@@ -256,6 +258,8 @@ class RuntimeConfig:
     stream_max_duration_s: float = 600.0
     max_retries: int = 2
     retry_backoff_s: float = 1.5
+    max_output_tokens: int = 0
+    max_reply_chars: int = 80000
     prefetch: str = ""
 
 
@@ -546,6 +550,8 @@ def load(home: Path) -> Config:
         stream_max_duration_s=_non_negative_float(rt_raw.get("stream_max_duration_s"), rt_defaults["stream_max_duration_s"]),
         max_retries=_non_negative_int(rt_raw.get("max_retries"), rt_defaults["max_retries"]),
         retry_backoff_s=_non_negative_float(rt_raw.get("retry_backoff_s"), rt_defaults["retry_backoff_s"]),
+        max_output_tokens=_non_negative_int(rt_raw.get("max_output_tokens"), rt_defaults["max_output_tokens"]),
+        max_reply_chars=_non_negative_int(rt_raw.get("max_reply_chars"), rt_defaults["max_reply_chars"]),
         prefetch=str(
             rt_raw.get("prefetch") or legacy_service.get("prefetch") or ""
         ).strip().lower(),
@@ -651,7 +657,7 @@ def save(cfg: Config) -> None:
         k: getattr(cfg.runtime, k)
         for k in (
             "first_byte_timeout_s", "stream_idle_timeout_s", "stream_max_duration_s", "max_retries",
-            "retry_backoff_s", "prefetch",
+            "retry_backoff_s", "max_output_tokens", "max_reply_chars", "prefetch",
         )
         if getattr(cfg.runtime, k) != getattr(rt_defaults, k)
     }

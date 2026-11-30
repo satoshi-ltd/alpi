@@ -33,7 +33,7 @@ def _tool_loop(monkeypatch, tool_steps: int, output_chars: int, text_chars: int 
             return
         if step < tool_steps:
             if text_chars:
-                yield {"text_delta": "y" * text_chars}
+                yield {"text_delta": "".join(str(i) for i in range(text_chars))[:text_chars]}
             yield {"tool_calls_delta": True}
             yield {
                 "final": True, "input_tokens": 1, "output_tokens": 1, "cost_usd": 0.0,

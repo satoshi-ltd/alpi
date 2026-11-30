@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.19.53 — 2026-11-30 — a reply that turns into a loop is cut at once
+
+- A model call whose reply or reasoning turns into a loop (repeated lines, words or characters) is closed at once, the max-steps wrap-up included. The reply keeps the text written before the loop and ends with `[reply cut: the model started repeating itself]`; the cut call is booked with an estimated cost because the provider sends no usage for it.
+- `runtime.max_reply_chars` (default 80,000, `0` off) bounds one call's text in alpi itself; a reply past it, or one the provider ended at its length limit, ends with `[reply cut: it reached the output limit]`.
+- `runtime.max_output_tokens` (default `0`, off) sends `max_tokens` on a turn's streamed calls, for profiles whose model needs a provider-side bound.
+- A cut that kept no text adds no note, so the usual empty-reply re-prompt still runs; if the re-prompt loops too, the note alone is the reply.
+- Why: replaying 2,923 real questions on `deepseek-v4.1-flash-1017` produced one 399,371-character reply over 652 s ("Ok. / Emit. / Write. / Final. / Go." after a correct paragraph) and several replies that were only the model's reasoning stuck in a loop.
+
 ## v0.19.52 — 2026-11-30 — a skill run with the wrong parameters is told the call the skill documents
 
 - A `skill` `run`, `test` or `invoke` on a scripted skill that carries another action's parameters (`subdir`, `tools`, `requires_env`, `old_string`…) and no `args` no longer starts the script when the skill's SKILL.md documents a call with arguments. The refusal names those parameters and quotes that documented call, so the agent can resend the right shape.

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from alpi import clock, config as cfg_mod
-from alpi import llm, llm_errors, session, tools
+from alpi import llm, llm_errors, runaway, session, tools
 from alpi.tools import _policy as _tool_policy
 from alpi.tools._budget import apply as _budget_apply
 from alpi.tools._paths import dispatch_tool_deny_reasons as _dispatch_tool_deny_reasons
@@ -25,6 +25,26 @@ _CACHE_NOISE_RE = re.compile(
     r"^.*\.alpi(?:/profiles/[^/]+)?/cache/(?:tts|stt)/.*$\n?",
     re.MULTILINE,
 )
+
+
+def _cut_reply(guard: runaway.LoopGuard, emit: Callable, note_alone: bool = False) -> list[str]:
+    kept = guard.kept()
+    if not kept.strip():
+        if not note_alone:
+            return []
+        emit(AgentEvent(kind="assistant_delta", text=f"\n\n{guard.note()}"))
+        return [guard.note()]
+    note = f"\n\n{guard.note()}"
+    emit(AgentEvent(kind="assistant_delta", text=note))
+    return [kept, note]
+
+
+def _length_cut(text: list[str], emit: Callable) -> list[str]:
+    if not "".join(text).strip():
+        return text
+    note = f"\n\n{runaway.LENGTH_NOTE}"
+    emit(AgentEvent(kind="assistant_delta", text=note))
+    return [*text, note]
 
 
 def _strip_cache_noise(text: str) -> str:
@@ -929,13 +949,16 @@ class Engine:
                     reasoning_spans.discard_attempt()
                     first_text_delta_at = first_text_at_step_start
                     final = {}
+                    loop_guard = runaway.LoopGuard(self.cfg.runtime.max_reply_chars)
+                    reasoning_guard = runaway.LoopGuard()
                     self._diagnose_prefix(call_kwargs, schemas)
                     try:
                         for chunk in llm.stream(
                             messages=self.session.messages, tools=schemas,
                             rt=self.cfg.runtime,
                             replay_visible=bool(dispatch_wg_id) or _unattended(),
-                            absolute_deadline=turn_deadline, **call_kwargs,
+                            absolute_deadline=turn_deadline,
+                            stop_when=lambda: loop_guard.tripped or reasoning_guard.tripped, **call_kwargs,
                         ):
                             if self.interrupt_requested:
                                 break
@@ -950,17 +973,25 @@ class Engine:
                                 reasoning_text = []
                                 reasoning_spans.discard_attempt()
                                 first_text_delta_at = first_text_at_step_start
+                                loop_guard = runaway.LoopGuard(self.cfg.runtime.max_reply_chars)
+                                reasoning_guard = runaway.LoopGuard()
                                 continue
                             reasoning_delta = chunk.get("reasoning_delta") or ""
-                            if reasoning_delta:
-                                reasoning_text.append(reasoning_delta)
-                                emit(AgentEvent(kind="reasoning_delta", text=reasoning_delta))
+                            if reasoning_delta and not reasoning_guard.tripped:
+                                if reasoning_guard.feed(reasoning_delta):
+                                    reasoning_text = [reasoning_guard.kept()]
+                                else:
+                                    reasoning_text.append(reasoning_delta)
+                                    emit(AgentEvent(kind="reasoning_delta", text=reasoning_delta))
                             text_delta = chunk.get("text_delta") or ""
-                            if text_delta:
+                            if text_delta and not loop_guard.tripped:
                                 if first_text_delta_at is None:
                                     first_text_delta_at = time.time()
-                                accumulated_text.append(text_delta)
-                                emit(AgentEvent(kind="assistant_delta", text=text_delta))
+                                if loop_guard.feed(text_delta):
+                                    accumulated_text = _cut_reply(loop_guard, emit, note_alone=_empty_retry_done and not dispatch_wg_id)
+                                else:
+                                    accumulated_text.append(text_delta)
+                                    emit(AgentEvent(kind="assistant_delta", text=text_delta))
                             if chunk.get("tool_calls_delta"):
                                 emit(AgentEvent(kind="model_state"))
                         call_done = True
@@ -1031,6 +1062,15 @@ class Engine:
                     self._finalize_interrupt(emit)
                     return
 
+                if final.get("finish_reason") == "repetition" and not loop_guard.tripped:
+                    loop_guard.cut_repeated(final.get("repeated_chunk") or "")
+                    accumulated_text = _cut_reply(loop_guard, emit, note_alone=_empty_retry_done and not dispatch_wg_id)
+                if final.get("finish_reason") == "length" and not final.get("tool_calls") and not loop_guard.tripped:
+                    accumulated_text = _length_cut(accumulated_text, emit)
+                if (reasoning_guard.tripped and _empty_retry_done and not dispatch_wg_id
+                        and not final.get("tool_calls") and not "".join(accumulated_text).strip()):
+                    emit(AgentEvent(kind="assistant_delta", text=runaway.LOOP_NOTE))
+                    accumulated_text = [runaway.LOOP_NOTE]
                 content = _strip_cache_noise("".join(accumulated_text))
                 tool_calls = final.get("tool_calls", [])
                 from alpi.tools import _args as tool_args
@@ -1672,28 +1712,36 @@ class Engine:
                 emit(AgentEvent(kind="engine_note", text=wrap_instruction))
                 wrap_text: list[str] = []
                 wrap_final: dict = {}
+                wrap_guard = runaway.LoopGuard(self.cfg.runtime.max_reply_chars)
                 self._turn_prefix_reasons.add("wrap_up")
                 try:
                     for chunk in llm.stream(
                         messages=wrap_msgs, tools=wrap_tools, rt=self.cfg.runtime,
                         replay_visible=bool(dispatch_wg_id) or _unattended(),
-                        absolute_deadline=wrap_deadline, **wrap_call_kwargs,
+                        absolute_deadline=wrap_deadline,
+                        stop_when=lambda: wrap_guard.tripped, **wrap_call_kwargs,
                     ):
                         if self.interrupt_requested:
                             break
                         if chunk.get("retry_reset"):
                             wrap_text = []
+                            wrap_guard = runaway.LoopGuard(self.cfg.runtime.max_reply_chars)
                             continue
                         if chunk.get("final"):
                             wrap_final = chunk
                             continue
                         td = chunk.get("text_delta") or ""
-                        if td:
-                            wrap_text.append(td)
-                            emit(AgentEvent(kind="assistant_delta", text=td))
+                        if td and not wrap_guard.tripped:
+                            if wrap_guard.feed(td):
+                                wrap_text = _cut_reply(wrap_guard, emit, note_alone=not dispatch_wg_id)
+                            else:
+                                wrap_text.append(td)
+                                emit(AgentEvent(kind="assistant_delta", text=td))
                     if self.interrupt_requested:
                         self._finalize_interrupt(emit)
                         return
+                    if wrap_final.get("finish_reason") == "length" and not wrap_final.get("tool_calls") and not wrap_guard.tripped:
+                        wrap_text = _length_cut(wrap_text, emit)
                     wrap_content = _strip_cache_noise("".join(wrap_text))
                     # Accounting is unconditional (mirrors the main path at the stream end): an empty wrap reply still consumed a full context of input.
                     if wrap_final:

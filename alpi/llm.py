@@ -442,9 +442,11 @@ def _iter_with_watchdog(
         try:
             for chunk in stream_iter:
                 if not _put(("chunk", chunk)):
+                    _close_stream(stream_iter)
                     return
             _put(("done", None))
         except Exception as exc:  # noqa: BLE001
+            _close_stream(stream_iter)
             _put(("error", exc))
 
     threading.Thread(target=_pump, daemon=True).start()
@@ -585,6 +587,67 @@ def _final_chunk(
     }
 
 
+def _close_stream(stream_iter: Any) -> None:
+    for owner in (getattr(stream_iter, "completion_stream", None), stream_iter):
+        for target in (owner, getattr(owner, "response", None), getattr(owner, "streaming_response", None),
+                       getattr(owner, "http_response", None)):
+            close = getattr(target, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:  # noqa: BLE001
+                    pass
+
+
+def _prompt_chars(messages: list[dict[str, Any]]) -> int:
+    total = 0
+    for message in messages:
+        content = message.get("content")
+        if isinstance(content, list):
+            for part in content:
+                text = part.get("text") if isinstance(part, dict) else None
+                total += len(text) if isinstance(text, str) else 6000
+        elif content is not None:
+            total += len(str(content))
+        for call in message.get("tool_calls") or []:
+            total += len(str((call.get("function") or {}).get("arguments") or ""))
+    return total
+
+
+def _stopped_final(model: str, messages: list[dict[str, Any]], streamed_chars: int, provider: str | None) -> dict:
+    """The provider never sent usage for a call cut short, so tokens and cost are estimated from the prompt and the streamed text."""
+    prompt_tokens = _prompt_chars(messages) // 4
+    completion_tokens = max(1, streamed_chars // 4)
+    cost, source = 0.0, "estimate"
+    if str(model).startswith(_PLAN_PREFIX):
+        source = "plan"
+    elif str(model).startswith("openrouter/"):
+        price = _openrouter_pricing().get(model.split("/", 1)[1].removesuffix(":nitro"))
+        if price:
+            cost = prompt_tokens * price[0] + completion_tokens * price[1]
+    else:
+        try:
+            import litellm
+            pin, pout = litellm.cost_per_token(model=model, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
+            cost = float(pin) + float(pout)
+        except Exception:  # noqa: BLE001
+            cost = 0.0
+    return {
+        "final": True,
+        "tool_calls": [],
+        "input_tokens": prompt_tokens,
+        "output_tokens": completion_tokens,
+        "cost_usd": float(cost),
+        "cached_tokens": None,
+        "cache_write_tokens": None,
+        "cache_discount": None,
+        "cost_source": source,
+        "generation_id": None,
+        "provider": provider,
+        "finish_reason": "stopped",
+    }
+
+
 def _dt(started: float) -> str:
     import time as _time
     return f"{_time.monotonic() - started:.1f}s"
@@ -619,6 +682,7 @@ def stream(
     rt: Any = None,
     replay_visible: bool = False,
     absolute_deadline: float | None = None,
+    stop_when: Any = None,
     **extra: Any,
 ):
     """Yield streaming chunks, with first-byte / idle watchdogs and jittered retries (RT.1)."""
@@ -648,6 +712,9 @@ def stream(
     backoff = float(getattr(rt, "retry_backoff_s", DEFAULT_RETRY_BACKOFF_S))
     if first_byte > 0:
         kwargs.setdefault("timeout", first_byte)  # litellm HTTP backstop for connect stalls
+    cap = int(getattr(rt, "max_output_tokens", 0) or 0)
+    if cap > 0 and "max_tokens" not in kwargs and not str(model).startswith(_PLAN_PREFIX):
+        kwargs["max_tokens"] = cap
 
     attempt = 0
     while True:
@@ -677,15 +744,17 @@ def stream(
         started = _breadcrumb("request start", f"model={model} attempt={attempt}")
         first_delta_at: float | None = None
         finish_reason: str | None = None
+        streamed_chars = 0
         try:
             if str(model).startswith(_PLAN_PREFIX):
                 from alpi.providers import chatgpt_responses
                 stream_iter = chatgpt_responses.stream(attempt_kwargs)
             else:
                 stream_iter = _completion_silenced(attempt_kwargs)
-            for chunk in _iter_with_watchdog(
+            chunks = _iter_with_watchdog(
                 stream_iter, first_byte, idle, max_duration, absolute_deadline,
-            ):
+            )
+            for chunk in chunks:
                 last_chunk = chunk
                 served_provider = served_provider or getattr(chunk, "provider", None)
                 gen_id = gen_id or getattr(chunk, "id", None)
@@ -703,7 +772,13 @@ def stream(
                     )
                 if norm.get("text_delta"):
                     visible = True
+                streamed_chars += len(norm.get("text_delta") or "") + len(norm.get("reasoning_delta") or "")
                 yield norm
+                if stop_when is not None and stop_when():
+                    chunks.close()
+                    _breadcrumb("stream stopped", f"model={model} total={_dt(started)} gen={gen_id or '-'}")
+                    yield _stopped_final(model, kwargs.get("messages") or [], streamed_chars, served_provider)
+                    return
             _breadcrumb(
                 "stream end",
                 f"model={model} total={_dt(started)} gen={gen_id or '-'} provider={served_provider or '-'} "
@@ -712,6 +787,13 @@ def stream(
             yield _final_chunk(last_chunk, tool_calls_accum, model, served_provider, finish_reason)
             return
         except Exception as exc:  # noqa: BLE001
+            marker = "repeating the same chunk = "
+            if stop_when is not None and marker in str(exc):
+                _breadcrumb("stream stopped", f"model={model} total={_dt(started)} litellm repetition")
+                final = _stopped_final(model, kwargs.get("messages") or [], streamed_chars, served_provider)
+                yield {**final, "finish_reason": "repetition",
+                       "repeated_chunk": str(exc).split(marker, 1)[1].removesuffix(".")}
+                return
             _breadcrumb(
                 "stream error",
                 f"model={model} after={_dt(started)} "

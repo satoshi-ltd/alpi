@@ -474,6 +474,8 @@ any output reaches the consumer. A timeout of `0` disables that watchdog.
 | `runtime.stream_max_duration_s` | `600` | seconds (`0` = off) | next turn |
 | `runtime.max_retries` | `2` | int | next turn |
 | `runtime.retry_backoff_s` | `1.5` | seconds (base; exponential + jitter) | next turn |
+| `runtime.max_output_tokens` | `0` | tokens (`0` = the provider's own limit) | next turn |
+| `runtime.max_reply_chars` | `80000` | characters per model call (`0` = off) | next turn |
 | `runtime.prefetch` | `""` | `"" \| auto \| all \| off` | next daemon start |
 
 A **provider pause** needs no key: two consecutive account-class failures
@@ -490,6 +492,18 @@ their first token; bump it for very slow local Ollama or long-thinking models.
 `stream_max_duration_s` bounds one provider request even while it keeps emitting
 deltas. The ten-minute default leaves room for long reasoning while preventing
 one request from consuming an entire workgroup phase; set `0` to disable it.
+`max_output_tokens` sends `max_tokens` on the streamed calls of a turn and its
+wrap-up (not on side calls such as summaries, research or image reading, and not on
+the ChatGPT plan, whose route takes none). It is off by default because some
+providers refuse a value above the model's own output limit; set it per profile when
+a model needs a provider-side bound, leaving room for documents written through tool
+calls and for reasoning, which some providers count in the same budget.
+`max_reply_chars` is alpi's own bound on the text of one model call: past it the call
+is closed and the reply ends with `[reply cut: it reached the output limit]`, as one
+the provider ended at its length limit does. Independently of both, a reply or a
+reasoning stream that turns into a loop of lines, words or characters is closed at
+once; the reply keeps the text before the loop and ends with `[reply cut: the model
+started repeating itself]`.
 Retries fire only for transient failures (timeouts, connection drops, 429/5xx)
 and only before visible text reaches an interactive client. Detached workgroup
 turns may replay a partial attempt because their streamed text is not exposed;
