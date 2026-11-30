@@ -34,6 +34,7 @@ PART_ORDER: tuple[str, ...] = (
     "guidance",
     "knowledge_rule",
     "skills_index",
+    "profiles",
     "user_md",
     "memory_md",
 )
@@ -132,6 +133,51 @@ def _env_block(home: Path, workspace) -> str:
     return "\n".join(parts)
 
 
+_ROSTER_CAP = 40
+_BIO_CAP = 200
+
+
+_CONFIG_READ_CAP = 256 * 1024
+
+
+def _profiles_block(home: Path, scope: tuple[str, ...] = ()) -> str:
+    from alpi import yamlfast
+    from alpi.home import _PROFILE_NAME_RE, list_profiles
+
+    if home.parent.name == "profiles":
+        return ""
+    names = [
+        n for n in list_profiles(home)[1:]
+        if _PROFILE_NAME_RE.fullmatch(n) and (not scope or n in scope)
+    ]
+    if not names:
+        return ""
+    lines = [
+        "# PROFILES ON THIS MACHINE",
+        "You are the default profile. These other profiles run on this machine, each with its own "
+        "memory, skills, schedule and logs; when the user asks who handles something, or about one "
+        "of them, answer from this list:",
+    ]
+    for name in names[:_ROSTER_CAP]:
+        bio, paused = "", False
+        path = home / "profiles" / name / "config.yaml"
+        try:
+            if path.stat().st_size <= _CONFIG_READ_CAP:
+                data = yamlfast.safe_load(path.read_text())
+                if isinstance(data, dict):
+                    raw = data.get("public_bio")
+                    bio = " ".join(raw.split()) if isinstance(raw, str) else ""
+                    paused = bool(data.get("paused", False))
+        except Exception:  # noqa: BLE001
+            bio, paused = "", False
+        if len(bio) > _BIO_CAP:
+            bio = bio[: _BIO_CAP - 1] + "…"
+        lines.append(f"- **{name}**" + (" (paused)" if paused else "") + (f": {bio}" if bio else ""))
+    if len(names) > _ROSTER_CAP:
+        lines.append(f"- … and {len(names) - _ROSTER_CAP} more (`alpi profile list`).")
+    return _guard_recalled("\n".join(lines))
+
+
 def _guard_recalled(text: str) -> str:
     if not text:
         return text
@@ -139,7 +185,7 @@ def _guard_recalled(text: str) -> str:
     return f"{warning}\n\n{text}" if warning else text
 
 
-def build_parts(home: Path, cfg) -> dict[str, str]:
+def build_parts(home: Path, cfg, profile_scope: tuple[str, ...] = ()) -> dict[str, str]:
     """Assemble the cacheable system-prompt contributors as a name→content map. Mirrors ``Engine._build_system_prompt`` byte-for-byte after the ``"\\n\\n".join`` step."""
     from importlib import resources
 
@@ -169,6 +215,7 @@ def build_parts(home: Path, cfg) -> dict[str, str]:
 
     skills_block = skills_index_block(home, cfg_raw=cfg.raw)
     parts["skills_index"] = skills_block or ""
+    parts["profiles"] = _profiles_block(home, profile_scope)
 
     # Read-only by contract: pruning lives in memory.run_maintenance (post-turn), so building a prompt can never mutate its own input mid-build.
     mem = memory.MemoryStore(home=home)

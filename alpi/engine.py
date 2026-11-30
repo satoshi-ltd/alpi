@@ -2282,4 +2282,6 @@ class Engine:
 
     def _build_system_prompt(self) -> str:
         from alpi import prompt_cache
-        return prompt_cache.render_cacheable(prompt_cache.build_parts(self.home, self.cfg))
+        ctx = self.connection_context
+        scope = () if ctx.role == "admin" else ctx.profile_scope
+        return prompt_cache.render_cacheable(prompt_cache.build_parts(self.home, self.cfg, scope))

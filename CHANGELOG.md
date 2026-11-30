@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.19.54 — 2026-11-30 — the default profile knows the other profiles
+
+- The default profile's system prompt lists every other profile on the machine with its public bio and whether it is paused, so it can answer who handles what and point at the right profile.
+- Named profiles see no list, and a machine with only the default profile adds nothing. A member device limited to some profiles only sees those.
+- The list is capped at 40 profiles with bios cut at 200 characters, and a bio that looks like an injection is flagged like the memory files.
+
 ## v0.19.53 — 2026-11-30 — a reply that turns into a loop is cut at once
 
 - A model call whose reply or reasoning turns into a loop (repeated lines, words or characters) is closed at once, the max-steps wrap-up included. The reply keeps the text written before the loop and ends with `[reply cut: the model started repeating itself]`; the cut call is booked with an estimated cost because the provider sends no usage for it.
