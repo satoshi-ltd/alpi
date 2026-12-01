@@ -363,6 +363,7 @@ export default function ProfileDetail({
               <ReasoningEffortField
                 value={draft.reasoningEffort}
                 levels={effortLevels(profile)}
+                accent={profile.accent ?? null}
                 onChange={(v) => choose("reasoningEffort", v)}
               />
             </Row>

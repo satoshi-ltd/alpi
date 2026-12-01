@@ -4,7 +4,7 @@ import styles from "./EffortSlider.module.css";
 
 const STEP_KEYS = { ArrowRight: 1, ArrowLeft: -1 };
 
-export default function EffortSlider({ value = "", levels = LEGACY_EFFORTS, accent = null, onChange }) {
+export default function EffortSlider({ value = "", levels = LEGACY_EFFORTS, accent = null, label = "Reasoning effort", flush = false, onChange }) {
   const trackRef = useRef(null);
   const [preview, setPreview] = useState(null);
   const shown = preview ?? value ?? "";
@@ -37,7 +37,7 @@ export default function EffortSlider({ value = "", levels = LEGACY_EFFORTS, acce
   };
 
   return (
-    <div className={styles.effort}>
+    <div className={`${styles.effort} ${flush ? styles.flush : ""}`.trim()}>
       <div className={styles.head}>
         <span className={styles.name}>{effortLabel(shown)}</span>
         {value ? (
@@ -59,7 +59,7 @@ export default function EffortSlider({ value = "", levels = LEGACY_EFFORTS, acce
         ref={trackRef}
         role="slider"
         tabIndex={0}
-        aria-label="Reasoning effort"
+        aria-label={label}
         aria-valuemin={0}
         aria-valuemax={last}
         aria-valuenow={at < 0 ? undefined : at}

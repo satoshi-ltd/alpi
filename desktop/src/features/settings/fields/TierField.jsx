@@ -53,6 +53,7 @@ export function TierEffortField({ profile, name, connectionId = null, onSaved })
   return (
     <ReasoningEffortField
       label={`${name === "fast" ? "Fast" : "Deep"} reasoning`}
+      accent={profile.accent ?? null}
       value={tier.effort}
       levels={effortLevels(profile)}
       onChange={(v) => persist(`tiers.${name}.effort`, v)}

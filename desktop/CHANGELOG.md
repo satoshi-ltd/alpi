@@ -11,6 +11,11 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.26 — 2026-12-01 — reasoning effort is one slider everywhere
+
+- Settings set Reasoning, Fast reasoning and Deep reasoning with the same slider as the composer's model menu, in the profile's colour, instead of a dropdown: drag, click or use the arrow keys, and Use default clears it.
+- Needs alpi ≥ 0.19.47; Extra high and Max need ≥ 0.19.56.
+
 ## v0.10.25 — 2026-12-01 — model settings on their own rows, and every panel on one edge
 
 - Reasoning effort has its own row under Model, and each tier its own Fast reasoning and Deep reasoning row, instead of a second picker that wrapped under the model with no label; screen readers name each one ("Fast reasoning: Low") and the menus fit their shorter captions.

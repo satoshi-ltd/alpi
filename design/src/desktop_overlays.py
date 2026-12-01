@@ -84,15 +84,14 @@ def dropdown_row(label, caption="", active=False):
 
 
 def dropdown_panel():
-    menu = "".join(dropdown_row(*r) for r in (("Default", "provider decides"), ("Low", "fastest, cheapest"), ("Medium", "balanced", True), ("High", "more thorough"), ("Extra high", "deeper"), ("Max", "deepest, slowest")))
-    model = button('deepseek-v4.1-flash', "ghost", "md", icon="chip").replace("font-family: Geist, sans-serif", f"font-family: {MONO}").replace("font-size: 15px", "font-size: 12px")
+    menu = "".join(dropdown_row(*r) for r in (("Javi’s iPhone", "…4f2a", True), ("Pixel 9", "…9c1e"), ("iPad mini", "…07bd")))
     inner = (f'<div style="padding: 28px 32px; display: flex; flex-direction: column; gap: 22px; background: {PANE}; height: 100%; box-sizing: border-box">'
-             f'<div style="display: flex; align-items: center; gap: 24px"><span style="width: 120px; font-size: 14px; color: {INK3}">Fast model</span>{model}</div>'
-             f'<div style="display: flex; align-items: center; gap: 24px"><span style="width: 120px; font-size: 14px; color: {INK3}">Fast reasoning</span>'
-             f'<div style="position: relative">{dropdown_trigger("medium")}'
+             f'<div style="display: flex; align-items: center; gap: 24px"><span style="width: 120px; font-size: 14px; color: {INK3}">Devices</span>'
+             f'<div style="position: relative">{dropdown_trigger("3 devices · 2 active")}'
              f'<div style="position: absolute; left: 0; top: 48px; width: 300px; padding: 8px; box-sizing: border-box; border-radius: {MENU_R}px; background: {ELEV}; {FLOAT}">{menu}</div>'
-             f'</div></div></div>')
-    return panel("Dropdown field · open, current choice highlighted, on its own row under the model", inner, 600, 420)
+             f'</div></div>'
+             f'<div style="display: flex; align-items: center; gap: 24px; margin-top: 150px"><span style="width: 120px; font-size: 14px; color: {INK3}">Fast reasoning</span>{effort_block("Low", w=280, pad="0")}</div></div>')
+    return panel("Dropdown field · open, the current choice checked, captions at the right · reasoning effort is never a dropdown: the composer’s slider, on its own row", inner, 600, 420)
 
 
 def menu_item(icon, label, danger=False, hint="", highlight=False):

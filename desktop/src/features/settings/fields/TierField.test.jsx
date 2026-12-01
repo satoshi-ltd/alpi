@@ -95,22 +95,17 @@ describe("TierField", () => {
     expect(h.invoke).not.toHaveBeenCalledWith("set_config_field", expect.anything());
   });
 
-  it("saves the tier effort on its own field and offers the levels the daemon accepts", async () => {
+  it("sets the tier effort on the same slider as the composer, over the levels the daemon accepts", () => {
     render(<TierEffortField profile={{ ...PROFILE, reasoning_efforts: ["low", "medium", "high", "xhigh", "max"] }} name="fast" onSaved={() => {}} />);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /: Low$/ }));
-    });
-    expect(screen.getByText("Max")).toBeInTheDocument();
-    expect(screen.getByText("Extra high")).toBeInTheDocument();
+    const slider = screen.getByRole("slider", { name: "Fast reasoning" });
+    expect(slider).toHaveAttribute("aria-valuetext", "Low");
+    expect(slider).toHaveAttribute("aria-valuemax", "4");
   });
 
   it("persists a picked tier effort under tiers.<name>.effort", async () => {
     render(<TierEffortField profile={PROFILE} name="fast" onSaved={() => {}} />);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /: Low$/ }));
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByText("High"));
+      fireEvent.keyDown(screen.getByRole("slider", { name: "Fast reasoning" }), { key: "End" });
     });
     expect(h.invoke).toHaveBeenCalledWith("set_config_field", { profile: "work", key: "tiers.fast.effort", value: "high", connectionId: null });
   });

@@ -397,6 +397,7 @@ PROFILE_SECTIONS = ("Overview", "Usage", "Service", "ALP", "Sandbox", "Voice", "
 
 
 def desktop_profile_settings():
+    from desktop_overlays import effort_block
     hero = d_hero(h1("doc", identity_glyph("doc", DOC_ACCENT, 28), DOC_ACCENT) + '<span style="font-size: 20px; font-weight: 400; color: #6b6b6b; margin-left: 2px">Settings</span>', "", button("Connections", "ghost", "sm", "globe") + iconbtn("arrow-left", "Back to chat"), DOC_ACCENT)
     clean = lambda: button("Clean", "ghost", "sm")
     delete = lambda text: button(text, "danger-ghost", "sm")
@@ -418,7 +419,7 @@ def desktop_profile_settings():
             row("home", mono12("~/.alpi/profiles/doc") + button("Reveal", "ghost", "sm")),
             row("providers", chip("openrouter", "on") + button("Providers", "ghost", "sm")),
             row("model", selectish("deepseek-v4.1-flash")),
-            row("reasoning", selectish("Default", mono=False)),
+            row("reasoning", effort_block("Default", w=280, pad="0")),
             row("fast model", inherited_model(), desc="Side tasks and delegation."),
             row("deep model", inherited_model(), desc="Escalation and deep research."),
             row("vision model", inherited_model(), desc="Images that tools read, and browser screenshots."),

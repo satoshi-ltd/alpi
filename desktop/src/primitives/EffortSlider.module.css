@@ -5,6 +5,12 @@
   padding: var(--sp-12) var(--menu-pad-x, var(--sp-16)) var(--sp-16);
 }
 
+.flush {
+  width: 280px;
+  max-width: 100%;
+  padding: 0;
+}
+
 .head {
   display: flex;
   align-items: baseline;

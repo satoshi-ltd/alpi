@@ -2352,7 +2352,8 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   answer) with its actions inside it, so actions hidden at rest never move it. The composer is one pill on the `fill` at `sheet`, at least 56 px: a leading + (attach; its tooltip
   names @ mentions), the 16 px input, the model picker (under the models it holds the reasoning effort as a slider: the level's name above,
   one stop per level of `reasoning_efforts`, the track filled in the profile's accent, Use default to clear it, applied on
-  release; the label is truncated before its effort) and a round send whose tooltip names ⌘↵; there is no hint row, and a composer error or
+  release; the label is truncated before its effort; settings' Reasoning, Fast reasoning and Deep reasoning rows use the same
+  `EffortSlider`, flush in the row) and a round send whose tooltip names ⌘↵; there is no hint row, and a composer error or
   paused reason shows on its status line. **Shell (phone)**: the roster leads with the default profile and pinned profiles
   as 48 px tiles with names under them (three equal columns, as on desktop), then 64 px rows with 40 px marks, a 15 px name and a 14 px preview; a
   workgroup's preview is its status line from `common/workgroupList.mjs` ("Working · build · @pixel", "Queued · #2", "Needs you"

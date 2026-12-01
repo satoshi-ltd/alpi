@@ -4,41 +4,41 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { ReasoningEffortField } from "./ReasoningEffortField.jsx";
 
 describe("ReasoningEffortField", () => {
-  it("highlights the current effort in the menu and reports a new pick", () => {
+  it("is the composer's slider, not a menu: it shows the level and steps with the arrow keys", () => {
     const onChange = vi.fn();
     render(<ReasoningEffortField value="medium" onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: /: Medium$/ }));
-    const rows = screen.getAllByRole("menuitemradio");
-    const active = rows.filter((b) => b.getAttribute("aria-checked") === "true");
-    expect(active.map((b) => b.textContent)).toEqual(["Mediumbalanced"]);
-    expect(active[0].className).toMatch(/rowSelected/);
-    fireEvent.click(screen.getByText("High"));
+    const slider = screen.getByRole("slider", { name: "Reasoning" });
+    expect(slider).toHaveAttribute("aria-valuetext", "Medium");
+    expect(screen.queryByRole("menuitemradio")).toBeNull();
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
     expect(onChange).toHaveBeenCalledWith("high");
   });
 
-  it("lists the levels the daemon sends and shows a stored max by its name", () => {
+  it("offers every level the daemon sends and shows a stored max by its name", () => {
     const onChange = vi.fn();
     render(<ReasoningEffortField value="max" levels={["low", "medium", "high", "xhigh", "max"]} onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: /: Max$/ }));
-    expect(screen.getAllByRole("menuitemradio")).toHaveLength(6);
-    fireEvent.click(screen.getByText("Extra high"));
+    const slider = screen.getByRole("slider");
+    expect(slider).toHaveAttribute("aria-valuemax", "4");
+    expect(slider).toHaveAttribute("aria-valuetext", "Max");
+    fireEvent.keyDown(slider, { key: "ArrowLeft" });
     expect(onChange).toHaveBeenCalledWith("xhigh");
   });
 
-  it("offers only low, medium and high without a level list", () => {
+  it("clears back to the provider's default with Use default", () => {
+    const onChange = vi.fn();
+    render(<ReasoningEffortField value="high" onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Use default" }));
+    expect(onChange).toHaveBeenCalledWith("");
+  });
+
+  it("names the slider after its row and paints it in the profile's colour", () => {
+    render(<ReasoningEffortField value="low" label="Fast reasoning" accent="#3899e2" levels={["low", "high", "max"]} onChange={() => {}} />);
+    const slider = screen.getByRole("slider", { name: "Fast reasoning" });
+    expect(slider.style.getPropertyValue("--c")).toBe("#3899e2");
+  });
+
+  it("sits flush in the settings row instead of carrying the menu's padding", () => {
     render(<ReasoningEffortField value="" onChange={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: /: Default$/ }));
-    expect(screen.getAllByRole("menuitemradio")).toHaveLength(4);
-    expect(screen.queryByText("Max")).toBeNull();
-  });
-
-  it("names its trigger after the row and the current level", () => {
-    render(<ReasoningEffortField value="max" label="Fast reasoning" levels={["low", "high", "max"]} onChange={() => {}} />);
-    expect(screen.getByRole("button", { name: "Fast reasoning: Max" })).toBeInTheDocument();
-  });
-
-  it("opens a menu wide enough for each level's caption", () => {
-    const src = require("node:fs").readFileSync(require("node:path").join(import.meta.dirname, "ReasoningEffortField.jsx"), "utf8");
-    expect(src).toMatch(/width=\{300\}/);
+    expect(screen.getByRole("slider").parentElement.className).toMatch(/flush/);
   });
 });
