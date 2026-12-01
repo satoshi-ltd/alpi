@@ -720,6 +720,83 @@ def runs_cancel(ctx: click.Context, run_id: str) -> None:
     click.echo(f"cancellation requested for {run_id}")
 
 
+def follow_line(frame: dict[str, Any]) -> str | None:
+    event = str(frame.get("event") or "")
+    if event == "tool_start":
+        preview = str(frame.get("preview") or "").strip()
+        return f"→ {frame.get('name')}" + (f" {preview}" if preview else "")
+    if event == "tool_end":
+        took = frame.get("duration_s")
+        mark = "✓" if frame.get("ok") else "✗"
+        return f"{mark} {frame.get('name')}" + (f" · {took}s" if isinstance(took, (int, float)) else "")
+    if event == "reply":
+        return str(frame.get("text") or "") or None
+    if event == "error":
+        return f"error: {frame.get('text') or 'turn failed'}"
+    if event == "interrupted":
+        return "interrupted"
+    return None
+
+
+async def _host_chat_follow(profile: str, session_id: str, write) -> bool:  # noqa: ANN001
+    import json as json_mod
+
+    reader, writer = await _open_host_socket()
+    started = False
+    answer = ""
+    try:
+        writer.write((json_mod.dumps({
+            "id": "cli-follow", "method": "host.chat.follow",
+            "params": {"profile": profile, "session_id": session_id},
+        }) + "\n").encode())
+        await writer.drain()
+        while True:
+            raw = await reader.readline()
+            if not raw:
+                return started
+            frame = json_mod.loads(raw.decode())
+            rpc_error = frame.get("error")
+            if isinstance(rpc_error, dict):
+                if rpc_error.get("code") == -32601:
+                    raise RuntimeError("the running daemon is older than this command; restart it")
+                detail = (rpc_error.get("data") or {}).get("detail")
+                raise RuntimeError(str(detail or rpc_error.get("message") or "follow failed"))
+            event = frame.get("event")
+            if event == "follow_start":
+                started = True
+            elif event == "assistant_delta":
+                answer += str(frame.get("text") or "")
+            elif event in ("tool_start", "tool_calls_pending"):
+                answer = ""
+            elif event == "reply":
+                stored = str(frame.get("text") or "")
+                if stored.endswith("…") and answer.strip().startswith(stored[:-1]):
+                    frame = {**frame, "text": answer.strip()}
+            line = follow_line(frame)
+            if line is not None:
+                write(line)
+            if event in ("done", "follow_end"):
+                return started
+    finally:
+        writer.close()
+        await writer.wait_closed()
+
+
+@runs_group.command("follow")
+@click.argument("session_id")
+@click.pass_context
+def runs_follow(ctx: click.Context, session_id: str) -> None:
+    """Follow the turn a session is running: its steps as they happen, then the reply."""
+    try:
+        started = asyncio.run(_host_chat_follow(ctx.obj["profile"], session_id, click.echo))
+    except RuntimeError as exc:
+        raise click.ClickException(str(exc)) from None
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(f"host unavailable: {exc}") from None
+    if not started:
+        click.echo("no turn is running in that session")
+
+
 async def _host_activity() -> dict[str, Any]:
     import json as json_mod
 

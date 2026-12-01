@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useEndpoint } from '../lib/EndpointContext';
 import { describeError } from '../lib/rpc.js';
+import { MAX_STREAMED_CHARS, MAX_TOOL_FIELD_CHARS, MAX_TURN_TOOLS } from '../features/chat/turnFrames';
 
 let _seq = 0;
 function nextRequestId() {
@@ -12,11 +13,10 @@ function nextRequestId() {
 // Watchdog: 15s without frames triggers sidecar replay (Tailscale "open socket, no bytes" case). Daemon heartbeat is 5s — 15s = 3 missed beats.
 const STALL_THRESHOLD_MS = 15000;
 const STALL_POLL_INTERVAL_MS = 2500;
+const REPLAY_PAGE = 1000;
+const REPLAY_MAX_PAGES = 200;
 
-export const MAX_STREAMED_CHARS = 2 * 1024 * 1024;
-// The daemon caps a tool output it streams at 4,000 characters; anything longer is not one this app asked for.
-export const MAX_TOOL_FIELD_CHARS = 64 * 1024;
-export const MAX_TURN_TOOLS = 2000;
+export { MAX_STREAMED_CHARS, MAX_TOOL_FIELD_CHARS, MAX_TURN_TOOLS };
 
 function capped(current, more) {
   const next = current + (typeof more === 'string' ? more : '');
@@ -285,14 +285,21 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
       const tryRecoverFromSidecar = async () => {
         if (!streamSessionId || !profile) return false;
         try {
-          const replay = await call('host.chat.events_since', {
-            profile,
-            session_id: streamSessionId,
-            after_seq: 0,
-            limit: 1000,
-          });
-          if (requestIdRef.current !== requestId) return false;
-          const records = Array.isArray(replay?.events) ? replay.events : [];
+          const records = [];
+          let after = 0;
+          for (let page = 0; page < REPLAY_MAX_PAGES; page += 1) {
+            const replay = await call('host.chat.events_since', {
+              profile,
+              session_id: streamSessionId,
+              after_seq: after,
+              limit: REPLAY_PAGE,
+            });
+            if (requestIdRef.current !== requestId) return false;
+            const chunk = Array.isArray(replay?.events) ? replay.events : [];
+            records.push(...chunk);
+            if (chunk.length < REPLAY_PAGE) break;
+            after = chunk.reduce((m, rec) => Math.max(m, Number(rec?.seq) || 0), after);
+          }
           // Empty sidecar → bail, keep partial preview (don't wipe what live stream already showed).
           if (records.length === 0) return false;
           deltaBufRef.current = '';

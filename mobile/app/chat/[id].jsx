@@ -34,7 +34,7 @@ import { visibleWindow } from '../../src/lib/chatWindow';
 import { compactProducedTool } from '../../../common/producedAttachments.mjs';
 import { modelLabel, modelProvider } from '../../src/lib/modelLabel';
 import { profileLabel } from '../../src/lib/profileName';
-import { mergeStreamingTurn, isInterruptedTurn, isLastTurnInFlight, consumeAutoRead, routedModelFor, baselineModelFor, turnFrontier, turnLandedSince, reasoningStreams } from '../../src/features/chat/chatTurns';
+import { mergeStreamingTurn, isInterruptedTurn, followableStub, liveTurnFor, consumeAutoRead, routedModelFor, baselineModelFor, turnFrontier, turnLandedSince, reasoningStreams } from '../../src/features/chat/chatTurns';
 import { ChatSkeleton } from '../../src/features/chat/ChatSkeleton';
 import { EmptyThread } from '../../src/features/chat/EmptyThread';
 import { introBio, introSession } from '../../../common/threadIntro.mjs';
@@ -53,6 +53,7 @@ import { useProfileSummaries, useSessionsList } from '../../src/hooks/useDaemonD
 import { isMissingSession, useSessionTranscript } from '../../src/hooks/useSessionTranscript';
 import { useDebouncedCallback } from '../../src/hooks/useDebouncedCallback';
 import { useEventEffect } from '../../src/hooks/useEvents';
+import { useTurnFollow } from '../../src/hooks/useTurnFollow';
 import { useEndpoint } from '../../src/lib/EndpointContext';
 import { isForeignConnection } from '../../src/features/aln/deeplink';
 import { CONTENT_MAX_W, PANE_PAD_X } from '../../src/lib/panes';
@@ -95,7 +96,7 @@ function PaneColumn({ children }) {
   return <View style={twoPane ? TURN_STYLES.contentColumn : undefined}>{children}</View>;
 }
 
-const TurnBlock = memo(function TurnBlock({ turn, turnIndex, profileName, profileModel, accent, shape, colors, fonts, fontSizes, onActionTarget, inFlight = false, last = false }) {
+const TurnBlock = memo(function TurnBlock({ turn, turnIndex, profileName, profileModel, accent, shape, colors, fonts, fontSizes, onActionTarget, last = false }) {
   const ts = turn.at ? relativeTime(turn.at * 1000) : '';
   const answeredTs = turn.ended_at ? relativeTime(turn.ended_at * 1000) : ts;
   const parts = turnParts(turn);
@@ -168,11 +169,6 @@ const TurnBlock = memo(function TurnBlock({ turn, turnIndex, profileName, profil
           Interrupted before final reply
         </Text>
       ) : null}
-      {!isInterruptedTurn(turn) && inFlight ? (
-        <Text style={[TURN_STYLES.unfinished, { color: colors.ink3, fontFamily: fonts.sans.regular, fontSize: fontSizes.sm }]}>
-          Still working…
-        </Text>
-      ) : null}
       {turn.error ? (
         <Text style={[TURN_STYLES.error, { color: colors.dangerText, fontFamily: fonts.sans.regular, fontSize: fontSizes.sm }]}>
           {turn.error}
@@ -225,7 +221,7 @@ function AskUserAnswer({ result, question, accent, shape, colors, fonts, fontSiz
   );
 }
 
-function ChatList({ turns, pendingTurn, hydrating, profileName, model, accent, shape, markState, intro = null, onContinue = null, onActionTarget, colors, fonts, fontSizes, turnsBase = 0, hasMoreRemote = false, onLoadOlder, sessionInFlight = false, loadError = null, onRetryLoad }) {
+function ChatList({ turns, pendingTurn, hydrating, profileName, model, accent, shape, markState, intro = null, onContinue = null, onActionTarget, colors, fonts, fontSizes, turnsBase = 0, hasMoreRemote = false, onLoadOlder, loadError = null, onRetryLoad }) {
   const [pageSize, setPageSize] = useState(INITIAL_PAGE);
   const [farFromLatest, setFarFromLatest] = useState(false);
   const listRef = useRef(null);
@@ -235,10 +231,6 @@ function ChatList({ turns, pendingTurn, hydrating, profileName, model, accent, s
   const full = useMemo(
     () => mergeStreamingTurn(turns, pendingTurn),
     [turns, pendingTurn],
-  );
-  const lastTurnInFlight = useMemo(
-    () => isLastTurnInFlight(full, sessionInFlight),
-    [full, sessionInFlight],
   );
   const lastTurnIndex = turnsBase + full.length - 1;
   const turnIds = useMemo(() => full.map((_, i) => turnsBase + i), [full, turnsBase]);
@@ -264,12 +256,11 @@ function ChatList({ turns, pendingTurn, hydrating, profileName, model, accent, s
           fonts={fonts}
           fontSizes={fontSizes}
           onActionTarget={onActionTarget}
-          inFlight={lastTurnInFlight && item.turnIndex === lastTurnIndex}
           last={item.turnIndex === lastTurnIndex}
         />
       </EnterOnce>
     ),
-    [profileName, model, accent, shape, colors, fonts, fontSizes, onActionTarget, lastTurnInFlight, lastTurnIndex, reduceMotion, isFresh, markSeen],
+    [profileName, model, accent, shape, colors, fonts, fontSizes, onActionTarget, lastTurnIndex, reduceMotion, isFresh, markSeen],
   );
 
   if (hydrating && full.length === 0) {
@@ -517,6 +508,13 @@ function ProfileChatInner() {
   useEventEffect('session_changed', (ev) => {
     if (ev.data?.profile === id) refreshSession();
   });
+
+  const followStub = useMemo(
+    () => (sessionId && !daemonDown ? followableStub(sessionData?.turns, { pendingTurn, sessionInFlight }) : null),
+    [pendingTurn, sessionId, sessionData, sessionInFlight, daemonDown],
+  );
+  const follow = useTurnFollow({ profile: id, sessionId, stub: followStub, active: !!followStub, onDone: refreshSession });
+  const liveTurn = liveTurnFor({ pendingTurn, followTurn: follow.turn, snap: { data: sessionData, turnsOffset: turnsBase, totalTurns } });
 
   const [voiceCfg, setVoiceCfg] = useState({ voiceId: null, autoRead: false });
   const [detail, setDetail] = useState(null);
@@ -802,7 +800,7 @@ function ProfileChatInner() {
         <KeyboardPane>
           <ChatList
             turns={turns}
-            pendingTurn={pendingTurn}
+            pendingTurn={liveTurn}
             hydrating={hydrating}
             profileName={profile.name}
             model={baselineModelFor(sessionData, profile.model)}
@@ -821,7 +819,6 @@ function ProfileChatInner() {
             turnsBase={turnsBase}
             hasMoreRemote={hasMoreRemote}
             onLoadOlder={loadOlder}
-            sessionInFlight={sessionInFlight}
             loadError={sessionId && session.settled && session.error && !isMissingSession(session.error) ? session.error : null}
             onRetryLoad={() => session.refresh(sessionId)}
           />
@@ -831,8 +828,8 @@ function ProfileChatInner() {
               accent={accent}
               disabled={paused || daemonDown}
               offline={daemonDown}
-              busy={isStreaming}
-              onStop={streamCancel}
+              busy={isStreaming || !!follow.turn}
+              onStop={isStreaming ? streamCancel : follow.cancel}
               onSend={onComposerSend}
               seedText={composerSeed?.text}
               seedKey={composerSeed?.key}

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.19.57 — 2026-12-01 — follow a turn that is already running
+
+- `host.chat.follow {profile, session_id, after_seq}` is a stream that attaches to the turn a session is running: it replays the turn's frames so far, then sends each new one as it happens (with its `seq` and `ts`, and a heartbeat while a tool is silent) until `done`.
+- It ends with `follow_end {in_flight}` when the session runs nothing or has started another turn, never replays a finished turn, and reads under the same connection and device scope as `host.chat.events_since`. To resume after a drop send `after_seq` with `turn_request_id` (the `request_id` of `follow_start`); the cursor is ignored when the session is on another turn.
+- `alpi runs follow <session_id>` prints a running turn's steps and its reply in the console.
+- Why: after changing chat or connection, or losing the socket, an app could only say a turn was still working; the frames were on disk but nothing streamed them.
+
 ## v0.19.56 — 2026-12-01 — the daemon tells the apps which effort levels it accepts
 
 - `host.profile.detail` returns `reasoning_efforts`, the levels this daemon accepts (`low`, `medium`, `high`, `xhigh`, `max`), so the apps draw their effort pickers from it instead of a fixed list.

@@ -130,10 +130,11 @@ vi.mock('../src/features/chat/Bubble', () => ({
 }));
 vi.mock('../src/features/chat/ChatSkeleton', () => ({ ChatSkeleton: () => React.createElement('div', { 'data-skeleton': 'chat' }) }));
 vi.mock('../src/features/chat/Composer', () => ({
-  Composer: ({ disabled, placeholder, modelChip, initialText, onSend, onResume }) =>
+  Composer: ({ disabled, placeholder, modelChip, initialText, onSend, onResume, busy, onStop }) =>
     React.createElement(
       'div',
-      { 'data-composer': placeholder, 'data-disabled': String(!!disabled), 'data-initial': initialText ?? '', 'data-resume': String(!!onResume) },
+      { 'data-composer': placeholder, 'data-disabled': String(!!disabled), 'data-initial': initialText ?? '', 'data-resume': String(!!onResume), 'data-busy': String(!!busy) },
+      React.createElement('button', { type: 'button', 'data-stop': '', onClick: () => onStop?.() }, 'stop'),
       modelChip ? React.createElement('button', { type: 'button', 'data-chip': modelChip.label, onClick: modelChip.onPress }, modelChip.label) : null,
       React.createElement('button', { type: 'button', 'data-send': '', onClick: () => onSend?.('thanks', []) }, 'send'),
     ),
@@ -173,13 +174,16 @@ vi.mock('../src/hooks/useDaemonData', () => ({
 }));
 vi.mock('../src/hooks/useDebouncedCallback', () => ({ useDebouncedCallback: (fn) => fn }));
 vi.mock('../src/hooks/useEvents', () => ({ useEventEffect: () => {} }));
+vi.mock('../src/hooks/useTurnFollow', () => ({
+  useTurnFollow: (props) => (h.followProps = props, { turn: props.active ? h.followTurn : null, cancel: h.followCancel }),
+}));
 vi.mock('../src/hooks/useSessionTranscript', () => ({
   isMissingSession: () => false,
   useSessionTranscript: (_profile, sid) => (h.sessionIds.push(sid ?? null), {
-    data: { turns: [], last_ctx_tokens: h.ctxTokens },
+    data: { turns: h.turns ?? [], last_ctx_tokens: h.ctxTokens },
     loading: false,
     turnsOffset: 0,
-    inFlight: false,
+    inFlight: !!h.inFlight,
     hasMore: false,
     loadOlder: vi.fn(),
     refresh: h.refreshSession,
@@ -235,6 +239,11 @@ beforeEach(() => {
   h.sessionIds = [];
   h.stream = { pendingTurn: null, isStreaming: false };
   h.needs = false;
+  h.turns = [];
+  h.inFlight = false;
+  h.followTurn = null;
+  h.followProps = null;
+  h.followCancel = vi.fn();
 });
 
 describe('Profile chat header menu', () => {
@@ -697,5 +706,62 @@ describe('Profile chat dead ends show a way out', () => {
     } finally {
       h.noEndpoint = false;
     }
+  });
+});
+
+describe('a turn still running when the chat is opened', () => {
+  const stub = { at: 3, user: 'do a long research', assistant: '', tools: [] };
+
+  it('follows it live, shows it as working with Stop, and never the dead "Still working" line', () => {
+    h.params = { id: 'doc', sid: 's1' };
+    h.turns = [stub];
+    h.inFlight = true;
+    h.followTurn = { req: 'follow:s1', user: stub.user, at: 3, assistant: '', reasoning: '', tools: [], pending: true };
+    render(<ProfileChat />);
+    expect(h.followProps).toMatchObject({ profile: 'doc', active: true, stub });
+    expect(typeof h.followProps.onDone).toBe('function');
+    expect(document.querySelector('[data-composer]').getAttribute('data-busy')).toBe('true');
+    fireEvent.click(document.querySelector('[data-stop]'));
+    expect(h.followCancel).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Still working…')).toBeNull();
+  });
+
+  it('does not follow a finished session, an interrupted turn or a turn this screen is streaming itself', () => {
+    h.params = { id: 'doc', sid: 's1' };
+    h.turns = [stub];
+    render(<ProfileChat />);
+    expect(h.followProps.active).toBe(false);
+    cleanup();
+
+    h.inFlight = true;
+    h.turns = [{ ...stub, unfinished: true }];
+    render(<ProfileChat />);
+    expect(h.followProps.active).toBe(false);
+    cleanup();
+
+    h.turns = [stub];
+    h.stream = { pendingTurn: { req: 'm-1', user: stub.user, pending: true, tools: [] }, isStreaming: true, cancel: vi.fn() };
+    render(<ProfileChat />);
+    expect(h.followProps.active).toBe(false);
+    fireEvent.click(document.querySelector('[data-stop]'));
+    expect(h.stream.cancel).toHaveBeenCalledTimes(1);
+    expect(h.followCancel).not.toHaveBeenCalled();
+  });
+
+  it('takes over a turn whose own stream dropped while the daemon keeps running it, and waits while the daemon is down', () => {
+    h.params = { id: 'doc', sid: 's1' };
+    h.turns = [stub];
+    h.inFlight = true;
+    h.stream = { pendingTurn: { req: 'm-1', user: stub.user, pending: false, error: 'connection closed before done', tools: [] }, isStreaming: false, cancel: vi.fn() };
+    h.followTurn = { req: 'follow:s1', user: stub.user, at: 3, assistant: '', reasoning: '', tools: [], pending: true };
+    render(<ProfileChat />);
+    expect(h.followProps.active).toBe(true);
+    expect(document.querySelector('[data-composer]').getAttribute('data-busy')).toBe('true');
+    cleanup();
+
+    h.status = 'offline';
+    h.stream = { pendingTurn: null, isStreaming: false };
+    render(<ProfileChat />);
+    expect(h.followProps.active).toBe(false);
   });
 });

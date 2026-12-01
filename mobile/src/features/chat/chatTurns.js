@@ -46,6 +46,23 @@ export function turnLandedSince(snap, baseline) {
   return now.count !== baseline.count || now.endedAt > baseline.endedAt;
 }
 
+export function lostOwnStream(pendingTurn) {
+  return !!pendingTurn?.error && !pendingTurn.pending;
+}
+
+export function followableStub(turns, { pendingTurn, sessionInFlight }) {
+  const last = Array.isArray(turns) ? turns[turns.length - 1] : null;
+  if (!sessionInFlight || !last || last.unfinished || !isUnfinishedStub(last)) return null;
+  if (pendingTurn && !(lostOwnStream(pendingTurn) && last.user === pendingTurn.user)) return null;
+  return last;
+}
+
+export function liveTurnFor({ pendingTurn, followTurn, snap }) {
+  if (followTurn) return followTurn;
+  if (lostOwnStream(pendingTurn) && turnLandedSince(snap, pendingTurn.baseline)) return null;
+  return pendingTurn ?? null;
+}
+
 // pendingTurn already merged in means this device is streaming it locally
 export function isLastTurnInFlight(turns, sessionInFlight) {
   if (!sessionInFlight || !Array.isArray(turns) || !turns.length) return false;

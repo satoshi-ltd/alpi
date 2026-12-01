@@ -247,6 +247,17 @@ records every frame to a sidecar. Replay with `host.chat.events_since`
 and poll while `in_flight` is true. For a fire-and-forget integration you
 rarely need this; the apps use it for reconnect resilience.
 
+From alpi 0.19.57 the stream `host.chat.follow` does the same without
+polling: pass `{ profile, session_id }` and it answers
+`follow_start { request_id }`, replays the running turn's frames and then
+sends each new one as it happens (every frame carries `seq` and `ts`)
+until `done`. It ends with `follow_end { in_flight }` when the session
+runs nothing or has started another turn. To resume after a drop pass
+`after_seq` together with `turn_request_id`, the `request_id` you were
+following: the cursor is ignored when the session is on a different
+turn, so you never skip the start of a new one. A daemon that answers
+`-32601` predates the verb.
+
 ## Step 5 — talk to a workgroup (Node)
 
 A workgroup is a shared, encrypted transcript anchored at a hub. Your

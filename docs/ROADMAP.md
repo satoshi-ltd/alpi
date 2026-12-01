@@ -940,16 +940,6 @@ Each entry is written to be worked without that report:
 
 #### Mobile
 
-- **MOB.RECOVER-PAGING** — Recovering a turn after a stall replays all of it (M8)
-  `bug · mobile · agent · high`
-  note: `tryRecoverFromSidecar` in [useChatSend.js](../mobile/src/hooks/useChatSend.js) (`:277-303`) asks
-  `host.chat.events_since` with `after_seq: 0, limit: 1000`, clears the visible turn and applies that one page. The
-  daemon stores a frame per token, so a turn passes 1,000 frames in 12 to 33 seconds: the reply shrinks to an
-  earlier prefix, `sawDone` stays false and the same page is fetched again 15 s later.
-  accept: the hook pages with `after_seq = next_seq` until a short page and applies the frames only when it has
-  them all; the visible turn is not cleared before that; a test with a fake `call` returning 1,000 events and then
-  200 with `done` finds the text of both pages and `recovered` true.
-
 - **MOB.PROBE-FLICKER** — An unreachable daemon stays "offline" between retries (M7)
   `bug · mobile · agent · high`
   note: [EndpointProvider.jsx](../mobile/src/lib/EndpointProvider.jsx) sets `'probing'` at every retry (`:36-40`)
@@ -1082,7 +1072,7 @@ Each entry is written to be worked without that report:
 
 - **MOB.CLIENT-VERIFY** — Streaming, reconnection and the app lock behave on a phone
   `verify · mobile · creator · normal`
-  depends: MOB.PERF-STREAM, MOB.PROBE-FLICKER, MOB.RECOVER-PAGING, MOB.SEC-LOCK
+  depends: MOB.PERF-STREAM, MOB.PROBE-FLICKER, MOB.SEC-LOCK
   accept: on an iOS and an Android build: a long answer streams without dropped frames in the header and composer;
   with the daemon stopped the banner stays put and returns to online when it is back; a turn interrupted by a
   network drop comes back whole; a notification action asks for the lock, and the app locks after five minutes

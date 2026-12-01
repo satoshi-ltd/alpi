@@ -66,6 +66,8 @@ import { dropInflightStub, isLastTurnInFlight } from "../lib/transcriptTurns.js"
 import { useCopyFeedback } from "../hooks/useCopyFeedback.js";
 import { pickEffectiveModel } from "../lib/effectiveModel.js";
 
+const STOP_GIVE_UP_MS = 8000;
+
 export default function ChatPane({
   view,
   profiles,
@@ -129,11 +131,25 @@ export default function ChatPane({
     setStopping(false);
   }, [pendingTurn?.requestId, pendingTurn?.ended]);
 
+  const [followRequestId, setFollowRequestId] = useState(null);
+  const stopTimerRef = useRef(null);
+  useEffect(() => {
+    setStopping(false);
+    return () => clearTimeout(stopTimerRef.current);
+  }, [followRequestId]);
+  const followedTurn = !pendingTurn && !!followRequestId && !!activeProfile?.name;
   const handleCancel = useCallback(() => {
     setStopping(true);
+    if (followedTurn) {
+      Promise.resolve(invoke("chat_cancel", { profile: activeProfile.name, requestId: followRequestId, connectionId: connectionId ?? null }))
+        .catch(() => setStopping(false));
+      clearTimeout(stopTimerRef.current);
+      stopTimerRef.current = setTimeout(() => setStopping(false), STOP_GIVE_UP_MS);
+      return;
+    }
     onCancel?.();
-  }, [onCancel]);
-  const cancellableTurn = !!pendingTurn && !pendingTurn.settling && !pendingTurn.ended;
+  }, [onCancel, followedTurn, followRequestId, activeProfile?.name, connectionId]);
+  const cancellableTurn = followedTurn || (!!pendingTurn && !pendingTurn.settling && !pendingTurn.ended);
 
   // Lazy heavy fields — voice_id / models / mcps. Scoped per connection so two daemons with the same profile name never share state.
   const { detail: activeDetail, refresh: refreshActiveDetail } = useProfileDetail(connectionId ?? null, activeProfile?.name ?? null);
@@ -390,6 +406,7 @@ export default function ChatPane({
           loadError={loadError}
           onRetryLoad={onRetryLoad}
           inline={inline}
+          onFollowTurn={setFollowRequestId}
         />
       </div>
       <ChatComposer
@@ -444,6 +461,7 @@ function SessionView({
   loadError,
   onRetryLoad,
   inline,
+  onFollowTurn,
 }) {
   return (
     <>
@@ -473,6 +491,7 @@ function SessionView({
         loadError={loadError}
         onRetryLoad={onRetryLoad}
         inline={inline}
+        onFollowTurn={onFollowTurn}
       />
     </>
   );
@@ -521,6 +540,7 @@ const Transcript = memo(function Transcript({
   loadError = null,
   onRetryLoad,
   inline = null,
+  onFollowTurn = null,
 }) {
   const allTurns = data?.turns ?? [];
   // session model, not current profile default: a model swap must not repaint history as routed
@@ -529,7 +549,7 @@ const Transcript = memo(function Transcript({
   const cut = rewriteCut({ pendingTurn, rewriteDraft, profileName, sessionId });
   const cutTurns = cut != null ? allTurns.slice(0, Math.max(0, cut - turnBase)) : allTurns;
   const turns = dropInflightStub(cutTurns, pendingTurn);
-  const lastTurnInFlight = isLastTurnInFlight(turns, data?.in_flight);
+  const lastTurnInFlight = isLastTurnInFlight(turns, data?.in_flight) && !turns[turns.length - 1].unfinished;
   const liveTail = useSidecarTail({
     profile: profileName,
     sessionId,
@@ -538,19 +558,26 @@ const Transcript = memo(function Transcript({
     onDone: onRefreshSession,
   });
   const stub = lastTurnInFlight && !pendingTurn ? turns[turns.length - 1] : null;
-  const tailTurn = liveTail && stub && ((liveTail.tools?.length ?? 0) > 0 || liveTail.assistant || liveTail.reasoning || liveTail.note)
+  const tailTurn = useMemo(() => (stub
     ? {
+        requestId: `follow:${sessionId}`,
         user: stub.user,
         at: stub.at,
         attachments: stub.attachments,
-        tools: liveTail.tools,
-        assistantPreview: liveTail.assistant,
-        interimNote: liveTail.note,
-        reasoningPreview: liveTail.reasoning,
-        reasoned_s: liveTail.reasonedSeconds ?? undefined,
-        reasoningDone: liveTail.reasoningDone,
+        tools: liveTail?.tools ?? [],
+        assistantPreview: liveTail?.assistant ?? "",
+        interimNote: liveTail?.note ?? "",
+        reasoningPreview: liveTail?.reasoning ?? "",
+        reasoned_s: liveTail?.reasonedSeconds ?? undefined,
+        reasoningDone: liveTail?.reasoningDone ?? false,
+        error: liveTail?.error ?? null,
       }
-    : null;
+    : null), [stub, liveTail, sessionId]);
+  const followRequestId = stub ? liveTail?.requestId ?? null : null;
+  useEffect(() => {
+    onFollowTurn?.(followRequestId);
+    return () => onFollowTurn?.(null);
+  }, [followRequestId, onFollowTurn]);
   const renderTurns = tailTurn ? turns.slice(0, -1) : turns;
   const streamingTurn = pendingTurn ?? tailTurn;
   const fresh = useFreshTurns(
@@ -643,7 +670,6 @@ const Transcript = memo(function Transcript({
               onRewriteMessage={onRewriteMessage}
               onRetryMessage={onRetryMessage}
               sessionId={sessionId}
-              lastTurnInFlight={lastTurnInFlight && !tailTurn}
               freshKeys={fresh.freshKeys}
               restLast={!streamingTurn}
             />
@@ -681,7 +707,6 @@ const HistoryTurns = memo(function HistoryTurns({
   onRewriteMessage,
   onRetryMessage,
   sessionId,
-  lastTurnInFlight,
   freshKeys,
   restLast = false,
 }) {
@@ -704,7 +729,6 @@ const HistoryTurns = memo(function HistoryTurns({
           turnIndex={turnBase + i}
           onRewriteMessage={onRewriteMessage}
           onRetryMessage={onRetryMessage}
-          inFlight={lastTurnInFlight && i === turns.length - 1}
           actionsAtRest={restLast && i === turns.length - 1}
         />
       ))}
@@ -737,7 +761,6 @@ const Turn = memo(function Turn({
   turnIndex,
   onRewriteMessage,
   onRetryMessage,
-  inFlight = false,
   fresh = false,
   actionsAtRest = false,
 }) {
@@ -908,9 +931,6 @@ const Turn = memo(function Turn({
       )}
       {turn.unfinished && (
         <div className={styles.unfinished}>Interrupted before final reply</div>
-      )}
-      {!turn.unfinished && inFlight && (
-        <div className={styles.unfinished}>Still working…</div>
       )}
     </div>
   );

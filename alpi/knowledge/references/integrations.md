@@ -81,7 +81,16 @@ request. A frame with `event:"error"` (`text`) means the turn failed
 mid-stream; it precedes `done`. Continue a conversation by passing the
 returned `session_id`. Reconnect/backfill: `host.chat.events_since`
 `{ profile, session_id, after_seq }` → `{ events, next_seq, exists,
-in_flight }`; track `next_seq`, poll while `in_flight`.
+in_flight }`; track `next_seq`, poll while `in_flight`. Since alpi
+0.19.57 prefer the stream `host.chat.follow { profile, session_id,
+after_seq }`: it sends `follow_start { request_id }`, replays the
+running turn's frames after `after_seq` and then streams the new ones
+live (each with `seq` and `ts`, plus `heartbeat`s) until `done`, or ends
+with `follow_end { in_flight }` when the session runs nothing or has
+started another turn. After a drop reopen it with `after_seq` (the last
+`seq`) plus `turn_request_id` (the `request_id` being followed): the
+cursor is ignored when the session is on another turn. Fall back to
+`events_since` when it answers `-32601`.
 
 Local automation that must place the chat in an existing paired connection
 uses `alpi -p <profile> chat --once <text> --connection-id <id>`. The CLI calls

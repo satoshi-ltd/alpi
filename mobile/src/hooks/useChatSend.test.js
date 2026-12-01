@@ -423,6 +423,25 @@ describe("useChatSend.send", () => {
     expect(result.current.pendingTurn).toBeNull();
   });
 
+  it("recovers a long turn page by page instead of stopping at the first thousand frames", async () => {
+    const first = Array.from({ length: 1000 }, (_, i) => ({ seq: i + 1, frame: { event: "assistant_delta", text: "x" } }));
+    mockCall
+      .mockResolvedValueOnce({ events: first })
+      .mockResolvedValueOnce({ events: [
+        { seq: 1001, frame: { event: "reply", text: "whole answer", session_id: "sess-1" } },
+        { seq: 1002, frame: { event: "done", session_id: "sess-1" } },
+      ] });
+    const onCompleted = vi.fn();
+    const { result } = renderHook(() => useChatSend({ profile: "doc", onCompleted }));
+    act(() => result.current.send("hi"));
+    act(() => lastStreamHandlers.onFrame({ event: "session_start", session_id: "sess-1" }));
+    await act(async () => {
+      await lastStreamHandlers.onError(new Error("ws died"));
+    });
+    expect(mockCall.mock.calls.map(([, params]) => params.after_seq)).toEqual([0, 1000]);
+    expect(onCompleted).toHaveBeenCalledWith(expect.objectContaining({ ok: true, recovered: true }));
+  });
+
   it("onError surfaces the partial preview + error when sidecar has no done", async () => {
     mockCall.mockResolvedValueOnce({
       events: [

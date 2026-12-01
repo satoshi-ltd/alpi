@@ -57,6 +57,7 @@ def register(server: host_server.Server) -> None:
     server.register_stream("host.chat.delegate", _data_chat_delegate)
     server.register("host.chat.cancel", _data_chat_cancel)
     server.register("host.chat.events_since", _data_chat_events_since)
+    server.register_stream("host.chat.follow", _data_chat_follow)
 
 
 async def _data_chat_delegate(
@@ -649,21 +650,7 @@ async def _send_mention(
         activity.end_run(run_profile, run_key)
 
 
-async def _data_chat_events_since(
-    params: dict[str, Any], _server: host_server.Server,
-) -> dict[str, Any]:
-    profile = str((params or {}).get("profile") or "")
-    session_id = str((params or {}).get("session_id") or "").strip()
-    after_seq_raw = (params or {}).get("after_seq")
-    try:
-        after_seq = int(after_seq_raw) if after_seq_raw is not None else 0
-    except (TypeError, ValueError):
-        after_seq = 0
-    limit_raw = (params or {}).get("limit")
-    try:
-        limit = int(limit_raw) if limit_raw is not None else 1000
-    except (TypeError, ValueError):
-        limit = 1000
+async def _owned_session_home(profile: str, session_id: str) -> Path:
     if not session_id:
         raise host_server.HandlerError(
             -32602, "invalid-params",
@@ -682,6 +669,110 @@ async def _data_chat_events_since(
             raise host_server.HandlerError(-32004, "not-found", data={"detail": "session not found"})
     if not owns_session(*owner):
         raise host_server.HandlerError(-32004, "not-found", data={"detail": "session not found"})
+    return home
+
+
+def _running_request(key: tuple[str, str]) -> tuple[bool, str]:
+    with _active_lock:
+        holder = _session_active.get(key)
+        if holder is None:
+            return False, ""
+        for request_id, engine in _active.items():
+            if engine is holder:
+                return True, request_id
+    return True, ""
+
+
+_FOLLOW_IDLE_WAIT_S = 1.0
+
+
+async def _data_chat_follow(
+    params: dict[str, Any], _server: host_server.Server, send_frame,
+) -> None:
+    profile = str((params or {}).get("profile") or "")
+    session_id = str((params or {}).get("session_id") or "").strip()
+    try:
+        after_seq = max(0, int((params or {}).get("after_seq") or 0))
+    except (TypeError, ValueError, OverflowError):
+        after_seq = 0
+    cursor_request = str((params or {}).get("turn_request_id") or "")
+    home = await _owned_session_home(profile, session_id)
+    key = session_key(profile, session_id)
+    loop = asyncio.get_running_loop()
+    wake = asyncio.Event()
+    _chat_events.watch(home, session_id, loop, wake)
+    turn_request = ""
+    offset = 0
+    last_sent = time.monotonic()
+
+    async def send(frame: dict[str, Any]) -> None:
+        nonlocal last_sent
+        await send_frame(frame)
+        last_sent = time.monotonic()
+
+    try:
+        while True:
+            wake.clear()
+            busy, request_id = _running_request(key)
+            if not busy and not turn_request:
+                await send({"event": "follow_end", "in_flight": False})
+                return
+            live = bool(request_id) and (not turn_request or request_id == turn_request)
+            if request_id or turn_request:
+                tail = await asyncio.to_thread(_chat_events.read_tail, home, session_id, offset)
+                records = tail["records"]
+                if not turn_request:
+                    head = records[0] if records else {}
+                    if head.get("kind") != "turn_start" or head.get("request_id") != request_id:
+                        records = []
+                    else:
+                        turn_request = request_id
+                        offset = tail["offset"]
+                        if cursor_request != request_id:
+                            after_seq = 0
+                        await send({"event": "follow_start", "request_id": request_id, "session_id": session_id})
+                else:
+                    offset = tail["offset"]
+                for rec in records:
+                    if rec.get("request_id") != turn_request or (rec.get("kind") == "turn_start" and rec is not records[0]):
+                        await send({"event": "follow_end", "in_flight": busy})
+                        return
+                    frame = rec.get("frame")
+                    seq = int(rec.get("seq") or 0)
+                    if not isinstance(frame, dict) or seq <= after_seq:
+                        continue
+                    await send({**frame, "seq": seq, "ts": rec.get("ts")})
+                    if frame.get("event") == "done":
+                        return
+                if turn_request and (tail["truncated"] or not live):
+                    await send({"event": "follow_end", "in_flight": busy})
+                    return
+            if time.monotonic() - last_sent >= _HEARTBEAT_PERIOD_S:
+                await send({"event": "heartbeat"})
+            try:
+                await asyncio.wait_for(wake.wait(), timeout=_FOLLOW_IDLE_WAIT_S)
+            except asyncio.TimeoutError:
+                pass
+    finally:
+        _chat_events.unwatch(home, session_id, loop, wake)
+
+
+async def _data_chat_events_since(
+    params: dict[str, Any], _server: host_server.Server,
+) -> dict[str, Any]:
+    profile = str((params or {}).get("profile") or "")
+    session_id = str((params or {}).get("session_id") or "").strip()
+    after_seq_raw = (params or {}).get("after_seq")
+    try:
+        after_seq = int(after_seq_raw) if after_seq_raw is not None else 0
+    except (TypeError, ValueError, OverflowError):
+        after_seq = 0
+    limit_raw = (params or {}).get("limit")
+    try:
+        limit = int(limit_raw) if limit_raw is not None else 1000
+    except (TypeError, ValueError, OverflowError):
+        limit = 1000
+    home = await _owned_session_home(profile, session_id)
     in_flight = False
     if session_key(profile, session_id) in _session_active:
         in_flight = True

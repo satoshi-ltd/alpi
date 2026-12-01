@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
 import time
@@ -20,6 +21,33 @@ _MAX_TEXT_FIELD_BYTES = 8 * 1024
 _locks: dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
 _seq_state: dict[str, int] = {}
+_watchers: dict[str, set[tuple[asyncio.AbstractEventLoop, asyncio.Event]]] = {}
+
+
+def watch(home: Path, session_id: str, loop: asyncio.AbstractEventLoop, event: asyncio.Event) -> None:
+    with _locks_guard:
+        _watchers.setdefault(_key(home, session_id), set()).add((loop, event))
+
+
+def unwatch(home: Path, session_id: str, loop: asyncio.AbstractEventLoop, event: asyncio.Event) -> None:
+    key = _key(home, session_id)
+    with _locks_guard:
+        group = _watchers.get(key)
+        if group is None:
+            return
+        group.discard((loop, event))
+        if not group:
+            del _watchers[key]
+
+
+def _wake(key: str) -> None:
+    with _locks_guard:
+        group = list(_watchers.get(key, ()))
+    for loop, event in group:
+        try:
+            loop.call_soon_threadsafe(event.set)
+        except RuntimeError:
+            pass
 
 
 def _file_for(home: Path, session_id: str) -> Path:
@@ -65,6 +93,7 @@ def reset_for_turn(
                 }) + "\n")
         except OSError:
             pass
+    _wake(_key(home, session_id))
 
 
 def append(
@@ -99,7 +128,8 @@ def append(
                 fh.write(record + "\n")
         except OSError:
             pass
-        return seq
+    _wake(key)
+    return seq
 
 
 def _clip_text(text: str, max_bytes: int) -> str:
@@ -156,6 +186,31 @@ def read_since(
     return {"events": events, "next_seq": last_seq, "exists": True}
 
 
+def read_tail(home: Path, session_id: str, offset: int = 0) -> dict[str, Any]:
+    path = _file_for(home, session_id)
+    try:
+        with path.open("rb") as fh:
+            size = fh.seek(0, 2)
+            if size < offset:
+                return {"records": [], "offset": offset, "truncated": True}
+            fh.seek(offset)
+            chunk = fh.read()
+    except OSError:
+        return {"records": [], "offset": offset, "truncated": offset > 0}
+    end = chunk.rfind(b"\n")
+    if end < 0:
+        return {"records": [], "offset": offset, "truncated": False}
+    records: list[dict[str, Any]] = []
+    for line in chunk[: end + 1].splitlines():
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict):
+            records.append(rec)
+    return {"records": records, "offset": offset + end + 1, "truncated": False}
+
+
 def owner(home: Path, session_id: str) -> tuple[str, str] | None:
     path = _file_for(home, session_id)
     try:
@@ -186,4 +241,4 @@ def purge(home: Path, session_id: str) -> None:
             pass
 
 
-__all__ = ["append", "connection_id", "heartbeat", "owner", "read_since", "reset_for_turn", "purge"]
+__all__ = ["append", "connection_id", "heartbeat", "owner", "read_since", "read_tail", "reset_for_turn", "purge", "unwatch", "watch"]

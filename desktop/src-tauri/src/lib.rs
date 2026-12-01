@@ -3715,6 +3715,86 @@ fn stream_chat(
     );
 }
 
+fn follow_stops() -> &'static Mutex<std::collections::HashSet<String>> {
+    static STOPS: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
+    STOPS.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
+}
+
+fn follow_live() -> &'static Mutex<std::collections::HashSet<String>> {
+    static LIVE: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
+    LIVE.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
+}
+
+fn follow_frame_ends(frame: &serde_json::Value) -> bool {
+    frame.get("error").is_some()
+        || matches!(
+            frame.get("event").and_then(|v| v.as_str()),
+            Some("done") | Some("follow_end")
+        )
+}
+
+#[tauri::command]
+fn chat_follow_stream(
+    app: AppHandle,
+    follow_id: String,
+    profile: String,
+    session_id: String,
+    after_seq: Option<u64>,
+    turn_request_id: Option<String>,
+    connection_id: Option<String>,
+) {
+    let connection_id = connection_id.unwrap_or_else(host_client::active_connection_id);
+    follow_live().lock().unwrap().insert(follow_id.clone());
+    thread::spawn(move || follow_chat(app, connection_id, follow_id, profile, session_id, after_seq, turn_request_id));
+}
+
+#[tauri::command]
+fn chat_follow_stop(follow_id: String) {
+    if follow_live().lock().unwrap().contains(&follow_id) {
+        follow_stops().lock().unwrap().insert(follow_id);
+    }
+}
+
+fn follow_chat(
+    app: AppHandle,
+    connection_id: String,
+    follow_id: String,
+    profile: String,
+    session_id: String,
+    after_seq: Option<u64>,
+    turn_request_id: Option<String>,
+) {
+    let mut params = serde_json::json!({ "profile": profile, "session_id": session_id });
+    if let Some(seq) = after_seq {
+        params["after_seq"] = serde_json::Value::from(seq);
+    }
+    if let Some(turn) = turn_request_id {
+        params["turn_request_id"] = serde_json::Value::String(turn);
+    }
+    let app_for_frames = app.clone();
+    let id_for_frames = follow_id.clone();
+    let result = host_client::call_stream_for_until(&connection_id, "host.chat.follow", params, |frame| {
+        if follow_stops().lock().unwrap().contains(&id_for_frames) {
+            return false;
+        }
+        let last = follow_frame_ends(&frame);
+        let _ = app_for_frames.emit(
+            "chat-follow",
+            serde_json::json!({ "follow_id": id_for_frames, "frame": frame }),
+        );
+        !last
+    });
+    follow_live().lock().unwrap().remove(&follow_id);
+    let stopped = follow_stops().lock().unwrap().remove(&follow_id);
+    let mut end = serde_json::json!({ "follow_id": follow_id, "end": true });
+    if let Err(e) = result {
+        if !stopped {
+            end["error"] = serde_json::Value::String(e);
+        }
+    }
+    let _ = app.emit("chat-follow", end);
+}
+
 #[tauri::command]
 async fn chat_events_since(
     profile: String,
@@ -4370,6 +4450,8 @@ pub fn run() {
             chat_send_stream,
             chat_cancel,
             chat_events_since,
+            chat_follow_stream,
+            chat_follow_stop,
             ollama_models,
             set_config_field,
             unset_config_field,
@@ -4801,7 +4883,17 @@ mod attachment_size_tests {
 
 #[cfg(test)]
 mod bridge_guard_tests {
-    use super::{is_google_auth_url, stream_ended_early};
+    use super::{follow_frame_ends, is_google_auth_url, stream_ended_early};
+
+    #[test]
+    fn a_followed_turn_ends_on_done_follow_end_or_an_rpc_error_only() {
+        assert!(follow_frame_ends(&serde_json::json!({"event": "done"})));
+        assert!(follow_frame_ends(&serde_json::json!({"event": "follow_end", "in_flight": false})));
+        assert!(follow_frame_ends(&serde_json::json!({"error": {"code": -32601}})));
+        assert!(!follow_frame_ends(&serde_json::json!({"event": "error", "text": "tool failed"})));
+        assert!(!follow_frame_ends(&serde_json::json!({"event": "interrupted"})));
+        assert!(!follow_frame_ends(&serde_json::json!({"event": "heartbeat"})));
+    }
 
     #[test]
     fn a_stream_that_closes_without_done_is_an_early_end() {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { mergeStreamingTurn, isInterruptedTurn, isLastTurnInFlight, isUnfinishedStub, autoReadText, consumeAutoRead, routedModelFor, baselineModelFor, turnFrontier, turnLandedSince, reasoningStreams } from './chatTurns.js';
+import { followableStub, liveTurnFor, lostOwnStream, mergeStreamingTurn, isInterruptedTurn, isLastTurnInFlight, isUnfinishedStub, autoReadText, consumeAutoRead, routedModelFor, baselineModelFor, turnFrontier, turnLandedSince, reasoningStreams } from './chatTurns.js';
 
 describe('mergeStreamingTurn', () => {
   it('returns turns unchanged when there is no pendingTurn', () => {
@@ -297,3 +297,36 @@ describe('reasoningStreams', () => {
   });
 });
 
+
+describe('handing a turn over to the follow', () => {
+  const stub = { at: 3, user: 'do a long research', assistant: '', tools: [] };
+  const errored = { req: 'm-1', user: stub.user, pending: false, error: 'connection closed before done', assistant: 'half an ans', baseline: { count: 1, endedAt: 0 } };
+
+  it('follows an in-flight stub, never an ended, interrupted or locally streamed one', () => {
+    expect(followableStub([stub], { pendingTurn: null, sessionInFlight: true })).toBe(stub);
+    expect(followableStub([stub], { pendingTurn: null, sessionInFlight: false })).toBeNull();
+    expect(followableStub([{ ...stub, unfinished: true }], { pendingTurn: null, sessionInFlight: true })).toBeNull();
+    expect(followableStub([{ ...stub, ended_at: 9 }], { pendingTurn: null, sessionInFlight: true })).toBeNull();
+    expect(followableStub([stub], { pendingTurn: { user: stub.user, pending: true }, sessionInFlight: true })).toBeNull();
+    expect(followableStub([], { pendingTurn: null, sessionInFlight: true })).toBeNull();
+  });
+
+  it('takes over this screen\'s own turn when its stream dropped, but not another turn while a send of ours failed', () => {
+    expect(lostOwnStream(errored)).toBe(true);
+    expect(followableStub([stub], { pendingTurn: errored, sessionInFlight: true })).toBe(stub);
+    const other = { ...stub, user: 'asked from another device' };
+    expect(followableStub([other], { pendingTurn: errored, sessionInFlight: true })).toBeNull();
+  });
+
+  it('never brings the errored turn back once the followed turn has landed', () => {
+    const follow = { req: 'follow:s1', user: stub.user, pending: true, tools: [] };
+    const running = { data: { turns: [stub] }, turnsOffset: 0, totalTurns: 1 };
+    expect(liveTurnFor({ pendingTurn: errored, followTurn: follow, snap: running })).toBe(follow);
+    expect(liveTurnFor({ pendingTurn: errored, followTurn: null, snap: running })).toBe(errored);
+    const landed = { data: { turns: [{ ...stub, assistant: 'The whole answer.', ended_at: 20 }] }, turnsOffset: 0, totalTurns: 1 };
+    const shown = liveTurnFor({ pendingTurn: errored, followTurn: null, snap: landed });
+    expect(shown).toBeNull();
+    expect(mergeStreamingTurn(landed.data.turns, shown)).toHaveLength(1);
+    expect(liveTurnFor({ pendingTurn: { user: 'x', pending: true }, followTurn: null, snap: landed })).toMatchObject({ user: 'x' });
+  });
+});

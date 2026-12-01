@@ -14,6 +14,13 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.19 — 2026-12-01 — a running turn keeps its trace when you come back to it
+
+- Opening a chat whose turn is still running (after leaving it, changing connection or losing the network) shows the turn as it happens: its steps, its reasoning and the reply streaming in, instead of only "Still working…".
+- Stop works on a turn you came back to, a dropped or frozen stream reopens where it left off, and a turn whose own stream was cut is picked up again instead of ending in an error.
+- Recovering a long turn after a network drop reads every frame instead of stopping at the first thousand, which used to leave the turn unfinished on screen.
+- Needs alpi ≥ 0.19.47; the live trace needs ≥ 0.19.57 (an older daemon is polled about once a second).
+
 ## v0.10.18 — 2026-12-01 — reasoning effort as a slider, and sheets on one edge
 
 - The reasoning effort sheet (the composer's, and the profile and tier ones in settings) is one slider: the level's name above, one stop per level, the track filled in the profile's colour, the level's caption under it and Use default to clear it. Drag or tap a stop, or swipe up and down with VoiceOver; each pick saves at once and the sheet stays open.

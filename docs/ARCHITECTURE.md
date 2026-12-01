@@ -248,7 +248,7 @@ are never journaled — the reconnect replay is the sessions sidecar — so
 `alpi runs show` and `host.run.read` return an operational timeline, not the
 stream. Terminal command text is omitted everywhere, including `workflow`
 steps; `steps` or step arguments that are not structured are dropped from the
-record. Local operators use `alpi runs list|show|cancel` or `/runs`; paired
+record. Local operators use `alpi runs list|show|cancel|follow` or `/runs`; paired
 clients use `host.runs.list`, `host.run.read`, `host.run.cancel`,
 connection-scoped like sessions.
 
@@ -1103,7 +1103,33 @@ Verb namespaces in current shape:
   doesn't fool the client's stall watchdog. The daemon-side emit
   path catches `send_frame` failures and switches to "drain + persist
   only" so the sidecar still captures `reply` + `done` after the
-  socket dies.
+  socket dies. **`host.chat.follow`** (stream, `{profile, session_id,
+  after_seq, turn_request_id}`) attaches to the turn a session is running: it answers
+  `follow_start {request_id, session_id}`, replays the sidecar frames
+  with `seq > after_seq`, then forwards each new frame as it is
+  persisted, every frame carrying its `seq` and `ts`, with a
+  `heartbeat` after 5 s of silence, and ends on the turn's `done`. It
+  ends with `follow_end {in_flight}` instead when the session runs
+  nothing (`in_flight: false`, sent at once for an idle session and
+  when a turn stops without `done`) or has moved on to another turn
+  (`in_flight: true`); it never replays a finished turn and waits out
+  the previous turn's sidecar while the next one is prepared;
+  `after_seq` counts only when `turn_request_id` names the turn that is
+  running, so a cursor kept from an earlier turn never hides the start
+  of the next. It reads
+  under the same ownership rule as `events_since` (the caller's
+  connection and device scope, else `-32004 not-found`), and
+  `request_id` is what `host.chat.cancel` takes. Both apps open it for
+  a session whose last turn is in flight and that they are not
+  streaming themselves (after changing chat or connection, or a lost
+  socket), feed the frames to the same turn renderer as a live send
+  and reopen a dropped stream from the last `seq` with the turn's
+  `request_id` (the phone also when no frame or heartbeat arrives for
+  15 s, retrying with a growing wait, and for a turn whose own stream
+  dropped); a daemon that
+  answers `-32601` is polled through `events_since` instead, page by
+  page, and remembered per connection for ten minutes. `alpi runs follow <session_id>`
+  prints the same turn in the console.
 - **`host.providers.*`** (set_key, unset_key, add_ollama,
   remove_ollama, add_openrouter_model, remove_openrouter_model,
   chatgpt_status, chatgpt_begin, chatgpt_finish, chatgpt_logout),

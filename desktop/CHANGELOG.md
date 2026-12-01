@@ -11,6 +11,12 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.27 — 2026-12-01 — a running turn keeps its trace when you come back to it
+
+- Coming back to a chat whose turn is still running (after changing connection, or after the stream dropped) shows the turn exactly as if you had never left: its steps, its reasoning and the reply streaming in, instead of a "Still working…" line.
+- The turn shows as working from the first instant, Stop works on it, and a dropped stream reopens where it left off.
+- Needs alpi ≥ 0.19.47; the live trace needs ≥ 0.19.57 (an older daemon is polled about once a second, as before).
+
 ## v0.10.26 — 2026-12-01 — reasoning effort is one slider everywhere
 
 - Settings set Reasoning, Fast reasoning and Deep reasoning with the same slider as the composer's model menu, in the profile's colour, instead of a dropdown: drag, click or use the arrow keys, and Use default clears it.

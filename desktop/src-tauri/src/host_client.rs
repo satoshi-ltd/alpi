@@ -1942,7 +1942,7 @@ where
         if frame.get("event").and_then(|v| v.as_str()) == Some("session_start") {
             saw_session_start = true;
         }
-        let done = remote_frame_ends_stream(&frame, saw_session_start);
+        let done = remote_frame_ends_stream(method, &frame, saw_session_start);
         let auth_error = frame.get("error").and_then(|err| {
             let code = err.get("code")?.as_i64()?;
             let message = err.get("message")?.as_str()?;
@@ -1979,7 +1979,13 @@ where
     Ok(())
 }
 
-fn remote_frame_ends_stream(frame: &Value, saw_session_start: bool) -> bool {
+const FOLLOW_METHOD: &str = "host.chat.follow";
+
+fn remote_frame_ends_stream(method: &str, frame: &Value, saw_session_start: bool) -> bool {
+    if method == FOLLOW_METHOD {
+        return frame.get("error").is_some()
+            || matches!(frame.get("event").and_then(|v| v.as_str()), Some("done" | "follow_end"));
+    }
     let by_event = match frame.get("event").and_then(|v| v.as_str()) {
         Some("done" | "interrupted") => true,
         Some("error") => !saw_session_start,
@@ -3058,13 +3064,18 @@ mod tests {
     #[test]
     fn an_error_before_session_start_ends_a_remote_stream_and_one_after_it_does_not() {
         let error = json!({"event": "error", "text": "session already has a running turn", "code": "busy"});
-        assert!(remote_frame_ends_stream(&error, false));
-        assert!(!remote_frame_ends_stream(&error, true));
-        assert!(!remote_frame_ends_stream(&json!({"event": "reply", "text": "x"}), true));
-        assert!(remote_frame_ends_stream(&json!({"event": "done"}), true));
-        assert!(remote_frame_ends_stream(&json!({"event": "interrupted"}), false));
-        assert!(remote_frame_ends_stream(&json!({"error": {"code": -32000, "message": "auth-failed"}}), true));
-        assert!(!remote_frame_ends_stream(&json!({"event": "assistant_delta", "text": "hi"}), false));
+        assert!(remote_frame_ends_stream("host.chat.send", &error, false));
+        assert!(!remote_frame_ends_stream("host.chat.send", &error, true));
+        assert!(!remote_frame_ends_stream("host.chat.send", &json!({"event": "reply", "text": "x"}), true));
+        assert!(remote_frame_ends_stream("host.chat.send", &json!({"event": "done"}), true));
+        assert!(remote_frame_ends_stream("host.chat.send", &json!({"event": "interrupted"}), false));
+        assert!(remote_frame_ends_stream("host.chat.send", &json!({"error": {"code": -32000, "message": "auth-failed"}}), true));
+        assert!(!remote_frame_ends_stream("host.chat.send", &json!({"event": "assistant_delta", "text": "hi"}), false));
+        assert!(!remote_frame_ends_stream(FOLLOW_METHOD, &error, false));
+        assert!(!remote_frame_ends_stream(FOLLOW_METHOD, &json!({"event": "interrupted"}), false));
+        assert!(remote_frame_ends_stream(FOLLOW_METHOD, &json!({"event": "done"}), false));
+        assert!(remote_frame_ends_stream(FOLLOW_METHOD, &json!({"event": "follow_end"}), false));
+        assert!(remote_frame_ends_stream(FOLLOW_METHOD, &json!({"error": {"code": -32601}}), false));
     }
 
     #[test]

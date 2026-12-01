@@ -250,7 +250,7 @@ describe("ChatPane — a still-running turn reads as in progress, not interrupte
   const profile = { name: "a", model: "x/y" };
   const stub = { at: 0, user: "do a long research", assistant: "", tools: [] };
 
-  it("shows a still-working note when the daemon reports the session in_flight", () => {
+  it("shows the live working line, with Stop, when the daemon reports the session in_flight", () => {
     render(
       <ChatPane
         view={{ kind: "profile", profile: profile.name, sessionId: "s1" }}
@@ -262,7 +262,9 @@ describe("ChatPane — a still-running turn reads as in progress, not interrupte
         onRetryMessage={vi.fn()}
       />,
     );
-    expect(screen.getByText("Still working…")).toBeTruthy();
+    expect(screen.getByText(/^Working/)).toBeTruthy();
+    expect(screen.getByText("do a long research")).toBeTruthy();
+    expect(screen.queryByText("Still working…")).toBeNull();
     expect(screen.queryByText("Interrupted before final reply")).toBeNull();
   });
 
@@ -278,7 +280,7 @@ describe("ChatPane — a still-running turn reads as in progress, not interrupte
         onRetryMessage={vi.fn()}
       />,
     );
-    expect(screen.queryByText("Still working…")).toBeNull();
+    expect(screen.queryByText(/^Working/)).toBeNull();
     expect(screen.queryByText("Interrupted before final reply")).toBeNull();
   });
 
@@ -296,6 +298,6 @@ describe("ChatPane — a still-running turn reads as in progress, not interrupte
       />,
     );
     expect(screen.getByText("Interrupted before final reply")).toBeTruthy();
-    expect(screen.queryByText("Still working…")).toBeNull();
+    expect(screen.queryByText(/^Working/)).toBeNull();
   });
 });
