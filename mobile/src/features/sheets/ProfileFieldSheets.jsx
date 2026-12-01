@@ -14,7 +14,7 @@ import { useOllamaModels } from '../../hooks/useDaemonData';
 import { useEndpoint } from '../../lib/EndpointContext';
 import { noteFor } from '../../lib/curatedModels';
 import { CHATGPT_USAGE_URL } from '../../lib/chatgptPlan';
-import { modelProvider, runsOnPlan } from '../../lib/modelLabel';
+import { PROFILE_MODEL, modelLabel, modelProvider, runsOnPlan } from '../../lib/modelLabel';
 import { VOICE_SHORTLIST } from '../../lib/voices';
 import {
   currentlyPlayingVoice,
@@ -206,7 +206,7 @@ export function ModelSheet({
   title = 'Model',
   subtitle = null,
   allowClear = false,
-  clearHelper = 'tier unset — everything falls back to the profile model',
+  inheritModel = '',
   exclude = null,
   primaryLabel = null,
 }) {
@@ -225,7 +225,7 @@ export function ModelSheet({
     setSaving(true);
     try {
       await onSave?.(picked);
-      toast({ title: `${title} saved`, message: picked || 'main model' });
+      toast({ title: `${title} saved`, message: picked || PROFILE_MODEL });
       onClose?.();
     } catch (e) {
       toast({ title: 'Save failed', message: String(e) });
@@ -300,8 +300,8 @@ export function ModelSheet({
             <PickerRow
               selected={!picked}
               accent={accent}
-              label="Use main model"
-              helper={clearHelper}
+              label={PROFILE_MODEL}
+              helper={inheritModel ? modelLabel(inheritModel) : undefined}
               onPress={() => setPicked('')}
             />
             <RowSeparator />

@@ -176,3 +176,24 @@
   padding: var(--sp-8) var(--sp-12);
   color: var(--ink-3);
 }
+
+.modelPickerLabelInherited { color: var(--ink-3); }
+
+.modelPickerInherit {
+  padding-bottom: var(--sp-8);
+}
+
+.modelPickerInheritModel {
+  margin-left: auto;
+  padding-left: var(--sp-12);
+  font-size: var(--text-mono);
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.modelPickerInheritLabel {
+  font-size: var(--text-small);
+  font-weight: var(--fw-regular);
+}

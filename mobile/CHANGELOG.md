@@ -14,6 +14,13 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.16 — 2026-12-01 — an unset model reads "Profile model", and smaller row hints
+
+- Fast, Deep and Vision model read "Profile model" when they follow the profile's model, and the model sheet's first option is "Profile model" with the model it resolves to.
+- Their hints are shorter and no longer name internal tools.
+- Hints under settings rows use the smaller meta size, so rows read shorter.
+- Needs alpi ≥ 0.19.47.
+
 ## v0.10.15 — 2026-11-27 — ChatGPT plan: confirmation and usage where you pick the model
 
 - The first time a sign-in turns plan use on, the ChatGPT plan screen says "You're using your ChatGPT plan" until you tap Got it, and a screen reader hears it. Later sign-ins only name the account.

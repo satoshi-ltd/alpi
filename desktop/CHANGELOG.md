@@ -11,6 +11,12 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.23 — 2026-12-01 — an unset model reads "Profile model"
+
+- Fast, Deep and Vision model show "Profile model" in their picker when they follow the profile's model, instead of an empty picker with a note beside it.
+- The picker's first option is "Profile model", with the model it resolves to; choosing it is how you go back, so the Clear button is gone.
+- Needs alpi ≥ 0.19.47.
+
 ## v0.10.22 — 2026-11-27 — ChatGPT plan: confirmation and usage where you pick the model
 
 - The first time a sign-in turns plan use on, "You're using your ChatGPT plan" stays on screen until you dismiss it, with Manage usage beside it. Later sign-ins only name the account.

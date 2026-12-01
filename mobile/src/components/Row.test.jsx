@@ -4,14 +4,15 @@ import { cleanup, render, screen } from '@testing-library/react';
 
 afterEach(cleanup);
 
-const { fontOf } = vi.hoisted(() => ({
+const { fontOf, sizeOf } = vi.hoisted(() => ({
   fontOf: (style) => [style].flat(Infinity).filter(Boolean).reduce((f, s) => s.fontFamily ?? f, null),
+  sizeOf: (style) => [style].flat(Infinity).filter(Boolean).reduce((f, s) => s.fontSize ?? f, null),
 }));
 
 vi.mock('react-native', () => {
   const View = ({ children, style, ...p }) => React.createElement('div', p, children);
   const Text = ({ children, style, numberOfLines, ellipsizeMode, ...p }) =>
-    React.createElement('span', { ...p, 'data-font': fontOf(style), 'data-lines': numberOfLines }, children);
+    React.createElement('span', { ...p, 'data-font': fontOf(style), 'data-size': sizeOf(style), 'data-lines': numberOfLines }, children);
   const Pressable = ({ children, onPress, android_ripple, style, ...p }) =>
     React.createElement('button', { type: 'button', onClick: onPress, ...p }, children);
   return { View, Text, Pressable };
@@ -56,6 +57,12 @@ describe('Row spoken label', () => {
     cleanup();
     const flagged = render(<Row label="Skills" helper="1 fails lint" value={<span>1 5</span>} spokenValue="1 skill needs you, 5" onPress={() => {}} />);
     expect(spoken(flagged.container)).toBe('Skills, 1 skill needs you, 5, 1 fails lint');
+  });
+
+  it('sets the helper at the meta size, under the label', () => {
+    render(<Row label="Fast model" helper="side-tasks and delegation" value="Profile model" onPress={() => {}} />);
+    expect(screen.getByText('side-tasks and delegation').getAttribute('data-size')).toBe('12');
+    expect(screen.getByText('Fast model').getAttribute('data-size')).toBe('15');
   });
 
   it('lets a helper wrap to two lines by default and keeps an explicit single line', () => {

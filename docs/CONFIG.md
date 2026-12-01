@@ -150,7 +150,7 @@ engine and what it did.
 
 `tools.read_image.model` is a dedicated override for image inspection, not a
 second conversational model. Set it from `alpi setup → Routing models`, or the
-Vision model row in desktop/mobile. `read_image` and
+Vision model row in desktop/mobile ("Profile model" there means unset). `read_image` and
 `browser(screenshot, question=...)` use it; clearing it makes both fall back to
 the profile's main model. It does **not** reroute image attachments sent directly
 to chat: those remain part of the main model's turn.

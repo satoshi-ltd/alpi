@@ -52,6 +52,11 @@ beforeEach(() => {
   });
 });
 
+function pickProfileModel() {
+  fireEvent.click(screen.getAllByRole("button", { expanded: false })[0]);
+  fireEvent.click(screen.getByRole("option", { name: /Profile model/ }));
+}
+
 const PROFILE = {
   name: "work",
   model: "openrouter/main",
@@ -65,7 +70,7 @@ const shown = () => applyEdits(PROFILE, "local");
 describe("discrete profile fields save optimistically", () => {
   it("vision model shows the choice before the answer and rolls back with a toast on failure", async () => {
     render(<VisionModelField profile={PROFILE} connectionId="local" />);
-    fireEvent.click(screen.getByText("Clear"));
+    pickProfileModel();
     expect(shown().vision_model).toBe("");
     expect(h.invoke.mock.calls.filter(([c]) => c === "set_config_field")).toHaveLength(1);
     await act(async () => pending[0].reject(new Error("nope")));
@@ -76,7 +81,7 @@ describe("discrete profile fields save optimistically", () => {
   it("vision model keeps the choice until the refreshed detail lands", async () => {
     const detail = detailRead({ vision_model: "" });
     render(<VisionModelField profile={PROFILE} connectionId="local" onSaved={detail.read} />);
-    fireEvent.click(screen.getByText("Clear"));
+    pickProfileModel();
     await act(async () => pending[0].resolve(null));
     expect(detail.read).toHaveBeenCalledTimes(1);
     expect(shown().vision_model).toBe("");
@@ -87,7 +92,7 @@ describe("discrete profile fields save optimistically", () => {
   it("a refresh that fails after the save keeps the choice shown", async () => {
     const detail = detailRead({ vision_model: "" });
     render(<VisionModelField profile={PROFILE} connectionId="local" onSaved={detail.read} />);
-    fireEvent.click(screen.getByText("Clear"));
+    pickProfileModel();
     await act(async () => pending[0].resolve(null));
     await act(async () => detail.fail());
     expect(shown().vision_model).toBe("");
@@ -110,7 +115,7 @@ describe("discrete profile fields save optimistically", () => {
     render(<Harness />);
     const daemonBefore = { detail: { tiers: PROFILE.tiers } };
     await act(async () => snapshots[0](daemonBefore));
-    fireEvent.click(screen.getByText("Clear"));
+    pickProfileModel();
     expect(tier()).toBe("");
     await act(async () => pending[0].resolve(null));
     expect(snapshots).toHaveLength(2);
@@ -126,7 +131,7 @@ describe("discrete profile fields save optimistically", () => {
 
   it("clearing a tier empties it at once", async () => {
     render(<TierField profile={PROFILE} name="fast" connectionId="local" />);
-    fireEvent.click(screen.getByText("Clear"));
+    pickProfileModel();
     expect(shown().tiers.fast.model).toBe("");
     expect(h.invoke).toHaveBeenCalledWith("unset_config_field", { profile: "work", key: "tiers.fast", connectionId: "local" });
     await act(async () => pending[0].reject(new Error("nope")));
@@ -145,8 +150,8 @@ describe("discrete profile fields save optimistically", () => {
   });
 
   it.each([
-    ["vision model", () => <VisionModelField profile={PROFILE} connectionId="conn-b" />, () => fireEvent.click(screen.getByText("Clear"))],
-    ["tier", () => <TierField profile={PROFILE} name="fast" connectionId="conn-b" />, () => fireEvent.click(screen.getByText("Clear"))],
+    ["vision model", () => <VisionModelField profile={PROFILE} connectionId="conn-b" />, () => pickProfileModel()],
+    ["tier", () => <TierField profile={PROFILE} name="fast" connectionId="conn-b" />, () => pickProfileModel()],
     ["budget", () => <BudgetField profile={PROFILE} connectionId="conn-b" />, () => {
       fireEvent.click(screen.getByRole("button", { name: /\$5\.00/ }));
       fireEvent.change(screen.getByPlaceholderText("empty = unlimited"), { target: { value: "12" } });
@@ -161,20 +166,28 @@ describe("discrete profile fields save optimistically", () => {
     expect(applyEdits(PROFILE, "conn-b")).not.toEqual(PROFILE);
   });
 
-  it("a failed tier clear over a confirmed one refreshes and then shows what the daemon has", async () => {
+  it("a failed tier clear over a confirmed pick refreshes and then shows what the daemon has", async () => {
     const detail = detailRead({ tiers: PROFILE.tiers });
-    const onSaved = detail.read;
-    const land = detail.land;
-    render(<TierField profile={PROFILE} name="fast" connectionId="local" onSaved={onSaved} />);
-    fireEvent.click(screen.getByText("Clear"));
-    fireEvent.click(screen.getByText("Clear"));
-    await act(async () => pending[0].resolve(null));
+    render(<TierField profile={PROFILE} name="fast" connectionId="local" onSaved={detail.read} />);
+    fireEvent.click(screen.getAllByRole("button", { expanded: false })[0]);
+    fireEvent.click(screen.getByText("deepseek/vision"));
+    pickProfileModel();
     expect(shown().tiers.fast.model).toBe("");
+    await act(async () => pending[0].resolve(null));
     await vi.waitFor(() => expect(pending).toHaveLength(2));
     await act(async () => pending[1].reject(new Error("nope")));
-    expect(onSaved).toHaveBeenCalledTimes(1);
-    expect(shown().tiers.fast.model).toBe("");
-    await act(async () => land());
+    expect(detail.read).toHaveBeenCalledTimes(1);
+    await act(async () => detail.land());
     expect(shown().tiers.fast.model).toBe("openrouter/main");
+  });
+
+  it("a second Profile model pick while the first clear is pending sends nothing", async () => {
+    const detail = detailRead({ tiers: PROFILE.tiers });
+    render(<TierField profile={PROFILE} name="fast" connectionId="local" onSaved={detail.read} />);
+    pickProfileModel();
+    pickProfileModel();
+    expect(pending).toHaveLength(1);
+    await act(async () => pending[0].resolve(null));
+    expect(shown().tiers.fast.model).toBe("");
   });
 });

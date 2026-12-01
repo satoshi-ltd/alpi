@@ -79,11 +79,11 @@ describe('one token per typographic role', () => {
     expect(fontOf('Providers')).toBe('sans-semibold');
   });
 
-  it('sets a settings label at the 15 pt ui rung and its description at 14 pt sans', () => {
+  it('sets a settings label at the 15 pt ui rung and its description at the 12 pt meta rung', () => {
     render(<Row label="Connections" value="alpi-casa" helper="two paired" onPress={() => {}} />);
     expect(sizeOf('Connections')).toBe(15);
     expect(fontOf('Connections')).toBe('sans-medium');
-    expect(sizeOf('two paired')).toBe(14);
+    expect(sizeOf('two paired')).toBe(12);
     expect(fontOf('two paired')).toBe('sans');
   });
 

@@ -36,7 +36,7 @@ describe("VisionModelField", () => {
     });
   });
 
-  it("clears the override back to the main model", async () => {
+  it("picking Profile model clears the override", async () => {
     const onSaved = vi.fn();
     render(
       <VisionModelField
@@ -44,8 +44,12 @@ describe("VisionModelField", () => {
         onSaved={onSaved}
       />,
     );
+    expect(screen.queryByText("Clear")).toBeNull();
     await act(async () => {
-      fireEvent.click(screen.getByText("Clear"));
+      fireEvent.click(screen.getByRole("button", { expanded: false }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("option", { name: /Profile model/ }));
     });
     expect(h.invoke).toHaveBeenCalledWith("set_config_field", {
       profile: "work",
@@ -56,8 +60,9 @@ describe("VisionModelField", () => {
     expect(onSaved).toHaveBeenCalled();
   });
 
-  it("makes the fallback scope explicit when unset", () => {
+  it("reads Profile model when unset and never names the tool", () => {
     render(<VisionModelField profile={PROFILE} />);
-    expect(screen.getByText("read_image uses main model")).toBeTruthy();
+    expect(screen.getByRole("button", { expanded: false }).textContent).toContain("Profile model");
+    expect(document.body.textContent).not.toMatch(/read_image|main model/);
   });
 });

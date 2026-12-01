@@ -216,6 +216,22 @@ describe("ProfileDetail — routing tiers gating", () => {
   });
 });
 
+describe("ProfileDetail — a set tier without models", () => {
+  it("keeps the tier rows so the override can go back to Profile model", () => {
+    Object.assign(stableDetail, {
+      models: [],
+      tiers: {
+        fast: { model: "openrouter/flash", effort: "", reasoning_supported: false },
+        deep: { model: "", effort: "", reasoning_supported: false },
+      },
+    });
+    render(<ProfileDetail profile={{ name: "pulse" }} profiles={[]} activeConnection={{ id: "remote" }} />);
+    expect(screen.getByText("Fast model")).toBeInTheDocument();
+    delete stableDetail.tiers;
+    delete stableDetail.models;
+  });
+});
+
 describe("ProfileDetail — vision model gating", () => {
   it("shows the row only when the daemon reports the read_image setting", () => {
     Object.assign(stableDetail, { models: ["openrouter/main"], vision_model: "" });

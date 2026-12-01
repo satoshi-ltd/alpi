@@ -17,6 +17,7 @@ export default function ModelPicker({
   onEffortChange,
   exclude = null,
   placeholder = null,
+  inherit = null,
 }) {
   const [ollamaModels, setOllamaModels] = useState([]);
   const [ollamaLoaded, setOllamaLoaded] = useState(false);
@@ -69,7 +70,7 @@ export default function ModelPicker({
     0,
   );
   if (mode === "override" && flatCount <= 1) return null;
-  if (flatCount === 0) return null;
+  if (flatCount === 0 && inherit == null) return null;
 
   return (
     <DsModelPicker
@@ -84,6 +85,7 @@ export default function ModelPicker({
       onEffortChange={onEffortChange}
       onSetDefault={onSetDefault}
       placeholder={placeholder}
+      inherit={inherit}
       onPick={(id) => {
         if (mode === "default") onChange?.(id);
         else onChange?.(id === defaultModel ? null : id);

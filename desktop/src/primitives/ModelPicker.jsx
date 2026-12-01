@@ -32,6 +32,7 @@ export default function ModelPicker({
   effortSupported = false,
   onEffortChange,
   placeholder = null,
+  inherit = null,
 }) {
   const [open, setOpen] = useState(false);
   const { mounted, closing } = useExit(open);
@@ -51,14 +52,15 @@ export default function ModelPicker({
     setPicked(currentModel);
   }, [currentModel]);
 
-  const label = modelLabel(picked) || placeholder || "";
+  const inherited = inherit != null && !picked;
+  const label = modelLabel(picked) || (inherited ? inherit.label : placeholder) || "";
   const supported = typeof effortSupported === "function" ? !!effortSupported(picked) : !!effortSupported;
   const effortTag = supported && effort ? effort : null;
 
   return (
     <span ref={ref} className={styles.modelPickerWrap}>
       <Tip
-        text={picked || placeholder}
+        text={picked || (inherited ? [inherit.label, inherit.model].filter(Boolean).join(" · ") : placeholder)}
         side="up"
       >
         <Button
@@ -77,7 +79,7 @@ export default function ModelPicker({
             style={override && accent ? { "--c": accent } : undefined}
           />
           <span className={styles.modelPickerLabel}>
-            <span className={styles.modelPickerLabelModel}>{label}</span>
+            <span className={`${styles.modelPickerLabelModel} ${inherited ? styles.modelPickerLabelInherited : ""}`}>{label}</span>
             {effortTag && <span className={styles.modelPickerLabelEffort}>{` · ${effortTag}`}</span>}
           </span>
           <I.ChevDown size="sm" />
@@ -94,6 +96,34 @@ export default function ModelPicker({
           }`}
         >
           <div role="listbox" aria-label="Model" className={`col ${styles.modelPickerList}`}>
+            {inherit != null && (
+              <div role="group" className={styles.modelPickerInherit}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={inherited}
+                  onClick={() => {
+                    if (!inherited) {
+                      if (placeholder == null) setPicked("");
+                      onPick?.("");
+                    }
+                    setOpen(false);
+                  }}
+                  className={`row ${styles.modelPickerOption} ${inherited ? styles.modelPickerOptionSelected : ""}`}
+                >
+                  <span
+                    className={`${styles.modelPickerCheckSlot} ${inherited ? styles.modelPickerCheckSlotSelected : ""}`}
+                    style={inherited ? { "--c": accent } : undefined}
+                  >
+                    {inherited && <I.Check size="sm" />}
+                  </span>
+                  <span className={`${styles.modelPickerInheritLabel} ${inherited ? styles.modelPickerOptionLabelSelected : ""}`}>
+                    {inherit.label}
+                  </span>
+                  {inherit.model && <span className={`mono ${styles.modelPickerInheritModel}`}>{modelLabel(inherit.model)}</span>}
+                </button>
+              </div>
+            )}
             {Object.entries(models).map(([provider, list]) => (
               <div key={provider} role="group" aria-label={provider}>
                 <div role="presentation" className={`eyebrow ${styles.modelPickerEyebrow}`}>

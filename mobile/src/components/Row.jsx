@@ -111,8 +111,8 @@ export function Row({ label, helper, value, leading, trailing, onPress, onLongPr
       numberOfLines={helperLines ?? 2}
       style={{
         fontFamily: fonts.sans.regular,
-        fontSize: fontSizes.sm,
-        lineHeight: Math.round(fontSizes.sm * typeLeading.small),
+        fontSize: fontSizes.xs,
+        lineHeight: Math.round(fontSizes.xs * typeLeading.meta),
         color: helperDanger ? colors.dangerText : colors.ink3,
       }}
     >

@@ -359,7 +359,7 @@ export default function ProfileDetail({
             </span>
           </Row>
           {/* profile.tiers missing = daemon predates routing tiers — hide the rows instead of rendering pickers that can't read state back. */}
-          {profile.tiers && hasModels && (
+          {profile.tiers && (hasModels || profile.tiers.fast?.model || profile.tiers.deep?.model) && (
             <>
               <Row label="Fast model">
                 <TierField

@@ -165,4 +165,27 @@ describe('ModelSheet', () => {
     render(<ModelSheet open onClose={() => {}} profileName="doc" title="Model" initialValue="" profileModels={['openai/gpt-x']} />);
     expect(screen.queryByText(/Manage usage/)).toBeNull();
   });
+
+  it('offers Profile model first, naming the model it resolves to', () => {
+    const onSave = vi.fn(async () => {});
+    render(
+      <ModelSheet
+        open
+        onClose={() => {}}
+        onSave={onSave}
+        profileName="doc"
+        title="Vision model"
+        allowClear
+        inheritModel="openrouter/deepseek/deepseek-v4.1-flash"
+        initialValue="openai/gpt-x"
+        profileModels={['openai/gpt-x']}
+      />,
+    );
+    const first = document.querySelector('[data-selected]');
+    expect(first.textContent).toBe('Profile modeldeepseek-v4.1-flash');
+    expect(first.getAttribute('data-selected')).toBe('false');
+    expect(document.body.textContent).not.toMatch(/main model|read_image/);
+    fireEvent.click(first);
+    expect(first.getAttribute('data-selected')).toBe('true');
+  });
 });

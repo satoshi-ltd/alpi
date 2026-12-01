@@ -246,7 +246,7 @@ def m_row(label, helper="", value="", chevron=True, control="", danger=False, se
     color = DANGER if danger else "#141414"
     val = f'<span style="font-size: 15px; color: #6b6b6b; text-align: right; max-width: 55%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{value}</span>' if value else ""
     chev = f'<span style="display: inline-flex; flex-shrink: 0">{mi("chev-r", 20, "#b4b4b4")}</span>' if chevron and not danger else '<span style="width: 20px; flex-shrink: 0"></span>'
-    help_ = f'<span style="font-size: 14px; line-height: 20px; color: {DANGER if helper_danger else "#6b6b6b"}; {"white-space: nowrap; overflow: hidden; text-overflow: ellipsis" if helper_lines == 1 else ""}">{helper}</span>' if helper else ""
+    help_ = f'<span style="font-size: 12px; line-height: 16px; color: {DANGER if helper_danger else "#6b6b6b"}; {"white-space: nowrap; overflow: hidden; text-overflow: ellipsis" if helper_lines == 1 else ""}">{helper}</span>' if helper else ""
     return f"""<div data-tile="" style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 16px; box-sizing: border-box">
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 500; line-height: 21px; color: {color}">{label}</span>{help_}</div>
 {val}{control}{chev}
@@ -261,7 +261,7 @@ def m_segmented(options, value):
 
 
 def m_row_below(label, helper, below, sep=True):
-    help_ = f'<span style="font-size: 14px; line-height: 20px; color: #6b6b6b">{helper}</span>' if helper else ""
+    help_ = f'<span style="font-size: 12px; line-height: 16px; color: #6b6b6b">{helper}</span>' if helper else ""
     return (f'<div data-tile="" style="display: flex; flex-direction: column; gap: 12px; padding: 16px"><div style="display: flex; flex-direction: column; gap: 4px">'
             f'<span style="font-size: 15px; font-weight: 500; line-height: 21px; color: #141414">{label}</span>{help_}</div>{below}</div>')
 
@@ -873,9 +873,9 @@ def phone_profile_settings():
     m_row("Providers", "openrouter", "1"),
     m_row("Model", "", "deepseek-v4.1-flash"),
     m_row("Reasoning", "how hard the model thinks before answering", "default"),
-    m_row("Fast model", "cheap model for side-tasks &amp; delegation", "main model"),
-    m_row("Deep model", "stronger model for escalation &amp; deep research", "main model"),
-    m_row("Vision model", "image inspection via read_image", "main model"),
+    m_row("Fast model", "side-tasks and delegation", "Profile model"),
+    m_row("Deep model", "escalation and deep research", "Profile model"),
+    m_row("Vision model", "images and screenshots", "Profile model"),
     m_row("Fallbacks", "tried in order when the main model&#39;s provider fails", "1"),
     m_row("Budget", "daily spend cap", control=meter("$0.00", "/$1.00", 0)),
     m_row("Workspace", "", "/data/workspace/doc"),
@@ -957,9 +957,9 @@ def fold_profile_settings():
 {m_wide_row("Providers", "API keys + local Ollama", control='<span style="display: inline-flex; align-items: center; padding: 4px 10px; border-radius: ' + str(R_CHIP) + 'px; background: ' + FIELD + '; font-family: ' + MONO + '; font-size: 14px; color: #454545">openrouter</span>')}
 {m_wide_row("Model", "", "deepseek-v4.1-flash")}
 {m_wide_row("Reasoning", "how hard the model thinks before answering", "default")}
-{m_wide_row("Fast model", "cheap model for side-tasks &amp; delegation", "main model")}
-{m_wide_row("Deep model", "stronger model for escalation &amp; deep research", "main model")}
-{m_wide_row("Vision model", "image inspection via read_image", "main model")}
+{m_wide_row("Fast model", "side-tasks and delegation", "Profile model")}
+{m_wide_row("Deep model", "escalation and deep research", "Profile model")}
+{m_wide_row("Vision model", "images and screenshots", "Profile model")}
 {m_wide_row("Fallbacks", "tried in order when the main model&#39;s provider fails", "1")}
 {m_wide_row("Budget", "daily spend cap", control=meter("$0.00", "/$1.00", 0))}
 {m_wide_row("Workspace", "", "/data/workspace/doc")}
@@ -1122,7 +1122,7 @@ def access_line(scope, ground="bgPane", size=14, align="flex-start", limit=3):
 
 def conn_row(label, scope, meta, cost):
     return f"""<div data-tile="" style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 16px; box-sizing: border-box">
-<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 500; line-height: 21px; color: #141414">{label}</span>{access_line(scope, "card")}<span style="font-size: 14px; line-height: 20px; color: #6b6b6b">{meta}</span></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 500; line-height: 21px; color: #141414">{label}</span>{access_line(scope, "card")}<span style="font-size: 12px; line-height: 16px; color: #6b6b6b">{meta}</span></div>
 <span style="font-size: 15px; color: #6b6b6b">{cost}</span><span style="display: inline-flex; flex-shrink: 0">{mi("chev-r", 20, "#b4b4b4")}</span>
 </div>"""
 

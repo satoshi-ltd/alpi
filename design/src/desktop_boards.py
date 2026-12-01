@@ -172,6 +172,10 @@ def textarea(text, rows=3, w=520, placeholder=False):
             f'font-size: 15px; line-height: 1.5; color: {color}; box-sizing: border-box">{text}</div>')
 
 
+def inherited_model():
+    return selectish(f'<span style="display: inline-flex; align-items: center; gap: 8px">{ic("sparkle", 16, INK3)}<span style="color: {INK3}">Profile model</span></span>', mono=False)
+
+
 def muted(text):
     return f'<span style="font-size: 14px; color: {INK3}">{text}</span>'
 
@@ -414,9 +418,9 @@ def desktop_profile_settings():
             row("home", mono12("~/.alpi/profiles/doc") + button("Reveal", "ghost", "sm")),
             row("providers", chip("openrouter", "on") + button("Providers", "ghost", "sm")),
             row("model", selectish("deepseek-v4.1-flash") + selectish("Default", mono=False)),
-            row("fast model", muted("uses main model")),
-            row("deep model", muted("uses main model")),
-            row("vision model", muted("read_image uses main model")),
+            row("fast model", inherited_model()),
+            row("deep model", inherited_model()),
+            row("vision model", inherited_model()),
             row("fallbacks", "", desc="Tried in order when the main model&#39;s provider fails.", lines=fallbacks_lines()),
             row("budget", selectish("$1.00/day")),
             row("workspace", field_input("/data/workspace/doc") + button("Browse…", "ghost", "sm")),

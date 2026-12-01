@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import Button from "../../../primitives/Button.jsx";
 import { useNotify } from "../../../primitives/Notification.jsx";
 import ModelPicker from "../../ModelPicker.jsx";
+import { PROFILE_MODEL } from "../../../lib/modelLabel.js";
 import { saveOptimistic } from "../../../lib/optimisticProfiles.js";
 import styles from "../Settings.module.css";
 
@@ -37,15 +37,9 @@ export function VisionModelField({ profile, connectionId = null, onSaved }) {
         accent={profile.accent ?? null}
         mode="default"
         variant="field"
+        inherit={{ label: PROFILE_MODEL, model: profile.model ?? "" }}
         onChange={persist}
       />
-      {model ? (
-        <Button size="sm" onClick={() => persist("")}>
-          Clear
-        </Button>
-      ) : (
-        <span className={styles.muted}>read_image uses main model</span>
-      )}
     </span>
   );
 }

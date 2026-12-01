@@ -38,12 +38,18 @@ describe("TierField", () => {
     });
   });
 
-  it("configured tier shows effort control and Clear unsets the whole tier", async () => {
+  it("configured tier shows effort control and Profile model in the menu unsets the whole tier", async () => {
     const onSaved = vi.fn();
     render(<TierField profile={PROFILE} name="fast" onSaved={onSaved} />);
     expect(screen.getByText("Low")).toBeTruthy();
+    expect(screen.queryByText("Clear")).toBeNull();
     await act(async () => {
-      fireEvent.click(screen.getByText("Clear"));
+      fireEvent.click(screen.getByRole("button", { expanded: false, name: /flash/ }));
+    });
+    const inherit = screen.getByRole("option", { name: /Profile model/ });
+    expect(inherit.getAttribute("aria-selected")).toBe("false");
+    await act(async () => {
+      fireEvent.click(inherit);
     });
     expect(h.invoke).toHaveBeenCalledWith("unset_config_field", {
       profile: "work",
@@ -53,8 +59,40 @@ describe("TierField", () => {
     expect(onSaved).toHaveBeenCalled();
   });
 
-  it("unset tier shows the main-model fallback hint", () => {
+  it("unset tier reads Profile model in its picker and ticks it, naming the model it resolves to", async () => {
+    render(<TierField profile={{ ...PROFILE, model: "openrouter/main" }} name="deep" onSaved={() => {}} />);
+    expect(screen.queryByText(/main model/)).toBeNull();
+    const trigger = screen.getByRole("button", { expanded: false });
+    expect(trigger.textContent).toContain("Profile model");
+    await act(async () => {
+      fireEvent.click(trigger);
+    });
+    const inherit = screen.getByRole("option", { name: /Profile model/ });
+    expect(inherit.getAttribute("aria-selected")).toBe("true");
+    expect(inherit.textContent).toContain("main");
+  });
+
+  it("a set tier can still go back to Profile model when the profile lists no models", async () => {
+    render(<TierField profile={{ ...PROFILE, models: [] }} name="fast" onSaved={() => {}} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { expanded: false, name: /flash/ }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("option", { name: /Profile model/ }));
+    });
+    expect(h.invoke).toHaveBeenCalledWith("unset_config_field", { profile: "work", key: "tiers.fast", connectionId: null });
+  });
+
+  it("picking Profile model when already unset writes nothing", async () => {
     render(<TierField profile={PROFILE} name="deep" onSaved={() => {}} />);
-    expect(screen.getByText("uses main model")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { expanded: false }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("option", { name: /Profile model/ }));
+    });
+    expect(h.invoke).not.toHaveBeenCalledWith("unset_config_field", expect.anything());
+    expect(h.invoke).not.toHaveBeenCalledWith("set_config_field", expect.anything());
   });
 });
+

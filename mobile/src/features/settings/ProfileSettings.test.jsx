@@ -305,7 +305,9 @@ describe('ProfileSettings routing tiers', () => {
     expect(scope.getByText('Fast reasoning')).toBeTruthy();
     expect(scope.getByText('low')).toBeTruthy();
     expect(scope.getByText('Deep model')).toBeTruthy();
-    expect(scope.getByText('main model')).toBeTruthy();
+    expect(scope.getByText('Profile model')).toBeTruthy();
+    expect(scope.getByText('side-tasks and delegation')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/main model|read_image/);
     expect(scope.queryByText('Deep reasoning')).toBeNull();
   });
 

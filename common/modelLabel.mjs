@@ -29,3 +29,5 @@ export function runsOnPlan(model) {
 }
 
 export const CHATGPT_USAGE_URL = "https://chatgpt.com/settings/usage";
+
+export const PROFILE_MODEL = "Profile model";

@@ -25,7 +25,7 @@ import { TextPrompt } from '../../../src/components/TextPrompt';
 import { UsageChart } from '../../../src/components/UsageChart';
 import { useBack } from '../../../src/hooks/useBack';
 import { usePullRefresh } from '../../../src/hooks/usePullRefresh';
-import { modelLabel, runsOnPlan } from '../../../src/lib/modelLabel';
+import { PROFILE_MODEL, modelLabel, runsOnPlan } from '../../../src/lib/modelLabel';
 import { profileLabel } from '../../../src/lib/profileName';
 import { copyText } from '../../../src/lib/clipboard';
 import { useToast } from '../../../src/components/Toast';
@@ -105,7 +105,7 @@ function formatBytes(n) {
 }
 
 function tierValue(tier) {
-  if (!tier?.model) return 'main model';
+  if (!tier?.model) return PROFILE_MODEL;
   return modelLabel(tier.model);
 }
 
@@ -441,7 +441,7 @@ export default function ProfileSettings() {
               <RowSeparator />
               <Row
                 label="Fast model"
-                helper="cheap model for side-tasks & delegation"
+                helper="side-tasks and delegation"
                 value={tierValue(profile.tiers.fast)}
                 onPress={() => setSheet('tierFast')}
               />
@@ -458,7 +458,7 @@ export default function ProfileSettings() {
               <RowSeparator />
               <Row
                 label="Deep model"
-                helper="stronger model for escalation & deep research"
+                helper="escalation and deep research"
                 value={tierValue(profile.tiers.deep)}
                 onPress={() => setSheet('tierDeep')}
               />
@@ -479,8 +479,8 @@ export default function ProfileSettings() {
               <RowSeparator />
               <Row
                 label="Vision model"
-                helper="image inspection via read_image"
-                value={profile.vision_model ? modelLabel(profile.vision_model) : 'main model'}
+                helper="images and screenshots"
+                value={profile.vision_model ? modelLabel(profile.vision_model) : PROFILE_MODEL}
                 onPress={() => setSheet('vision')}
               />
             </>
@@ -877,6 +877,7 @@ export default function ProfileSettings() {
         title="Fast model"
         subtitle={`@${profile.name} · cheap side-task model`}
         allowClear
+        inheritModel={profile.model ?? ''}
         initialValue={profile.tiers?.fast?.model ?? ''}
         profileModels={profile.models ?? []}
         providerKeys={profile.provider_keys ?? []}
@@ -898,6 +899,7 @@ export default function ProfileSettings() {
         title="Deep model"
         subtitle={`@${profile.name} · escalation model`}
         allowClear
+        inheritModel={profile.model ?? ''}
         initialValue={profile.tiers?.deep?.model ?? ''}
         profileModels={profile.models ?? []}
         providerKeys={profile.provider_keys ?? []}
@@ -917,9 +919,9 @@ export default function ProfileSettings() {
         profileName={profile.name}
         accent={accent}
         title="Vision model"
-        subtitle={`@${profile.name} · read_image and browser screenshots`}
+        subtitle={`@${profile.name} · images and screenshots`}
         allowClear
-        clearHelper="read_image falls back to the profile model"
+        inheritModel={profile.model ?? ''}
         initialValue={profile.vision_model ?? ''}
         profileModels={profile.models ?? []}
         providerKeys={profile.provider_keys ?? []}

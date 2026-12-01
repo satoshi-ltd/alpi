@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
-import Button from "../../../primitives/Button.jsx";
 import { useNotify } from "../../../primitives/Notification.jsx";
 import ModelPicker from "../../ModelPicker.jsx";
 import { ReasoningEffortField } from "./ReasoningEffortField.jsx";
+import { PROFILE_MODEL } from "../../../lib/modelLabel.js";
 import { saveOptimistic } from "../../../lib/optimisticProfiles.js";
 import styles from "../Settings.module.css";
 
@@ -33,22 +33,14 @@ export function TierField({ profile, name, connectionId = null, onSaved }) {
         accent={profile.accent ?? null}
         mode="default"
         variant="field"
-        onChange={(id) => persist(`tiers.${name}.model`, id)}
+        inherit={{ label: PROFILE_MODEL, model: profile.model ?? "" }}
+        onChange={(id) => (id ? persist(`tiers.${name}.model`, id) : clear())}
       />
-      {tier.model ? (
-        <>
-          {tier.reasoning_supported && (
-            <ReasoningEffortField
-              value={tier.effort}
-              onChange={(v) => persist(`tiers.${name}.effort`, v)}
-            />
-          )}
-          <Button size="sm" onClick={clear}>
-            Clear
-          </Button>
-        </>
-      ) : (
-        <span className={styles.muted}>uses main model</span>
+      {tier.model && tier.reasoning_supported && (
+        <ReasoningEffortField
+          value={tier.effort}
+          onChange={(v) => persist(`tiers.${name}.effort`, v)}
+        />
       )}
     </span>
   );
