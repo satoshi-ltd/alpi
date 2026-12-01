@@ -410,6 +410,7 @@ textarea.ds-field, textarea.field { resize: vertical; min-height: 88px; height: 
 .ds-tip:hover > .ds-tip-body.r,
 .ds-tip:hover > .ds-tip-body.l { transform: translateY(0); }
 .ds-tip:hover > .ds-tip-body.up { transform: translateX(-50%) translateY(0); }
+.ds-tip:has([aria-expanded="true"]) > .ds-tip-body { opacity: 0; }
 
 .banner {
   display: flex;
@@ -735,6 +736,7 @@ textarea.ds-field, textarea.field { resize: vertical; min-height: 88px; height: 
   outline: var(--focus-outline);
   outline-offset: var(--focus-outline-offset);
 }
+:root:root[data-modality="pointer"] :focus-visible:not(input, textarea, select, [contenteditable="true"]) { outline: none; }
 
 .ds-sb-row, .sb-row {
   display: flex;

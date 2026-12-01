@@ -46,6 +46,7 @@
   white-space: pre;
 }
 .modelPickerPop {
+  --menu-pad-x: calc(var(--nest-inset) + var(--sp-12));
   position: absolute;
   width: var(--pop-md);
   background: var(--bg-elev);
@@ -114,7 +115,7 @@
 .modelPickerBadge { font-size: var(--text-meta); }
 
 .modelPickerFooter {
-  padding: var(--sp-8) var(--sp-12);
+  padding: var(--sp-8) var(--menu-pad-x);
   background: var(--bg-side);
   font-size: var(--text-meta);
   color: var(--ink-3);
@@ -144,37 +145,10 @@
   border-radius: var(--r-xs);
 }
 
-.modelPickerEffort {
-  padding: var(--sp-8) var(--sp-8) var(--sp-8);
-}
-.modelPickerSegments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-4);
-  padding: 0 var(--sp-8);
-}
-.modelPickerSegment {
-  flex: 1;
-  min-height: var(--ctl-32);
-  border: 0;
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--text-small);
-  cursor: pointer;
-}
-.modelPickerSegment:hover { background: var(--hover); }
-.modelPickerSegmentOn,
-.modelPickerSegmentOn:hover {
-  background: var(--selected);
-  font-weight: var(--fw-semibold);
-}
-
 .modelPickerPlan {
   justify-content: space-between;
   gap: var(--sp-8);
-  padding: var(--sp-8) var(--sp-12);
+  padding: var(--sp-8) var(--menu-pad-x);
   color: var(--ink-3);
 }
 

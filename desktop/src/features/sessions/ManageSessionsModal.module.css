@@ -75,7 +75,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-12);
-  padding: var(--sp-8) var(--sp-24) var(--sp-12);
+  padding: var(--sp-8) var(--panel-pad-x) var(--sp-12);
 }
 
 .filters {
@@ -106,6 +106,7 @@
 .tableWrap {
   flex: 1;
   overflow: auto;
+  padding: 0 calc(var(--panel-pad-x) - var(--sp-12));
 }
 
 .table {
@@ -218,7 +219,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-12);
-  padding: var(--dialog-foot-pad);
+  padding: var(--sp-12) var(--panel-pad-x);
   font-family: var(--font-sans);
   font-size: var(--text-meta);
   color: var(--ink-3);

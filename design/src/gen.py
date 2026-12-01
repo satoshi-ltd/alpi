@@ -239,7 +239,7 @@ def m_screen_header(title, subtitle, accent=DOC_ACCENT, glyph=None, back=True, w
 
 def m_section(title, kicker="", first=False):
     k = f' · {kicker}' if kicker else ""
-    return f'<div style="padding: {8 if first else 24}px 16px 8px">{m_eyebrow(title + k)}</div>'
+    return f'<div style="padding: {8 if first else 24}px 32px 8px">{m_eyebrow(title + k)}</div>'
 
 
 def m_row(label, helper="", value="", chevron=True, control="", danger=False, sep=True, helper_lines=2, helper_danger=False):

@@ -22,6 +22,7 @@ import { EMPTY } from '../../../../../common/emptyCopy.mjs';
 import { ListSkeleton } from '../../../../src/components/ListSkeleton';
 import { Busy } from '../../../../src/components/Busy';
 import { code } from '../../../../src/theme/code';
+import { profileLabel } from '../../../../src/lib/profileName';
 
 export default function McpList() {
   const { id } = useLocalSearchParams();
@@ -67,7 +68,7 @@ export default function McpList() {
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader
         title="MCP servers"
-        subtitle={`@${id} · ${servers.length} registered`}
+        subtitle={`@${profileLabel(id)} · ${servers.length} registered`}
         onBack={goBack}
         right={<Button title="+ Add" size="md" variant="ghost" onPress={() => router.push(`/profile/${id}/mcp/new`)} />}
       />
@@ -155,7 +156,7 @@ export default function McpList() {
               ))}
             </View>
           ) : null}
-          <SectionHeader>
+          <SectionHeader bare>
             {`tools${Array.isArray(tools) && tools.length ? ` · ${tools.length}` : ''}`}
           </SectionHeader>
           {tools === null ? (

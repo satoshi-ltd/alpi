@@ -3,7 +3,7 @@ from notif_studies import MONO, flex, stack, wrap
 from paper_studies import PAPER, button, text
 from panel_kit import (ENTRIES, IDENTITY, JOB_GROUPS, JOBS, MEMORY_FILES, MEMORY_USE, PROMPT, SANS, SIDE_W, SKILLS, TOOL_ABOUT, TOOL_DENIED, TOOLS, WEB_FETCH_ABOUT, alert_banner,
                        attention_value, browse_row, detail_head, facts_table, group_header, grouped, icon_cell, ids, job_banner, kb, list_box, memory_banner, mono_id, phone_banner,
-                       phone, phone_body, phone_detail_head, phone_group, phone_head, phone_list, phone_panel_row, reading, skill_banner, usage_fact, window)
+                       phone, phone_body, phone_detail_head, phone_group, phone_head, phone_list, phone_panel_row, reading, skill_banner, usage_fact, window, empty_window)
 from wg_settings_studies import P, glyph, labelled, mono
 
 
@@ -276,6 +276,7 @@ def desktop_panels_view():
         labelled("Schedules · grouped by state, Run now, Pause and Delete in the header, when in words with the cron in mono", schedules_window(False)),
         labelled("Schedules · flagged: Needs you group, the failure banner with Run now", schedules_window(True)),
         labelled("Schedules · running: the job row and detail agree, the clock advances, and Run now, Pause and Delete are disabled", schedules_window(False, running=True)),
+        labelled("Empty · nothing to list and no search typed: one empty state centred in the window, no search, no list and no reader; Notifications does the same", empty_window("Skills", "No skills installed", "Ask the agent to build one.", 320)),
         gap=22,
     )
 
@@ -300,7 +301,7 @@ def mobile_panels_view():
     )
 
 
-PANELS_DESKTOP_H = 5000
+PANELS_DESKTOP_H = 5540
 PANELS_MOBILE_H = 7100
 
 

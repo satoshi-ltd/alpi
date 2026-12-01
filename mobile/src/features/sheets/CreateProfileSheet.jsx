@@ -103,7 +103,7 @@ export function CreateProfileSheet({ open, onClose }) {
       primaryAction={{ label: 'Create', onPress: create, disabled: !ready, loading: busy }}
     >
       <ScrollView
-        contentContainerStyle={{ padding: space.s8, gap: space.s9 }}
+        contentContainerStyle={{ paddingHorizontal: space.s7, paddingVertical: space.s8, gap: space.s9 }}
         keyboardShouldPersistTaps="handled"
       >
         <Field
@@ -119,7 +119,7 @@ export function CreateProfileSheet({ open, onClose }) {
 
         <View style={{ gap: space.s4 }}>
           <FieldLabel>Provider · pick one to start</FieldLabel>
-          <View style={{ marginHorizontal: -space.s8 }}>
+          <View style={{ marginHorizontal: -space.s7 }}>
             {PROVIDERS.map((p) => (
               <PickerRow
                 key={p.id}

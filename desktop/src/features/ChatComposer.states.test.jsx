@@ -67,21 +67,21 @@ describe("ChatComposer model and effort", () => {
   it("applies an effort pick through the same config field settings use, without a Save", async () => {
     mount({ connectionId: "c1" });
     fireEvent.click(screen.getByText("x").closest("button"));
-    fireEvent.click(screen.getByRole("radio", { name: "High" }));
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
     expect(invoke).toHaveBeenCalledWith("set_config_field", {
       profile: "scout",
       key: "model_reasoning.effort",
       value: "high",
       connectionId: "c1",
     });
-    expect(screen.getByRole("radio", { name: "High" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuetext", "High");
   });
 
   it("refreshes the profiles after a saved effort so a remount shows it", async () => {
     const onProfileSaved = vi.fn();
     const view = mount({ onProfileSaved });
     fireEvent.click(screen.getByText("x").closest("button"));
-    fireEvent.click(screen.getByRole("radio", { name: "High" }));
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
     await waitFor(() => expect(onProfileSaved).toHaveBeenCalledTimes(1));
     view.unmount();
     mount({ activeProfile: { ...PROFILE, model_reasoning_effort: "high" } });
@@ -96,7 +96,7 @@ describe("ChatComposer model and effort", () => {
     const onProfileSaved = vi.fn();
     mount({ onProfileSaved });
     fireEvent.click(screen.getByText("x").closest("button"));
-    fireEvent.click(screen.getByRole("radio", { name: "Low" }));
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowLeft" });
     await waitFor(() => expect(notify).toHaveBeenCalled());
     expect(onProfileSaved).not.toHaveBeenCalled();
   });
@@ -108,15 +108,15 @@ describe("ChatComposer model and effort", () => {
     });
     mount();
     fireEvent.click(screen.getByText("x").closest("button"));
-    fireEvent.click(screen.getByRole("radio", { name: "Low" }));
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowLeft" });
     await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: "error" })));
-    expect(screen.getByRole("radio", { name: "Medium" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuetext", "Medium");
   });
 
   it("hides the effort row for a model without reasoning", () => {
     mount({ activeProfile: { ...PROFILE, model_reasoning_supported: false } });
     fireEvent.click(screen.getByRole("button", { name: /x/ }));
-    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("slider")).toBeNull();
   });
 });
 
@@ -129,6 +129,6 @@ describe("ChatComposer model picker by role", () => {
   it("member: no model or reasoning picker, even with several models to choose from", () => {
     mount({ canManageProfileSurfaces: false });
     expect(document.querySelector("button[aria-expanded]")).toBeNull();
-    expect(screen.queryByRole("radiogroup", { name: "Reasoning effort" })).toBeNull();
+    expect(screen.queryByRole("slider", { name: "Reasoning effort" })).toBeNull();
   });
 });

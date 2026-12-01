@@ -47,7 +47,7 @@ export function EditBudgetSheet({ open, onClose, workgroup, onSaved }) {
       subtitle={`#${workgroup?.id ?? ''} · weekly USD`}
       primaryAction={{ label: 'Save', onPress: save, disabled: !!error, loading: saving }}
     >
-      <ScrollView contentContainerStyle={{ padding: space.s8 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.s7, paddingVertical: space.s8 }} keyboardShouldPersistTaps="handled">
         <Field
           label="USD per week"
           value={value}

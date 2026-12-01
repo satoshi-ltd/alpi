@@ -7,6 +7,7 @@ import CodeView from "../primitives/CodeView.jsx";
 import shell from "../primitives/BrowseModal.module.css";
 import { BrowseBody, BrowseDetailHead, BrowseRow, BrowseShell, FactTable, useBrowseCloseGuard } from "../primitives/BrowseModal.jsx";
 import { PROFILE_PANELS } from "../lib/profilePanels.js";
+import { profileLabel } from "../lib/profile-display.js";
 import { SkeletonReader, SkeletonRows } from "../primitives/Skeleton.jsx";
 import MarkdownBody from "../primitives/MarkdownBody.jsx";
 import { shortDate } from "../lib/time.js";
@@ -58,7 +59,7 @@ export function MemoryPanel({ open = true, profile, connectionId, canEdit = fals
   const [baseline, setBaseline] = useState("");
   const [saving, setSaving] = useState(false);
   const [conflicted, setConflicted] = useState(false);
-  const ownerName = owner?.name ?? profile;
+  const ownerName = profileLabel(owner?.name ?? profile);
   const editingRef = useRef(false);
   const notify = useNotify();
 

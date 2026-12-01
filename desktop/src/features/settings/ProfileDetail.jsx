@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Button from "../../primitives/Button.jsx";
 import ActionLink from "../../primitives/ActionLink.jsx";
@@ -37,6 +37,7 @@ import {
   McpField,
   ModelField,
   ReasoningEffortField,
+  TierEffortField,
   TierField,
   VisionModelField,
   VoiceField,
@@ -71,6 +72,12 @@ import { useSettingsDirty } from "../../lib/settingsDirty.js";
 import { emptyLine } from "../../../../common/emptyCopy.mjs";
 import { profileShape } from "../../../../common/shapes.mjs";
 import { applyEdits, saveOptimistic, useProfileEdits } from "../../lib/optimisticProfiles.js";
+
+const VISION_HINT = "Images that tools read, and browser screenshots.";
+const TIERS = [
+  { name: "fast", label: "Fast", helper: "Side tasks and delegation." },
+  { name: "deep", label: "Deep", helper: "Escalation and deep research." },
+];
 
 // storage stays out: its os.walk dominates snapshot latency, so StorageField fetches it independently.
 const SNAPSHOT_SECTIONS = ["detail", "usage", "workgroups", "email"];
@@ -308,7 +315,7 @@ export default function ProfileDetail({
         <SettingsNav scrollRef={bodyRef}>
         <Section title="Overview">
           <Row label="Home">
-            <span className={styles.inlineRow}>
+            <span className={styles.valueRow}>
               <span className={styles.mono}>{profile.home}</span>
               {activeConnection?.kind === "local" && (
                 <Button
@@ -339,50 +346,50 @@ export default function ProfileDetail({
             </span>
           </Row>
           <Row label="Model">
-            <span className={styles.inlineRow}>
-              {hasModels ? (
-                <ModelField
-                  profile={profile}
-                  value={draft.model}
-                  onChange={(v) => choose("model", v)}
-                  onLoadingChange={setModelLoading}
-                  onOllamaErrors={setOllamaErrors}
-                />
-              ) : (
-                <span className={styles.muted}>{emptyLine("models")}</span>
-              )}
-              {profile.model_reasoning_supported && (
-                <ReasoningEffortField
-                  value={draft.reasoningEffort}
-                  levels={effortLevels(profile)}
-                  onChange={(v) => choose("reasoningEffort", v)}
-                />
-              )}
-            </span>
+            {hasModels ? (
+              <ModelField
+                profile={profile}
+                value={draft.model}
+                onChange={(v) => choose("model", v)}
+                onLoadingChange={setModelLoading}
+                onOllamaErrors={setOllamaErrors}
+              />
+            ) : (
+              <span className={styles.muted}>{emptyLine("models")}</span>
+            )}
           </Row>
+          {profile.model_reasoning_supported && (
+            <Row label="Reasoning" keywords="reasoning effort thinking model">
+              <ReasoningEffortField
+                value={draft.reasoningEffort}
+                levels={effortLevels(profile)}
+                onChange={(v) => choose("reasoningEffort", v)}
+              />
+            </Row>
+          )}
           {/* profile.tiers missing = daemon predates routing tiers — hide the rows instead of rendering pickers that can't read state back. */}
           {profile.tiers && (hasModels || profile.tiers.fast?.model || profile.tiers.deep?.model) && (
             <>
-              <Row label="Fast model">
-                <TierField
-                  profile={profile}
-                  name="fast"
-                  connectionId={connId}
-                  onSaved={() => { const landed = refreshDetail(); onSaved?.(); return landed; }}
-                />
-              </Row>
-              <Row label="Deep model">
-                <TierField
-                  profile={profile}
-                  name="deep"
-                  connectionId={connId}
-                  onSaved={() => { const landed = refreshDetail(); onSaved?.(); return landed; }}
-                />
-              </Row>
+              {TIERS.map(({ name, label, helper }) => {
+                const tier = profile.tiers[name] ?? {};
+                const tierSaved = () => { const landed = refreshDetail(); onSaved?.(); return landed; };
+                return (
+                  <Fragment key={name}>
+                    <Row label={`${label} model`} keywords="tier routing" helper={helper}>
+                      <TierField profile={profile} name={name} connectionId={connId} onSaved={tierSaved} />
+                    </Row>
+                    {tier.model && tier.reasoning_supported && (
+                      <Row label={`${label} reasoning`} keywords="reasoning effort thinking tier model">
+                        <TierEffortField profile={profile} name={name} connectionId={connId} onSaved={tierSaved} />
+                      </Row>
+                    )}
+                  </Fragment>
+                );
+              })}
             </>
           )}
           {profile.vision_model !== undefined && (hasModels || profile.vision_model) && (
-            <Row label="Vision model">
+            <Row label="Vision model" helper={VISION_HINT}>
               <VisionModelField
                 profile={profile}
                 connectionId={connId}
@@ -465,7 +472,7 @@ export default function ProfileDetail({
         <Section title="ALP" tooltip="peers + workgroups">
           {profile.pubkey_b64 && (
             <Row label="Public key" keywords="pubkey public key ed25519">
-              <span className={styles.inlineRow}>
+              <span className={styles.valueRow}>
                 <code className={`${styles.codeChip} ${styles.truncate}`}>
                   {profile.pubkey_b64}
                 </code>

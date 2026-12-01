@@ -4,6 +4,7 @@ import { OverlayScope, useOverlay } from "../hooks/useOverlay.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MenuSeparator, menuRowClass } from "./Menu.jsx";
+import KeyHint from "./KeyHint.jsx";
 import styles from "./ContextMenu.module.css";
 
 export function ContextMenuMount() {
@@ -100,9 +101,7 @@ export default function ContextMenu({ x, y, items, onClose, closing = false }) {
                 {it.icon}
               </span>
               <span className={styles.label}>{it.label}</span>
-              {it.shortcut && (
-                <span className={`mono ${styles.shortcut}`}>{it.shortcut}</span>
-              )}
+              <KeyHint hint={it.shortcut} />
             </button>
           );
         })}

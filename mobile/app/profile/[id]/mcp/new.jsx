@@ -16,6 +16,7 @@ import { useDirtyBack } from '../../../../src/hooks/useDirtyBack';
 import { useEndpoint } from '../../../../src/lib/EndpointContext';
 import { useTheme } from '../../../../src/theme/ThemeContext';
 import { code } from '../../../../src/theme/code';
+import { profileLabel } from '../../../../src/lib/profileName';
 
 // Naive shell-quote split — handles "a b" / 'a b' grouping. Daemon receives JSON list as-is.
 function splitArgs(s) {
@@ -83,7 +84,7 @@ export default function NewMcp() {
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader
         title="Add MCP server"
-        subtitle={`@${id} · connect toolset`}
+        subtitle={`@${profileLabel(id)} · connect toolset`}
         onBack={askBack}
         right={<Button title="Add" size="md" disabled={!ready} loading={busy} onPress={save} />}
       />

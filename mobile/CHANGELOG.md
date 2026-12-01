@@ -14,6 +14,13 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.18 — 2026-12-01 — reasoning effort as a slider, and sheets on one edge
+
+- The reasoning effort sheet (the composer's, and the profile and tier ones in settings) is one slider: the level's name above, one stop per level, the track filled in the profile's colour, the level's caption under it and Use default to clear it. Drag or tap a stop, or swipe up and down with VoiceOver; each pick saves at once and the sheet stays open.
+- The levels read shorter: "provider decides", "fastest, cheapest", "balanced", "more thorough", "deeper", "deepest, slowest".
+- Sheets start their fields on the same edge as their title and button, a settings section's label starts where its rows' text starts, the new-connection roles no longer spill past the sheet, the wide identity editor keeps off the card edge, a long action detail stays on one line, and the default profile reads "alpi" in sheet subtitles, settings screens and the workgroup composer.
+- Needs alpi ≥ 0.19.47; Extra high and Max need ≥ 0.19.56.
+
 ## v0.10.17 — 2026-12-01 — Extra high and Max reasoning effort
 
 - The reasoning effort sheets (the profile's model and the Fast and Deep tiers in settings, and the composer) list the levels the daemon accepts, Extra high and Max included; Max is captioned "deepest; slow and costly".

@@ -16,6 +16,7 @@ import { mobile, space } from '../../../../src/theme/tokens';
 import { useTheme } from '../../../../src/theme/ThemeContext';
 import { Busy } from '../../../../src/components/Busy';
 import { useBusyVisible } from '../../../../src/hooks/useBusyVisible';
+import { profileLabel } from '../../../../src/lib/profileName';
 
 const VIEW_FIELDS = [
   { key: 'imap_host', label: 'IMAP host' },
@@ -58,7 +59,7 @@ export default function EmailConfig() {
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader
         title={address}
-        subtitle={`@${id} · ${typeLabel || 'email'}`}
+        subtitle={`@${profileLabel(id)} · ${typeLabel || 'email'}`}
         onBack={goBack}
       />
       <ScrollView contentContainerStyle={{ padding: space.s8, gap: space.s7 }}>

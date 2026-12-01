@@ -38,12 +38,12 @@ def head(on, count, flags=None):
     flags = flags or {}
     tabs = "".join(tab(label, label == on, count, flags.get(label, 0)) for label in TABS)
     owner = f'<span style="display: inline-flex; align-items: center; gap: 8px; margin-right: 12px">{obj(OWNER, 18)}<span style="font-size: 20px; font-weight: 600; line-height: 1.3; color: {P["ink"]}">{OWNER}</span></span>'
-    return (f'<div style="display: flex; align-items: center; gap: 8px; padding: 12px 16px; flex-shrink: 0">{owner}'
+    return (f'<div style="display: flex; align-items: center; gap: 8px; padding: 12px 20px; flex-shrink: 0">{owner}'
             f'<span style="display: inline-flex; align-items: center; gap: 4px">{tabs}</span>{spacer()}{icon_cell("x")}</div>')
 
 
 def search_row(label):
-    return (f'<div style="display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; box-sizing: border-box; flex-shrink: 0; '
+    return (f'<div style="display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; box-sizing: border-box; flex-shrink: 0; '
             f'font-size: 15px; color: {P["ink3"]}">{glyph("search", 14)}{label}</div>')
 
 
@@ -137,6 +137,13 @@ def grouped(*groups):
         out.append(group_header(label, i == 0))
         out.extend(rows)
     return list_box(*out)
+
+
+def empty_window(on, title, hint, h):
+    body = (f'<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 20px; text-align: center">'
+            f'<span style="font-size: 15px; font-weight: 600; color: {P["ink2"]}">{title}</span><span style="font-size: 12px; line-height: 1.45; color: {P["ink3"]}">{hint}</span></div>')
+    return (f'<div style="height: {h}px; border-radius: {R_SHEET}px; overflow: hidden; background: var(--bg-elev, #ffffff); box-shadow: var(--shadow-edge-lg, 0 0 0 1px #b4b4b4); display: flex; flex-direction: column">'
+            f'{head(on, 0)}{body}</div>')
 
 
 def window(on, count, flags, search, rows, main, h, side_w=SIDE_W):

@@ -175,33 +175,35 @@ export function PublicRouteField({ onLoadingChange = null }) {
   return (
     <Row label="Public route">
       <span ref={wrapRef} className={styles.popoverAnchor}>
-        <span className={styles.inlineRow}>
+        <span className={current && supportsEndpoints ? styles.stackEnd : styles.inlineRow}>
           <Chip state={current ? "on" : "off"} tooltip="Optional certificate-validated Internet route">
             {showStatusSkeleton ? <Skeleton width="112px" height="22px" radius="var(--r-pill)" delay={0} label="Loading the public route" /> : !status ? null : !supportsEndpoints ? "restart required" : current?.url || "off"}
           </Chip>
           {supportsEndpoints && (
-            <Button size="sm" onClick={() => setOpen((visible) => !visible)}>
-              {current ? "Edit" : "Add"}
-            </Button>
-          )}
-          {supportsEndpoints && current && (
-            <span className={styles.confirmAnchor}>
-              <Button
-                size="sm"
-                variant="danger-ghost"
-                onClick={() => setConfirmRemove(true)}
-                loading={saving}
-              >
-                Remove
+            <span className={styles.inlineRow}>
+              <Button size="sm" onClick={() => setOpen((visible) => !visible)}>
+                {current ? "Edit" : "Add"}
               </Button>
-              <ConfirmDelete
-                open={confirmRemove}
-                onClose={() => setConfirmRemove(false)}
-                onConfirm={() => save(null)}
-                title="Remove public route?"
-                consequence="New pairing codes will stop offering this WSS route. Existing paired devices are unchanged."
-                confirmLabel="Remove"
-              />
+              {current && (
+                <span className={styles.confirmAnchor}>
+                  <Button
+                    size="sm"
+                    variant="danger-ghost"
+                    onClick={() => setConfirmRemove(true)}
+                    loading={saving}
+                  >
+                    Remove
+                  </Button>
+                  <ConfirmDelete
+                    open={confirmRemove}
+                    onClose={() => setConfirmRemove(false)}
+                    onConfirm={() => save(null)}
+                    title="Remove public route?"
+                    consequence="New pairing codes will stop offering this WSS route. Existing paired devices are unchanged."
+                    confirmLabel="Remove"
+                  />
+                </span>
+              )}
             </span>
           )}
         </span>

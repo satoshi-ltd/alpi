@@ -557,7 +557,7 @@ export default function ProfileSettings() {
         <SectionHeader kicker="how peers see this agent" {...anchor('identity')}>Identity</SectionHeader>
         <RowGroup>
           {twoPane ? (
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s9, paddingVertical: space.s3 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s9, paddingVertical: space.s3, paddingHorizontal: space.s7 }}>
               <View style={{ width: WIDE_LABEL_W, flexShrink: 1, paddingTop: space.s3 }}>
                 <Eyebrow color={colors.ink3}>Identity</Eyebrow>
               </View>
@@ -710,7 +710,7 @@ export default function ProfileSettings() {
                 <Row
                   label={`#${wg.name || wg.id}`}
                   item
-                  helper={wg.is_hub ? 'hub · this profile runs it' : `hub @${wg.hub_id ?? '?'}`}
+                  helper={wg.is_hub ? 'hub · this profile runs it' : `hub @${wg.hub_id ? profileLabel(wg.hub_id) : '?'}`}
                   value={wg.paused ? <Pill tone="warn">paused</Pill> : undefined}
                   onPress={() => router.push(`/wg/${wg.id}`)}
                 />
@@ -869,6 +869,7 @@ export default function ProfileSettings() {
         onClose={() => setSheet(null)}
         initialValue={profile.model_reasoning_effort ?? ''}
         levels={effortLevels(profile)}
+        accent={accent}
         onSave={(value) => saveField('model_reasoning.effort', value)}
       />
       <ModelSheet
@@ -877,7 +878,7 @@ export default function ProfileSettings() {
         profileName={profile.name}
         accent={accent}
         title="Fast model"
-        subtitle={`@${profile.name} · cheap side-task model`}
+        subtitle={`@${profileLabel(profile.name)} · cheap side-task model`}
         allowClear
         inheritModel={profile.model ?? ''}
         initialValue={profile.tiers?.fast?.model ?? ''}
@@ -892,6 +893,7 @@ export default function ProfileSettings() {
         onClose={() => setSheet(null)}
         initialValue={profile.tiers?.fast?.effort ?? ''}
         levels={effortLevels(profile)}
+        accent={accent}
         onSave={(value) => saveField('tiers.fast.effort', value)}
       />
       <ModelSheet
@@ -900,7 +902,7 @@ export default function ProfileSettings() {
         profileName={profile.name}
         accent={accent}
         title="Deep model"
-        subtitle={`@${profile.name} · escalation model`}
+        subtitle={`@${profileLabel(profile.name)} · escalation model`}
         allowClear
         inheritModel={profile.model ?? ''}
         initialValue={profile.tiers?.deep?.model ?? ''}
@@ -915,6 +917,7 @@ export default function ProfileSettings() {
         onClose={() => setSheet(null)}
         initialValue={profile.tiers?.deep?.effort ?? ''}
         levels={effortLevels(profile)}
+        accent={accent}
         onSave={(value) => saveField('tiers.deep.effort', value)}
       />
       <ModelSheet
@@ -923,7 +926,7 @@ export default function ProfileSettings() {
         profileName={profile.name}
         accent={accent}
         title="Vision model"
-        subtitle={`@${profile.name} · images and screenshots`}
+        subtitle={`@${profileLabel(profile.name)} · images and screenshots`}
         allowClear
         inheritModel={profile.model ?? ''}
         initialValue={profile.vision_model ?? ''}
@@ -948,7 +951,7 @@ export default function ProfileSettings() {
         profileName={profile.name}
         accent={accent}
         title="Fallback model"
-        subtitle={`@${profile.name} · added at the end of the list`}
+        subtitle={`@${profileLabel(profile.name)} · added at the end of the list`}
         primaryLabel="Add"
         exclude={[profile.model, ...fallbacks]}
         initialValue=""

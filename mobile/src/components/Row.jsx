@@ -34,9 +34,11 @@ export function RowGroup({ children, style }) {
   );
 }
 
-export function SectionHeader({ children, kicker, first = false, onLayout }) {
+export const GROUPED_LABEL_EDGE = space.s7 * 2;
+
+export function SectionHeader({ children, kicker, first = false, bare = false, onLayout }) {
   return (
-    <View onLayout={onLayout} style={{ paddingHorizontal: space.s7, paddingTop: first ? space.s2 : space.s9, paddingBottom: space.s3 }}>
+    <View onLayout={onLayout} style={{ paddingHorizontal: bare ? space.s7 : GROUPED_LABEL_EDGE, paddingTop: first ? space.s2 : space.s9, paddingBottom: space.s3 }}>
       <Eyebrow>{children}{kicker ? ` · ${kicker}` : ''}</Eyebrow>
     </View>
   );

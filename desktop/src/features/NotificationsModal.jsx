@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSettled } from "../hooks/useSettled.js";
 import { invoke } from "@tauri-apps/api/core";
 import {
   BrowseModal,
@@ -99,6 +100,7 @@ export default function NotificationsModal({
   const { rows, refresh, loading, unreachable = [] } = useAllOutputs({
     connections, activeId: activeConnectionId, enabled: open, deferMs: 0,
   });
+  const settled = useSettled(loading && open, open);
   const markAll = useMarkAllOutputsRead();
   const {
     schedule: scheduleDelete,
@@ -522,6 +524,7 @@ export default function NotificationsModal({
       loadingLabel="Syncing notifications"
       actions={unreadCount > 0 ? <Button variant="ghost" onClick={onMarkAll}>Mark all read</Button> : null}
       search={{ value: query, onChange: setQuery, placeholder: "Search notifications…", label: "Search notifications" }}
+      empty={settled && unreachable.length === 0 && visibleRows.length === 0 && !query ? EMPTY.notifications : null}
       list={list}
     >
       {detail ? (

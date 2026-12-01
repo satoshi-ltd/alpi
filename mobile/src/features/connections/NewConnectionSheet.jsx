@@ -13,6 +13,7 @@ import { useProfileSummaries } from '../../hooks/useDaemonData';
 import { useEndpoint } from '../../lib/EndpointContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { EMPTY } from '../../../../common/emptyCopy.mjs';
+import { profileLabel } from '../../lib/profileName';
 
 const ROLES = [
   ['member', 'Member', 'chat + settings of scoped profiles'],
@@ -26,8 +27,8 @@ export function ProfilePicker({ profiles, selected, onToggle }) {
       {profiles.map((name) => {
         const on = selected.includes(name);
         return (
-          <Pressable key={name} onPress={() => onToggle(name)} accessibilityRole="button" accessibilityLabel={`${on ? 'Exclude' : 'Include'} @${name}`}>
-            <Pill tone={on ? 'on' : undefined} off={!on}>@{name}</Pill>
+          <Pressable key={name} onPress={() => onToggle(name)} accessibilityRole="button" accessibilityLabel={`${on ? 'Exclude' : 'Include'} @${profileLabel(name)}`}>
+            <Pill tone={on ? 'on' : undefined} off={!on}>@{profileLabel(name)}</Pill>
           </Pressable>
         );
       })}
@@ -96,7 +97,7 @@ export function NewConnectionSheet({ open, onClose, onCreated }) {
         <Field label="Label" value={label} onChangeText={setLabel} placeholder="Javi, Support, agora-web…" autoCapitalize="none" autoCorrect={false} />
         <View style={{ gap: space.s2 }}>
           <FieldLabel>Role</FieldLabel>
-          <View style={{ marginHorizontal: -space.s8 }}>
+          <View style={{ marginHorizontal: -space.s7 }}>
             {ROLES.map(([id, title, helper]) => (
               <PickerRow key={id} label={title} helper={helper} selected={role === id} onPress={() => setRole(id)} />
             ))}
@@ -112,13 +113,15 @@ export function NewConnectionSheet({ open, onClose, onCreated }) {
                 onToggle={(name) => setScope((cur) => (cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name]))}
               />
             </View>
-            <Row
-              label="Sessions private per device"
-              helper="for one connection shared by several people"
-              value={<OnOff on={perDevice} />}
-              onPress={() => setPerDevice((v) => !v)}
-              chevron={false}
-            />
+            <View style={{ marginHorizontal: -space.s7 }}>
+              <Row
+                label="Sessions private per device"
+                helper="for one connection shared by several people"
+                value={<OnOff on={perDevice} />}
+                onPress={() => setPerDevice((v) => !v)}
+                chevron={false}
+              />
+            </View>
           </>
         ) : null}
       </ScrollView>

@@ -97,7 +97,7 @@ describe('RowGroup', () => {
 });
 
 describe('phone gutter', () => {
-  it('puts the section label and the card edge on the same 16 pt gutter, and the row text 16 inside the card', () => {
+  it('puts the card on the 16 pt gutter and the section label on the row text, 16 inside the card', () => {
     const { container } = render(
       <>
         <SectionHeader>Overview</SectionHeader>
@@ -105,10 +105,10 @@ describe('phone gutter', () => {
       </>,
     );
     const [label, card] = [...container.children].map(styleOf);
-    expect(label.paddingHorizontal).toBe(16);
     expect(card.marginHorizontal).toBe(16);
     const row = [...container.querySelectorAll('[data-style]')].map(styleOf).find((x) => x.flexDirection === 'row');
     expect(row.paddingHorizontal).toBe(16);
+    expect(label.paddingHorizontal).toBe(card.marginHorizontal + row.paddingHorizontal);
   });
 });
 

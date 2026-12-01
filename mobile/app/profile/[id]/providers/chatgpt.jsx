@@ -22,6 +22,7 @@ import { useEndpoint } from '../../../../src/lib/EndpointContext';
 import { runsOnPlan } from '../../../../src/lib/modelLabel';
 import { useTheme } from '../../../../src/theme/ThemeContext';
 import { space } from '../../../../src/theme/tokens';
+import { profileLabel } from '../../../../src/lib/profileName';
 
 export default function ChatGPTPlan() {
   const { id } = useLocalSearchParams();
@@ -122,7 +123,7 @@ export default function ChatGPTPlan() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={frame}>
-      <ScreenHeader title="ChatGPT plan" subtitle={`@${id} · ${signedIn ? 'signed in' : 'not signed in'}`} onBack={askBack} />
+      <ScreenHeader title="ChatGPT plan" subtitle={`@${profileLabel(id)} · ${signedIn ? 'signed in' : 'not signed in'}`} onBack={askBack} />
       <KeyboardPane>
         <ScrollView contentContainerStyle={{ paddingBottom: space.s10 }} keyboardShouldPersistTaps="handled">
           {signedIn ? (
@@ -130,7 +131,7 @@ export default function ChatGPTPlan() {
               {welcome ? (
                 <View style={{ paddingHorizontal: space.s7, paddingTop: space.s8, gap: space.s5 }}>
                   <Text accessibilityRole="header" style={{ fontFamily: fonts.sans.medium, fontSize: fontSizes.md, color: colors.ink }}>You're using your ChatGPT plan</Text>
-                  <Text style={note}>Turns from @{id} count against it. Manage usage below.</Text>
+                  <Text style={note}>Turns from @{profileLabel(id)} count against it. Manage usage below.</Text>
                   <Button title="Got it" size="md" fullWidth onPress={() => { setWelcome(false); refreshDetail(); }} />
                 </View>
               ) : null}
@@ -188,7 +189,7 @@ export default function ChatGPTPlan() {
         open={confirmSignOut}
         onClose={() => setConfirmSignOut(false)}
         title="Sign out?"
-        body={runsOnPlan(profile?.model) ? `@${id} is left without a model.` : `@${id} can no longer use plan models.`}
+        body={runsOnPlan(profile?.model) ? `@${profileLabel(id)} is left without a model.` : `@${profileLabel(id)} can no longer use plan models.`}
         confirmLabel="Sign out"
         onConfirm={() => {
           setConfirmSignOut(false);

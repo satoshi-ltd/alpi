@@ -83,17 +83,18 @@ def settings_backdrop_rows():
 {m_group(m_row("Delete profile", "removes everything under ~/.alpi/profiles/doc", danger=True, sep=False))}"""
 
 
-def effort_rows(model_row=""):
-    rows = separator(16).join((picker_row("Default", "use provider default"), picker_row("Low", "fastest, cheapest"), picker_row("Medium", "balanced", selected=True), picker_row("High", "slower, more thorough"), picker_row("Extra high", "deeper, where the model offers it"), picker_row("Max", "deepest; slow and costly")))
-    more = separator(16) + picker_row("Change model…", model_row) if model_row else ""
-    return f'<div style="padding: 12px 0">{rows}{more}</div>'
+def effort_rows(model_row="", w=358):
+    from desktop_overlays import effort_block
+    slider = f'{effort_block("Medium", w=w, pad="8px 16px 4px")}<div style="padding: 8px 16px 16px; font-size: 14px; color: {INK3}">balanced</div>'
+    more = picker_row("Change model…", model_row) if model_row else ""
+    return f'<div style="padding: 4px 0 8px">{slider}{more}</div>'
 
 
 def phone_sheet():
     page_body = f"""{chat_backdrop()}
-{sheet(390, 844, "Reasoning effort", "how hard the model thinks before answering", effort_rows("deepseek-v4.1-flash"))}
+{sheet(390, 844, "Reasoning effort", "", effort_rows("deepseek-v4.1-flash"))}
 """
-    return page("Phone · sheet with picker rows", 390, 844, page_body)
+    return page("Phone · reasoning effort sheet with its slider", 390, 844, page_body)
 
 
 def _schedule_item():
@@ -143,14 +144,14 @@ def phone_typed_confirm():
 
 
 def fold_sheet():
-    from gen import m_sidebar, m_wide_row, m_wide_section
+    from gen import carded, m_sidebar, m_wide_row, m_wide_section
     detail = f"""<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: #ffffff">
 {m_screen_header("doc", "Settings", wide=True, back=False, named=True)}
-<div style="padding: 0 24px">{m_wide_section("Model", first=True)}{m_wide_row("Default model", value="deepseek-v4.1-flash")}{m_wide_row("Reasoning effort", "how hard the model thinks", "Medium")}{m_wide_section("Budget")}{m_wide_row("Daily cap", "$0.00 of $1.00 today", "$1.00")}</div>
+<div style="padding: 0 24px">{carded(m_wide_section("Model", first=True) + m_wide_row("Default model", value="deepseek-v4.1-flash") + m_wide_row("Reasoning effort", "how hard the model thinks", "Medium") + m_wide_section("Budget") + m_wide_row("Daily cap", "$0.00 of $1.00 today", "$1.00"))}</div>
 </div>"""
-    body = effort_rows()
+    body = effort_rows(w=528)
     page_body = f"""<div style="display: flex; height: 100%">{m_sidebar(884)}{detail}</div>
-{sheet(852, 884, "Reasoning effort", "how hard the model thinks before answering", body, dialog=True)}
+{sheet(852, 884, "Reasoning effort", "", body, dialog=True)}
 """
     return page("Fold · sheet as a centred dialog", 852, 884, page_body)
 

@@ -119,4 +119,10 @@ describe("menu primitive", () => {
     expect(screen.getByRole("menuitemcheckbox", { name: /Auto-read replies/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("separator")).toBeInTheDocument();
   });
+
+  it("draws a context menu shortcut as key chips, like every other menu", () => {
+    render(<ContextMenu x={0} y={0} onClose={vi.fn()} items={[{ label: "New session", shortcut: "⌘N", onClick: vi.fn() }]} />);
+    const row = screen.getByRole("menuitem", { name: /New session/ });
+    expect([...row.querySelectorAll("kbd, [data-keys] > *")].map((k) => k.textContent)).toEqual(["⌘", "N"]);
+  });
 });

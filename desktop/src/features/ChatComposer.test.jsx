@@ -8,10 +8,10 @@ vi.mock("../primitives/AttachmentChips.jsx", () => ({
   default: ({ items }) => <ul aria-label="attachments">{items.map((a) => <li key={a.path}>{a.name}</li>)}</ul>,
 }));
 vi.mock("../primitives/Composer.jsx", () => ({
-  default: ({ value, onChange, onSubmit, canSend, topBar, mentions }) => (
+  default: ({ value, onChange, onSubmit, canSend, topBar, mentions, placeholder }) => (
     <div>
       <ul aria-label="mentions">{(mentions ?? []).map((m) => <li key={m.id}>{`${m.id}:${m.status}`}</li>)}</ul>
-      <textarea aria-label="message" value={value} onChange={(e) => onChange(e.target.value)} />
+      <textarea aria-label="message" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
       <button type="button" disabled={!canSend} onClick={onSubmit}>send</button>
       {topBar}
     </div>
@@ -139,5 +139,11 @@ describe("peer liveness", () => {
     view.rerender(<ChatComposer profiles={[PROFILE]} activeProfile={PROFILE} onSend={vi.fn()} canManageProfileSurfaces />);
     expect(await screen.findByText("rook:on")).toBeTruthy();
     expect(probed()).toHaveLength(2);
+  });
+
+  it("addresses the default profile by its display name in the placeholder", () => {
+    const alpi = { name: "default", pubkey_b64: "pk-default" };
+    render(<ChatComposer profiles={[alpi]} activeProfile={alpi} onSend={vi.fn()} />);
+    expect(screen.getByLabelText("message").getAttribute("placeholder")).toBe("Message alpi…");
   });
 });

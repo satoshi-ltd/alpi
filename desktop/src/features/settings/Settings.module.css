@@ -244,6 +244,11 @@
   min-width: 320px;
 }
 
+.popover.networkPopover {
+  left: auto;
+  right: 0;
+}
+
 .modeGrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -300,6 +305,31 @@
 .confirmAnchor {
   position: relative;
   display: inline-flex;
+}
+
+.valueRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-8);
+  min-width: 0;
+}
+
+.valueRow > :first-child {
+  min-width: 0;
+  text-align: right;
+}
+
+.valueRow > :not(:first-child) {
+  flex-shrink: 0;
+}
+
+.stackEnd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-8);
+  min-width: 0;
 }
 
 .inlineRowCenter {

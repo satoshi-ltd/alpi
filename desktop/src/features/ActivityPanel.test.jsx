@@ -47,11 +47,11 @@ function mount(overrides = {}) {
 const radio = (name) => screen.getByRole("radio", { name: new RegExp(`^${name}`) });
 
 describe("ActivityPanel dialog", () => {
-  it("is a labelled modal dialog with a heading, 500 px wide", () => {
+  it("is a labelled modal dialog with a heading, 520 px wide, so five filters fit on one line at the panel edge", () => {
     mount();
     const dialog = screen.getByRole("dialog", { name: "Activity" });
     expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(dialog.style.width).toBe("500px");
+    expect(dialog.style.width).toBe("520px");
     expect(screen.getByRole("heading", { level: 2, name: "Activity" })).toBeInTheDocument();
   });
 

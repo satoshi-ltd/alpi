@@ -14,6 +14,7 @@ import { useEndpoint } from '../../../../src/lib/EndpointContext';
 import { IMAP_FIELDS, buildAddPayload, isAddReady } from '../../../../src/lib/emailAccounts';
 import { space } from '../../../../src/theme/tokens';
 import { useTheme } from '../../../../src/theme/ThemeContext';
+import { profileLabel } from '../../../../src/lib/profileName';
 
 export default function NewEmail() {
   const { id } = useLocalSearchParams();
@@ -46,7 +47,7 @@ export default function NewEmail() {
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader
         title="Add IMAP account"
-        subtitle={`@${id} · IMAP / SMTP`}
+        subtitle={`@${profileLabel(id)} · IMAP / SMTP`}
         onBack={askBack}
         right={<Button title="Add" size="md" disabled={!ready} loading={busy} onPress={save} />}
       />

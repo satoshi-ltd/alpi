@@ -2183,7 +2183,7 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   first and the profile as a trailing tag;
   section eyebrows stay sticky; red marks only the failed time and `last ok` shows when the daemon
   sends `last_ok_at`. Retry and Retry all (confirmed) fire `host.schedule.fire`, are admin-only and
-  hide for members, `forbidden` and `-32601`. Desktop shows it as a 500 px float (Open and Retry
+  hide for members, `forbidden` and `-32601`. Desktop shows it as a 520 px float (Open and Retry
   on row hover and focus); the phone as a full page and the fold as the detail pane (Retry per job).
   The phone's Home band keeps its own list of recent failures with Run again.
   `host.activity.list` aggregates `needs_you` (pending approvals + clarifications, each with
@@ -2301,7 +2301,9 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   `--state-in` / `--state-out`), pressed is instant and reduced motion drops the transition; there is one selection look,
   the neutral fill at `control` (never an outline, stripe, accent or ink chip on a row), and a highlighted menu or palette
   item takes the fill without a ring; disabled is `alpha.disabled` 0.45 everywhere. **Work line** (desktop `features/ToolSteps.jsx` and mobile `features/chat/ProcessBlock.jsx`, words in `common/workLine.mjs`): a turn's reasoning and tool calls are one closed line above the answer, the clients' counterpart of the console's steps row: the profile's mark at `MARK_SIZES.row` (24, working while the turn runs, idle once done), then `Working` with the newest step in plain words (`stepPhrase`: Reading deploy.log, Running npm test, Thinking) and a clock, or `Worked for 34s · 6 steps · 1 failed` (the wall span of the tools plus any thinking before the first or after the last; steps count tools and thoughts); it stays Working until the turn closes, between rounds too (Writing while text streams before the next step), the clock restarts with each new turn, and the step is announced to screen readers; it opens into every step in order, indented under the mark with no rule, each step keeping its own open state (on the phone a step still opens its sheet); 32 px high on desktop, 36 pt with a 44 pt target on the phone. **Unsaved drafts**: desktop Settings never drops a dirty field (`lib/settingsDirty.js`): App's `setView`, `setSettingsTarget` and the connection switch refuse to leave Settings while a field is dirty and say "Save or discard your settings changes first", so ⌘,, the menu's Settings… (which also closes Settings), the tray, Back to chat, ⌘1–9 and every other route behave alike; on the phone every form asks before back drops what was typed (`useDirtyBack`, whose `.leave()` exits after a save). An open workgroup that leaves the roster falls back to the workgroups list with a notice, like a removed profile falls back to the landing. **Settings rows** (desktop, `primitives/SettingsLayout`): a sentence-case label on the left and a 340 px control column on the right whose content ends on one edge: a wrapper that is the control's only child is right-justified, and the ghost button that really ends the row (or each line; popovers and confirms beside it do not count) is marked `data-trailing` by `Field` and lends its padding to the gutter (12 px at sm, 16 at md) so its label meets the edge chips reach; a top-aligned row keeps its content left; a row with two lines is `stacked` (`FieldLine` per line, right-aligned, the label on the first line), and a note about the row is its helper under the label. **Surface motion** (desktop, `design-system.css`, on the shipped `motionTokens` and nothing new): a dialog rises 8 px and settles from 0.98 over `enter` (the veil only fades), a menu, popover or dropdown drifts 4 px out of its anchor and settles from 0.98 over `fast` from the anchor corner (`.anim-menu`, `--menu-dy`, `transform-origin` from the placement), a toast rises 8 px; every exit runs over `exit` on the exit curve at half the entrance travel (a dialog and a toast sink 4 px, a menu only settles to 0.98), and a leaving menu is `inert` and out of the overlay stack so focus returns at once (`useExit` keeps it mounted for the exit and drops it at once under reduced motion); the same applies to every window that opens over the app: the launcher panels (palette, Activity, shortcuts, connections) rise in under a fading scrim, and the browse windows (notifications, skills, memory, tools, schedule), the sessions manager and the image preview do too, each kept mounted by `useExit` for its exit; the settings detail popovers of a device or a peer enter the same way but are removed by their owner without an exit, and only the usage tooltip keeps the plain fade. **Focus**: a pressable shows a 2 px
-  ring of ink at 60 % offset 2 only on keyboard focus (`focusRing`; desktop `:focus-visible`, the phone through
+  ring of ink at 60 % offset 2 only on keyboard focus (`focusRing`; desktop `:focus-visible`, hidden while the last input was a
+  press: `lib/inputModality.js` marks the root `data-modality="pointer"` on a press and `keyboard` on a navigation key or
+  shortcut, so a menu or picker that focuses its trigger by script after a mouse pick shows no ring; fields keep theirs; the phone through
   `components/focusRing.js` on hardware-keyboard focus, so touch never draws it), at 3:1 or more on side, pane and fill; a
   field shows focus as a 1.5 px inset `ink3` line (`fieldFocus`, `--field-focus`) and an invalid one a 1.5 px `dangerText`
   line, keeping its fill; the composer shows no ring (the caret is its focus). **Controls** follow `common/button.mjs` and
@@ -2348,8 +2350,9 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   a 760 px column (`--stream-max`) with 24 px between turns; your message sits in a `fill` bubble at `surface`, an answer is
   plain 16 px prose; a turn's time sits on its outer edge (the bubble's right edge for yours, the text's left edge for an
   answer) with its actions inside it, so actions hidden at rest never move it. The composer is one pill on the `fill` at `sheet`, at least 56 px: a leading + (attach; its tooltip
-  names @ mentions), the 16 px input, the model picker (it opens the effort choice, which applies on pick; the label is
-  truncated before its effort) and a round send whose tooltip names ⌘↵; there is no hint row, and a composer error or
+  names @ mentions), the 16 px input, the model picker (under the models it holds the reasoning effort as a slider: the level's name above,
+  one stop per level of `reasoning_efforts`, the track filled in the profile's accent, Use default to clear it, applied on
+  release; the label is truncated before its effort) and a round send whose tooltip names ⌘↵; there is no hint row, and a composer error or
   paused reason shows on its status line. **Shell (phone)**: the roster leads with the default profile and pinned profiles
   as 48 px tiles with names under them (three equal columns, as on desktop), then 64 px rows with 40 px marks, a 15 px name and a 14 px preview; a
   workgroup's preview is its status line from `common/workgroupList.mjs` ("Working · build · @pixel", "Queued · #2", "Needs you"
@@ -2364,7 +2367,7 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   is one 56 pt row: Back at the left, the profile chip centred between two 88 pt side columns (the mark at 28, the name at 20
   and a chevron, 44 pt high, pill radius), Sessions and More at the right (a read-aloud wave sits beside the chip), and no model line; a tap on the chip opens a popover
   with Model (mono, the full id beneath), Context and Cost today meters (a row is left out when the daemon sent no value, and with none the chip has no popover), closed by a tap outside or Back, and the profile
-  menu's subtitle carries model, context and cost; the composer is the 56 px pill with + (attach, mention, model and effort; the menu floats in a modal layer and a tap
+  menu's subtitle carries model, context and cost; the composer is the 56 px pill with + (attach, mention, model and effort, the effort sheet being the same slider as the desktop model picker with the level's caption under it; the menu floats in a modal layer and a tap
   outside closes it) and a round send; two panes
   (the Fold) keep the 24 px sidebar rows. Settings rows on both clients are a 15 px label over a 14 px sans description
   with the control on the right, at least 56 px tall; phone groups are one `fill` card at `surface`. **Floating**: menus,
@@ -2394,7 +2397,10 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   colour), and Memories' 3 px meter as a third line; padding 8 × 12 (12 × 16 in a phone tile), neutral hover and selected
   fills, no dots, pills or fading (an off item keeps an `ink2` title), group labels in sentence case, and the selected row
   lifts the second line and the meta to `ink2`, because `ink3` on the selected fill is under 4.5:1. A phone job row has no
-  last-result line. Every detail opens on one header (`BrowseDetailHead`, phone `components/DetailHead.jsx`): a 20 px
+  last-result line. On desktop a panel or Notifications with nothing to list and no search typed (`BrowseBody`'s `empty`) shows
+  one empty state centred in the window instead of the search, the list and the reader; panel headers and their content
+  share one 20 px edge (`--panel-pad-x`). On the phone a section label over a card of rows starts on the rows' text, 32 pt in
+  (`GROUPED_LABEL_EDGE`), and on the 16 pt gutter over a bare list (`SectionHeader bare`). Every detail opens on one header (`BrowseDetailHead`, phone `components/DetailHead.jsx`): a 20 px
   semibold title with the state as a 14 px `ink3` word, the id or path (`research/hotel-intake`, `web_fetch`,
   `MEMORY.md`, the job id) in mono with a copy button, and the actions at the right (a job's Run now, Pause and Delete on
   desktop; Edit on a memory file), then one facts table (`FactTable`; 84 px labels on desktop, 72 on the phone, 14 px

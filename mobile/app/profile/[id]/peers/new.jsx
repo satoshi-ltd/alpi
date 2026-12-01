@@ -17,6 +17,7 @@ import { useDirtyBack } from '../../../../src/hooks/useDirtyBack';
 import { useEndpoint } from '../../../../src/lib/EndpointContext';
 import { useTheme } from '../../../../src/theme/ThemeContext';
 import { ScopeToggles } from '../../../../src/features/peers/ScopeToggles';
+import { profileLabel } from '../../../../src/lib/profileName';
 
 export default function AddPeer() {
   const { id } = useLocalSearchParams();
@@ -66,7 +67,7 @@ export default function AddPeer() {
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader
         title="Add peer"
-        subtitle={`@${id} · trust another alpi`}
+        subtitle={`@${profileLabel(id)} · trust another alpi`}
         onBack={askBack}
         right={<Button title="Add" size="md" disabled={!ready} loading={busy} onPress={save} />}
       />

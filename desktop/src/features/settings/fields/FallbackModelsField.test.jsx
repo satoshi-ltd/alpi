@@ -40,12 +40,13 @@ describe("FallbackModelsField", () => {
     expect(container.querySelector("[class*=stackedField]")).toBeNull();
   });
 
-  it("reads none beside Add on one line when the list is empty", () => {
+  it("offers only Add fallback, with no empty-state word, when the list is empty", () => {
     const { container } = render(<FallbackModelsField profile={{ ...PROFILE, fallback_models: [] }} />);
     const lines = [...container.querySelectorAll("[data-field-line]")];
     expect(lines).toHaveLength(1);
-    expect(lines[0].contains(screen.getByText("none"))).toBe(true);
-    expect(lines[0].contains(screen.getByRole("button", { name: /Add/ }))).toBe(true);
+    expect(screen.queryByText("none")).toBeNull();
+    expect(lines[0].textContent).not.toMatch(/none/);
+    expect(lines[0].contains(screen.getByRole("button", { name: /Add fallback/ }))).toBe(true);
   });
 
   it("keeps Add on the row's edge and opens its list leftwards from it", () => {

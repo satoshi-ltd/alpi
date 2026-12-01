@@ -60,12 +60,16 @@ function TipEscape({ text, bodyClass, sideClass, wrapStyle, children }) {
   const anchor = sides.includes("r") ? "right" : sides.includes("l") ? "left" : "center";
 
   const onEnter = useCallback(() => {
+    if (triggerRef.current?.querySelector('[aria-expanded="true"]')) return;
     const r = triggerRef.current?.getBoundingClientRect();
     if (!r) return;
     setCoords({ rect: r });
     setHovered(true);
   }, []);
   const onLeave = useCallback(() => setHovered(false), []);
+  const onPress = useCallback(() => {
+    if (triggerRef.current?.querySelector("[aria-haspopup], [aria-expanded]")) setHovered(false);
+  }, []);
 
   let bodyStyle = { position: "fixed", pointerEvents: "none", zIndex: 100, opacity: 1 };
   if (coords) {
@@ -84,6 +88,7 @@ function TipEscape({ text, bodyClass, sideClass, wrapStyle, children }) {
       style={wrapStyle}
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
+      onPointerDown={onPress}
     >
       {children}
       {hovered && coords && createPortal(

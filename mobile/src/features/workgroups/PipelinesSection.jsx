@@ -69,7 +69,7 @@ export function PipelinesSection({ workgroup, run = null, profileOf = null }) {
 
   return (
     <>
-      <SectionHeader>Pipelines · declared by the recipe</SectionHeader>
+      <SectionHeader bare={chains.length === 0}>Pipelines · declared by the recipe</SectionHeader>
       {chains.length === 0 ? (
         <Note>
           {workgroup?.needs_relaunch

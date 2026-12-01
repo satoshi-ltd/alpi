@@ -36,6 +36,7 @@ vi.mock("./fields/agent.jsx", () => ({
   ModelField: () => null,
   ReasoningEffortField: ({ value, levels }) => <span data-testid="effort-value" data-levels={(levels || []).join(",")}>{value}</span>,
   TierField: () => null,
+  TierEffortField: ({ name }) => <span data-testid={`tier-effort-${name}`} />,
   VisionModelField: () => <span>vision field</span>,
   FallbackModelsField: () => <span>fallbacks field</span>,
   VoiceField: () => null,
@@ -213,6 +214,50 @@ describe("ProfileDetail — routing tiers gating", () => {
     );
     expect(screen.queryByText("Fast model")).toBeNull();
     delete stableDetail.models;
+  });
+});
+
+describe("ProfileDetail — reasoning rows", () => {
+  it("gives the profile's effort and each tier's effort a labelled row of their own", () => {
+    Object.assign(stableDetail, {
+      models: ["openrouter/main", "openrouter/flash"],
+      model_reasoning_supported: true,
+      tiers: {
+        fast: { model: "openrouter/flash", effort: "high", reasoning_supported: true },
+        deep: { model: "openrouter/main", effort: "", reasoning_supported: false },
+      },
+    });
+    render(<ProfileDetail profile={{ name: "pulse", model: "openrouter/main" }} profiles={[]} activeConnection={{ id: "remote" }} />);
+    expect(screen.getByText("Reasoning")).toBeInTheDocument();
+    expect(screen.queryByText("How hard the model thinks before answering.")).toBeNull();
+    expect(screen.getByText("Side tasks and delegation.")).toBeInTheDocument();
+    expect(screen.getByText("Escalation and deep research.")).toBeInTheDocument();
+    expect(screen.getByText("Fast reasoning")).toBeInTheDocument();
+    expect(screen.getByTestId("tier-effort-fast")).toBeInTheDocument();
+    expect(screen.queryByText("Deep reasoning")).toBeNull();
+    expect(screen.queryByTestId("tier-effort-deep")).toBeNull();
+    delete stableDetail.models;
+    delete stableDetail.model_reasoning_supported;
+    delete stableDetail.tiers;
+  });
+});
+
+describe("ProfileDetail — reasoning rows on daemons that cannot use them", () => {
+  it("hides the Reasoning row without reasoning support and a tier's effort row without a tier model", () => {
+    Object.assign(stableDetail, {
+      models: ["openrouter/main"],
+      tiers: {
+        fast: { model: "", effort: "", reasoning_supported: true },
+        deep: { model: "", effort: "", reasoning_supported: false },
+      },
+    });
+    render(<ProfileDetail profile={{ name: "pulse", model: "openrouter/main" }} profiles={[]} activeConnection={{ id: "remote" }} />);
+    expect(screen.getByText("Fast model")).toBeInTheDocument();
+    expect(screen.queryByText("Reasoning")).toBeNull();
+    expect(screen.queryByText("Fast reasoning")).toBeNull();
+    expect(screen.queryByTestId("tier-effort-fast")).toBeNull();
+    delete stableDetail.models;
+    delete stableDetail.tiers;
   });
 });
 

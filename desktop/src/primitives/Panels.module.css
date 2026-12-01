@@ -43,7 +43,7 @@
 }
 
 .connList {
-  padding: var(--sp-8) var(--sp-12);
+  padding: var(--sp-8) calc(var(--panel-pad-x) - var(--sp-12));
   gap: var(--space-hair);
 }
 
@@ -173,7 +173,7 @@
 }
 
 .pairFoot {
-  padding: var(--sp-16) var(--sp-24);
+  padding: var(--sp-16) var(--panel-pad-x);
   background: var(--bg-side);
 }
 
@@ -194,7 +194,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-12);
-  padding: 0 var(--sp-16);
+  padding: 0 var(--panel-pad-x);
 }
 
 .paletteSearchIcon {

@@ -20,6 +20,7 @@ import { openVerb } from '../../lib/panes';
 import { usePane } from '../../nav/PaneContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { code } from '../../theme/code';
+import { profileLabel } from '../../lib/profileName';
 
 const CHIP_H = 32;
 const CHIP_SLOP = (mobile.tap - CHIP_H) / 2;
@@ -119,7 +120,7 @@ export function CreateWorkgroupSheet({ open, onClose }) {
       }
     >
       {noHubs ? (
-        <View style={{ padding: space.s8, gap: space.s5 }}>
+        <View style={{ paddingHorizontal: space.s7, paddingVertical: space.s8, gap: space.s5 }}>
           <Text style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.md, color: colors.ink2 }}>
             No profile has any ALP peers yet. A workgroup needs at least one peer to invite.
           </Text>
@@ -129,7 +130,7 @@ export function CreateWorkgroupSheet({ open, onClose }) {
         </View>
       ) : (
         <ScrollView
-          contentContainerStyle={{ padding: space.s8, gap: space.s9 }}
+          contentContainerStyle={{ paddingHorizontal: space.s7, paddingVertical: space.s8, gap: space.s9 }}
           keyboardShouldPersistTaps="handled"
         >
           <View style={{ gap: space.s3 }}>
@@ -151,7 +152,7 @@ export function CreateWorkgroupSheet({ open, onClose }) {
                 <>
                   <Fold shape={hubSummary.shape} color={hubSummary.accent ?? FALLBACK_ACCENT} />
                   <Text style={{ flex: 1, fontFamily: fonts.sans.regular, fontSize: fontSizes.md, color: colors.ink }}>
-                    @{hubSummary.name}
+                    @{profileLabel(hubSummary.name)}
                   </Text>
                   {hubSummary.model ? (
                     <Text style={{ ...code(fonts, fontSizes.xs), color: colors.ink3 }}>
@@ -179,10 +180,10 @@ export function CreateWorkgroupSheet({ open, onClose }) {
           />
 
           <View style={{ gap: space.s4 }}>
-            <FieldLabel>Members — peers of @{hub ?? '…'}</FieldLabel>
+            <FieldLabel>Members — peers of @{hub ? profileLabel(hub) : '…'}</FieldLabel>
             {peers.length === 0 ? (
               <Text style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.sm, color: colors.ink3 }}>
-                @{hub} has no peers yet. Add some in the profile's ALP settings first.
+                @{profileLabel(hub)} has no peers yet. Add some in the profile's ALP settings first.
               </Text>
             ) : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s3 }}>

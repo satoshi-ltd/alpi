@@ -4,6 +4,7 @@ import { AlertBanner, Button, ConfirmDelete, Eyebrow, IconBtn } from "../primiti
 import { I } from "../primitives/icons.jsx";
 import shell from "../primitives/BrowseModal.module.css";
 import { BrowseBody, BrowseDetailHead, BrowseRow, BrowseShell, FactTable } from "../primitives/BrowseModal.jsx";
+import { useSettled } from "../hooks/useSettled.js";
 import { PROFILE_PANELS } from "../lib/profilePanels.js";
 import { SkeletonReader, SkeletonRows } from "../primitives/Skeleton.jsx";
 import MarkdownBody from "../primitives/MarkdownBody.jsx";
@@ -38,6 +39,7 @@ function matchesJob(j, query) {
 export function SchedulePanel({ open = true, profile, connectionId, openJob = null, owner = null, onSection = null, attention = null }) {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(false);
+  const settled = useSettled(loading, profile);
   const [error, setError] = useState(null);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(null);
@@ -244,6 +246,7 @@ export function SchedulePanel({ open = true, profile, connectionId, openJob = nu
       title="Schedule"
       count={jobs.length}
       kicker="jobs the agent runs on a schedule"
+      empty={settled && !error && jobs.length === 0 && !query ? EMPTY.schedule : null}
       search={{ value: query, onChange: setQuery, placeholder: "Search jobs…", label: "Search jobs" }}
       list={list}
       loading={loading}

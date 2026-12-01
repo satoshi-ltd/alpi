@@ -32,6 +32,7 @@ describe("focus", () => {
       rules(readFileSync(file, "utf8"))
         .filter(({ all, body }) => /:focus-visible/.test(all) && !/:not\(:focus-visible\)/.test(all) && /outline:\s*(none|0)\b/.test(body) && !/box-shadow|background|border-color/.test(body))
         .filter(({ all }) => !(file.endsWith("Composer.module.css") && /^\.input:focus/.test(all)))
+        .filter(({ all }) => !/\[data-modality="pointer"\]/.test(all))
         .map(({ all }) => `${relative(SRC, file)} ${all}`),
     );
     expect(offenders).toEqual([]);

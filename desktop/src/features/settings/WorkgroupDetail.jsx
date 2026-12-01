@@ -418,8 +418,6 @@ export default function WorkgroupDetail({
             </Row>
           </Section>
 
-          {/* Budget — hero metric ($X.XX display 28 + sublabel + Edit cap) + bar.
-              1:1 with v2 §8 Budget section in WorkgroupDetail. */}
           <Section title="Budget" tooltip="workgroup spend cap">
             <Row label="Used" alignTop>
               <div className={styles.budgetHero}>

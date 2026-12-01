@@ -185,7 +185,7 @@ export function ActionSheet({ open, onClose, title, subtitle, description, actio
                     {a.label}
                   </Text>
                   {a.detail ? (
-                    <Text style={{ fontFamily: fonts.sans.medium, fontSize: fontSizes.sm, color: a.detailDanger ? colors.dangerText : colors.ink3 }}>
+                    <Text numberOfLines={1} style={{ flexShrink: 1, maxWidth: '50%', fontFamily: fonts.sans.medium, fontSize: fontSizes.sm, color: a.detailDanger ? colors.dangerText : colors.ink3 }}>
                       {a.detail}
                     </Text>
                   ) : null}

@@ -28,6 +28,7 @@ export function ModelEffortSheets({ open, onClose, profile, accent, onSave }) {
         onClose={onClose}
         initialValue={effort}
         levels={effortLevels(profile)}
+        accent={accent}
         modelRow={{ label: modelLabel(profile?.model) || 'default', onPress: showModel }}
         onSave={(value) => onSave('model_reasoning.effort', value)}
       />

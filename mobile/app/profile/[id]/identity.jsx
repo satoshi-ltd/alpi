@@ -15,6 +15,7 @@ import { useProfile } from '../../../src/hooks/useSubject';
 import { useEndpoint } from '../../../src/lib/EndpointContext';
 import { canDraftIdentity, draftIdentity, saveIdentity } from '../../../src/features/settings/identityDraft';
 import { useTheme } from '../../../src/theme/ThemeContext';
+import { profileLabel } from '../../../src/lib/profileName';
 
 export default function EditIdentity() {
   const { id } = useLocalSearchParams();
@@ -69,7 +70,7 @@ export default function EditIdentity() {
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader
         title="Identity"
-        subtitle={`@${id} · public bio`}
+        subtitle={`@${profileLabel(id)} · public bio`}
         onBack={askBack}
         right={<Button title="Save" size="md" onPress={save} />}
       />

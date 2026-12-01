@@ -7,6 +7,7 @@ import Composer from "../primitives/Composer.jsx";
 import { IconBtn } from "../primitives/index.js";
 import { useNotify } from "../primitives/Notification.jsx";
 import { FIELD_KEYS } from "./settings/util.js";
+import { profileLabel } from "../lib/profile-display.js";
 import { attachmentMimeFor } from "../lib/fileKind.js";
 import { clearDraft, getDraft, setDraft } from "../lib/drafts.js";
 // Shares ChatPane's stylesheet on purpose — the composer renders inside the pane and reuses its class vocabulary.
@@ -225,7 +226,7 @@ export default function ChatComposer({
   const placeholder = paused
     ? "Paused — resume to chat"
     : activeProfile?.name
-      ? `Message ${activeProfile.name}…`
+      ? `Message ${profileLabel(activeProfile.name)}…`
       : "Send a message…";
   const sendTitle = daemonOffline
     ? "Daemon offline"

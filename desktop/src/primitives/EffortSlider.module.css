@@ -1,0 +1,82 @@
+.effort {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  padding: var(--sp-12) var(--menu-pad-x, var(--sp-16)) var(--sp-16);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-8);
+}
+
+.name {
+  font-size: var(--text-ui);
+  font-weight: var(--fw-semibold);
+  color: var(--ink);
+}
+
+.hint,
+.reset {
+  font-size: var(--text-small);
+  color: var(--ink-3);
+}
+
+.reset {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+.reset:hover { color: var(--ink); }
+
+.track {
+  --knob: 28px;
+  position: relative;
+  height: var(--knob);
+  border-radius: var(--r-pill);
+  background: var(--fill);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--knob) + (100% - var(--knob)) * var(--at));
+  border-radius: var(--r-pill);
+  background: var(--c, var(--accent));
+}
+
+.dot {
+  position: absolute;
+  top: calc(50% - 2px);
+  left: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--at) - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--ink-3);
+  pointer-events: none;
+}
+.dotOn { background: color-mix(in srgb, var(--bg-pane) 70%, transparent); }
+
+.thumb {
+  position: absolute;
+  top: 0;
+  left: calc((100% - var(--knob)) * var(--at));
+  width: var(--knob);
+  height: var(--knob);
+  border-radius: var(--r-pill);
+  background: var(--bg-pane);
+  box-shadow: var(--shadow-float);
+  pointer-events: none;
+  transition: left var(--state-in);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb { transition: none; }
+}

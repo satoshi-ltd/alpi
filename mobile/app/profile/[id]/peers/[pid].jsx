@@ -17,6 +17,7 @@ import { useProfile } from '../../../../src/hooks/useSubject';
 import { useEndpoint } from '../../../../src/lib/EndpointContext';
 import { accentForPubkey, shapeForPubkey } from '../../../../src/lib/localShape';
 import { useTheme } from '../../../../src/theme/ThemeContext';
+import { profileLabel } from '../../../../src/lib/profileName';
 
 const KNOWN_SCOPES = [
   { id: 'link.ping', desc: 'liveness probe · zero LLM cost' },
@@ -51,7 +52,7 @@ export default function PeerDetail() {
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader
         title={`@${pid}`}
-        subtitle={`@${id} · peer`}
+        subtitle={`@${profileLabel(id)} · peer`}
         onBack={goBack}
         leadingGlyph={<Fold shape={shapeForPubkey(summaries, peer?.pubkey)} color={accentForPubkey(summaries, peer?.pubkey)} size="md" />}
       />

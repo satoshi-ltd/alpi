@@ -198,3 +198,56 @@ describe("first-run welcome", () => {
     expect(rule(css("App.module.css"), ".bare")).toMatch(/grid-template-columns:\s*1fr/);
   });
 });
+
+describe("one content edge per surface", () => {
+  it("starts panel headers and panel content on the same 20 px edge", () => {
+    expect(css("styles/tokens.css")).toMatch(/--panel-pad-x: 20px;\s*--panel-head-pad: 12px var\(--panel-pad-x\);/);
+    expect(rule(css("features/ShortcutsSheet.module.css"), ".body")).toMatch(/padding: var\(--sp-8\) var\(--panel-pad-x\) var\(--sp-24\)/);
+    const sessions = css("features/sessions/ManageSessionsModal.module.css");
+    expect(rule(sessions, ".toolbar")).toMatch(/padding: var\(--sp-8\) var\(--panel-pad-x\) var\(--sp-12\)/);
+    expect(rule(sessions, ".tableWrap")).toMatch(/padding: 0 calc\(var\(--panel-pad-x\) - var\(--sp-12\)\)/);
+    expect(rule(sessions, ".footer")).toMatch(/padding: var\(--sp-12\) var\(--panel-pad-x\)/);
+    const panels = css("primitives/Panels.module.css");
+    expect(rule(panels, ".connList")).toMatch(/padding: var\(--sp-8\) calc\(var\(--panel-pad-x\) - var\(--sp-12\)\)/);
+    expect(rule(panels, ".pairFoot")).toMatch(/padding: var\(--sp-16\) var\(--panel-pad-x\)/);
+    expect(rule(panels, ".paletteInputWrap")).toMatch(/padding: 0 var\(--panel-pad-x\)/);
+    expect(rule(css("features/ActivityPanel.module.css"), ".filters")).toMatch(/padding: var\(--sp-8\) var\(--panel-pad-x\)/);
+    const notifications = css("features/NotificationsModal.module.css");
+    expect(rule(notifications, ".filters")).toMatch(/padding: var\(--sp-8\) var\(--panel-pad-x\)/);
+    expect(rule(notifications, ".keys")).toMatch(/padding: var\(--sp-8\) var\(--panel-pad-x\)/);
+    expect(rule(notifications, ".filterCount")).not.toMatch(/margin/);
+    const browse = css("primitives/BrowseModal.module.css");
+    expect(rule(browse, ".searchWrap")).toMatch(/padding: 0 var\(--panel-pad-x\)/);
+    for (const sheet of [browse, css("features/NotificationsModal.module.css")]) {
+      expect(rule(sheet, ".list")).toMatch(/padding: var\(--sp-8\)/);
+      expect(rule(sheet, ".empty")).toMatch(/padding: var\(--sp-24\) calc\(var\(--panel-pad-x\) - var\(--sp-8\)\)/);
+    }
+  });
+
+  it("lines the model picker's plan, effort and footer up with its 8 + 12 px rows", () => {
+    const picker = css("primitives/ModelPicker.module.css");
+    expect(rule(picker, ".modelPickerPop")).toMatch(/--menu-pad-x: calc\(var\(--nest-inset\) \+ var\(--sp-12\)\)/);
+    expect(rule(picker, ".modelPickerList")).toMatch(/padding: var\(--nest-inset\)/);
+    expect(rule(picker, ".modelPickerOption")).toMatch(/padding: var\(--sp-8\) var\(--sp-12\)/);
+    expect(rule(picker, ".modelPickerPlan")).toMatch(/padding: var\(--sp-8\) var\(--menu-pad-x\)/);
+    expect(rule(picker, ".modelPickerFooter")).toMatch(/padding: var\(--sp-8\) var\(--menu-pad-x\)/);
+    expect(rule(css("primitives/EffortSlider.module.css"), ".effort")).toMatch(/padding: var\(--sp-12\) var\(--menu-pad-x, var\(--sp-16\)\) var\(--sp-16\)/);
+  });
+
+  it("centres a session title's single line in its 32 px box", () => {
+    expect(rule(css("primitives/EditableSessionTitle.module.css"), ".title")).toMatch(/height: var\(--ctl-32\);\s*line-height: var\(--ctl-32\);/);
+  });
+
+  it("keeps a settings value and its actions on one line, the value giving way", () => {
+    const settings = css("features/settings/Settings.module.css");
+    expect(rule(settings, ".valueRow")).toMatch(/justify-content: flex-end;[^}]*min-width: 0;/);
+    expect(settings).toMatch(/\.valueRow > :first-child \{\s*min-width: 0;/);
+    expect(settings).toMatch(/\.valueRow > :not\(:first-child\) \{\s*flex-shrink: 0;/);
+    expect(rule(settings, ".stackEnd")).toMatch(/flex-direction: column;\s*align-items: flex-end;/);
+    expect(rule(settings, ".popover.networkPopover")).toMatch(/left: auto;\s*right: 0;/);
+    const detail = readFileSync(join(SRC, "features/settings/ProfileDetail.jsx"), "utf8");
+    expect(detail).toMatch(/<Row label="Home">\s*<span className=\{styles\.valueRow\}>/);
+    expect(detail).toMatch(/<Row label="Public key"[^>]*>\s*<span className=\{styles\.valueRow\}>/);
+    expect(readFileSync(join(SRC, "features/settings/fields/network.jsx"), "utf8")).toMatch(/className=\{current && supportsEndpoints \? styles\.stackEnd : styles\.inlineRow\}/);
+  });
+});

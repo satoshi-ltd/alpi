@@ -3,7 +3,7 @@ export function navigateMenu(event, root) {
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(key)) return;
   const editing = event.target.matches("input, textarea");
   if (editing && (key === "Home" || key === "End")) return;
-  const items = [...root.querySelectorAll("button:not(:disabled)")];
+  const items = [...root.querySelectorAll("button:not(:disabled), [role=\"slider\"]")];
   if (!items.length) return;
   event.preventDefault();
   event.stopPropagation();

@@ -5,6 +5,7 @@ import Markdown from "../primitives/Markdown.jsx";
 import CodeView from "../primitives/CodeView.jsx";
 import shell from "../primitives/BrowseModal.module.css";
 import { BrowseBody, BrowseDetailHead, BrowseRow, BrowseShell, FactTable } from "../primitives/BrowseModal.jsx";
+import { useSettled } from "../hooks/useSettled.js";
 import { PROFILE_PANELS } from "../lib/profilePanels.js";
 import { SkeletonReader, SkeletonRows } from "../primitives/Skeleton.jsx";
 import styles from "./SkillsModal.module.css";
@@ -73,6 +74,7 @@ function sameSkill(a, b) {
 export function SkillsPanel({ open = true, profile, connectionId, owner = null, onSection = null, attention = null }) {
   const [skills, setSkills] = useState([]);
   const [listLoading, setListLoading] = useState(false);
+  const listSettled = useSettled(listLoading, profile);
   const [listError, setListError] = useState(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
@@ -233,6 +235,7 @@ export function SkillsPanel({ open = true, profile, connectionId, owner = null, 
       title="Skills"
       count={skills.length}
       kicker="instructions the agent loads on demand"
+      empty={listSettled && !listError && skills.length === 0 && !query ? EMPTY.skills : null}
       search={{ value: query, onChange: setQuery, placeholder: "Search skills…", label: "Search skills" }}
       list={list}
       loading={listLoading || detailLoading}

@@ -379,4 +379,13 @@ describe("entityGroups workgroup glyph", () => {
     expect(paused.querySelector("[data-cell] path").getAttribute("fill")).toBe("none");
   });
 });
+
+  it("pushes a row's meta to the right edge, where the shortcuts end", async () => {
+    invoke.mockResolvedValue([{ id: "s1", profile: "alpi", kind: "chat", first_user: "short", updated_at: 10 }]);
+    render(<CommandPalette open onClose={vi.fn()} commands={[]} profiles={[{ name: "alpi" }]} workgroups={[]} />);
+    const option = await waitFor(() => screen.getAllByRole("option").find((o) => o.textContent.includes("short")));
+    const sub = [...option.children].find((c) => c.textContent.startsWith("@alpi"));
+    expect(sub.previousElementSibling.textContent).toBe("");
+    expect(sub.previousElementSibling.previousElementSibling.textContent).toBe("short");
+  });
 });

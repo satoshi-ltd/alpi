@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Banner, Eyebrow } from "../primitives/index.js";
 import shell from "../primitives/BrowseModal.module.css";
 import { BrowseBody, BrowseDetailHead, BrowseRow, BrowseShell, FactTable } from "../primitives/BrowseModal.jsx";
+import { useSettled } from "../hooks/useSettled.js";
 import { PROFILE_PANELS } from "../lib/profilePanels.js";
 import { SkeletonReader, SkeletonRows } from "../primitives/Skeleton.jsx";
 import MarkdownBody from "../primitives/MarkdownBody.jsx";
@@ -43,6 +44,7 @@ export function groupTools(tools, order) {
 export function ToolsPanel({ open = true, profile, connectionId, owner = null, onSection = null }) {
   const [tools, setTools] = useState([]);
   const [loading, setLoading] = useState(false);
+  const settled = useSettled(loading, profile);
   const [error, setError] = useState(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
@@ -122,6 +124,7 @@ export function ToolsPanel({ open = true, profile, connectionId, owner = null, o
       title="tools"
       count={tools.length}
       kicker="native callable functions"
+      empty={settled && !error && tools.length === 0 && !query ? EMPTY.tools : null}
       search={{ value: query, onChange: setQuery, placeholder: "Search tools…", label: "Search tools" }}
       list={list}
       loading={loading}

@@ -78,4 +78,29 @@ describe("ProfilePanels", () => {
     expect(guardRef.current()).toBe(true);
     confirm.mockRestore();
   });
+
+  it("titles the default profile's panels with its display name", async () => {
+    render(<ProfilePanels section="skills" onSection={() => {}} onClose={() => {}} owner={{ name: "default", shape: "twin", accent: null }} profile="default" connectionId={null} />);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("alpi");
+    expect(dialog.textContent).not.toContain("default");
+    expect(screen.getByRole("tablist").getAttribute("aria-label")).toBe("alpi panels");
+  });
+
+  it("fills the window with one empty state when a panel has nothing to list", async () => {
+    render(<ProfilePanels section="skills" onSection={() => {}} onClose={() => {}} owner={OWNER} profile="lingua" connectionId={null} />);
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toContain("No skills installed");
+    expect(screen.queryByLabelText("Search skills")).toBeNull();
+    expect(screen.queryByText("Select a skill.")).toBeNull();
+    expect(screen.getByRole("tab", { name: /Skills/ }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("keeps the list and the detail side by side once there is a row", async () => {
+    invoke.mockImplementation(async (cmd) => (cmd === "profile_tools" ? [{ name: "web_fetch", category: "web", description: "Fetch a page" }] : []));
+    render(<ProfilePanels section="tools" onSection={() => {}} onClose={() => {}} owner={OWNER} profile="lingua" connectionId={null} />);
+    await waitFor(() => expect(screen.getByText("web_fetch")).toBeTruthy());
+    expect(document.activeElement).toBe(screen.getByLabelText("Search tools"));
+    expect(screen.queryByText("No tools registered")).toBeNull();
+  });
 });

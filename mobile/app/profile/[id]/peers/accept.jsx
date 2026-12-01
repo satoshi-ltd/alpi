@@ -19,6 +19,7 @@ import { useEndpoint } from '../../../../src/lib/EndpointContext';
 import { useTheme } from '../../../../src/theme/ThemeContext';
 import { ScopeToggles } from '../../../../src/features/peers/ScopeToggles';
 import { code } from '../../../../src/theme/code';
+import { profileLabel } from '../../../../src/lib/profileName';
 
 export default function AcceptPendingPeer() {
   const { id, pubkey, address, suggested } = useLocalSearchParams();
@@ -69,7 +70,7 @@ export default function AcceptPendingPeer() {
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader
         title="Accept peer"
-        subtitle={`@${id} · name · scopes`}
+        subtitle={`@${profileLabel(id)} · name · scopes`}
         onBack={askBack}
         right={<Button title="Accept" size="md" disabled={!ready} loading={busy} onPress={accept} />}
       />

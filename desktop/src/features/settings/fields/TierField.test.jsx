@@ -5,7 +5,7 @@ const h = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("../../../primitives/Notification.jsx", () => ({ useNotify: () => () => {} }));
 
-import { TierField } from "./TierField.jsx";
+import { TierEffortField, TierField } from "./TierField.jsx";
 
 beforeEach(() => {
   h.invoke.mockReset();
@@ -38,10 +38,10 @@ describe("TierField", () => {
     });
   });
 
-  it("configured tier shows effort control and Profile model in the menu unsets the whole tier", async () => {
+  it("configured tier shows only its model, and Profile model in the menu unsets the whole tier", async () => {
     const onSaved = vi.fn();
     render(<TierField profile={PROFILE} name="fast" onSaved={onSaved} />);
-    expect(screen.getByText("Low")).toBeTruthy();
+    expect(screen.queryByText("Low")).toBeNull();
     expect(screen.queryByText("Clear")).toBeNull();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { expanded: false, name: /flash/ }));
@@ -95,12 +95,23 @@ describe("TierField", () => {
     expect(h.invoke).not.toHaveBeenCalledWith("set_config_field", expect.anything());
   });
 
-  it("offers the tier effort the levels the daemon accepts", async () => {
-    render(<TierField profile={{ ...PROFILE, reasoning_efforts: ["low", "medium", "high", "xhigh", "max"] }} name="fast" onSaved={() => {}} />);
+  it("saves the tier effort on its own field and offers the levels the daemon accepts", async () => {
+    render(<TierEffortField profile={{ ...PROFILE, reasoning_efforts: ["low", "medium", "high", "xhigh", "max"] }} name="fast" onSaved={() => {}} />);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Low" }));
+      fireEvent.click(screen.getByRole("button", { name: /: Low$/ }));
     });
     expect(screen.getByText("Max")).toBeInTheDocument();
     expect(screen.getByText("Extra high")).toBeInTheDocument();
+  });
+
+  it("persists a picked tier effort under tiers.<name>.effort", async () => {
+    render(<TierEffortField profile={PROFILE} name="fast" onSaved={() => {}} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /: Low$/ }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByText("High"));
+    });
+    expect(h.invoke).toHaveBeenCalledWith("set_config_field", { profile: "work", key: "tiers.fast.effort", value: "high", connectionId: null });
   });
 });

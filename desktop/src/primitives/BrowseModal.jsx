@@ -6,6 +6,7 @@ import { CheckIcon, CopyIcon, IconBtn, RefreshBar, SearchIcon, Tip, XIcon } from
 import { useCopyFeedback } from "../hooks/useCopyFeedback.js";
 import Fold from "./Fold.jsx";
 import { badgeCount } from "../../../common/countBadge.mjs";
+import { profileLabel } from "../lib/profile-display.js";
 import styles from "./BrowseModal.module.css";
 
 export { styles as browseStyles };
@@ -93,6 +94,7 @@ export function BrowseBody({
   sections = null,
   section = null,
   onSection = null,
+  empty = null,
   children,
 }) {
   const shell = useContext(ShellContext);
@@ -114,10 +116,10 @@ export function BrowseBody({
           <>
             <span className={styles.owner}>
               <Fold shape={owner.shape} color={owner.accent} size={18} />
-              <span className={styles.ownerName}>{owner.name}</span>
+              <span className={styles.ownerName}>{profileLabel(owner.name)}</span>
             </span>
             {sections ? (
-              <span className={styles.sections} role="tablist" aria-label={`${owner.name} panels`}>
+              <span className={styles.sections} role="tablist" aria-label={`${profileLabel(owner.name)} panels`}>
                 {sections.map((s) => {
                   const on = s.id === section;
                   return (
@@ -160,30 +162,37 @@ export function BrowseBody({
         <RefreshBar active={loading} controlled label={loadingLabel} />
       </div>
 
-      <div className={styles.body}>
-        <div className={styles.sidebar}>
-          {search ? (
-            <div className={styles.searchWrap}>
-              <SearchIcon className={styles.searchIcon} />
-              <input
-                ref={searchRef}
-                data-browse-search=""
-                type="text"
-                className={styles.searchInput}
-                placeholder={search.placeholder}
-                value={search.value}
-                onChange={(e) => search.onChange(e.target.value)}
-                aria-label={search.label || search.placeholder}
-              />
-              {search.value ? (
-                <IconBtn aria-label="Clear search" tip="Clear search" onClick={() => search.onChange("")}><XIcon /></IconBtn>
-              ) : null}
-            </div>
-          ) : null}
-          {list}
+      {empty ? (
+        <div className={styles.bodyEmpty} role="status">
+          <span className={styles.emptyTitle}>{empty.title}</span>
+          {empty.hint ? <span className={styles.emptyHint}>{empty.hint}</span> : null}
         </div>
-        <div className={styles.detail}>{children}</div>
-      </div>
+      ) : (
+        <div className={styles.body}>
+          <div className={styles.sidebar}>
+            {search ? (
+              <div className={styles.searchWrap}>
+                <SearchIcon className={styles.searchIcon} />
+                <input
+                  ref={searchRef}
+                  data-browse-search=""
+                  type="text"
+                  className={styles.searchInput}
+                  placeholder={search.placeholder}
+                  value={search.value}
+                  onChange={(e) => search.onChange(e.target.value)}
+                  aria-label={search.label || search.placeholder}
+                />
+                {search.value ? (
+                  <IconBtn aria-label="Clear search" tip="Clear search" onClick={() => search.onChange("")}><XIcon /></IconBtn>
+                ) : null}
+              </div>
+            ) : null}
+            {list}
+          </div>
+          <div className={styles.detail}>{children}</div>
+        </div>
+      )}
     </>
   );
 }

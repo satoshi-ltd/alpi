@@ -7,7 +7,7 @@ describe("ReasoningEffortField", () => {
   it("highlights the current effort in the menu and reports a new pick", () => {
     const onChange = vi.fn();
     render(<ReasoningEffortField value="medium" onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Medium" }));
+    fireEvent.click(screen.getByRole("button", { name: /: Medium$/ }));
     const rows = screen.getAllByRole("menuitemradio");
     const active = rows.filter((b) => b.getAttribute("aria-checked") === "true");
     expect(active.map((b) => b.textContent)).toEqual(["Mediumbalanced"]);
@@ -19,7 +19,7 @@ describe("ReasoningEffortField", () => {
   it("lists the levels the daemon sends and shows a stored max by its name", () => {
     const onChange = vi.fn();
     render(<ReasoningEffortField value="max" levels={["low", "medium", "high", "xhigh", "max"]} onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Max" }));
+    fireEvent.click(screen.getByRole("button", { name: /: Max$/ }));
     expect(screen.getAllByRole("menuitemradio")).toHaveLength(6);
     fireEvent.click(screen.getByText("Extra high"));
     expect(onChange).toHaveBeenCalledWith("xhigh");
@@ -27,8 +27,18 @@ describe("ReasoningEffortField", () => {
 
   it("offers only low, medium and high without a level list", () => {
     render(<ReasoningEffortField value="" onChange={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: "Default" }));
+    fireEvent.click(screen.getByRole("button", { name: /: Default$/ }));
     expect(screen.getAllByRole("menuitemradio")).toHaveLength(4);
     expect(screen.queryByText("Max")).toBeNull();
+  });
+
+  it("names its trigger after the row and the current level", () => {
+    render(<ReasoningEffortField value="max" label="Fast reasoning" levels={["low", "high", "max"]} onChange={() => {}} />);
+    expect(screen.getByRole("button", { name: "Fast reasoning: Max" })).toBeInTheDocument();
+  });
+
+  it("opens a menu wide enough for each level's caption", () => {
+    const src = require("node:fs").readFileSync(require("node:path").join(import.meta.dirname, "ReasoningEffortField.jsx"), "utf8");
+    expect(src).toMatch(/width=\{300\}/);
   });
 });

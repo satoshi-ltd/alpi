@@ -11,6 +11,14 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.25 — 2026-12-01 — model settings on their own rows, and every panel on one edge
+
+- Reasoning effort has its own row under Model, and each tier its own Fast reasoning and Deep reasoning row, instead of a second picker that wrapped under the model with no label; screen readers name each one ("Fast reasoning: Low") and the menus fit their shorter captions.
+- The composer's model menu sets reasoning effort with a slider: the level's name above, one stop per level, the track filled in the profile's colour, Use default to clear it; drag, click or use the arrow keys.
+- Settings keep a value and its action on one line (Home's Reveal, Public key's Copy) and stack Public route's Edit and Remove under the route; Fast, Deep and Vision say what they are for, Fallbacks drops the stray "none", and Network says it needs the sandbox instead of "n/a".
+- Panels, menus and the command palette line their title, search, rows and footer up on one edge, and a panel or Notifications with nothing to list shows one empty state across the window instead of an empty list beside "Select a skill."; a session's profile and age sit on the right, context menus show shortcuts as keys, a tooltip no longer covers its open menu, the mouse leaves no focus ring, and the default profile reads "alpi".
+- Needs alpi ≥ 0.19.47; Extra high and Max need ≥ 0.19.56.
+
 ## v0.10.24 — 2026-12-01 — Extra high and Max reasoning effort
 
 - The effort pickers (the profile's model, the Fast and Deep tiers, and the composer's model menu) list the levels the daemon accepts, Extra high and Max included; Max is captioned "deepest; slow and costly".

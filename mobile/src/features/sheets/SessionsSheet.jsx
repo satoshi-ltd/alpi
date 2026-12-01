@@ -10,6 +10,7 @@ import { useSessionsList } from '../../hooks/useDaemonData';
 import { useTheme } from '../../theme/ThemeContext';
 import { SessionsSkeleton } from './SessionsSkeleton';
 import { EMPTY } from '../../../../common/emptyCopy.mjs';
+import { profileLabel } from '../../lib/profileName';
 
 const DAY_MS = 86400000;
 
@@ -66,7 +67,7 @@ export function SessionsSheet({ open, onClose, profile, accent, activeSessionId,
       open={open}
       onClose={onClose}
       title="Sessions"
-      subtitle={`@${profile ?? ''} · ${rows.length} sessions`}
+      subtitle={`@${profileLabel(profile ?? '')} · ${rows.length} sessions`}
       primaryAction={{
         label: '+ New session',
         onPress: () => {
@@ -83,7 +84,7 @@ export function SessionsSheet({ open, onClose, profile, accent, activeSessionId,
         ) : (
           buckets.map((b) => (
             <View key={b}>
-              <SectionHeader>{b}</SectionHeader>
+              <SectionHeader bare>{b}</SectionHeader>
               {groups.get(b).map((s, i) => {
                 const cost = fmtCost(s.cost_usd);
                 const helper = (

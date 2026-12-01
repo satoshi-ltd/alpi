@@ -62,6 +62,7 @@ import { EMPTY, postsHint } from '../../../common/emptyCopy.mjs';
 import { Busy } from '../../src/components/Busy';
 import { useBusyVisible } from '../../src/hooks/useBusyVisible';
 import { SubtitleSkeleton } from '../../src/components/SubtitleSkeleton';
+import { profileLabel } from '../../src/lib/profileName';
 
 const INITIAL_PAGE = 30;
 const PAGE_STEP = 30;
@@ -574,7 +575,7 @@ function WorkgroupChatInner() {
       <Text style={metaTextStyle}>hub</Text>
       <Fold shape={hub?.shape} color={accent} />
       <Text style={metaTextStyle}>
-        {`@${wg.hub_id} · ${memberCount} members`}
+        {`@${profileLabel(wg.hub_id)} · ${memberCount} members`}
       </Text>
       {statusLine ? <Text style={metaTextStyle}>{`· ${statusLine}`}</Text> : null}
       {budgetCap > 0 ? (
@@ -708,7 +709,7 @@ function WorkgroupChatInner() {
         />
         <PaneColumn>
           <Composer
-            placeholder={`Direct @${wg.hub_id} — your input becomes a #task`}
+            placeholder={`Direct @${profileLabel(wg.hub_id)} — your input becomes a #task`}
             accent={accent}
             disabled={!!paused || daemonDown}
             offline={daemonDown}

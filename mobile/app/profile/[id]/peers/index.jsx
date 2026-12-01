@@ -20,6 +20,7 @@ import { EMPTY } from '../../../../../common/emptyCopy.mjs';
 import { ListSkeleton } from '../../../../src/components/ListSkeleton';
 import { PendingPeerActions } from '../../../../src/features/peers/PendingPeerActions';
 import { code } from '../../../../src/theme/code';
+import { profileLabel } from '../../../../src/lib/profileName';
 
 function shortPubkey(pk) {
   if (!pk) return '—';
@@ -61,7 +62,7 @@ export default function PeersList() {
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader
         title="Peers"
-        subtitle={`@${id} · ${peers.length} trusted${pending.length ? ` · ${pending.length} pending` : ''}`}
+        subtitle={`@${profileLabel(id)} · ${peers.length} trusted${pending.length ? ` · ${pending.length} pending` : ''}`}
         onBack={goBack}
         right={<Button title="+ Add" size="md" variant="ghost" onPress={() => router.push(`/profile/${id}/peers/new`)} />}
       />

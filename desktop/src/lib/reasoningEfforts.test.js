@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LEGACY_EFFORTS, effortLabel, effortLevels, effortOptions } from "../../../common/reasoningEfforts.mjs";
+import { LEGACY_EFFORTS, effortAt, effortLabel, effortLevels, effortOptions } from "../../../common/reasoningEfforts.mjs";
 
 describe("reasoning efforts", () => {
   it("offers the levels the daemon lists, in its order", () => {
@@ -20,9 +20,20 @@ describe("reasoning efforts", () => {
   it("names every level and gives a stored value its own label, never Default", () => {
     expect(effortOptions(["low", "medium", "high", "xhigh", "max"]).map((o) => o.label)).toEqual(["Default", "Low", "Medium", "High", "Extra high", "Max"]);
     expect(effortOptions(["xhigh"])[1].short).toBe("X-high");
-    expect(effortOptions(["max"])[1].caption).toMatch(/slow and costly/);
+    expect(effortOptions(["max"])[1].caption).toBe("deepest, slowest");
     expect(effortLabel("max")).toBe("Max");
     expect(effortLabel("")).toBe("Default");
     expect(effortLabel(undefined)).toBe("Default");
+  });
+
+  it("maps a position along the track to the nearest level, clamped to both ends", () => {
+    const levels = ["low", "medium", "high", "xhigh", "max"];
+    expect(effortAt(0, levels)).toBe("low");
+    expect(effortAt(0.6, levels)).toBe("high");
+    expect(effortAt(0.76, levels)).toBe("xhigh");
+    expect(effortAt(1.4, levels)).toBe("max");
+    expect(effortAt(-1, levels)).toBe("low");
+    expect(effortAt(Number.NaN, levels)).toBeNull();
+    expect(effortAt(0.5, [])).toBeNull();
   });
 });

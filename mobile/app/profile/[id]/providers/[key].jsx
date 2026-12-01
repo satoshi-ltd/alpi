@@ -11,7 +11,7 @@ import { Field } from '../../../../src/components/Field';
 import { Eyebrow } from '../../../../src/components/Eyebrow';
 import { Icon } from '../../../../src/components/Icon';
 import { Pill } from '../../../../src/components/Pill';
-import { Row, RowGroup, RowSeparator, SectionHeader } from '../../../../src/components/Row';
+import { GROUPED_LABEL_EDGE, Row, RowGroup, RowSeparator } from '../../../../src/components/Row';
 import { ScreenHeader } from '../../../../src/components/ScreenHeader';
 import { useToast } from '../../../../src/components/Toast';
 import { Bold, Code, ConfirmDialog } from '../../../../src/components/ConfirmDialog';
@@ -25,6 +25,7 @@ import { useTheme } from '../../../../src/theme/ThemeContext';
 import { SkeletonBar } from '../../../../src/components/SkeletonBar';
 import { ListSkeleton } from '../../../../src/components/ListSkeleton';
 import { code } from '../../../../src/theme/code';
+import { profileLabel } from '../../../../src/lib/profileName';
 
 const OLLAMA_DEFAULT_URL = 'http://127.0.0.1:11434';
 
@@ -141,7 +142,7 @@ export default function ProviderKey() {
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader
         title={info.label}
-        subtitle={`@${id} · ${info.env}${isExisting ? ' · set' : ''}`}
+        subtitle={`@${profileLabel(id)} · ${info.env}${isExisting ? ' · set' : ''}`}
         onBack={askBack}
       />
       <KeyboardPane>
@@ -265,7 +266,7 @@ function OllamaScreen({
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader
         title={info.label}
-        subtitle={`@${id} · ${isNew ? 'new instance' : 'local models'}`}
+        subtitle={`@${profileLabel(id)} · ${isNew ? 'new instance' : 'local models'}`}
         onBack={onBack}
       />
       <KeyboardPane>
@@ -299,7 +300,7 @@ function OllamaScreen({
 
           {!isNew ? (
             <>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.s7, paddingBottom: space.s3 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: GROUPED_LABEL_EDGE, paddingBottom: space.s3 }}>
                 <Eyebrow>Live models</Eyebrow>
                 {ollamaModels.loading ? (
                   <SkeletonBar width={24} height={12} />

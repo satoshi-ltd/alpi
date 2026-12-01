@@ -72,7 +72,6 @@ export function FallbackModelsField({ profile, onSaved }) {
         </FieldLine>
       ))}
       <FieldLine>
-        {list.length === 0 && <span className={styles.muted}>none</span>}
         {list.length >= MAX_FALLBACKS ? (
           <span className={styles.muted}>{`${MAX_FALLBACKS} is the most a profile can list.`}</span>
         ) : (
@@ -80,7 +79,7 @@ export function FallbackModelsField({ profile, onSaved }) {
             profile={profile.name}
             models={profile.models ?? []}
             exclude={[main, ...list]}
-            placeholder="Add"
+            placeholder="Add fallback"
             value={null}
             defaultModel={null}
             accent={profile.accent ?? null}

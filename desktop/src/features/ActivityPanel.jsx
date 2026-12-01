@@ -235,7 +235,7 @@ export default function ActivityPanel({
 
   return (
     <Scrim onClose={onClose} top={80} closing={closing}>
-      <PanelShell width={500} maxHeight="70vh" label="Activity">
+      <PanelShell width={520} maxHeight="70vh" label="Activity">
         <div className={styles.head}>
           <Icon name={ICON_ROLES.activity} />
           <h2 className={styles.headTitle}>Activity</h2>

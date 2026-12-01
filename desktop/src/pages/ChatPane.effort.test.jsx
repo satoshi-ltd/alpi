@@ -40,9 +40,10 @@ describe("ChatPane composer effort", () => {
       return found;
     });
     fireEvent.click(trigger);
-    expect(screen.getByRole("radiogroup", { name: "Reasoning effort" }).querySelectorAll('[role="radio"]')).toHaveLength(6);
-    expect(screen.getByRole("radio", { name: "Max" })).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(screen.getByRole("radio", { name: "Extra high" }));
+    const slider = screen.getByRole("slider", { name: "Reasoning effort" });
+    expect(slider).toHaveAttribute("aria-valuemax", "4");
+    expect(slider).toHaveAttribute("aria-valuetext", "Max");
+    fireEvent.keyDown(slider, { key: "ArrowLeft" });
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("set_config_field", expect.objectContaining({ key: "model_reasoning.effort", value: "xhigh" })));
     await waitFor(() => expect(invoke.mock.calls.filter((c) => c[0] === "profile_detail").length).toBeGreaterThan(1));
   });

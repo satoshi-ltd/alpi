@@ -1,10 +1,10 @@
 const META = {
-  "": { label: "Default", caption: "use provider default" },
+  "": { label: "Default", caption: "provider decides" },
   low: { label: "Low", caption: "fastest, cheapest" },
   medium: { label: "Medium", caption: "balanced" },
-  high: { label: "High", caption: "slower, more thorough" },
-  xhigh: { label: "Extra high", short: "X-high", caption: "deeper, where the model offers it" },
-  max: { label: "Max", caption: "deepest; slow and costly" },
+  high: { label: "High", caption: "more thorough" },
+  xhigh: { label: "Extra high", short: "X-high", caption: "deeper" },
+  max: { label: "Max", caption: "deepest, slowest" },
 };
 
 export const LEGACY_EFFORTS = ["low", "medium", "high"];
@@ -28,4 +28,10 @@ export function effortOptions(levels = LEGACY_EFFORTS) {
     short: META[value]?.short ?? effortLabel(value),
     caption: META[value]?.caption ?? "",
   }));
+}
+
+export function effortAt(fraction, levels = LEGACY_EFFORTS) {
+  if (!levels.length || !Number.isFinite(fraction)) return null;
+  const clamped = Math.min(Math.max(fraction, 0), 1);
+  return levels[Math.round(clamped * (levels.length - 1))];
 }

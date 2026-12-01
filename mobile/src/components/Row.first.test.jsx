@@ -5,7 +5,7 @@ import { cleanup, render } from '@testing-library/react';
 afterEach(cleanup);
 
 vi.mock('react-native', () => {
-  const View = ({ children, style, onLayout, ...p }) => React.createElement('div', { ...p, 'data-pt': [style].flat(Infinity).filter(Boolean).reduce((v, s) => s.paddingTop ?? v, undefined) }, children);
+  const View = ({ children, style, onLayout, ...p }) => React.createElement('div', { ...p, 'data-pt': [style].flat(Infinity).filter(Boolean).reduce((v, s) => s.paddingTop ?? v, undefined), 'data-px': [style].flat(Infinity).filter(Boolean).reduce((v, s) => s.paddingHorizontal ?? v, undefined) }, children);
   const Text = ({ children, style, ...p }) => React.createElement('span', p, children);
   return { View, Text, Pressable: View, Platform: { OS: 'ios' } };
 });
@@ -22,5 +22,13 @@ describe('SectionHeader first', () => {
     cleanup();
     const later = render(<SectionHeader>Overview</SectionHeader>);
     expect(later.container.firstChild.getAttribute('data-pt')).toBe('24');
+  });
+
+  it('starts a grouped section label on its rows\' text edge, a bare list label on the screen gutter', () => {
+    const grouped = render(<SectionHeader>Model</SectionHeader>);
+    expect(grouped.container.firstChild.getAttribute('data-px')).toBe('32');
+    cleanup();
+    const bare = render(<SectionHeader bare>Today</SectionHeader>);
+    expect(bare.container.firstChild.getAttribute('data-px')).toBe('16');
   });
 });

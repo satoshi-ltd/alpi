@@ -14,6 +14,7 @@ import { chatgptRow } from '../../../../src/lib/chatgptPlan';
 import { CLOUD_PROVIDERS } from '../../../../src/lib/providers';
 import { useTheme } from '../../../../src/theme/ThemeContext';
 import { SkeletonBar } from '../../../../src/components/SkeletonBar';
+import { profileLabel } from '../../../../src/lib/profileName';
 
 export default function ProvidersList() {
   const { id } = useLocalSearchParams();
@@ -51,7 +52,7 @@ export default function ProvidersList() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title="Providers" subtitle={`@${id} · LLM API keys + local`} onBack={goBack} />
+      <ScreenHeader title="Providers" subtitle={`@${profileLabel(id)} · LLM API keys + local`} onBack={goBack} />
       <ScrollView>
         <SectionHeader>Ollama · local</SectionHeader>
         <RowGroup>

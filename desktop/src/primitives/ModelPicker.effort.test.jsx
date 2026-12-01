@@ -30,68 +30,70 @@ describe("ModelPicker effort", () => {
     expect(screen.getByRole("button")).not.toHaveTextContent("high");
   });
 
-  it("holds a segmented effort row that applies on pick and stays open", () => {
+  it("holds an effort slider that names the level, applies on pick and stays open", () => {
     const onEffortChange = vi.fn();
     mount({ effort: "", effortSupported: true, onEffortChange });
     fireEvent.click(screen.getByRole("button"));
-    const group = screen.getByRole("radiogroup", { name: "Reasoning effort" });
-    expect(group.querySelectorAll('[role="radio"]')).toHaveLength(4);
-    expect(screen.getByRole("radio", { name: "Default" })).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(screen.getByRole("radio", { name: "Medium" }));
-    expect(onEffortChange).toHaveBeenCalledWith("medium");
-    expect(screen.getByRole("radiogroup")).toBeInTheDocument();
+    const slider = screen.getByRole("slider", { name: "Reasoning effort" });
+    expect(slider).toHaveAttribute("aria-valuetext", "Default");
+    expect(slider).toHaveAttribute("aria-valuemax", "2");
+    expect(screen.getByText("provider decides")).toBeInTheDocument();
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    expect(onEffortChange).toHaveBeenCalledWith("low");
+    expect(screen.getByRole("slider")).toBeInTheDocument();
   });
 
-  it("draws one segment per level the daemon accepts, with full names for assistive tech", () => {
+  it("offers one stop per level the daemon accepts and resets to the provider default", () => {
     const onEffortChange = vi.fn();
     mount({ effort: "max", effortSupported: true, effortLevels: ["low", "medium", "high", "xhigh", "max"], onEffortChange });
     fireEvent.click(screen.getByRole("button"));
-    expect(screen.getByRole("radiogroup").querySelectorAll('[role="radio"]')).toHaveLength(6);
-    expect(screen.getByRole("radio", { name: "Max" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("radio", { name: "Extra high" })).toHaveTextContent("X-high");
-    fireEvent.click(screen.getByRole("radio", { name: "Extra high" }));
-    expect(onEffortChange).toHaveBeenCalledWith("xhigh");
-    expect(css).toMatch(/\.modelPickerSegments\s*\{[^}]*flex-wrap:\s*wrap/);
+    const slider = screen.getByRole("slider");
+    expect(slider).toHaveAttribute("aria-valuemax", "4");
+    expect(slider).toHaveAttribute("aria-valuenow", "4");
+    expect(slider).toHaveAttribute("aria-valuetext", "Max");
+    fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    expect(onEffortChange).toHaveBeenLastCalledWith("xhigh");
+    fireEvent.click(screen.getByRole("button", { name: "Use default" }));
+    expect(onEffortChange).toHaveBeenLastCalledWith("");
   });
 
-  it("keeps the model options as listbox options and reaches the effort row by arrow keys", () => {
+  it("keeps the model options as listbox options and reaches the effort slider by arrow keys", () => {
     mount({ effort: "", effortSupported: true });
     fireEvent.click(screen.getByRole("button"));
     expect(screen.getAllByRole("option")).toHaveLength(2);
     const listbox = screen.getByRole("listbox");
     screen.getAllByRole("option")[1].focus();
     fireEvent.keyDown(screen.getAllByRole("option")[1], { key: "ArrowDown" });
-    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Default" }));
+    expect(document.activeElement).toBe(screen.getByRole("slider"));
     expect(listbox).toBeInTheDocument();
   });
 
-  it("keeps the listbox to options and puts the effort row outside it", () => {
+  it("keeps the listbox to options and puts the effort slider outside it", () => {
     mount({ effort: "", effortSupported: true });
     fireEvent.click(screen.getByRole("button"));
     const listbox = screen.getByRole("listbox");
     for (const child of listbox.querySelectorAll("*")) {
       expect(["option", "group", "presentation", null]).toContain(child.getAttribute("role") ?? (child.tagName === "BUTTON" ? "button" : null));
     }
-    expect(listbox.querySelector('[role="radiogroup"]')).toBeNull();
-    expect(screen.getByRole("radiogroup")).toBeInTheDocument();
-    expect(screen.getByText("Reasoning effort · saved for this profile")).toBeInTheDocument();
+    expect(listbox.querySelector('[role="slider"]')).toBeNull();
+    expect(screen.getByRole("slider")).toBeInTheDocument();
   });
 
   it("gates the effort row on the model picked when given a per-model check", () => {
     mount({ effort: "low", effortSupported: (id) => id === "a/x" });
     expect(screen.getByRole("button")).toHaveTextContent("x · low");
     fireEvent.click(screen.getByRole("button"));
-    expect(screen.getByRole("radiogroup")).toBeInTheDocument();
+    expect(screen.getByRole("slider")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("option", { name: /y/ }));
     expect(screen.getByRole("button")).not.toHaveTextContent("low");
     fireEvent.click(screen.getByRole("button"));
-    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("slider")).toBeNull();
   });
 
   it("shows no effort row without support", () => {
     mount();
     fireEvent.click(screen.getByRole("button"));
-    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("slider")).toBeNull();
   });
 });
 

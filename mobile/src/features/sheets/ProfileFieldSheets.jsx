@@ -16,7 +16,8 @@ import { noteFor } from '../../lib/curatedModels';
 import { CHATGPT_USAGE_URL } from '../../lib/chatgptPlan';
 import { PROFILE_MODEL, modelLabel, modelProvider, runsOnPlan } from '../../lib/modelLabel';
 import { VOICE_SHORTLIST } from '../../lib/voices';
-import { LEGACY_EFFORTS, effortOptions } from '../../../../common/reasoningEfforts.mjs';
+import { LEGACY_EFFORTS } from '../../../../common/reasoningEfforts.mjs';
+import { EffortSlider } from '../../components/EffortSlider';
 import {
   currentlyPlayingVoice,
   playVoicePreview,
@@ -28,6 +29,7 @@ import { Busy } from '../../components/Busy';
 import { ListSkeleton } from '../../components/ListSkeleton';
 import { Spinner } from '../../components/Spinner';
 import { code } from '../../theme/code';
+import { profileLabel } from '../../lib/profileName';
 
 export function budgetError(value) {
   const text = String(value ?? '').trim();
@@ -62,66 +64,49 @@ export function BudgetSheet({ open, onClose, profileName, initialValue, onSave }
       open={open}
       onClose={onClose}
       title="Daily budget"
-      subtitle={`@${profileName ?? ''} · per-day spend cap`}
+      subtitle={`@${profileLabel(profileName ?? '')} · per-day spend cap`}
       primaryAction={{ label: value.trim() ? 'Save cap' : 'Remove cap', onPress: save, disabled: !!error, loading: saving }}
     >
-      <View style={{ padding: space.s8, gap: space.s7 }}>
+      <View style={{ paddingHorizontal: space.s7, paddingVertical: space.s8, gap: space.s7 }}>
         <Field label="USD per day" value={value} onChangeText={setValue} keyboardType="decimal-pad" mono helper="Cost stops the agent at this number · empty = no cap" error={error} />
       </View>
     </Sheet>
   );
 }
 
-export function ReasoningEffortSheet({ open, onClose, initialValue, onSave, modelRow = null, levels = LEGACY_EFFORTS }) {
+export function ReasoningEffortSheet({ open, onClose, initialValue, onSave, modelRow = null, levels = LEGACY_EFFORTS, accent = null }) {
   const toast = useToast();
   const [value, setValue] = useState(initialValue ?? '');
-  const [saving, setSaving] = useState(false);
-  useEffect(() => { if (open) setValue(initialValue ?? ''); }, [open, initialValue]);
-  const pick = async (next) => {
-    if (saving) return;
-    if (next === (initialValue ?? '')) {
-      onClose?.();
-      return;
-    }
+  const saving = useRef(Promise.resolve());
+  const latest = useRef(0);
+  const confirmed = useRef(initialValue ?? '');
+  useEffect(() => {
+    if (!open) return;
+    setValue(initialValue ?? '');
+    confirmed.current = initialValue ?? '';
+  }, [open, initialValue]);
+  const pick = (next) => {
+    const ticket = ++latest.current;
     setValue(next);
-    setSaving(true);
-    try {
-      await onSave?.(next);
-      toast({ title: 'Reasoning saved' });
-      onClose?.();
-    } catch (e) {
-      setValue(initialValue ?? '');
-      toast({ title: 'Save failed', message: String(e) });
-    } finally {
-      setSaving(false);
-    }
+    saving.current = saving.current.then(() => onSave?.(next)).then(
+      () => { confirmed.current = next; },
+      (e) => {
+        toast({ title: 'Save failed', message: String(e) });
+        if (ticket === latest.current) setValue(confirmed.current);
+      },
+    );
   };
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title="Reasoning effort"
-      subtitle="how hard the model thinks before answering"
-    >
-      <View style={{ paddingVertical: space.s5 }}>
-        {effortOptions(levels).map((opt, i) => (
-          <View key={opt.value || 'off'}>
-            {i > 0 ? <RowSeparator /> : null}
-            <PickerRow
-              label={opt.label}
-              helper={opt.caption}
-              selected={value === opt.value}
-              onPress={() => pick(opt.value)}
-            />
-          </View>
-        ))}
-        {modelRow ? (
-          <View>
-            <RowSeparator />
-            <PickerRow label="Change model…" helper={modelRow.label} onPress={modelRow.onPress} />
-          </View>
-        ) : null}
+    <Sheet open={open} onClose={onClose} title="Reasoning effort">
+      <View style={{ paddingHorizontal: space.s7, paddingTop: space.s3, paddingBottom: space.s5, gap: space.s3 }}>
+        <EffortSlider value={value} levels={levels} accent={accent} onChange={pick} captions />
       </View>
+      {modelRow ? (
+        <View>
+          <RowSeparator />
+          <PickerRow label="Change model…" helper={modelRow.label} onPress={modelRow.onPress} />
+        </View>
+      ) : null}
     </Sheet>
   );
 }
@@ -159,10 +144,10 @@ export function WorkspaceSheet({ open, onClose, profileName, initialValue, onSav
       open={open}
       onClose={onClose}
       title="Workspace"
-      subtitle={`@${profileName ?? ''} · root path`}
+      subtitle={`@${profileLabel(profileName ?? '')} · root path`}
       primaryAction={{ label: 'Save workspace', onPress: save, loading: saving }}
     >
-      <View style={{ padding: space.s8, gap: space.s7 }}>
+      <View style={{ paddingHorizontal: space.s7, paddingVertical: space.s8, gap: space.s7 }}>
         <Field
           label="Absolute path"
           value={value}
@@ -280,7 +265,7 @@ export function ModelSheet({
       open={open}
       onClose={onClose}
       title={title}
-      subtitle={subtitle ?? `@${profileName ?? ''} · default model`}
+      subtitle={subtitle ?? `@${profileLabel(profileName ?? '')} · default model`}
       primaryAction={{
         label: primaryLabel ?? (allowClear ? 'Save' : 'Set default'),
         onPress: save,
@@ -307,7 +292,7 @@ export function ModelSheet({
           ) : (
             <View style={{ paddingHorizontal: space.s7, paddingVertical: space.s8, gap: space.s5 }}>
               <Text style={{ fontFamily: fonts.sans.semibold, fontSize: fontSizes.lg, color: colors.ink }}>
-                No models available for @{profileName}
+                No models available for @{profileLabel(profileName)}
               </Text>
               <View style={{ gap: space.s1 }}>
                 <Text style={{ ...code(fonts, fontSizes.xs), color: colors.ink3 }}>
@@ -336,7 +321,7 @@ export function ModelSheet({
         ) : (
           cats.map((cat) => (
             <View key={cat}>
-              <SectionHeader>{cat.startsWith('ollama/') ? cat : modelProvider(`${cat}/x`) || cat}</SectionHeader>
+              <SectionHeader bare>{cat.startsWith('ollama/') ? cat : modelProvider(`${cat}/x`) || cat}</SectionHeader>
               {groups[cat].map((m, i) => {
                 const tag = noteFor(m);
                 const labelText = m.includes('/') ? m.split('/').slice(1).join('/') : m;
@@ -459,7 +444,7 @@ export function CleanupSheet({ open, onClose, profileName, call, onCleaned }) {
       open={open}
       onClose={onClose}
       title="Reclaim space"
-      subtitle={`@${profileName ?? ''} · caches, logs, old transcripts`}
+      subtitle={`@${profileLabel(profileName ?? '')} · caches, logs, old transcripts`}
     >
       <View style={{ paddingVertical: space.s5 }}>
         {plan === null ? (
@@ -467,7 +452,7 @@ export function CleanupSheet({ open, onClose, profileName, call, onCleaned }) {
         ) : plan === 'error' ? (
           <Text
             style={{
-              padding: space.s8, fontFamily: fonts.sans.regular,
+              paddingHorizontal: space.s7, paddingVertical: space.s8, fontFamily: fonts.sans.regular,
               fontSize: fontSizes.sm, color: colors.ink3,
             }}
           >
@@ -476,7 +461,7 @@ export function CleanupSheet({ open, onClose, profileName, call, onCleaned }) {
         ) : reclaimable.length === 0 ? (
           <Text
             style={{
-              padding: space.s8, fontFamily: fonts.sans.regular,
+              paddingHorizontal: space.s7, paddingVertical: space.s8, fontFamily: fonts.sans.regular,
               fontSize: fontSizes.sm, color: colors.ink3,
             }}
           >

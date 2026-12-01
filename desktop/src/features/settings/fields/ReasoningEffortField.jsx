@@ -1,15 +1,16 @@
 import Dropdown from "../../../primitives/Dropdown.jsx";
 import { LEGACY_EFFORTS, effortLabel, effortOptions } from "../../../../../common/reasoningEfforts.mjs";
 
-export function ReasoningEffortField({ value, onChange, levels = LEGACY_EFFORTS }) {
+export function ReasoningEffortField({ value, onChange, levels = LEGACY_EFFORTS, label = "Reasoning" }) {
   const current = value ?? "";
   const options = effortOptions(levels);
   return (
     <Dropdown
+      aria-label={`${label}: ${effortLabel(current)}`}
       trigger={{ label: effortLabel(current) }}
       direction="down"
       align="left"
-      width={240}
+      width={300}
       variant="field"
     >
       {({ close }) => (

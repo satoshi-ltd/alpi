@@ -394,8 +394,8 @@ export function Palette({ open, onClose, groups = [], placeholder = "Search prof
                   <span className={styles.paletteLabel}>
                     <Highlighted text={row.label} ranges={row.ranges} />
                   </span>
-                  {row.sub ? <span className={styles.paletteSub}>{row.sub}</span> : null}
                   <span className={styles.paletteSpacer} />
+                  {row.sub ? <span className={styles.paletteSub}>{row.sub}</span> : null}
                   <KeyHint hint={row.shortcut} />
                 </div>
               );

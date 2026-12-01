@@ -10,6 +10,7 @@ import { Fold } from '../../components/Fold';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { useTheme } from '../../theme/ThemeContext';
+import { profileLabel } from '../../lib/profileName';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -61,7 +62,7 @@ export function AppearanceSheet({ open, onClose, profileName, initialValue, init
       open={open}
       onClose={onClose}
       title="Appearance"
-      subtitle={`@${profileName ?? ''} · shape and colour`}
+      subtitle={`@${profileLabel(profileName ?? '')} · shape and colour`}
       primaryAction={{ label: 'Save appearance', onPress: handleSave, disabled: !!error }}
     >
       <ScrollView keyboardShouldPersistTaps="handled">

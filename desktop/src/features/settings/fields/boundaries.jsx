@@ -128,22 +128,24 @@ export function SandboxField({ profile, onSaved }) {
             state={!sandbox ? "off" : network ? "on" : "error"}
             tooltip={
               !sandbox
-                ? "enable sandbox first"
+                ? "network rules apply only inside the sandbox"
                 : network
                   ? "sub-processes can reach the internet (git push, pip install, …)"
                   : "denied — sub-processes can't open sockets (safest)"
             }
           >
-            {!sandbox ? "n/a" : network ? "allowed" : "denied"}
+            {!sandbox ? "needs the sandbox" : network ? "allowed" : "denied"}
           </Chip>
-          <Button
-            size="sm"
-            onClick={() => setNetwork(network ? "off" : "on")}
-            disabled={!sandbox || !!busy}
-            loading={busy === "network"}
-          >
-            {network ? "Deny" : "Allow"}
-          </Button>
+          {sandbox && (
+            <Button
+              size="sm"
+              onClick={() => setNetwork(network ? "off" : "on")}
+              disabled={!!busy}
+              loading={busy === "network"}
+            >
+              {network ? "Deny" : "Allow"}
+            </Button>
+          )}
         </span>
       </Row>
     </>

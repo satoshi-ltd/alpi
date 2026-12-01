@@ -89,7 +89,8 @@
 
   --dialog-pad: 24px;
   --dialog-foot-pad: 12px 24px;
-  --panel-head-pad: 12px 16px;
+  --panel-pad-x: 20px;
+  --panel-head-pad: 12px var(--panel-pad-x);
   --panel-gutter: 8px;
   --detail-gutter: 24px;
   --def-col: 84px;

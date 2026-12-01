@@ -3,7 +3,6 @@ import { useNotify } from "../../../primitives/Notification.jsx";
 import ModelPicker from "../../ModelPicker.jsx";
 import { PROFILE_MODEL } from "../../../lib/modelLabel.js";
 import { saveOptimistic } from "../../../lib/optimisticProfiles.js";
-import styles from "../Settings.module.css";
 
 export function VisionModelField({ profile, connectionId = null, onSaved }) {
   const notify = useNotify();
@@ -28,18 +27,16 @@ export function VisionModelField({ profile, connectionId = null, onSaved }) {
     }, () => {});
 
   return (
-    <span className={styles.inlineRow}>
-      <ModelPicker
-        profile={profile.name}
-        models={profile.models ?? []}
-        defaultModel={model}
-        value={model}
-        accent={profile.accent ?? null}
-        mode="default"
-        variant="field"
-        inherit={{ label: PROFILE_MODEL, model: profile.model ?? "" }}
-        onChange={persist}
-      />
-    </span>
+    <ModelPicker
+      profile={profile.name}
+      models={profile.models ?? []}
+      defaultModel={model}
+      value={model}
+      accent={profile.accent ?? null}
+      mode="default"
+      variant="field"
+      inherit={{ label: PROFILE_MODEL, model: profile.model ?? "" }}
+      onChange={persist}
+    />
   );
 }

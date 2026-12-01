@@ -22,7 +22,7 @@
   display: flex;
   flex-wrap: nowrap;
   gap: var(--sp-4);
-  padding: var(--sp-8) var(--sp-12);
+  padding: var(--sp-8) var(--panel-pad-x);
   overflow: hidden;
 }
 

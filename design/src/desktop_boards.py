@@ -300,7 +300,7 @@ def fallbacks_lines(models=("claude-sonnet-5-5",)):
         f'{mono12(f"{i} · {m}")}{act("Move up", "chevron-up", i == 1)}{act("Move down", "chevron-down", i == len(models))}{act("Remove", "x")}'
         for i, m in enumerate(models, 1)
     ]
-    return [*entries, ("" if models else muted("none")) + selectish("Add")]
+    return [*entries, selectish("Add fallback")]
 
 
 def bleed(control):
@@ -417,10 +417,11 @@ def desktop_profile_settings():
         section("Overview", "", ''.join([
             row("home", mono12("~/.alpi/profiles/doc") + button("Reveal", "ghost", "sm")),
             row("providers", chip("openrouter", "on") + button("Providers", "ghost", "sm")),
-            row("model", selectish("deepseek-v4.1-flash") + selectish("Default", mono=False)),
-            row("fast model", inherited_model()),
-            row("deep model", inherited_model()),
-            row("vision model", inherited_model()),
+            row("model", selectish("deepseek-v4.1-flash")),
+            row("reasoning", selectish("Default", mono=False)),
+            row("fast model", inherited_model(), desc="Side tasks and delegation."),
+            row("deep model", inherited_model(), desc="Escalation and deep research."),
+            row("vision model", inherited_model(), desc="Images that tools read, and browser screenshots."),
             row("fallbacks", "", desc="Tried in order when the main model&#39;s provider fails.", lines=fallbacks_lines()),
             row("budget", selectish("$1.00/day")),
             row("workspace", field_input("/data/workspace/doc") + button("Browse…", "ghost", "sm")),
@@ -436,7 +437,7 @@ def desktop_profile_settings():
             row("peers", selectish("0 peers · 0 online", mono=False) + button("Add peer", "ghost", "sm", "plus")),
             row("concurrency", chip("unlimited", "plain")),
         ]))
-        + section("Sandbox", "isolate shell commands", row("terminal", chip("off", "off") + button("Enable", "ghost", "sm")) + row("network", chip("n/a", "off") + button("Allow", "ghost", "sm")))
+        + section("Sandbox", "isolate shell commands", row("terminal", chip("off", "off") + button("Enable", "ghost", "sm")) + row("network", chip("needs the sandbox", "off")))
         + section("Voice", "text-to-speech voice", row("voice", selectish("Alvaro · Spanish (ES) · male") + button("Test", "ghost", "sm")) + row("auto-read", chip("off", "off") + button("Enable", "ghost", "sm")))
         + section("MCP servers", "external tool servers", row("servers", muted("No MCP servers yet") + button("Add MCP", "ghost", "sm", "plus")))
         + section("Email", "IMAP + Gmail accounts", row("accounts", button("Add account", "ghost", "sm", "plus")))
@@ -620,15 +621,15 @@ def palette_row(glyph, label, sub="", hint="", selected=False, hit=""):
     sub_html = f'<span style="flex-shrink: 0; font-size: 14px; color: {INK3}">{sub}</span>' if sub else ""
     return (f'<div role="option" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: {R_CONTROL}px; background: {SELECTED if selected else "transparent"}">'
             f'<span style="width: 24px; display: inline-flex; justify-content: center; flex-shrink: 0; color: {INK3}">{glyph or ic("chev-r", 20, INK2)}</span>'
-            f'<span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: {INK}">{text}</span>{sub_html}'
-            f'<span style="flex: 1"></span>{key_hint(hint) if hint else ""}</div>')
+            f'<span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: {INK}">{text}</span>'
+            f'<span style="flex: 1"></span>{sub_html}{key_hint(hint) if hint else ""}</div>')
 
 
 def palette(query, groups, w=640, placeholder="Search profiles, sessions and commands"):
     value = f'<span style="font-size: 16px; color: {INK}">{query}</span>' if query else f'<span style="font-size: 16px; color: {INK3}">{placeholder}</span>'
     body = "".join(f'<div role="presentation" style="display: flex; align-items: center; height: 32px; padding: 0 12px; margin-top: 8px">{eyebrow(label)}</div>' + "".join(rows) for label, rows in groups)
     return (f'<div style="width: {w}px; border-radius: {R_SHEET}px; background: {ELEV}; {FLOAT}; overflow: hidden; display: flex; flex-direction: column">'
-            f'<div style="display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px">{ic("search", 20, INK3)}{value}<span style="flex: 1"></span>{kbd("esc")}</div>'
+            f'<div style="display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 20px">{ic("search", 20, INK3)}{value}<span style="flex: 1"></span>{kbd("esc")}</div>'
             f'<div role="listbox" style="padding: 0 8px 8px">{body}</div></div>')
 
 

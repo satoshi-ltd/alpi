@@ -855,12 +855,16 @@ describe("NotificationsModal triage", () => {
     expect(titles()).toEqual(["Backup failed", "Digest"]);
   });
 
-  it("shows no reader and the empty inbox once every row is deleted", () => {
-    renderTriage();
+  it("fills the window with the empty inbox once every row is deleted", () => {
+    h.loading = true;
+    const view = renderTriage();
+    h.loading = false;
+    view.rerender(<NotificationsModal open onClose={() => {}} connections={[{ id: "c1", name: "casa" }]} activeConnectionId="c1" onSelect={() => {}} onOpenChat={() => {}} />);
     for (const remove of screen.getAllByLabelText("Delete notification")) fireEvent.click(remove);
     expect(screen.queryAllByRole("option")).toHaveLength(0);
-    expect(screen.getByText(EMPTY.notifications.title)).toBeTruthy();
-    expect(screen.getByText("Select a notification.")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain(EMPTY.notifications.title);
+    expect(screen.queryByText("Select a notification.")).toBeNull();
+    expect(screen.queryByLabelText("Search notifications")).toBeNull();
   });
 
   it("marks the row shown on open read when it is acted on", async () => {

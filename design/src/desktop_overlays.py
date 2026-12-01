@@ -84,15 +84,15 @@ def dropdown_row(label, caption="", active=False):
 
 
 def dropdown_panel():
-    menu = "".join(dropdown_row(*r) for r in (("Default", "use provider default"), ("Low", "fastest, cheapest"), ("Medium", "balanced", True), ("High", "slower, more thorough"), ("Extra high", "deeper, where the model offers it"), ("Max", "deepest; slow and costly")))
+    menu = "".join(dropdown_row(*r) for r in (("Default", "provider decides"), ("Low", "fastest, cheapest"), ("Medium", "balanced", True), ("High", "more thorough"), ("Extra high", "deeper"), ("Max", "deepest, slowest")))
     model = button('deepseek-v4.1-flash', "ghost", "md", icon="chip").replace("font-family: Geist, sans-serif", f"font-family: {MONO}").replace("font-size: 15px", "font-size: 12px")
     inner = (f'<div style="padding: 28px 32px; display: flex; flex-direction: column; gap: 22px; background: {PANE}; height: 100%; box-sizing: border-box">'
-             f'<div style="display: flex; align-items: center; gap: 24px"><span style="width: 120px; font-size: 14px; color: {INK3}">Fast model</span>{model}{dropdown_trigger("medium")}</div>'
-             f'<div style="display: flex; align-items: center; gap: 24px"><span style="width: 120px; font-size: 14px; color: {INK3}">Reasoning</span>'
+             f'<div style="display: flex; align-items: center; gap: 24px"><span style="width: 120px; font-size: 14px; color: {INK3}">Fast model</span>{model}</div>'
+             f'<div style="display: flex; align-items: center; gap: 24px"><span style="width: 120px; font-size: 14px; color: {INK3}">Fast reasoning</span>'
              f'<div style="position: relative">{dropdown_trigger("medium")}'
-             f'<div style="position: absolute; left: 0; top: 48px; width: 280px; padding: 8px; box-sizing: border-box; border-radius: {MENU_R}px; background: {ELEV}; {FLOAT}">{menu}</div>'
+             f'<div style="position: absolute; left: 0; top: 48px; width: 300px; padding: 8px; box-sizing: border-box; border-radius: {MENU_R}px; background: {ELEV}; {FLOAT}">{menu}</div>'
              f'</div></div></div>')
-    return panel("Dropdown field · open, current choice highlighted, beside a ModelPicker", inner, 600, 360)
+    return panel("Dropdown field · open, current choice highlighted, on its own row under the model", inner, 600, 420)
 
 
 def menu_item(icon, label, danger=False, hint="", highlight=False):
@@ -166,20 +166,36 @@ def toast_panel():
     return panel("Toast · errors persist with a Dismiss and optional Retry; information fades", stack, 380, 300)
 
 
-def effort_segments(options, on):
-    cell = lambda o: (f'<span role="radio" aria-checked="{"true" if o == on else "false"}" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; '
-                      f'min-height: 32px; border-radius: 999px; font-size: 14px; white-space: nowrap; font-weight: {600 if o == on else 400}; color: {INK}; background: {SELECTED if o == on else "transparent"}">{o}</span>')
-    return f'<div role="radiogroup" style="display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px">{"".join(cell(o) for o in options)}</div>'
+EFFORT_LEVELS = ("Low", "Medium", "High", "X-high", "Max")
+
+
+def effort_slider(on, accent=DOC_ACCENT, w=292):
+    stops = len(EFFORT_LEVELS) - 1
+    at = EFFORT_LEVELS.index(on) if on in EFFORT_LEVELS else None
+    knob = 28
+    x = (lambda i: round(knob / 2 + i * (w - knob) / stops))
+    fill = f'<span style="position: absolute; left: 0; top: 0; bottom: 0; width: {x(at) + knob // 2}px; border-radius: 999px; background: {accent}"></span>' if at is not None else ""
+    dots = "".join(f'<span style="position: absolute; top: 12px; left: {x(i) - 2}px; width: 4px; height: 4px; border-radius: 999px; background: {"color-mix(in srgb, #ffffff 70%, transparent)" if at is not None and i < at else INK3}"></span>' for i in range(len(EFFORT_LEVELS)) if i != at)
+    thumb = (f'<span role="slider" aria-valuetext="{on}" style="position: absolute; top: 0; left: {x(at) - knob // 2}px; width: {knob}px; height: {knob}px; border-radius: 999px; background: #ffffff; {FLOAT}"></span>') if at is not None else ""
+    return f'<div style="position: relative; width: {w}px; height: {knob}px; border-radius: 999px; background: {FILL}">{fill}{dots}{thumb}</div>'
+
+
+def effort_block(on, w=292, pad="12px 16px 16px"):
+    name = on if on in EFFORT_LEVELS else "Default"
+    side = "Use default" if on in EFFORT_LEVELS else "provider decides"
+    head = (f'<div style="display: flex; align-items: baseline; justify-content: space-between; width: {w}px">'
+            f'<span style="font-size: 15px; font-weight: 600; color: {INK}">{name}</span><span style="font-size: 14px; color: {INK3}">{side}</span></div>')
+    return f'<div style="display: flex; flex-direction: column; gap: 8px; padding: {pad}">{head}{effort_slider(on, w=w)}</div>'
 
 
 def model_picker_panel():
     from conversation_boards import d_composer
     option = lambda name, ctx, on=False: dropdown_row(name, ctx, on).replace("font-size: 15px; font-weight: 400", f"font-family: {MONO}; font-size: 14px; font-weight: 400", 1)
-    pop = (f'<div style="position: absolute; left: 100px; bottom: 84px; width: 340px; padding: 8px; box-sizing: border-box; border-radius: {MENU_R}px; background: {ELEV}; {FLOAT}">'
-           f'<div role="listbox">{option("deepseek-v4.1-flash", "128K ctx", True)}{option("deepseek-v4.1-pro", "128K ctx")}</div>'
-           f'<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 8px 8px">{eyebrow("Reasoning effort · saved for this profile")}{effort_segments(("Default", "Low", "Medium", "High", "X-high", "Max"), "Medium")}</div></div>')
+    pop = (f'<div style="position: absolute; left: 100px; bottom: 84px; width: 340px; padding: 8px 0 0; box-sizing: border-box; border-radius: {MENU_R}px; background: {ELEV}; {FLOAT}">'
+           f'<div role="listbox" style="padding: 0 8px">{option("deepseek-v4.1-flash", "128K ctx", True)}{option("deepseek-v4.1-pro", "128K ctx")}</div>'
+           f'{effort_block("Medium", w=300, pad="12px 20px 16px")}</div>')
     composer = f'<div style="position: absolute; left: 12px; right: 12px; bottom: 12px">{d_composer(name="doc", hint=False, model_name="deepseek-v4.1-flash", effort="medium")}</div>'
-    return panel("ModelPicker popover · listbox on the menu rows, effort row when reasoning is supported", composer + pop, 456, 300, bg=PANE)
+    return panel("ModelPicker popover · listbox on the menu rows, effort slider when reasoning is supported", composer + pop, 456, 300, bg=PANE)
 
 
 def confirm_panel():
@@ -207,7 +223,7 @@ def shell(inner, w):
 
 def sheet_head(icon, title, keys, pad_left=16):
     glyph = ic(icon, 20, INK) if icon else ""
-    return (f'<div style="display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px 20px">'
+    return (f'<div style="display: flex; align-items: center; gap: 10px; padding: 16px 20px 12px 20px">'
             f'{glyph}<span style="flex: 1; font-size: 20px; font-weight: 600; color: {INK}">{title}</span>{key_hint(keys)}{iconbtn("x", "Close", 32, 16)}</div>')
 
 
@@ -249,7 +265,7 @@ def activity_chip(label, count, on=False, danger=False):
 def activity_filters(counts, current="all"):
     items = (("all", "All"), ("needs", "Needs you"), ("failing", "Failing"), ("running", "Running"), ("upcoming", "Upcoming"))
     chips = "".join(activity_chip(label, counts[k], k == current, k == "failing" and counts[k] > 0) for k, label in items)
-    return f'<div role="radiogroup" aria-label="Filter activity" style="display: flex; gap: 8px; padding: 4px 16px 8px; overflow: hidden">{chips}</div>'
+    return f'<div role="radiogroup" aria-label="Filter activity" style="display: flex; gap: 8px; padding: 4px 20px 8px; overflow: hidden">{chips}</div>'
 
 
 def activity_fail_head(name, color, count, since, open_, rows=""):
@@ -288,7 +304,7 @@ def activity_panel_shell():
         timed_row("09:00 AM", "Invoice reminder", "abby", "#df4b9d")])
     counts = {"all": 9, "needs": 2, "failing": 3, "running": 2, "upcoming": 2}
     body = f'<div style="padding: 0 8px 12px">{needs}{failing}{running}{upcoming}</div>'
-    return shell(sheet_head("role:activity", "Activity", "⌘J") + activity_filters(counts) + body, 500)
+    return shell(sheet_head("role:activity", "Activity", "⌘J") + activity_filters(counts) + body, 520)
 
 
 SHORTCUT_GROUPS = (
@@ -306,7 +322,7 @@ def shortcuts_shell():
         f'<section aria-label="{g}"><h3 style="margin: 0; padding: 16px 0 8px">{eyebrow(g)}</h3>'
         + "".join(f'<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px"><span style="font-size: 15px; color: {INK2}">{t}</span>{key_hint(k)}</div>' for t, k in items)
         + '</section>' for g, items in SHORTCUT_GROUPS)
-    body = f'<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; padding: 8px 24px 24px">{groups}</div>'
+    body = f'<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; padding: 8px 20px 24px">{groups}</div>'
     return shell(sheet_head("", "Keyboard shortcuts", "⌘/") + body, 620)
 
 
@@ -336,7 +352,7 @@ def desktop_overlays():
             f'<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 20px; font-weight: 600; letter-spacing: -0.018em">Desktop overlays</span>'
             f'<span style="font-size: 15px; color: {INK3}; max-width: 900px; line-height: 1.5">Palette, Activity and shortcuts share one Scrim and PanelShell; Activity opens on counts and filters, groups the failing jobs per profile (the first group open, Open and Retry on the hovered row, Retry all for admins), keeps Running and Upcoming apart and its eyebrows sticky; shortcuts render as KeyHint chips everywhere. Modals, dropdowns and menus register on useOverlay so Escape, focus and layering behave the same.</span></div>'
             f'<div style="display: flex; gap: 16px">{scrim_frame("Command palette ⌘K · New session first, recent sessions below", palette_idle(), 600, 400)}{scrim_frame("Command palette · a query searches profiles, workgroups and sessions", palette_search(), 600, 400)}</div>'
-            f'<div style="display: flex; gap: 16px">{scrim_frame("Activity ⌘J · filters, failing jobs per profile, running, upcoming", activity_panel_shell(), 520, 700)}{scrim_frame("Keyboard shortcuts ⌘/", shortcuts_shell(), 680, 700)}</div>'
+            f'<div style="display: flex; gap: 16px">{scrim_frame("Activity ⌘J · filters, failing jobs per profile, running, upcoming", activity_panel_shell(), 540, 700)}{scrim_frame("Keyboard shortcuts ⌘/", shortcuts_shell(), 680, 700)}</div>'
             f'<div style="display: flex; gap: 16px">{edit_connection_panel()}{dropdown_panel()}</div>'
             f'<div style="display: flex; gap: 16px">{profile_menu_panel()}{sessions_panel()}</div>'
             f'<div style="display: flex; gap: 14px">{confirm_panel()}{ask_panel()}{sidebar_hover_panel()}</div>'

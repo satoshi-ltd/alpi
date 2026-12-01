@@ -19,6 +19,7 @@ import { useTheme } from '../../../../src/theme/ThemeContext';
 import { LoadFailed } from '../../../../src/components/LoadFailed';
 import { EMPTY } from '../../../../../common/emptyCopy.mjs';
 import { ListSkeleton } from '../../../../src/components/ListSkeleton';
+import { profileLabel } from '../../../../src/lib/profileName';
 
 export default function EmailList() {
   const { id } = useLocalSearchParams();
@@ -40,7 +41,7 @@ export default function EmailList() {
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScreenHeader
         title="Email"
-        subtitle={`@${id} · ${list.length} account${list.length === 1 ? '' : 'S'}`}
+        subtitle={`@${profileLabel(id)} · ${list.length} account${list.length === 1 ? '' : 'S'}`}
         onBack={goBack}
         right={<Button title="+ Add" size="md" variant="ghost" onPress={() => setChooser(true)} />}
       />

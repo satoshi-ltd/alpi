@@ -11,6 +11,7 @@ import { modelLabel } from '../../lib/modelLabel';
 import { useTheme } from '../../theme/ThemeContext';
 import { FALLBACK_HINT, MAX_FALLBACKS, moveFallback, removeFallback } from '../../../../common/fallbackModels.mjs';
 import { code } from '../../theme/code';
+import { profileLabel } from '../../lib/profileName';
 
 const TARGET = 44;
 
@@ -58,7 +59,7 @@ export function FallbacksSheet({ open, onClose, profileName, list, onSave, onAdd
       open={open}
       onClose={onClose}
       title="Fallbacks"
-      subtitle={`@${profileName ?? ''} · ${FALLBACK_HINT.replace(/\.$/, '').toLowerCase()}`}
+      subtitle={`@${profileLabel(profileName ?? '')} · ${FALLBACK_HINT.replace(/\.$/, '').toLowerCase()}`}
       primaryAction={{ label: 'Done', onPress: onClose, loading: saving }}
     >
       <View style={{ paddingVertical: space.s5 }}>

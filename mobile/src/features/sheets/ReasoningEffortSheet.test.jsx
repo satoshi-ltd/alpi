@@ -63,60 +63,69 @@ vi.mock('../../theme/ThemeContext', () => ({
   }),
 }));
 
+let slider = null;
+vi.mock('../../components/EffortSlider', () => ({
+  EffortSlider: (props) => {
+    slider = { props };
+    return <div data-slider={props.value} />;
+  },
+}));
+
 import { ModelSheet, ReasoningEffortSheet } from './ProfileFieldSheets.jsx';
 
 describe('ReasoningEffortSheet', () => {
-  it('applies the tapped effort and closes with no Save button', async () => {
+  it('saves the level picked on the slider and stays open, with no Save button', async () => {
     const onSave = vi.fn(async () => {});
     const onClose = vi.fn();
     render(<ReasoningEffortSheet open onClose={onClose} initialValue="medium" onSave={onSave} />);
     expect(screen.queryByText('Save')).toBeNull();
-    fireEvent.click(screen.getByText('High'));
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(onSave).toHaveBeenCalledWith('high');
-  });
-
-  it('stays open and reports when the save fails', async () => {
-    const onClose = vi.fn();
-    toast.mockClear();
-    render(<ReasoningEffortSheet open onClose={onClose} initialValue="" onSave={async () => { throw new Error('nope'); }} />);
-    fireEvent.click(screen.getByText('Low'));
-    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(slider.props.value).toBe('medium');
+    slider.props.onChange('high');
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('high'));
     expect(onClose).not.toHaveBeenCalled();
+    expect(slider.props.captions).toBe(true);
   });
 
-  it('puts the previous effort back when the save fails', async () => {
+  it('puts the previous level back and reports when the save fails', async () => {
     toast.mockClear();
     render(<ReasoningEffortSheet open onClose={() => {}} initialValue="medium" onSave={async () => { throw new Error('nope'); }} />);
-    fireEvent.click(screen.getByText('Low').closest('button'));
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(screen.getByText('Medium').closest('button').getAttribute('data-selected')).toBe('true');
-    expect(screen.getByText('Low').closest('button').getAttribute('data-selected')).toBe('false');
+    slider.props.onChange('low');
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Save failed' })));
+    await waitFor(() => expect(slider.props.value).toBe('medium'));
   });
 
-  it('closes without saving when the current effort is tapped again', () => {
-    const onSave = vi.fn();
-    const onClose = vi.fn();
-    render(<ReasoningEffortSheet open onClose={onClose} initialValue="medium" onSave={onSave} />);
-    fireEvent.click(screen.getByText('Medium'));
-    expect(onSave).not.toHaveBeenCalled();
-    expect(onClose).toHaveBeenCalledTimes(1);
+  it('lands on the last saved level when several picks fail, never on an unsaved one', async () => {
+    toast.mockClear();
+    render(<ReasoningEffortSheet open onClose={() => {}} initialValue="medium" onSave={async () => { throw new Error('offline'); }} />);
+    slider.props.onChange('low');
+    slider.props.onChange('high');
+    await waitFor(() => expect(toast).toHaveBeenCalledTimes(2));
+    expect(slider.props.value).toBe('medium');
   });
 
-  it('lists every level the daemon accepts and saves extra high and max', async () => {
-    const onSave = vi.fn(async () => {});
-    render(<ReasoningEffortSheet open onClose={() => {}} initialValue="max" onSave={onSave} levels={['low', 'medium', 'high', 'xhigh', 'max']} />);
-    expect(screen.getByText('Max')).toBeTruthy();
-    expect(screen.getByText('deepest; slow and costly')).toBeTruthy();
-    fireEvent.click(screen.getByText('Extra high'));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith('xhigh'));
+  it('saves picks in order so the daemon ends at the last one', async () => {
+    const order = [];
+    let release;
+    const first = new Promise((r) => { release = r; });
+    const onSave = vi.fn((v) => { order.push(v); return v === 'low' ? first : Promise.resolve(); });
+    render(<ReasoningEffortSheet open onClose={() => {}} initialValue="medium" onSave={onSave} />);
+    slider.props.onChange('low');
+    slider.props.onChange('high');
+    await waitFor(() => expect(order).toEqual(['low']));
+    release();
+    await waitFor(() => expect(order).toEqual(['low', 'high']));
+  });
+
+  it('hands the slider the levels the daemon accepts and the profile accent', () => {
+    render(<ReasoningEffortSheet open onClose={() => {}} initialValue="max" onSave={() => {}} levels={['low', 'medium', 'high', 'xhigh', 'max']} accent="#3b82f6" />);
+    expect(slider.props.levels).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
+    expect(slider.props.accent).toBe('#3b82f6');
   });
 
   it('offers only low, medium and high without a level list', () => {
     render(<ReasoningEffortSheet open onClose={() => {}} initialValue="" onSave={() => {}} />);
-    expect(screen.getByText('High')).toBeTruthy();
-    expect(screen.queryByText('Max')).toBeNull();
-    expect(screen.queryByText('Extra high')).toBeNull();
+    expect(slider.props.levels).toEqual(['low', 'medium', 'high']);
+    expect(screen.queryByText('provider decides')).toBeNull();
   });
 
   it('offers the model list as a row only when asked', () => {
