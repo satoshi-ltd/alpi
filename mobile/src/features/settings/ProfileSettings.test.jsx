@@ -129,7 +129,10 @@ vi.mock('../../features/sheets/ProfileFieldSheets', () => ({
     if (props.title === 'Fallback model') h.fallbackAddProps = props;
     return null;
   },
-  ReasoningEffortSheet: () => null,
+  ReasoningEffortSheet: (props) => {
+    h.effortSheets = [...(h.effortSheets || []), props];
+    return null;
+  },
   VoiceSheet: () => null,
   WorkspaceSheet: () => null,
 }));
@@ -303,12 +306,50 @@ describe('ProfileSettings routing tiers', () => {
     await waitFor(() => expect(scope.getByText('Fast model')).toBeTruthy());
     expect(scope.getByText('flash-lite')).toBeTruthy();
     expect(scope.getByText('Fast reasoning')).toBeTruthy();
-    expect(scope.getByText('low')).toBeTruthy();
+    expect(scope.getByText('Low')).toBeTruthy();
     expect(scope.getByText('Deep model')).toBeTruthy();
     expect(scope.getByText('Profile model')).toBeTruthy();
     expect(scope.getByText('side-tasks and delegation')).toBeTruthy();
     expect(container.textContent).not.toMatch(/main model|read_image/);
     expect(scope.queryByText('Deep reasoning')).toBeNull();
+  });
+
+  it('offers every effort sheet the levels the daemon accepts and names stored levels', async () => {
+    h.effortSheets = [];
+    const call = vi.fn(async (method) => {
+      if (method === 'host.profile.summaries') return { profiles: [{ name: 'doc', counts: {} }] };
+      if (method === 'host.settings.profile_snapshot') {
+        return {
+          detail: {
+            name: 'doc',
+            model: 'openrouter/example',
+            model_reasoning_supported: true,
+            model_reasoning_effort: 'max',
+            reasoning_efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+            tiers: {
+              fast: { model: 'openrouter/flash-lite', effort: 'xhigh', reasoning_supported: true },
+              deep: { model: '', effort: '', reasoning_supported: false },
+            },
+          },
+          usage: { days: [] },
+          schedules: { jobs: [] },
+          workgroups: { workgroups: [] },
+          email: { accounts: [] },
+          storage: { storage: [] },
+        };
+      }
+      if (method === 'host.profile.attention') return { memory: [], skills: [], schedules: [], counts: {}, total: 0 };
+      throw new Error(`unexpected ${method}`);
+    });
+
+    const { container } = render(<ProfileSettings />, { wrapper: wrapper(call) });
+
+    const scope = within(container);
+    await waitFor(() => expect(scope.getByText('Max')).toBeTruthy());
+    expect(scope.getByText('Extra high')).toBeTruthy();
+    const latest = h.effortSheets.slice(-3);
+    expect(latest).toHaveLength(3);
+    for (const props of latest) expect(props.levels).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
   });
 
   it('hides tier rows when the daemon detail has no tiers (old daemon)', async () => {

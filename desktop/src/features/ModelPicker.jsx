@@ -14,6 +14,7 @@ export default function ModelPicker({
   variant = "ghost",
   effort = "",
   effortSupported = false,
+  effortLevels,
   onEffortChange,
   exclude = null,
   placeholder = null,
@@ -82,6 +83,7 @@ export default function ModelPicker({
       variant={variant}
       effort={effort}
       effortSupported={effortSupported}
+      effortLevels={effortLevels}
       onEffortChange={onEffortChange}
       onSetDefault={onSetDefault}
       placeholder={placeholder}

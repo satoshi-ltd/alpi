@@ -103,6 +103,22 @@ describe('ReasoningEffortSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('lists every level the daemon accepts and saves extra high and max', async () => {
+    const onSave = vi.fn(async () => {});
+    render(<ReasoningEffortSheet open onClose={() => {}} initialValue="max" onSave={onSave} levels={['low', 'medium', 'high', 'xhigh', 'max']} />);
+    expect(screen.getByText('Max')).toBeTruthy();
+    expect(screen.getByText('deepest; slow and costly')).toBeTruthy();
+    fireEvent.click(screen.getByText('Extra high'));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('xhigh'));
+  });
+
+  it('offers only low, medium and high without a level list', () => {
+    render(<ReasoningEffortSheet open onClose={() => {}} initialValue="" onSave={() => {}} />);
+    expect(screen.getByText('High')).toBeTruthy();
+    expect(screen.queryByText('Max')).toBeNull();
+    expect(screen.queryByText('Extra high')).toBeNull();
+  });
+
   it('offers the model list as a row only when asked', () => {
     const onPress = vi.fn();
     const { rerender } = render(<ReasoningEffortSheet open onClose={() => {}} initialValue="" modelRow={{ label: 'opus-5', onPress }} />);

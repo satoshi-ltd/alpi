@@ -532,7 +532,7 @@ model_reasoning:
   effort: medium
 ```
 
-`xhigh` and `max` exist only on some models. OpenRouter receives the level as written and adapts it to what the model supports. A direct provider rejects a level its model lacks, so alpi steps `max` down to `xhigh` and `xhigh` down to `high` until LiteLLM's model map declares the level for that model (`chatgpt-plan/<model>` is looked up as `openai/<model>`).
+`host.profile.detail` lists the levels this daemon accepts in `reasoning_efforts`; the apps draw their effort pickers from it and offer only Low, Medium and High when a daemon does not send it. `xhigh` and `max` exist only on some models. OpenRouter receives the level as written and adapts it to what the model supports. A direct provider rejects a level its model lacks, so alpi steps `max` down to `xhigh` and `xhigh` down to `high` until LiteLLM's model map declares the level for that model (`chatgpt-plan/<model>` is looked up as `openai/<model>`).
 
 On a named Ollama endpoint (`<endpoint>/<model>`) the hint is sent, and the apps show the selector, only when Ollama reports the `thinking` capability for that model.
 

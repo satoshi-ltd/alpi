@@ -275,7 +275,7 @@ def _has_any_provider(home: Path, cfg: cfg_mod.Config) -> bool:
 
 def _profile_detail_payload(home: Path) -> dict[str, Any]:
     cfg = cfg_mod.load(home)
-    from alpi.providers.reasoning import supports_reasoning
+    from alpi.providers.reasoning import VALID_EFFORTS, supports_reasoning
     active_cap, active_cap_origin = _pipeline_queue.limit_origin(home)
     return {
         "workspace": cfg.workspace or None,
@@ -299,6 +299,7 @@ def _profile_detail_payload(home: Path) -> dict[str, Any]:
         "fallback_models": list(cfg.fallback_models),
         "model_reasoning_effort": cfg.model_reasoning.effort,
         "model_reasoning_supported": supports_reasoning(cfg.model, cfg.providers),
+        "reasoning_efforts": list(VALID_EFFORTS),
         "tiers": {
             name: {
                 "model": tier.model,

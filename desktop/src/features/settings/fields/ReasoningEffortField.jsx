@@ -1,20 +1,12 @@
 import Dropdown from "../../../primitives/Dropdown.jsx";
+import { LEGACY_EFFORTS, effortLabel, effortOptions } from "../../../../../common/reasoningEfforts.mjs";
 
-const OPTIONS = [
-  { value: "", label: "Default", caption: "use provider default" },
-  { value: "low", label: "Low", caption: "fastest, cheapest" },
-  { value: "medium", label: "Medium", caption: "balanced" },
-  { value: "high", label: "High", caption: "slower, more thorough" },
-];
-
-const LABEL_BY_VALUE = Object.fromEntries(OPTIONS.map((o) => [o.value, o.label]));
-
-export function ReasoningEffortField({ value, onChange }) {
+export function ReasoningEffortField({ value, onChange, levels = LEGACY_EFFORTS }) {
   const current = value ?? "";
-  const label = LABEL_BY_VALUE[current] ?? "Default";
+  const options = effortOptions(levels);
   return (
     <Dropdown
-      trigger={{ label }}
+      trigger={{ label: effortLabel(current) }}
       direction="down"
       align="left"
       width={240}
@@ -22,7 +14,7 @@ export function ReasoningEffortField({ value, onChange }) {
     >
       {({ close }) => (
         <>
-          {OPTIONS.map((opt) => (
+          {options.map((opt) => (
             <Dropdown.Row
               key={opt.value || "off"}
               onClick={() => {

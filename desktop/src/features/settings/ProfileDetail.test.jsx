@@ -34,7 +34,7 @@ vi.mock("./fields/agent.jsx", () => ({
   AddProviderField: () => null,
   McpField: () => null,
   ModelField: () => null,
-  ReasoningEffortField: ({ value }) => <span data-testid="effort-value">{value}</span>,
+  ReasoningEffortField: ({ value, levels }) => <span data-testid="effort-value" data-levels={(levels || []).join(",")}>{value}</span>,
   TierField: () => null,
   VisionModelField: () => <span>vision field</span>,
   FallbackModelsField: () => <span>fallbacks field</span>,
@@ -485,6 +485,23 @@ describe("ProfileDetail appearance", () => {
     expect(screen.getByTestId("effort-value")).toHaveTextContent("high");
     delete stableDetail.model_reasoning_effort;
     delete stableDetail.model_reasoning_supported;
+  });
+});
+
+describe("ProfileDetail — effort levels", () => {
+  it("hands the effort field the levels the daemon accepts", () => {
+    stableDetail.model_reasoning_supported = true;
+    stableDetail.reasoning_efforts = ["low", "medium", "high", "xhigh", "max"];
+    render(
+      <ProfileDetail
+        profile={{ name: "doc", model: "a/x", model_reasoning_effort: "max" }}
+        profiles={[]}
+        activeConnection={{ id: "local", kind: "local" }}
+      />,
+    );
+    expect(screen.getByTestId("effort-value")).toHaveAttribute("data-levels", "low,medium,high,xhigh,max");
+    delete stableDetail.model_reasoning_supported;
+    delete stableDetail.reasoning_efforts;
   });
 });
 

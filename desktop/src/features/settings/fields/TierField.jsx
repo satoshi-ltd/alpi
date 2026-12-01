@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useNotify } from "../../../primitives/Notification.jsx";
 import ModelPicker from "../../ModelPicker.jsx";
 import { ReasoningEffortField } from "./ReasoningEffortField.jsx";
+import { effortLevels } from "../../../../../common/reasoningEfforts.mjs";
 import { PROFILE_MODEL } from "../../../lib/modelLabel.js";
 import { saveOptimistic } from "../../../lib/optimisticProfiles.js";
 import styles from "../Settings.module.css";
@@ -39,6 +40,7 @@ export function TierField({ profile, name, connectionId = null, onSaved }) {
       {tier.model && tier.reasoning_supported && (
         <ReasoningEffortField
           value={tier.effort}
+          levels={effortLevels(profile)}
           onChange={(v) => persist(`tiers.${name}.effort`, v)}
         />
       )}

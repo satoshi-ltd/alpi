@@ -138,6 +138,14 @@ export default function ChatPane({
   // Lazy heavy fields — voice_id / models / mcps. Scoped per connection so two daemons with the same profile name never share state.
   const { detail: activeDetail, refresh: refreshActiveDetail } = useProfileDetail(connectionId ?? null, activeProfile?.name ?? null);
   const activeModels = activeProfile?.models ?? activeDetail?.models ?? [];
+  const composerProfile = useMemo(
+    () => (activeProfile ? { ...(activeDetail ?? {}), ...activeProfile } : activeProfile),
+    [activeProfile, activeDetail],
+  );
+  const composerProfileSaved = useCallback((...args) => {
+    refreshActiveDetail?.();
+    return onProfileSaved?.(...args);
+  }, [refreshActiveDetail, onProfileSaved]);
 
   // Let chat images resolve from the active profile's workspace (project assets), not just ~/.alpi.
   useEffect(() => {
@@ -386,11 +394,11 @@ export default function ChatPane({
       </div>
       <ChatComposer
         profiles={profiles}
-        activeProfile={activeProfile}
+        activeProfile={composerProfile}
         connectionId={connectionId}
         availableModels={activeModels}
         onConfigureProfile={onConfigureProfile}
-        onProfileSaved={onProfileSaved}
+        onProfileSaved={composerProfileSaved}
         onSend={onSend}
         onCancel={cancellableTurn ? handleCancel : null}
         stopping={stopping}

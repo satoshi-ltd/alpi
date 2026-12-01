@@ -94,5 +94,13 @@ describe("TierField", () => {
     expect(h.invoke).not.toHaveBeenCalledWith("unset_config_field", expect.anything());
     expect(h.invoke).not.toHaveBeenCalledWith("set_config_field", expect.anything());
   });
-});
 
+  it("offers the tier effort the levels the daemon accepts", async () => {
+    render(<TierField profile={{ ...PROFILE, reasoning_efforts: ["low", "medium", "high", "xhigh", "max"] }} name="fast" onSaved={() => {}} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Low" }));
+    });
+    expect(screen.getByText("Max")).toBeInTheDocument();
+    expect(screen.getByText("Extra high")).toBeInTheDocument();
+  });
+});

@@ -614,6 +614,7 @@ async def test_profile_detail_exposes_reasoning_state(
     detail = resp["result"]
     assert detail["model_reasoning_effort"] == "high"
     assert detail["model_reasoning_supported"] is True
+    assert detail["reasoning_efforts"] == ["low", "medium", "high", "xhigh", "max"]
 
 
 @pytest.mark.asyncio

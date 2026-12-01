@@ -13,9 +13,9 @@ vi.mock('../sheets/ProfileFieldSheets', () => ({
     open
       ? React.createElement('button', { type: 'button', 'data-model-sheet': initialValue, 'data-models': profileModels.join(','), onClick: () => onSave('openai/gpt-5') }, 'pick model')
       : null,
-  ReasoningEffortSheet: ({ open, initialValue, onSave, onClose, modelRow }) =>
+  ReasoningEffortSheet: ({ open, initialValue, onSave, onClose, modelRow, levels }) =>
     open
-      ? React.createElement('div', { 'data-effort-sheet': initialValue },
+      ? React.createElement('div', { 'data-effort-sheet': initialValue, 'data-levels': (levels || []).join(',') },
         React.createElement('button', { type: 'button', onClick: () => { onSave('low'); onClose(); } }, 'pick effort'),
         React.createElement('button', { type: 'button', 'data-detail': modelRow.label, onClick: modelRow.onPress }, 'change model'))
       : null,
@@ -36,6 +36,14 @@ describe('ModelEffortSheets', () => {
     render(<Host onSave={() => {}} />);
     expect(document.querySelector('[data-effort-sheet]').getAttribute('data-effort-sheet')).toBe('medium');
     expect(screen.queryByText('Reasoning effort')).toBeNull();
+  });
+
+  it('hands the picker the levels the daemon accepts, or the legacy three', () => {
+    const { unmount } = render(<ModelEffortSheets open onClose={() => {}} profile={{ ...PROFILE, reasoning_efforts: ['low', 'medium', 'high', 'xhigh', 'max'] }} onSave={() => {}} />);
+    expect(document.querySelector('[data-effort-sheet]').getAttribute('data-levels')).toBe('low,medium,high,xhigh,max');
+    unmount();
+    render(<Host onSave={() => {}} />);
+    expect(document.querySelector('[data-effort-sheet]').getAttribute('data-levels')).toBe('low,medium,high');
   });
 
   it('saves effort through the same key the settings screen writes', () => {

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.19.56 — 2026-12-01 — the daemon tells the apps which effort levels it accepts
+
+- `host.profile.detail` returns `reasoning_efforts`, the levels this daemon accepts (`low`, `medium`, `high`, `xhigh`, `max`), so the apps draw their effort pickers from it instead of a fixed list.
+- Why: the apps offered only Low, Medium and High after 0.19.55 added `xhigh` and `max`, and a profile set to `max` read "Default" in desktop's settings.
+
 ## v0.19.55 — 2026-12-01 — reasoning effort goes up to `xhigh` and `max`
 
 - `model_reasoning.effort` and the tier efforts accept `xhigh` and `max` besides `low`, `medium` and `high`, in `config.yaml`, `host.config.set_field` and the effort picker in `alpi setup` (model and routing tiers).

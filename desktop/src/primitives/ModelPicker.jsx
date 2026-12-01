@@ -11,13 +11,7 @@ import { openExternal } from "../lib/openExternal.js";
 import ActionLink from "./ActionLink.jsx";
 import useExit from "../hooks/useExit.js";
 import styles from "./ModelPicker.module.css";
-
-const EFFORT_OPTIONS = [
-  { value: "", label: "Default" },
-  { value: "low", label: "Low" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High" },
-];
+import { LEGACY_EFFORTS, effortOptions } from "../../../common/reasoningEfforts.mjs";
 
 export default function ModelPicker({
   currentModel,
@@ -30,6 +24,7 @@ export default function ModelPicker({
   variant = "ghost",
   effort = "",
   effortSupported = false,
+  effortLevels = LEGACY_EFFORTS,
   onEffortChange,
   placeholder = null,
   inherit = null,
@@ -195,7 +190,7 @@ export default function ModelPicker({
             <div className={styles.modelPickerEffort}>
               <div role="presentation" className={`eyebrow ${styles.modelPickerEyebrow}`}>Reasoning effort · saved for this profile</div>
               <div role="radiogroup" aria-label="Reasoning effort" className={styles.modelPickerSegments}>
-                {EFFORT_OPTIONS.map((opt) => {
+                {effortOptions(effortLevels).map((opt) => {
                   const on = opt.value === (effort ?? "");
                   return (
                     <button
@@ -203,10 +198,12 @@ export default function ModelPicker({
                       type="button"
                       role="radio"
                       aria-checked={on}
+                      aria-label={opt.label}
+                      title={opt.caption}
                       onClick={() => onEffortChange?.(opt.value)}
                       className={`${styles.modelPickerSegment} ${on ? styles.modelPickerSegmentOn : ""}`}
                     >
-                      {opt.label}
+                      {opt.short}
                     </button>
                   );
                 })}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { modelLabel } from '../../lib/modelLabel';
+import { effortLevels } from '../../../../common/reasoningEfforts.mjs';
 import { ModelSheet, ReasoningEffortSheet } from '../sheets/ProfileFieldSheets';
 import { useModalHandoff } from './useModalHandoff';
 
@@ -26,6 +27,7 @@ export function ModelEffortSheets({ open, onClose, profile, accent, onSave }) {
         open={open}
         onClose={onClose}
         initialValue={effort}
+        levels={effortLevels(profile)}
         modelRow={{ label: modelLabel(profile?.model) || 'default', onPress: showModel }}
         onSave={(value) => onSave('model_reasoning.effort', value)}
       />

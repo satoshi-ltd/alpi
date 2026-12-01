@@ -14,6 +14,13 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.17 — 2026-12-01 — Extra high and Max reasoning effort
+
+- The reasoning effort sheets (the profile's model and the Fast and Deep tiers in settings, and the composer) list the levels the daemon accepts, Extra high and Max included; Max is captioned "deepest; slow and costly".
+- The settings rows name the level ("Extra high", "Default") instead of showing its raw key.
+- With a daemon older than 0.19.56 the sheets keep Default, Low, Medium and High, so a pick never reaches a daemon that would drop it.
+- Needs alpi ≥ 0.19.47; Extra high and Max need ≥ 0.19.56.
+
 ## v0.10.16 — 2026-12-01 — an unset model reads "Profile model", and smaller row hints
 
 - Fast, Deep and Vision model read "Profile model" when they follow the profile's model, and the model sheet's first option is "Profile model" with the model it resolves to.

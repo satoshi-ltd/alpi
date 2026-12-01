@@ -11,6 +11,7 @@ import { attachmentMimeFor } from "../lib/fileKind.js";
 import { clearDraft, getDraft, setDraft } from "../lib/drafts.js";
 // Shares ChatPane's stylesheet on purpose — the composer renders inside the pane and reuses its class vocabulary.
 import styles from "../pages/ChatPane.module.css";
+import { effortLevels } from "../../../common/reasoningEfforts.mjs";
 
 export default function ChatComposer({
   profiles,
@@ -288,6 +289,7 @@ export default function ChatComposer({
               accent={activeProfile.accent ?? null}
               effort={effort}
               effortSupported={(id) => !!activeProfile.model_reasoning_supported && (!activeProfile.model || id === activeProfile.model)}
+              effortLevels={effortLevels(activeProfile)}
               onEffortChange={changeEffort}
             />
           )}

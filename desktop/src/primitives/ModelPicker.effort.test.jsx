@@ -42,6 +42,18 @@ describe("ModelPicker effort", () => {
     expect(screen.getByRole("radiogroup")).toBeInTheDocument();
   });
 
+  it("draws one segment per level the daemon accepts, with full names for assistive tech", () => {
+    const onEffortChange = vi.fn();
+    mount({ effort: "max", effortSupported: true, effortLevels: ["low", "medium", "high", "xhigh", "max"], onEffortChange });
+    fireEvent.click(screen.getByRole("button"));
+    expect(screen.getByRole("radiogroup").querySelectorAll('[role="radio"]')).toHaveLength(6);
+    expect(screen.getByRole("radio", { name: "Max" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "Extra high" })).toHaveTextContent("X-high");
+    fireEvent.click(screen.getByRole("radio", { name: "Extra high" }));
+    expect(onEffortChange).toHaveBeenCalledWith("xhigh");
+    expect(css).toMatch(/\.modelPickerSegments\s*\{[^}]*flex-wrap:\s*wrap/);
+  });
+
   it("keeps the model options as listbox options and reaches the effort row by arrow keys", () => {
     mount({ effort: "", effortSupported: true });
     fireEvent.click(screen.getByRole("button"));

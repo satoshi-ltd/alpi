@@ -52,6 +52,7 @@ import { DaemonField } from "./fields/DaemonField.jsx";
 import { ThemeField } from "./fields/ThemeField.jsx";
 import { canSelfUpdate } from "../../../../common/updateHint.mjs";
 import { FALLBACK_HINT, fallbackList, hasFallbackModels } from "../../../../common/fallbackModels.mjs";
+import { effortLevels } from "../../../../common/reasoningEfforts.mjs";
 import {
   NetworkAddressField,
   PairingNameField,
@@ -353,6 +354,7 @@ export default function ProfileDetail({
               {profile.model_reasoning_supported && (
                 <ReasoningEffortField
                   value={draft.reasoningEffort}
+                  levels={effortLevels(profile)}
                   onChange={(v) => choose("reasoningEffort", v)}
                 />
               )}

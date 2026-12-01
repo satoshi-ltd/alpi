@@ -67,6 +67,7 @@ import { useSkeleton } from '../../../src/hooks/useSkeleton';
 import { useReveal } from '../../../src/hooks/useReveal';
 import { ListSkeleton } from '../../../src/components/ListSkeleton';
 import { code } from '../../../src/theme/code';
+import { effortLabel, effortLevels } from '../../../../common/reasoningEfforts.mjs';
 
 const DEFAULT_ALP_PORT = 7423;
 
@@ -431,7 +432,7 @@ export default function ProfileSettings() {
               <Row
                 label="Reasoning"
                 helper="how hard the model thinks before answering"
-                value={(profile.model_reasoning_effort || 'default')}
+                value={effortLabel(profile.model_reasoning_effort)}
                 onPress={() => setSheet('reasoning')}
               />
             </>
@@ -450,7 +451,7 @@ export default function ProfileSettings() {
                   <RowSeparator />
                   <Row
                     label="Fast reasoning"
-                    value={(profile.tiers.fast.effort || 'default')}
+                    value={effortLabel(profile.tiers.fast.effort)}
                     onPress={() => setSheet('tierFastReasoning')}
                   />
                 </>
@@ -467,7 +468,7 @@ export default function ProfileSettings() {
                   <RowSeparator />
                   <Row
                     label="Deep reasoning"
-                    value={(profile.tiers.deep.effort || 'default')}
+                    value={effortLabel(profile.tiers.deep.effort)}
                     onPress={() => setSheet('tierDeepReasoning')}
                   />
                 </>
@@ -867,6 +868,7 @@ export default function ProfileSettings() {
         open={sheet === 'reasoning'}
         onClose={() => setSheet(null)}
         initialValue={profile.model_reasoning_effort ?? ''}
+        levels={effortLevels(profile)}
         onSave={(value) => saveField('model_reasoning.effort', value)}
       />
       <ModelSheet
@@ -889,6 +891,7 @@ export default function ProfileSettings() {
         open={sheet === 'tierFastReasoning'}
         onClose={() => setSheet(null)}
         initialValue={profile.tiers?.fast?.effort ?? ''}
+        levels={effortLevels(profile)}
         onSave={(value) => saveField('tiers.fast.effort', value)}
       />
       <ModelSheet
@@ -911,6 +914,7 @@ export default function ProfileSettings() {
         open={sheet === 'tierDeepReasoning'}
         onClose={() => setSheet(null)}
         initialValue={profile.tiers?.deep?.effort ?? ''}
+        levels={effortLevels(profile)}
         onSave={(value) => saveField('tiers.deep.effort', value)}
       />
       <ModelSheet

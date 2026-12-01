@@ -16,6 +16,7 @@ import { noteFor } from '../../lib/curatedModels';
 import { CHATGPT_USAGE_URL } from '../../lib/chatgptPlan';
 import { PROFILE_MODEL, modelLabel, modelProvider, runsOnPlan } from '../../lib/modelLabel';
 import { VOICE_SHORTLIST } from '../../lib/voices';
+import { LEGACY_EFFORTS, effortOptions } from '../../../../common/reasoningEfforts.mjs';
 import {
   currentlyPlayingVoice,
   playVoicePreview,
@@ -71,14 +72,7 @@ export function BudgetSheet({ open, onClose, profileName, initialValue, onSave }
   );
 }
 
-const REASONING_OPTIONS = [
-  { value: '', label: 'Default', helper: 'use provider default' },
-  { value: 'low', label: 'Low', helper: 'fastest, cheapest' },
-  { value: 'medium', label: 'Medium', helper: 'balanced' },
-  { value: 'high', label: 'High', helper: 'slower, more thorough' },
-];
-
-export function ReasoningEffortSheet({ open, onClose, initialValue, onSave, modelRow = null }) {
+export function ReasoningEffortSheet({ open, onClose, initialValue, onSave, modelRow = null, levels = LEGACY_EFFORTS }) {
   const toast = useToast();
   const [value, setValue] = useState(initialValue ?? '');
   const [saving, setSaving] = useState(false);
@@ -110,12 +104,12 @@ export function ReasoningEffortSheet({ open, onClose, initialValue, onSave, mode
       subtitle="how hard the model thinks before answering"
     >
       <View style={{ paddingVertical: space.s5 }}>
-        {REASONING_OPTIONS.map((opt, i) => (
+        {effortOptions(levels).map((opt, i) => (
           <View key={opt.value || 'off'}>
             {i > 0 ? <RowSeparator /> : null}
             <PickerRow
               label={opt.label}
-              helper={opt.helper}
+              helper={opt.caption}
               selected={value === opt.value}
               onPress={() => pick(opt.value)}
             />

@@ -84,7 +84,7 @@ def dropdown_row(label, caption="", active=False):
 
 
 def dropdown_panel():
-    menu = "".join(dropdown_row(*r) for r in (("Default", "use provider default"), ("Low", "fastest, cheapest"), ("Medium", "balanced", True), ("High", "slower, more thorough")))
+    menu = "".join(dropdown_row(*r) for r in (("Default", "use provider default"), ("Low", "fastest, cheapest"), ("Medium", "balanced", True), ("High", "slower, more thorough"), ("Extra high", "deeper, where the model offers it"), ("Max", "deepest; slow and costly")))
     model = button('deepseek-v4.1-flash', "ghost", "md", icon="chip").replace("font-family: Geist, sans-serif", f"font-family: {MONO}").replace("font-size: 15px", "font-size: 12px")
     inner = (f'<div style="padding: 28px 32px; display: flex; flex-direction: column; gap: 22px; background: {PANE}; height: 100%; box-sizing: border-box">'
              f'<div style="display: flex; align-items: center; gap: 24px"><span style="width: 120px; font-size: 14px; color: {INK3}">Fast model</span>{model}{dropdown_trigger("medium")}</div>'
@@ -166,13 +166,18 @@ def toast_panel():
     return panel("Toast · errors persist with a Dismiss and optional Retry; information fades", stack, 380, 300)
 
 
+def effort_segments(options, on):
+    cell = lambda o: (f'<span role="radio" aria-checked="{"true" if o == on else "false"}" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; '
+                      f'min-height: 32px; border-radius: 999px; font-size: 14px; white-space: nowrap; font-weight: {600 if o == on else 400}; color: {INK}; background: {SELECTED if o == on else "transparent"}">{o}</span>')
+    return f'<div role="radiogroup" style="display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px">{"".join(cell(o) for o in options)}</div>'
+
+
 def model_picker_panel():
     from conversation_boards import d_composer
-    from desktop_boards import seg
     option = lambda name, ctx, on=False: dropdown_row(name, ctx, on).replace("font-size: 15px; font-weight: 400", f"font-family: {MONO}; font-size: 14px; font-weight: 400", 1)
     pop = (f'<div style="position: absolute; left: 100px; bottom: 84px; width: 340px; padding: 8px; box-sizing: border-box; border-radius: {MENU_R}px; background: {ELEV}; {FLOAT}">'
            f'<div role="listbox">{option("deepseek-v4.1-flash", "128K ctx", True)}{option("deepseek-v4.1-pro", "128K ctx")}</div>'
-           f'<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 8px 8px">{eyebrow("Reasoning effort · saved for this profile")}{seg(("Default", "Low", "Medium", "High"), "Medium", 36)}</div></div>')
+           f'<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 8px 8px">{eyebrow("Reasoning effort · saved for this profile")}{effort_segments(("Default", "Low", "Medium", "High", "X-high", "Max"), "Medium")}</div></div>')
     composer = f'<div style="position: absolute; left: 12px; right: 12px; bottom: 12px">{d_composer(name="doc", hint=False, model_name="deepseek-v4.1-flash", effort="medium")}</div>'
     return panel("ModelPicker popover · listbox on the menu rows, effort row when reasoning is supported", composer + pop, 456, 300, bg=PANE)
 

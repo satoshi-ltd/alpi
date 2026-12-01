@@ -1062,8 +1062,9 @@ Verb namespaces in current shape:
   last profile seen on the connection or the first row), and ⌘K opens on New session, highlighted, with the recent sessions across profiles below it. No peers/models/
   mcps/provider_keys/sandbox/voice — those live in **`host.profile.detail`**
   (`{workspace, tcp_port, advertise_host, provider_keys, provider_ollama,
-  sandbox*, voice_*, mcps, peers, models, vision_model, fallback_models, tiers, …}`), fetched lazily by
-  settings/profile screens. The summaries verb is the hot poll; the
+  sandbox*, voice_*, mcps, peers, models, vision_model, fallback_models, tiers, reasoning_efforts, …}`), fetched lazily by
+  settings/profile screens. `reasoning_efforts` lists the effort levels the daemon accepts; both apps' effort pickers
+  draw from it and fall back to Low, Medium and High when an older daemon leaves it out. The summaries verb is the hot poll; the
   detail verb is on-demand.
 - **Profile settings save optimistically in both apps.** A discrete choice (model, reasoning effort, tier model and
   effort, vision model, shape, colour, budget, pause) shows at once everywhere the profile is drawn (settings, roster,

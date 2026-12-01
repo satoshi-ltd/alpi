@@ -149,6 +149,7 @@
 }
 .modelPickerSegments {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--sp-4);
   padding: 0 var(--sp-8);
 }

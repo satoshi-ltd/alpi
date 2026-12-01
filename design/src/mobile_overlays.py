@@ -84,7 +84,7 @@ def settings_backdrop_rows():
 
 
 def effort_rows(model_row=""):
-    rows = separator(16).join((picker_row("Default", "use provider default"), picker_row("Low", "fastest, cheapest"), picker_row("Medium", "balanced", selected=True), picker_row("High", "slower, more thorough")))
+    rows = separator(16).join((picker_row("Default", "use provider default"), picker_row("Low", "fastest, cheapest"), picker_row("Medium", "balanced", selected=True), picker_row("High", "slower, more thorough"), picker_row("Extra high", "deeper, where the model offers it"), picker_row("Max", "deepest; slow and costly")))
     more = separator(16) + picker_row("Change model…", model_row) if model_row else ""
     return f'<div style="padding: 12px 0">{rows}{more}</div>'
 

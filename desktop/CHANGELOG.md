@@ -11,6 +11,14 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.24 — 2026-12-01 — Extra high and Max reasoning effort
+
+- The effort pickers (the profile's model, the Fast and Deep tiers, and the composer's model menu) list the levels the daemon accepts, Extra high and Max included; Max is captioned "deepest; slow and costly".
+- The composer's model menu shows its effort row and the chip shows the effort: they read the profile's detail, which the roster summary never carried, so they did not appear before.
+- A profile set to a level the old list lacked shows that level by name instead of "Default".
+- With a daemon older than 0.19.56 the pickers keep Default, Low, Medium and High, so a pick never reaches a daemon that would drop it.
+- Needs alpi ≥ 0.19.47; Extra high and Max need ≥ 0.19.56.
+
 ## v0.10.23 — 2026-12-01 — an unset model reads "Profile model"
 
 - Fast, Deep and Vision model show "Profile model" in their picker when they follow the profile's model, instead of an empty picker with a note beside it.
