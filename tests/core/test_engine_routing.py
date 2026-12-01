@@ -261,6 +261,44 @@ def test_escalation_prefers_effort_bump_on_reasoning_models(
     assert calls[1]["extra_body"]["reasoning"]["effort"] == "high"
 
 
+@pytest.mark.parametrize("effort", ["xhigh", "max"])
+def test_escalation_never_lowers_an_effort_above_high(monkeypatch, tmp_path: Path, effort) -> None:
+    engine = _make_engine(monkeypatch, tmp_path, {"model": "openrouter/base", "model_reasoning": {"effort": effort}})
+    _patch_failing_execute(monkeypatch)
+
+    def script(i, kw):
+        if i == 0:
+            return _final_chunk("", tool_calls=_failing_tools(3))
+        return _final_chunk("done")
+
+    calls = _scripted_stream(monkeypatch, script)
+    events = []
+    engine.run_turn("hi", emit=events.append)
+    assert not [e for e in events if e.kind == "routing"]
+    assert calls[1]["extra_body"]["reasoning"]["effort"] == effort
+
+
+def test_escalation_from_max_goes_to_the_deep_tier(monkeypatch, tmp_path: Path) -> None:
+    engine = _make_engine(monkeypatch, tmp_path, {
+        "model": "openrouter/base",
+        "model_reasoning": {"effort": "max"},
+        "tiers": {"deep": {"model": "openrouter/deep", "effort": "high"}},
+    })
+    _patch_failing_execute(monkeypatch)
+
+    def script(i, kw):
+        if i == 0:
+            return _final_chunk("", tool_calls=_failing_tools(3))
+        return _final_chunk("done")
+
+    calls = _scripted_stream(monkeypatch, script)
+    events = []
+    engine.run_turn("hi", emit=events.append)
+    routing = [e for e in events if e.kind == "routing"]
+    assert len(routing) == 1 and routing[0].model == "openrouter/deep"
+    assert calls[1]["model"] == "openrouter/deep"
+
+
 def test_escalation_skipped_when_budget_nearly_spent(monkeypatch, tmp_path: Path) -> None:
     engine = _make_engine(monkeypatch, tmp_path, {
         "model": "base-model",

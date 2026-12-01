@@ -83,9 +83,9 @@ Three options:
 | `workspace` | `""` (cwd at launch) | string | next session |
 | `fallback_models` | `[]` | list of strings — availability chain: when the active model fails before producing any output (provider down, credits exhausted) the turn retries down this list, sticking with the survivor for the rest of the turn. Edit it in `alpi setup → Routing models → Fallback models` (add, move up/down, remove, clear), in the apps' profile settings (Overview → Fallbacks, hidden on daemons that do not report the list) or over the host API (below) | next turn |
 | `tiers.fast.model` | `""` (use main) | string — cheap/fast model for routine work: compaction summaries, the memory reviewer, bio drafting, `research(depth=fast)`, and `delegate`/`schedule` runs that opt into `tier: fast`. Either tier written by hand as a plain string (`fast: <model>`) has no model until an app sets that tier, which rewrites it as a section that keeps the string as its model; any other non-section value is refused | next turn |
-| `tiers.fast.effort` | `""` | `low` \| `medium` \| `high` — reasoning effort for the fast tier's own model (never inherits the profile effort) | next turn |
+| `tiers.fast.effort` | `""` | `low` \| `medium` \| `high` \| `xhigh` \| `max` — reasoning effort for the fast tier's own model (never inherits the profile effort) | next turn |
 | `tiers.deep.model` | `""` (use main) | string — stronger model for hard reasoning: `research(depth=deep)`, `delegate(tier=deep)`, and the escalation target when a turn accumulates 3 consecutive tool failures or an empty reply (once per turn, skipped past 80% of `budget.daily_usd`) | next turn |
-| `tiers.deep.effort` | `""` | `low` \| `medium` \| `high` — reasoning effort for the deep tier's own model | next turn |
+| `tiers.deep.effort` | `""` | `low` \| `medium` \| `high` \| `xhigh` \| `max` — reasoning effort for the deep tier's own model | next turn |
 | `providers.ollama` | `[]` | list of `{name, url}` — one per Ollama server | next session |
 | `providers.openrouter.models` | `[]` | list of OpenRouter model ids the user has picked | next session |
 | `providers.openrouter.ignore` | `[]` | OpenRouter provider slugs (lowercase, e.g. `together`) excluded from routing for every `openrouter/…` model of this profile, tiers and fallbacks included. An exclusion, not a pin: OpenRouter still picks freely among the rest, so `:nitro` sorting keeps working. Sent as `extra_body.provider.ignore` | next turn |
@@ -525,12 +525,14 @@ hint are unaffected.
 
 | Key | Default | Type | Takes effect |
 |---|---|---|---|
-| `model_reasoning.effort` | `""` (no reasoning param sent) | `"" \| "low" \| "medium" \| "high"` — `"off"` written to disk normalises to `""` on load | next turn |
+| `model_reasoning.effort` | `""` (no reasoning param sent) | `"" \| "low" \| "medium" \| "high" \| "xhigh" \| "max"` — `"off"` written to disk normalises to `""` on load | next turn |
 
 ```yaml
 model_reasoning:
   effort: medium
 ```
+
+`xhigh` and `max` exist only on some models. OpenRouter receives the level as written and adapts it to what the model supports. A direct provider rejects a level its model lacks, so alpi steps `max` down to `xhigh` and `xhigh` down to `high` until LiteLLM's model map declares the level for that model (`chatgpt-plan/<model>` is looked up as `openai/<model>`).
 
 On a named Ollama endpoint (`<endpoint>/<model>`) the hint is sent, and the apps show the selector, only when Ollama reports the `thinking` capability for that model.
 

@@ -230,7 +230,7 @@ class MemoryConfig:
 
 @dataclass
 class ModelReasoningConfig:
-    # "" | "low" | "medium" | "high" — applied only to cfg.model, never to mid-chat overrides or tool sub-models. "" = no reasoning param sent ("off" coerces to "" on save).
+    # "" | "low" | "medium" | "high" | "xhigh" | "max" — applied only to cfg.model, never to mid-chat overrides or tool sub-models. "" = no reasoning param sent ("off" coerces to "" on save).
     effort: str = ""
 
 
@@ -395,10 +395,10 @@ def _normalize_write_paths(raw: Any) -> list[str] | None:
 def _parse_tier(raw: Any) -> TierConfig:
     if not isinstance(raw, dict):
         return TierConfig()
-    effort = str(raw.get("effort", "") or "").strip().lower()
+    from alpi.providers.reasoning import normalise_effort
     return TierConfig(
         model=str(raw.get("model", "") or "").strip(),
-        effort=effort if effort in {"low", "medium", "high"} else "",
+        effort=normalise_effort(raw.get("effort")),
     )
 
 
@@ -534,10 +534,8 @@ def load(home: Path) -> Config:
 
     reasoning_raw = data.get("model_reasoning") or {}
     # "off" persisted on disk normalises to "" on load — keeps the dataclass canonical (empty string = no param).
-    effort_in = str(reasoning_raw.get("effort", "") or "").strip().lower()
-    reasoning_cfg = ModelReasoningConfig(
-        effort=effort_in if effort_in in {"low", "medium", "high"} else "",
-    )
+    from alpi.providers.reasoning import normalise_effort
+    reasoning_cfg = ModelReasoningConfig(effort=normalise_effort(reasoning_raw.get("effort")))
 
     rt_raw = data.get("runtime") or {}
     legacy_service = user_data.get("service") or {}

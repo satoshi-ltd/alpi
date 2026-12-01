@@ -233,19 +233,23 @@ def _configure_tier(cfg: cfg_mod.Config, tier_name: str) -> None:
     ui.ok_and_wait(f"{tier_name} tier set to [b]{model_id}[/b]")
 
 
+_EFFORT_ITEMS = [
+    ("Default",    "",       "use provider default"),
+    ("Low",        "low",    "fastest, cheapest"),
+    ("Medium",     "medium", "balanced"),
+    ("High",       "high",   "slower, more thorough"),
+    ("Extra high", "xhigh",  "deeper, where the model offers it"),
+    ("Max",        "max",    "deepest; slow and costly"),
+]
+
+
 def _pick_tier_effort(cfg: cfg_mod.Config, model_id: str, current: str) -> str:
     from alpi.providers.reasoning import supports_reasoning
     if not supports_reasoning(model_id, cfg.providers):
         return ""
-    items = [
-        ("Default", "",       "use provider default"),
-        ("Low",     "low",    "fastest, cheapest"),
-        ("Medium",  "medium", "balanced"),
-        ("High",    "high",   "slower, more thorough"),
-    ]
     choice = ui.menu(
         f"Reasoning effort for {model_id}",
-        items,
+        _EFFORT_ITEMS,
         subtitle=f"current: {current or 'default'}",
         home=cfg.home,
     )
@@ -259,15 +263,9 @@ def _pick_reasoning_effort(cfg: cfg_mod.Config, model_id: str) -> None:
         cfg.model_reasoning.effort = ""
         return
     current = cfg.model_reasoning.effort or "medium"
-    items = [
-        ("Default", "",       "use provider default"),
-        ("Low",     "low",    "fastest, cheapest"),
-        ("Medium",  "medium", "balanced"),
-        ("High",    "high",   "slower, more thorough"),
-    ]
     choice = ui.menu(
         f"Reasoning effort for {model_id}",
-        items,
+        _EFFORT_ITEMS,
         subtitle=f"current: {current}",
         home=cfg.home,
     )

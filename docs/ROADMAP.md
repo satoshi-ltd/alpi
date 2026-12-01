@@ -1172,6 +1172,17 @@ Each entry is written to be worked without that report:
   reaches a peer with a valid signature, and a `--once` turn whose tool output holds one prints its events; tests
   drive the ALP client and server, the CLI line and a provider-bound message.
 
+### Found shipping alpi 0.19.55
+
+- **CLIENT.EFFORT-XHIGH-MAX** — The apps' effort pickers offer `xhigh` and `max`
+  `feature · desktop · mobile · agent · normal`
+  note: since alpi 0.19.55 the daemon accepts and reports `xhigh` and `max`. Desktop's `ReasoningEffortField.jsx`
+  labels an unknown value "Default", so a profile on `max` reads as Default; mobile's `REASONING_OPTIONS`
+  (`ProfileFieldSheets.jsx`) and the composer's effort sheet offer only Default, Low, Medium and High.
+  accept: both apps list Extra high and Max (Max captioned as slow and costly) for the profile and tier efforts,
+  show a stored `xhigh`/`max` by its own label, and hide the two options on daemons older than 0.19.55; the
+  interface follows board UI-CLIENT.EFFORT-XHIGH-MAX.
+
 ### Found shipping alpi 0.19.51
 
 - **WRITE.FILE-IDENTITY** — `write_file` keeps what the file is when it overwrites one

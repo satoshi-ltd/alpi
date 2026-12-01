@@ -20,6 +20,8 @@ from alpi.providers.reasoning import (
     ("low",    "low"),
     ("MEDIUM", "medium"),
     ("High",   "high"),
+    ("xhigh",  "xhigh"),
+    ("MAX",    "max"),
     ("off",    ""),
     ("none",   ""),
     ("",       ""),
@@ -382,3 +384,91 @@ def test_resolve_model_attaches_tier_effort_for_an_ollama_model(
     cfg.tiers.fast.effort = "low"
 
     assert cfg_mod.resolve_model(cfg, tier="fast")["reasoning_effort"] == "low"
+
+
+def test_openrouter_receives_xhigh_and_max_as_written() -> None:
+    assert reasoning_kwargs("openrouter/deepseek/deepseek-v4.1-flash-1017", "max") == {
+        "extra_body": {"reasoning": {"effort": "max"}},
+    }
+    assert reasoning_kwargs("openrouter/google/gemini-3.5-flash", "xhigh") == {
+        "extra_body": {"reasoning": {"effort": "xhigh"}},
+    }
+
+
+@pytest.mark.parametrize("declared, asked, sent", [
+    ({"max", "xhigh"}, "max", "max"),
+    ({"xhigh"}, "max", "xhigh"),
+    (set(), "max", "high"),
+    (set(), "xhigh", "high"),
+    ({"max"}, "xhigh", "high"),
+    (set(), "medium", "medium"),
+])
+def test_direct_provider_steps_down_to_a_declared_level(monkeypatch, declared, asked, sent) -> None:
+    seen = []
+
+    def declares(model, level):
+        seen.append(model)
+        return level in declared
+
+    monkeypatch.setattr("alpi.providers.reasoning._declares_level", declares)
+    assert reasoning_kwargs("openai/gpt-6-sol", asked) == {"reasoning_effort": sent}
+    assert all(m == "openai/gpt-6-sol" for m in seen)
+
+
+def test_chatgpt_plan_levels_are_looked_up_as_openai(monkeypatch) -> None:
+    seen = []
+    monkeypatch.setattr("alpi.providers.reasoning._declares_level", lambda model, level: seen.append(model) or True)
+    assert reasoning_kwargs("chatgpt-plan/gpt-6-sol", "max") == {"reasoning_effort": "max"}
+    assert seen == ["openai/gpt-6-sol"]
+
+
+@pytest.mark.parametrize("model, asked, sent", [
+    ("anthropic/claude-opus-5-5", "max", "max"),
+    ("anthropic/claude-sonnet-5-5", "xhigh", "xhigh"),
+    ("openai/gpt-5.5", "max", "xhigh"),
+    ("gemini/gemini-3.5-flash", "max", "high"),
+    ("gemini/gemini-3.5-flash", "xhigh", "high"),
+])
+def test_direct_levels_follow_litellms_model_map(model, asked, sent) -> None:
+    assert reasoning_kwargs(model, asked) == {"reasoning_effort": sent}
+
+
+def test_an_unknown_direct_model_never_receives_max(monkeypatch) -> None:
+    import litellm
+
+    def missing(**kwargs):
+        raise Exception("model not mapped")
+
+    monkeypatch.setattr(litellm, "get_model_info", missing)
+    assert reasoning_kwargs("anthropic/claude-opus-9", "max") == {"reasoning_effort": "high"}
+
+
+def test_config_roundtrips_xhigh_and_max(tmp_home_no_env: Path) -> None:
+    import yaml
+    cfg_mod.seed_defaults(tmp_home_no_env)
+    (tmp_home_no_env / "config.yaml").write_text(yaml.safe_dump({
+        "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+        "model_reasoning": {"effort": "max"},
+        "tiers": {"deep": {"model": "openrouter/x/y", "effort": "xhigh"}, "fast": {"model": "openrouter/x/z", "effort": "MAX"}},
+    }))
+    cfg = cfg_mod.load(tmp_home_no_env)
+    assert cfg.model_reasoning.effort == "max"
+    assert cfg.tiers.deep.effort == "xhigh"
+    assert cfg.tiers.fast.effort == "max"
+    cfg_mod.save(cfg)
+    reloaded = cfg_mod.load(tmp_home_no_env)
+    assert (reloaded.model_reasoning.effort, reloaded.tiers.deep.effort, reloaded.tiers.fast.effort) == ("max", "xhigh", "max")
+    assert cfg_mod.resolve_model(reloaded)["extra_body"]["reasoning"] == {"effort": "max"}
+
+
+@pytest.mark.parametrize("name", ["ollama", "openai"])
+def test_a_named_ollama_endpoint_is_capped_at_high_without_a_litellm_lookup(monkeypatch, name) -> None:
+    import litellm
+
+    lookups = []
+    monkeypatch.setattr(litellm, "get_model_info", lambda **kwargs: lookups.append(kwargs) or {"supports_max_reasoning_effort": True})
+    monkeypatch.setattr(importlib.import_module("alpi.providers.ollama"), "supports_thinking", lambda url, model: True)
+    providers = {"ollama": [{"name": name, "url": "http://10.1.1.1:11434"}]}
+    assert reasoning_kwargs(f"{name}/gpt-6-sol", "max", providers) == {"reasoning_effort": "high"}
+    assert reasoning_kwargs(f"{name}/gpt-6-sol", "medium", providers) == {"reasoning_effort": "medium"}
+    assert lookups == []

@@ -1983,11 +1983,11 @@ class Engine:
     def _escalated_route(
         self, current_model: str, current_effort: str, reason: str,
     ) -> tuple[dict, str, str, str] | None:
-        """One-way, once-per-turn escalation: effort→high on the same model first, else jump to the deep tier. None when nothing stronger is available or the daily budget is ≥80% spent."""
+        """One-way, once-per-turn escalation: effort below high goes to high on the same model first, else jump to the deep tier. None when nothing stronger is available or the daily budget is ≥80% spent."""
         from alpi import ledger as _ledger
         from alpi import prompt_cache as _pc
         from alpi.providers.reasoning import (
-            merge_into_kwargs, reasoning_kwargs, supports_reasoning,
+            EFFORT_RANK, merge_into_kwargs, reasoning_kwargs, supports_reasoning,
         )
         try:
             frac = _ledger.spend_fraction(self.home, self.cfg.budget)
@@ -1995,7 +1995,7 @@ class Engine:
             frac = None
         if frac is not None and frac >= _BUDGET_ESCALATION_GUARD:
             return None
-        if current_effort != "high" and supports_reasoning(current_model, self.cfg.providers):
+        if EFFORT_RANK.get(current_effort, 0) < EFFORT_RANK["high"] and supports_reasoning(current_model, self.cfg.providers):
             kwargs = cfg_mod.resolve_model(
                 self.cfg, model=current_model, include_reasoning=False,
             )

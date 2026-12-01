@@ -523,6 +523,37 @@ async def test_reasoning_effort_set_and_auto_clear_on_model_swap(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("effort", ["xhigh", "max"])
+async def test_reasoning_effort_accepts_xhigh_and_max(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, effort: str,
+) -> None:
+    home = _bootstrap(tmp_path / "h")
+    monkeypatch.setattr(host_handlers, "_resolve_home", lambda profile: home)
+    srv = host_server.Server(home=home)
+    host_device_state.register(srv)
+    await srv._dispatch({
+        "id": "set-model",
+        "method": "host.config.set_field",
+        "params": {"profile": "default", "key": "model", "value": "openrouter/deepseek/deepseek-v4.1-flash-1017"},
+    })
+    await srv._dispatch({
+        "id": "set-tier",
+        "method": "host.config.set_field",
+        "params": {"profile": "default", "key": "tiers.deep.model", "value": "openrouter/x/y"},
+    })
+    for key in ("model_reasoning.effort", "tiers.deep.effort"):
+        reply = await srv._dispatch({
+            "id": key,
+            "method": "host.config.set_field",
+            "params": {"profile": "default", "key": key, "value": effort},
+        })
+        assert reply["result"]["ok"] is True
+    cfg = cfg_mod.load(home)
+    assert cfg.model_reasoning.effort == effort
+    assert cfg.tiers.deep.effort == effort
+
+
+@pytest.mark.asyncio
 async def test_reasoning_effort_rejected_when_current_model_unsupported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

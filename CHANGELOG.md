@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.19.55 — 2026-12-01 — reasoning effort goes up to `xhigh` and `max`
+
+- `model_reasoning.effort` and the tier efforts accept `xhigh` and `max` besides `low`, `medium` and `high`, in `config.yaml`, `host.config.set_field` and the effort picker in `alpi setup` (model and routing tiers).
+- OpenRouter receives the level as written and adapts it to what each model supports. A direct provider (OpenAI, Anthropic, Gemini, ChatGPT plan) gets `max` stepped down to `xhigh`, and `xhigh` to `high`, until LiteLLM's model map declares the level for that model, so an unsupported level never fails the call.
+- The once-per-turn escalation no longer lowers an effort set above `high`; from `xhigh` or `max` it goes straight to the deep tier, or does nothing without one.
+- Why: DeepSeek v4.1 Flash only offers `low`, `high` and `max` (OpenRouter's model list); `low`, `medium` and `high` made no measurable difference, while `max` reasoned three to four times longer and was the only setting with no wrong figures in three runs of a real report.
+
 ## v0.19.54 — 2026-11-30 — the default profile knows the other profiles
 
 - The default profile's system prompt lists every other profile on the machine with its public bio and whether it is paused, so it can answer who handles what and point at the right profile.

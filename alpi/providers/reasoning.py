@@ -6,7 +6,8 @@ import re
 from typing import Any
 
 
-VALID_EFFORTS = ("low", "medium", "high")
+VALID_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+EFFORT_RANK = {"": 0, **{e: i for i, e in enumerate(VALID_EFFORTS, start=1)}}
 
 # `off` is the wizard-facing label for "no reasoning param"; the dataclass stores it as "".
 _OFF_ALIASES = frozenset({"", "off", "none", "disabled", "no"})
@@ -87,7 +88,30 @@ def reasoning_kwargs(model: str, effort: str, providers: dict[str, Any] | None =
         return {}
     if model.startswith("openrouter/"):
         return {"extra_body": {"reasoning": {"effort": eff}}}
-    return {"reasoning_effort": eff}
+    return {"reasoning_effort": _direct_effort(model, eff, providers)}
+
+
+def _direct_effort(model: str, eff: str, providers: dict[str, Any] | None = None) -> str:
+    """Step `max`/`xhigh` down to the highest level LiteLLM's model map declares for a direct provider, which rejects an unknown level (OpenRouter adapts it itself)."""
+    head = model.partition("/")[0]
+    if any(entry.get("name") == head for entry in (providers or {}).get("ollama") or []):
+        return "high" if eff in ("max", "xhigh") else eff
+    if model.startswith("chatgpt-plan/"):
+        model = "openai/" + model.split("/", 1)[1]
+    while eff in ("max", "xhigh") and not _declares_level(model, eff):
+        eff = "xhigh" if eff == "max" else "high"
+    return eff
+
+
+def _declares_level(model: str, level: str) -> bool:
+    from alpi.llm import litellm_ready
+    litellm = litellm_ready()
+    provider, _, name = model.partition("/")
+    try:
+        info = litellm.get_model_info(model=name, custom_llm_provider=provider)
+    except Exception:  # noqa: BLE001
+        return False
+    return info.get(f"supports_{level}_reasoning_effort") is True
 
 
 def merge_into_kwargs(base: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
@@ -121,6 +145,7 @@ def apply_session_model_override(cfg: Any, model_id: str) -> None:
 
 __all__ = [
     "VALID_EFFORTS",
+    "EFFORT_RANK",
     "normalise_effort",
     "supports_reasoning",
     "reasoning_kwargs",
