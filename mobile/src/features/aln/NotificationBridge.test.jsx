@@ -39,9 +39,14 @@ vi.mock('react-native', () => ({
 vi.mock('expo-router', () => ({ usePathname: () => h.pathname }));
 
 vi.mock('../../hooks/useEvents', () => ({
-  useEventEffect: (kinds, fn) => {
+  useEventEffect: (kinds, fn, options) => {
+    if (Array.isArray(kinds) && kinds.includes('approval.resolved') && kinds.length === 2) {
+      h.resolved = { kinds, fn, options };
+      return;
+    }
     h.subscription.kinds = kinds;
     h.subscription.fn = fn;
+    h.subscription.options = options;
   },
 }));
 
@@ -57,6 +62,7 @@ vi.mock('./notify', () => ({
   registerNotificationCategories: h.categoriesMock,
 }));
 
+vi.mock('./dismiss', () => ({ dismissRequestNotifications: (...args) => h.dismiss(...args) }));
 vi.mock('./NotificationPrimer', () => ({
   NotificationPrimer: ({ open, onEnable, onDecline }) => {
     h.primer = { open, onEnable, onDecline };
@@ -118,6 +124,20 @@ describe('NotificationBridge live delivery', () => {
   it('subscribes to exactly NOTIFIABLE_KINDS', () => {
     render(<NotificationBridge />);
     expect(h.subscription.kinds).toEqual(NOTIFIABLE_KINDS);
+  });
+
+  it('keeps listening while the app is in the background', () => {
+    render(<NotificationBridge />);
+    expect(h.subscription.options).toEqual({ background: true });
+  });
+
+  it('clears the notification of a request answered elsewhere, in the background too', () => {
+    h.dismiss = vi.fn();
+    render(<NotificationBridge />);
+    expect(h.resolved.kinds).toEqual(['approval.resolved', 'clarification.resolved']);
+    expect(h.resolved.options).toEqual({ background: true });
+    h.resolved.fn({ event: 'approval.resolved', data: { request_id: 'r1' } });
+    expect(h.dismiss).toHaveBeenCalledWith('r1');
   });
 
   it('fires exactly one notification for a live notifiable event', async () => {

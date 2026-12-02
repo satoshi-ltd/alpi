@@ -95,11 +95,6 @@ _None._
 
 ### Decisions
 
-- **MOB.BACKGROUND-NOTIFY** — Does the phone keep the event stream open in the background?
-  `decision · mobile · creator · normal`
-  note: with the stream open an approval or a question notifies at once and the radio stays up; closed, the
-  background task delivers it at the system's pace, fifteen minutes or more. There is no remote push.
-
 - **SCOPE.D1** — Does `session_scope: device` bind an admin connection?
   `decision · alpi · creator · high`
   note: `can_read_session` retains the admin bypass, so a remote admin with
@@ -926,19 +921,16 @@ Each entry is written to be worked without that report:
   flat and only the last cell rendered again, and a second one does the same through the followed turn, which
   publishes on a timer. Its device check is MOB.CLIENT-VERIFY.
 
-- **MOB.PERF-BACKGROUND** — In the background the app runs no timer and holds no stream it does not need
-  `bug · mobile · agent · normal`
-  depends: MOB.BACKGROUND-NOTIFY
-  note: [useEvents.jsx](../mobile/src/hooks/useEvents.jsx) reconnects when the app becomes active but never closes
-  the stream when it leaves, so on Android the daemon's 25 s ping keeps the radio up and every event still
-  triggers the inbox, outputs and open-chat refetches; the 20 s watchdog and the 3 s `useInbox` sweep keep firing,
-  as do the follow and send watchdogs and the one-second ticks of a running step. The unary socket of the pool
-  stays open too. Local notifications are delivered from that same live stream
-  ([NotificationBridge.jsx](../mobile/src/features/aln/NotificationBridge.jsx)), which is why this waits for the
-  decision.
-  accept: what MOB.BACKGROUND-NOTIFY decides is applied; every timer that only serves the screen stops in the
-  background; on active the stream reconnects and the existing backfill catches up by `seq`; a test with a fake
-  `AppState`. Its device check is MOB.CLIENT-VERIFY.
+- **MOB.PERF-BACKGROUND-REST** — A turn and the offline probe go quiet in the background too
+  `bug · mobile · agent · low`
+  note: since mobile 0.10.22 the event stream stays open in the background to notify and the screens' listeners
+  and redraw timers wait for the return. Still running there: the per-turn stream of a chat being sent or followed
+  with its stall timer and watchdog ([useTurnFollow.js](../mobile/src/hooks/useTurnFollow.js),
+  [useChatSend.js](../mobile/src/hooks/useChatSend.js)), which keep re-rendering the chat, the four-second offline
+  re-probe ([EndpointProvider.jsx](../mobile/src/lib/EndpointProvider.jsx)) and the pool's unary socket.
+  accept: in the background a followed turn stops publishing to the screen and catches up from its cursor on
+  return, a turn being sent keeps what its recovery needs and nothing else, and the offline re-probe waits for the
+  return; tests with a fake `AppState`. Its device check is MOB.CLIENT-VERIFY.
 
 - **MOB.PERF-IMAGES** — Agent images are files on disk, not strings in memory (M6)
   `chore · mobile · agent · low`
@@ -968,7 +960,8 @@ Each entry is written to be worked without that report:
   accept: on an iOS and an Android build: a long answer streams without dropped frames in the header and composer;
   with the daemon stopped the banner stays put and returns to online when it is back; a turn interrupted by a
   network drop comes back whole; a notification action asks for the lock, and the app locks after five minutes
-  away.
+  away; with the app in the background an approval notifies at once, and on return the inbox, the notifications
+  list and the open chat are current.
 
 #### Documents
 

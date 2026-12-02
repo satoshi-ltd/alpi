@@ -4,15 +4,18 @@ import { AppState } from 'react-native';
 
 import { useEventEffect } from '../../hooks/useEvents';
 import { FIRST_RUN_PATHS } from '../../lib/firstRun';
+import { useScreenInterval } from '../../lib/appActive';
 import { useEndpoint } from '../../lib/EndpointContext';
 import { runPollOnce } from './backgroundTask';
 import { deliverEvents } from './deliver';
+import { dismissRequestNotifications } from './dismiss';
 import { NOTIFIABLE_KINDS } from './kinds';
 import { getPermissionStatus, registerNotificationCategories, requestPermission } from './notify';
 import { NotificationPrimer } from './NotificationPrimer';
 import { alnStateKey, eventId, loadFlag, PRIMER_FLAG, saveFlag } from './state';
 
 const CATCHUP_INTERVAL_MS = 30000;
+const RESOLVED_KINDS = ['approval.resolved', 'clarification.resolved'];
 const CATCHUP_MIN_GAP_MS = 10000;
 
 export function NotificationBridge() {
@@ -79,14 +82,9 @@ export function NotificationBridge() {
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'active') catchUp();
     });
-    const timer = setInterval(() => {
-      if (AppState.currentState === 'active') catchUp();
-    }, CATCHUP_INTERVAL_MS);
-    return () => {
-      sub?.remove?.();
-      clearInterval(timer);
-    };
+    return () => sub?.remove?.();
   }, [hasConnection, catchUp]);
+  useScreenInterval(catchUp, CATCHUP_INTERVAL_MS, hasConnection);
 
   useEventEffect(NOTIFIABLE_KINDS, (event) => {
     const connection = endpointRef.current;
@@ -104,7 +102,12 @@ export function NotificationBridge() {
         inFlightRef.current.delete(guard);
       }
     })();
-  });
+  }, { background: true });
+
+  useEventEffect(RESOLVED_KINDS, (event) => {
+    const rid = event?.data?.request_id;
+    if (rid) dismissRequestNotifications(rid);
+  }, { background: true });
 
   return (
     <NotificationPrimer open={primerOpen} onEnable={onPrimerEnable} onDecline={onPrimerDecline} />

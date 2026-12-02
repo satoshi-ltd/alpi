@@ -13,6 +13,7 @@ import { Fold } from '../../components/Fold';
 import { useProfileSummaries } from '../../hooks/useDaemonData';
 import { profileLabel } from '../../lib/profileName';
 import { code } from '../../theme/code';
+import { useScreenInterval } from '../../lib/appActive';
 
 const ALLOW_CHOICES = [
   { value: 'once',    label: 'Allow once',        hint: 'just this invocation' },
@@ -31,11 +32,7 @@ export function ApprovalSheet() {
     if (current?.request_id) warning();
   }, [current?.request_id]);
 
-  useEffect(() => {
-    if (!current?.deadline) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [current?.deadline]);
+  useScreenInterval(() => setNow(Date.now()), 1000, !!current?.deadline);
 
   const remaining = current?.deadline
     ? Math.max(0, Math.round((current.deadline - now) / 1000))

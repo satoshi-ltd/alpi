@@ -10,6 +10,7 @@ let lastStreamHandlers;
 let lastStreamHandle;
 let streamCallCount;
 let appStateListener;
+let appStateNow = "active";
 
 vi.mock("../lib/EndpointContext", () => ({
   useEndpoint: () => ({ endpoint: mockEndpoint, call: mockCall, callStream: mockCallStream }),
@@ -20,7 +21,7 @@ vi.mock("react-native", () => ({
   Platform: { OS: "ios", select: (sel) => sel?.ios ?? sel?.default },
   Linking: { openURL: vi.fn(async () => true) },
   AppState: {
-    currentState: "active",
+    get currentState() { return appStateNow; },
     addEventListener: (_type, cb) => {
       appStateListener = cb;
       return { remove: () => { appStateListener = null; } };
@@ -50,6 +51,7 @@ function freshStream() {
 
 beforeEach(() => {
   appStateListener = null;
+  appStateNow = "active";
   mockEndpoint = { id: "alpha", ip: "10.0.0.1", port: 49200 };
   streamCallCount = 0;
   lastStreamHandlers = null;
@@ -529,3 +531,145 @@ describe("EventsProvider re-render hygiene", () => {
     expect(typeof seen[0].subscribe).toBe("function");
   });
 });
+
+describe("useEvents in the background", () => {
+  async function moveTo(next) {
+    appStateNow = next;
+    await act(async () => { appStateListener(next); });
+  }
+
+  function BackgroundRecorder({ kinds, sink }) {
+    useEventEffect(kinds, (ev) => sink.push(ev), { background: true });
+    return null;
+  }
+
+  async function mountBoth(kinds) {
+    const screen = [];
+    const notifier = [];
+    render(
+      <EventsProvider>
+        <Recorder kinds={kinds} sink={screen} />
+        <BackgroundRecorder kinds={kinds} sink={notifier} />
+      </EventsProvider>,
+    );
+    await waitFor(() => expect(mockCallStream).toHaveBeenCalled());
+    await act(async () => { lastStreamHandlers.onFrame({ event: "subscribed", next_seq: 1 }); });
+    return { screen, notifier };
+  }
+
+  it("notifies at once and gives the screen its events when the app comes back, once and in order", async () => {
+    const { screen, notifier } = await mountBoth(["approval.request", "session_changed"]);
+    await moveTo("background");
+    await act(async () => {
+      lastStreamHandlers.onFrame({ event: "approval.request", seq: 2, data: { request_id: "r1" } });
+      lastStreamHandlers.onFrame({ event: "session_changed", seq: 3, data: { profile: "doc" } });
+    });
+    expect(notifier.map((ev) => ev.seq)).toEqual([2, 3]);
+    expect(screen).toEqual([]);
+
+    await moveTo("active");
+    expect(screen.map((ev) => ev.seq)).toEqual([2, 3]);
+    expect(notifier.map((ev) => ev.seq)).toEqual([2, 3]);
+
+    await act(async () => { lastStreamHandlers.onFrame({ event: "session_changed", seq: 4, data: { profile: "doc" } }); });
+    expect(screen.map((ev) => ev.seq)).toEqual([2, 3, 4]);
+    expect(notifier.map((ev) => ev.seq)).toEqual([2, 3, 4]);
+  });
+
+  it("holds one copy of an event that repeats for the same thing once the buffer is full", async () => {
+    const { screen } = await mountBoth(["session_changed", "stream.connected"]);
+    await moveTo("background");
+    await act(async () => {
+      for (let i = 0; i < 1200; i += 1) lastStreamHandlers.onFrame({ event: "session_changed", seq: 2 + i, data: { profile: "doc", id: `s${i % 3}` } });
+    });
+    screen.length = 0;
+    await moveTo("active");
+    expect(screen.some((ev) => ev.event === "stream.connected")).toBe(false);
+    expect(screen.length).toBeLessThanOrEqual(500);
+    expect(new Set(screen.map((ev) => ev.data.id))).toEqual(new Set(["s0", "s1", "s2"]));
+    expect(screen[screen.length - 1].seq).toBe(1201);
+  });
+
+  it("replays one reconnect for any number of reconnects in the background", async () => {
+    const { screen } = await mountBoth(["stream.connected"]);
+    screen.length = 0;
+    await moveTo("background");
+    await act(async () => {
+      lastStreamHandlers.onFrame({ event: "subscribed", next_seq: 1 });
+      lastStreamHandlers.onFrame({ event: "subscribed", next_seq: 1 });
+      lastStreamHandlers.onFrame({ event: "subscribed", next_seq: 1 });
+    });
+    expect(screen).toEqual([]);
+    await moveTo("active");
+    expect(screen.map((ev) => ev.event)).toEqual(["stream.connected"]);
+  });
+
+  it("holds events while the app is inactive and releases them when it is active again", async () => {
+    const { screen } = await mountBoth(["session_changed"]);
+    await moveTo("inactive");
+    await act(async () => { lastStreamHandlers.onFrame({ event: "session_changed", seq: 2, data: { profile: "doc" } }); });
+    expect(screen).toEqual([]);
+    await moveTo("active");
+    expect(screen.map((ev) => ev.seq)).toEqual([2]);
+  });
+
+  it("keeps every request through a long absence and tells the screen to reload the rest", async () => {
+    const { screen } = await mountBoth(["approval.request", "session_changed", "stream.connected"]);
+    await moveTo("background");
+    await act(async () => {
+      lastStreamHandlers.onFrame({ event: "approval.request", seq: 2, data: { request_id: "r1" } });
+      for (let i = 0; i < 600; i += 1) lastStreamHandlers.onFrame({ event: "session_changed", seq: 3 + i, data: { profile: "doc", id: `s${i}` } });
+    });
+    screen.length = 0;
+    await moveTo("active");
+    expect(screen[0].event).toBe("stream.connected");
+    expect(screen.filter((ev) => ev.event === "approval.request")).toHaveLength(1);
+    expect(screen.length).toBeLessThanOrEqual(501);
+    expect(screen[screen.length - 1].seq).toBe(602);
+  });
+
+  it("drops what it held for one daemon when the connection changes", async () => {
+    const screen = [];
+    const view = render(
+      <EventsProvider>
+        <Recorder kinds={["session_changed"]} sink={screen} />
+      </EventsProvider>,
+    );
+    await waitFor(() => expect(mockCallStream).toHaveBeenCalled());
+    await act(async () => { lastStreamHandlers.onFrame({ event: "subscribed", next_seq: 1 }); });
+    await moveTo("background");
+    await act(async () => { lastStreamHandlers.onFrame({ event: "session_changed", seq: 2, data: { profile: "doc" } }); });
+    mockEndpoint = { id: "beta", ip: "10.0.0.2", port: 49200 };
+    view.rerender(
+      <EventsProvider>
+        <Recorder kinds={["session_changed"]} sink={screen} />
+      </EventsProvider>,
+    );
+    await moveTo("active");
+    expect(screen).toEqual([]);
+  });
+
+  it("gives the screen its events again if the return to the app was never announced", async () => {
+    const { screen } = await mountBoth(["session_changed"]);
+    await moveTo("background");
+    await act(async () => { lastStreamHandlers.onFrame({ event: "session_changed", seq: 2, data: { profile: "doc" } }); });
+    expect(screen).toEqual([]);
+    appStateNow = "active";
+    await act(async () => { lastStreamHandlers.onFrame({ event: "session_changed", seq: 3, data: { profile: "doc" } }); });
+    expect(screen.map((ev) => ev.seq)).toEqual([2, 3]);
+  });
+
+  it("stamps each event with the phone's clock on arrival, whatever the daemon's clock says", async () => {
+    const { screen } = await mountBoth(["session_changed"]);
+    const before = Date.now();
+    await act(async () => { lastStreamHandlers.onFrame({ event: "session_changed", seq: 2, at: before / 1000 - 3600, data: { profile: "doc" } }); });
+    expect(screen[0].receivedAt).toBeGreaterThanOrEqual(before);
+    await moveTo("background");
+    await act(async () => { lastStreamHandlers.onFrame({ event: "session_changed", seq: 3, at: before / 1000 + 3600, data: { profile: "doc" } }); });
+    const heldAt = Date.now();
+    await new Promise((r) => setTimeout(r, 15));
+    await moveTo("active");
+    expect(screen[1].receivedAt).toBeLessThanOrEqual(heldAt);
+  });
+});
+

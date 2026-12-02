@@ -10,6 +10,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { useClarificationQueue } from './useClarificationQueue';
 import { useWell } from '../../components/well';
 import { buttonPressed } from '../../../../common/button.mjs';
+import { useScreenInterval } from '../../lib/appActive';
 
 function modeFor(current) {
   if (!current) return 'single';
@@ -43,11 +44,7 @@ export function ClarificationSheet() {
     if (current?.request_id) warning();
   }, [current?.request_id]);
 
-  useEffect(() => {
-    if (!current?.deadline) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [current?.deadline]);
+  useScreenInterval(() => setNow(Date.now()), 1000, !!current?.deadline);
 
   const remaining = useMemo(
     () => (current ? formatRemaining(current.deadline, now) : null),

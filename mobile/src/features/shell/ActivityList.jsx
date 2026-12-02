@@ -31,6 +31,7 @@ import {
   retryAllBody,
   toGroups,
 } from './activityFeed';
+import { useScreenInterval } from '../../lib/appActive';
 
 function span(seconds) {
   const s = Math.max(0, Math.round(seconds));
@@ -438,11 +439,7 @@ export function ActivityList({
   useEffect(() => {
     setTick(Date.now() / 1000);
   }, [activity]);
-  useEffect(() => {
-    if (nowSec != null) return undefined;
-    const id = setInterval(() => setTick(Date.now() / 1000), 30000);
-    return () => clearInterval(id);
-  }, [nowSec]);
+  useScreenInterval(() => setTick(Date.now() / 1000), 30000, nowSec == null);
 
   const now = nowSec ?? tick;
   const groups = useMemo(() => (supported ? toGroups(activity, now) : null), [supported, activity, now]);

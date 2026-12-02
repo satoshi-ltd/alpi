@@ -1201,7 +1201,15 @@ Verb namespaces in current shape:
   foreground those four reads re-check every minute without showing the loading state; nothing
   runs in the background, and a return from the background reads at once (an inactive blip does
   not). Each read exposes `stale` (cached rows plus an error) and `updatedAt`. An auth failure
-  still clears the cached rows.
+  still clears the cached rows. The phone keeps its event stream open in the background so a
+  notifiable event (an approval, a question, an agent message) notifies at once; there is no
+  remote push. Only the notification listener receives events there: every screen listener gets
+  them, in order, when the app comes back (at most 500 are held; past that a repeat of the same
+  event for the same subject replaces its earlier copy, and otherwise the
+  oldest that is not a `*.request` or `*.resolved` is dropped and the screens get one
+  `stream.connected`, as they do for any reconnect that happened meanwhile), and timers that only
+  redraw the screen stop until then. A request answered elsewhere still clears its notification
+  in the background.
 
 - **CLI workgroup mutations notify through the daemon.** `workgroup launch` and
   `workgroup remove` use the existing host verbs when its socket exists, so the daemon emits

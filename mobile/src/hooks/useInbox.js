@@ -11,6 +11,7 @@ import { useProfileSummaries, useWorkgroups } from './useDaemonData';
 import { useEventEffect } from './useEvents';
 import { INBOX_READ_RANK } from './useInboxEvents';
 import { quiet } from '../lib/settled';
+import { useScreenInterval } from '../lib/appActive';
 
 const ACTIVITY_EVENTS = ['wg.post', 'wg.done', 'wg.mention'];
 const ACTIVITY_TTL_MS = 10000;
@@ -100,17 +101,18 @@ export function useInbox() {
   useEventEffect(ACTIVITY_EVENTS, (ev) => {
     const wgId = ev?.data?.wg_id;
     if (!wgId) return;
-    setActivity((prev) => ({ ...prev, [wgId]: Date.now() }));
+    const at = typeof ev.receivedAt === 'number' ? ev.receivedAt : Date.now();
+    if (Date.now() - at > ACTIVITY_TTL_MS) return;
+    setActivity((prev) => ({ ...prev, [wgId]: at }));
   });
 
   useEffect(() => {
     setActivity({});
-    const timer = setInterval(
-      () => setActivity((prev) => sweepActivity(prev, Date.now() - ACTIVITY_TTL_MS)),
-      ACTIVITY_SWEEP_MS,
-    );
-    return () => clearInterval(timer);
   }, [endpoint?.id]);
+  useScreenInterval(
+    () => setActivity((prev) => sweepActivity(prev, Date.now() - ACTIVITY_TTL_MS)),
+    ACTIVITY_SWEEP_MS,
+  );
 
   const items = useMemo(() => {
     const profileItems = (profilesQ.data?.profiles ?? []).map((p) => {

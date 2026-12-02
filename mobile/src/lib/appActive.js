@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import * as ReactNative from 'react-native';
 
 function appState() {
@@ -43,4 +43,27 @@ const snapshot = () => (listeners.size ? active : read());
 
 export function useAppActive() {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
+
+export function useScreenInterval(fn, ms, enabled = true) {
+  const active = useAppActive();
+  const fnRef = useRef(fn);
+  fnRef.current = fn;
+  const pausedRef = useRef(false);
+  useEffect(() => {
+    if (!enabled) {
+      pausedRef.current = false;
+      return undefined;
+    }
+    if (!active) {
+      pausedRef.current = true;
+      return undefined;
+    }
+    if (pausedRef.current) {
+      pausedRef.current = false;
+      fnRef.current();
+    }
+    const id = setInterval(() => fnRef.current(), ms);
+    return () => clearInterval(id);
+  }, [active, enabled, ms]);
 }

@@ -14,6 +14,13 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.22 — 2026-12-02 — quiet in the background, still notifying at once
+
+- With the app in the background an approval, a question or an agent message still notifies at once, but the events no longer reload the inbox, the notifications list and the open chat behind your back: each screen catches up once when you return.
+- The timers that only redraw the screen (running-step clocks, countdowns, the inbox's activity sweep) stop in the background and resume on return.
+- Why: the phone keeps one connection open to notify without a push service; that connection was also driving every screen's refreshes while nobody was looking.
+- Needs alpi ≥ 0.19.47; the live trace of a running turn needs ≥ 0.19.57.
+
 ## v0.10.21 — 2026-12-02 — fewer requests on every screen
 
 - The unread count and the notifications list ask the daemon once for every profile instead of once per profile, and share that answer between the screens that show it.

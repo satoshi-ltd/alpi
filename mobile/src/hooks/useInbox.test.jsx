@@ -256,6 +256,20 @@ describe('useInbox working state', () => {
     expect(stateOf('wg2')).toBeUndefined();
   });
 
+  it('does not mark a workgroup working for a post that is replayed long after it happened', () => {
+    h.workgroups = [wg('wg1', 60), wg('wg2', 60)];
+    render(<Probe />);
+    act(() => {
+      for (const l of h.listeners) {
+        if (!l.kinds.includes('wg.post')) continue;
+        l.fn({ event: 'wg.post', data: { profile: 'doc', wg_id: 'wg1' }, at: Date.now() / 1000, receivedAt: Date.now() - 3600000 });
+        l.fn({ event: 'wg.post', data: { profile: 'doc', wg_id: 'wg2' }, at: Date.now() / 1000 - 3600, receivedAt: Date.now() - 1000 });
+      }
+    });
+    expect(stateOf('wg1')).toBeUndefined();
+    expect(stateOf('wg2')).toBe('working');
+  });
+
   it('reads a post from any profile — the roster keeps one row per workgroup', () => {
     h.workgroups = [wg('wg1', 60)];
     render(<Probe />);

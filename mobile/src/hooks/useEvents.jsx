@@ -15,6 +15,17 @@ const WATCHDOG_TICK_MS = 20000;
 const RESUME_STALE_MS = 30000;
 // Must match HISTORY_MAX in alpi/host/events.py: the daemon clamps to it and tail-truncates, so asking for less discards recoverable events.
 const BACKFILL_LIMIT = 500;
+const HELD_MAX = 500;
+
+const appIsActive = () => {
+  const state = AppState?.currentState;
+  return state == null || state === 'active';
+};
+const mustReachScreen = (payload) => /\.(request|resolved)$/.test(payload?.event ?? '');
+const heldKey = (payload) => {
+  const data = payload?.data ?? {};
+  return [payload?.event, data.profile, data.wg_id, data.id, data.job_id, data.request_id].join('|');
+};
 
 export function EventsProvider({ children }) {
   const { endpoint, call, callStream } = useEndpoint();
@@ -25,6 +36,10 @@ export function EventsProvider({ children }) {
   callStreamRef.current = callStream;
   const endpointKey = endpoint ? `${endpoint.id}|${endpointHost(endpoint)}|${endpoint.token}` : null;
   const listenersRef = useRef(new Set());
+  const backgroundListenersRef = useRef(new Set());
+  const heldRef = useRef([]);
+  const heldLostRef = useRef(false);
+  const activeRef = useRef(appIsActive());
   // seq is the canonical backfill pivot; wall-clock `at` is informational only (NTP skew, suspend/resume).
   const lastSeqRef = useRef(0);
   const seenSeqsRef = useRef(new Set());
@@ -41,16 +56,61 @@ export function EventsProvider({ children }) {
       }
       if (seq > lastSeqRef.current) lastSeqRef.current = seq;
     }
-    for (const fn of listenersRef.current) {
+    if (payload.receivedAt == null) payload.receivedAt = Date.now();
+    for (const fn of backgroundListenersRef.current) {
       try { fn(payload); } catch { /* */ }
     }
+    if (!activeRef.current && appIsActive()) {
+      activeRef.current = true;
+      releaseHeldRef.current?.();
+    }
+    if (activeRef.current) {
+      for (const fn of listenersRef.current) {
+        try { fn(payload); } catch { /* */ }
+      }
+      return;
+    }
+    if (payload?.event === STREAM_CONNECTED) {
+      heldLostRef.current = true;
+      return;
+    }
+    const held = heldRef.current;
+    held.push(payload);
+    if (held.length <= HELD_MAX) return;
+    const key = heldKey(payload);
+    const twin = mustReachScreen(payload) ? -1 : held.findIndex((p, i) => i < held.length - 1 && heldKey(p) === key);
+    if (twin !== -1) {
+      held.splice(twin, 1);
+      return;
+    }
+    const drop = held.findIndex((p) => !mustReachScreen(p));
+    held.splice(drop === -1 ? 0 : drop, 1);
+    heldLostRef.current = true;
   }, []);
+
+  const releaseHeld = useCallback(() => {
+    const held = heldRef.current;
+    const lost = heldLostRef.current;
+    heldRef.current = [];
+    heldLostRef.current = false;
+    const replay = lost ? [{ event: STREAM_CONNECTED, data: {}, at: Date.now() / 1000, seq: null }, ...held] : held;
+    for (const payload of replay) {
+      for (const fn of listenersRef.current) {
+        try { fn(payload); } catch { /* */ }
+      }
+    }
+  }, []);
+  const releaseHeldRef = useRef(releaseHeld);
+  releaseHeldRef.current = releaseHeld;
 
   useEffect(() => {
     if (!endpointKey) return undefined;
     // seq is per-daemon — endpoint swap invalidates the cursor.
     lastSeqRef.current = 0;
     seenSeqsRef.current = new Set();
+    heldRef.current = [];
+    heldLostRef.current = false;
+    activeRef.current = appIsActive();
     let cancelled = false;
     let attempt = 0;
     let handle = null;
@@ -80,6 +140,7 @@ export function EventsProvider({ children }) {
             data: it.data ?? {},
             at: typeof it.at === 'number' ? it.at : Date.now() / 1000,
             seq: typeof it.seq === 'number' ? it.seq : null,
+            receivedAt: 0,
           });
         }
         if (typeof res?.next_seq === 'number' && res.next_seq > lastSeqRef.current) {
@@ -153,7 +214,13 @@ export function EventsProvider({ children }) {
     }, WATCHDOG_TICK_MS);
 
     const appStateSub = AppState.addEventListener('change', (state) => {
-      if (cancelled || state !== 'active') return;
+      if (cancelled) return;
+      const wasActive = activeRef.current;
+      activeRef.current = state === 'active';
+      if (state !== 'active') return;
+      const reconnecting = Date.now() - lastFrameAt > RESUME_STALE_MS;
+      if (reconnecting) heldLostRef.current = false;
+      if (!wasActive) releaseHeld();
       // Resume from background: the OS may have killed the socket without an error — reconnect now instead of waiting out the watchdog.
       if (Date.now() - lastFrameAt > RESUME_STALE_MS) forceReconnect();
     });
@@ -167,11 +234,12 @@ export function EventsProvider({ children }) {
       if (retryTimer) clearTimeout(retryTimer);
       handle?.cancel?.();
     };
-  }, [endpointKey, fanOut]);
+  }, [endpointKey, fanOut, releaseHeld]);
 
-  const subscribe = useCallback((fn) => {
-    listenersRef.current.add(fn);
-    return () => listenersRef.current.delete(fn);
+  const subscribe = useCallback((fn, { background = false } = {}) => {
+    const set = background ? backgroundListenersRef.current : listenersRef.current;
+    set.add(fn);
+    return () => set.delete(fn);
   }, []);
 
   const value = useMemo(() => ({ subscribe }), [subscribe]);
@@ -185,7 +253,7 @@ export function useEvents() {
 }
 
 // fnRef pattern lets callers pass inline arrows without re-subscribing every render.
-export function useEventEffect(kinds, fn) {
+export function useEventEffect(kinds, fn, { background = false } = {}) {
   const { subscribe } = useEvents();
   const list = Array.isArray(kinds) ? kinds : [kinds];
   const key = list.join(',');
@@ -196,7 +264,7 @@ export function useEventEffect(kinds, fn) {
   useEffect(() => {
     const unsub = subscribe((ev) => {
       if (list.includes(ev.event)) fnRef.current?.(ev);
-    });
+    }, { background });
     return unsub;
-  }, [subscribe, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [subscribe, key, background]); // eslint-disable-line react-hooks/exhaustive-deps
 }

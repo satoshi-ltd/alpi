@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { toEpochSeconds, useActivity } from '../../hooks/useActivity';
+import { useScreenInterval } from '../../lib/appActive';
 
 const SAFETY_MARGIN_S = 30;
 const GRACE_MS = 10_000;
@@ -28,11 +29,9 @@ export function useRunningJob(profile, job) {
   if (firedAt === null && !row) seen.current = false;
 
   useEffect(() => {
-    if (!running) return undefined;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
+    if (running) setNow(Date.now());
   }, [running]);
+  useScreenInterval(() => setNow(Date.now()), 1000, running);
 
   useEffect(() => {
     if (firedAt === null || !seen.current || row) return undefined;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Expand } from '../../components/Expand';
@@ -15,6 +15,7 @@ import { ToolModule } from './ToolCallRow';
 import { PROCESS_EDGE, PROCESS_GAP } from './processRow';
 import { processSteps } from './processSteps';
 import { toolSummary } from './toolDetail';
+import { useScreenInterval } from '../../lib/appActive';
 
 export const WORK_LINE_H = 36;
 export const WORK_MARK = MARK_SIZES.row;
@@ -28,11 +29,7 @@ function useElapsed(running, earliest) {
   const [now, setNow] = useState(() => Date.now());
   if (running && start.current == null) start.current = Date.now();
   if (earliest != null && (start.current == null || earliest < start.current)) start.current = earliest;
-  useEffect(() => {
-    if (!running) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [running]);
+  useScreenInterval(() => setNow(Date.now()), 1000, running);
   return running && start.current != null ? Math.max(0, (now - start.current) / 1000) : null;
 }
 
