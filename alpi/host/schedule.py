@@ -84,6 +84,8 @@ async def _schedule_remove(
         raise host_server.HandlerError(
             -32603, "internal-error", data={"detail": f"jobs.json corrupt: {e}"},
         )
+    from alpi.scheduler.run import forget_job
+    await asyncio.to_thread(forget_job, home, job_id)
     _emit_schedule_changed(home, job_id, "removed")
     return {"ok": True}
 

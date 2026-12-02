@@ -1554,6 +1554,8 @@ def _redact_payload_by_role(method: str, payload: dict[str, Any]) -> dict[str, A
 
 
 def _session_event_visible(data: Any, ctx: Any, strict: bool = False) -> bool:
+    if isinstance(data, dict) and data.get("parked") is True:
+        return ctx.role == "admin"
     if not isinstance(data, dict) or not data.get("connection_id"):
         return not strict
     if data["connection_id"] != ctx.connection_id:

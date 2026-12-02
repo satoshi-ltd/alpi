@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.19.62 — 2026-12-02 — a scheduled job can watch, remember and ask
+
+- A script job takes `then`, a prompt: the script runs on schedule with no model call and, only when it prints something, one agent turn runs with that prompt and the output. A watch no longer needs a script that starts `alpi chat` itself, and a quiet check costs nothing.
+- A job with `thread: true` keeps its own conversation: each run sees the replies of its latest 20 runs, so it can tell what it already reported.
+- A scheduled run can ask and wait. `ask_user` and a command that needs approval no longer end in a fallback or a refusal: the run pauses, the question or the command reaches the owner's apps as any other (also `alpi schedule waiting` / `alpi schedule answer`), waits up to 24 hours across daemon restarts, and the answer starts one follow-up run that carries it. An approved command runs once, as it was stored when the owner answered.
+- The browser connects through alpi's own local proxy, which checks every redirect hop and every subresource and connects to the address it checked. A public address that redirects or re-resolves to this machine, a private network or cloud metadata is refused instead of read back to the model. A machine that needs an outbound proxy of its own cannot use `browser`.
+- A model call that does not stream (research, delegate, the compaction summary, image and page reading) now has the same deadline as a streamed one and retries a transient error; `research` and `delegate` return what they gathered when the model fails instead of dropping it. A call that used its whole deadline is no longer retried three times.
+
 ## v0.19.61 — 2026-12-02 — OpenRouter credits alpi-agent.com
 
 - Requests to OpenRouter name `https://alpi-agent.com` as the app, with `alpi/<version>` as its title as before. OpenRouter identifies an app by that address, so usage from this version on appears under a new app entry; earlier usage stays under the old one.

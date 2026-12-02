@@ -169,6 +169,22 @@ class Schedule(Tool):
                 ),
                 "default": False,
             },
+            "then": {
+                "type": "string",
+                "description": (
+                    "Only with `no_agent: true`: a prompt for one agent turn that runs "
+                    "when the script exits 0 and printed something, with that output as "
+                    "untrusted data. A script that prints nothing costs no model call: "
+                    "use it for a watch. An empty string removes it (update)."
+                ),
+            },
+            "thread": {
+                "type": "boolean",
+                "description": (
+                    "When true, each run sees the replies of the job's latest 20 runs, "
+                    "so it can tell what it already reported. Off by default."
+                ),
+            },
             "timeout": {
                 "type": "integer",
                 "description": (
@@ -208,7 +224,9 @@ class Schedule(Tool):
             title: str | None = None,
             description: str | None = None,
             timeout: int | None = None,
-            tier: str | None = None) -> ToolResult:
+            tier: str | None = None,
+            then: str | None = None,
+            thread: bool | None = None) -> ToolResult:
         home = get_home()
 
         if tier is not None:
@@ -260,6 +278,15 @@ class Schedule(Tool):
             job["connection_id"] = current().connection_id
             if no_agent:
                 job["no_agent"] = True
+            if then is not None and str(then).strip():
+                if not no_agent:
+                    return ToolResult(ok=False, output="", error="'then' needs a script job (no_agent: true)")
+                err = _validate_prompt(str(then))
+                if err:
+                    return ToolResult(ok=False, output="", error=err)
+                job["then"] = str(then).strip()
+            if thread:
+                job["thread"] = True
             if tier and tier != "main":
                 job["tier"] = tier
             if title and title.strip():
@@ -419,6 +446,28 @@ class Schedule(Tool):
                                 return None
                         job.pop("no_agent", None)
                     changes.append("no_agent")
+                if then is not None:
+                    text = str(then).strip()
+                    if not text:
+                        job.pop("then", None)
+                    elif not job.get("no_agent"):
+                        outcome.append(ToolResult(ok=False, output="", error="'then' needs a script job (no_agent: true)"))
+                        return None
+                    else:
+                        err = _validate_prompt(text)
+                        if err:
+                            outcome.append(ToolResult(ok=False, output="", error=err))
+                            return None
+                        job["then"] = text
+                    changes.append("then")
+                if not job.get("no_agent") and job.get("then"):
+                    job.pop("then", None)
+                if thread is not None:
+                    if thread:
+                        job["thread"] = True
+                    else:
+                        job.pop("thread", None)
+                    changes.append("thread")
 
                 if kind:
                     job["kind"] = kind
@@ -488,6 +537,9 @@ class Schedule(Tool):
                 jobs_store.update(home, _remove)
             except jobs_store.CorruptJobsFile as e:
                 return ToolResult(ok=False, output="", error=f"jobs.json corrupt: {e}")
+            if outcome[0].ok:
+                from alpi.scheduler.run import forget_job
+                forget_job(home, id)
             return outcome[0]
 
         if action == "fire":

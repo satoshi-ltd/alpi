@@ -190,6 +190,13 @@ async def _respond_handler(
         return {"ok": False, "reason": "choice must be a non-empty string"}
     choice = choice.strip()
     with _pending_lock:
+        live = request_id in _pending_meta
+    if not live:
+        from alpi.host import parked_rpc
+        parked_reply = await parked_rpc.answer_async("clarification", request_id, choice)
+        if parked_reply is not None:
+            return parked_reply
+    with _pending_lock:
         meta = _pending_meta.get(request_id)
         if meta is None or not _visible(meta):
             return {"ok": False, "reason": "unknown or already resolved"}
@@ -241,7 +248,8 @@ async def _pending_handler(
     _params: dict[str, Any], _server: host_server.Server,
 ) -> dict[str, Any]:
     """``host.clarification.pending`` — cold-start recovery. Clients call on mount/reconnect to fetch requests whose ``clarification.request`` event fired before the live subscription anchored."""
-    return {"requests": pending_requests()}
+    from alpi.host import parked_rpc
+    return {"requests": pending_requests() + await parked_rpc.pending_async("clarification")}
 
 
 def pending_requests() -> list[dict[str, Any]]:

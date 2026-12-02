@@ -135,7 +135,7 @@ def _continue_specific_session(
     return _hydrate_from_path(engine, path)
 
 
-def _hydrate_from_path(engine: Engine, path: Path, console=None) -> bool:
+def _hydrate_from_path(engine: Engine, path: Path, console=None, last_turns: int | None = None) -> bool:
     import json
     from alpi.session import clarification_messages, load_turns, turn_replayable
 
@@ -147,6 +147,8 @@ def _hydrate_from_path(engine: Engine, path: Path, console=None) -> bool:
         return False
 
     turns = load_turns(data)
+    if last_turns is not None:
+        turns = turns[-last_turns:]
     if not turns:
         return False
 
@@ -207,12 +209,23 @@ def _hydrate_from_path(engine: Engine, path: Path, console=None) -> bool:
     return True
 
 
+THREAD_TURNS = 20
+
+
 def _resume_once(
     engine: Engine, h: Path, *,
     session_id: str | None = None,
     continue_last: bool = False,
+    thread: str | None = None,
 ) -> None:
-    if session_id:
+    if thread:
+        if not _SAFE_SESSION_ID.match(thread) or not thread.startswith("job-"):
+            raise click.ClickException(f"invalid thread id: {thread}")
+        path = h / "sessions" / f"{thread}.json"
+        if path.exists():
+            _hydrate_from_path(engine, path, last_turns=THREAD_TURNS)
+        engine.session.id = thread
+    elif session_id:
         if not _continue_specific_session(engine, h, session_id):
             raise click.ClickException(f"session not found: {session_id}")
     elif continue_last:
@@ -227,11 +240,12 @@ def _run_once(
     attach: tuple[str, ...] = (),
     session_id: str | None = None,
     continue_last: bool = False,
+    thread: str | None = None,
 ) -> None:
     from alpi import authority
     with authority.apply(authority.from_environ()):
         _run_once_with_authority(
-            h, user_text, emit_events, persist, attach, session_id, continue_last,
+            h, user_text, emit_events, persist, attach, session_id, continue_last, thread,
         )
 
 
@@ -243,6 +257,7 @@ def _run_once_with_authority(
     attach: tuple[str, ...],
     session_id: str | None,
     continue_last: bool,
+    thread: str | None = None,
 ) -> None:
     import json
 
@@ -258,7 +273,7 @@ def _run_once_with_authority(
     )
 
     _resume_once(
-        engine, h, session_id=session_id, continue_last=continue_last,
+        engine, h, session_id=session_id, continue_last=continue_last, thread=thread,
     )
 
     from alpi.alp import mention as alp_mention
@@ -392,12 +407,20 @@ def _run_once_with_authority(
     from alpi.tui.clarification_inline import inline_handler as _inline_clarify
     prev_clarify = _clar.get_handler()
     _clar.set_handler(_inline_clarify)
+    from alpi import parked as _parked
+    if _parked.scheduled_context() is not None:
+        from alpi.tools import _approval as _appr
+        _appr.set_prompt_callback(_parked.approval_callback)
     try:
         extra = {"attachments": attachments} if attachments else {}
         engine.run_turn(user_text, emit=sink, persist_inflight=persist, **extra)
     finally:
         _signal.signal(_signal.SIGINT, prev_handler)
         _clar.set_handler(prev_clarify)
+    park_session = (os.environ.get("ALPI_PARK_SESSION") or "").strip()
+    if not persist and park_session and _parked.filed_here() and _SAFE_SESSION_ID.match(park_session):
+        engine.session.id = park_session
+        persist = True
     if persist:
         try:
             engine.save_session()
@@ -908,6 +931,7 @@ def activity_cmd(as_json: bool) -> None:
 )
 @click.option("--emit-events", is_flag=True, default=False, hidden=True)
 @click.option("--no-save", is_flag=True, default=False, hidden=True)
+@click.option("--thread", "thread", default=None, hidden=True)
 @click.option(
     "-c", "--continue", "continue_last", is_flag=True, help="Resume from the last session."
 )
@@ -929,6 +953,7 @@ def chat(
     input_text: str | None,
     emit_events: bool,
     no_save: bool,
+    thread: str | None,
     continue_last: bool,
     session: str | None,
     attach: tuple[str, ...],
@@ -960,6 +985,7 @@ def chat(
             attach=attach,
             session_id=session,
             continue_last=resume_last,
+            thread=thread,
         )
     else:
         _run_chat(h, continue_last=resume_last)
@@ -1455,6 +1481,10 @@ def schedule_list(ctx: click.Context, as_json: bool) -> None:
             flags.append(f"tier:{j['tier']}")
         if j.get("no_agent"):
             flags.append("no_agent")
+        if j.get("no_agent") and j.get("then"):
+            flags.append("then")
+        if j.get("thread"):
+            flags.append("thread")
         run_timeout = scheduler_run.describe_run_timeout(j)["run_timeout"]
         if run_timeout is None:
             flags.append("timeout:invalid")
@@ -1484,6 +1514,66 @@ def schedule_run_once(ctx: click.Context) -> None:
         return
     for jid, ok, msg in results:
         click.echo(f"  {jid}  {'OK' if ok else 'FAIL'}  {msg}")
+
+
+@schedule.command("waiting")
+@click.pass_context
+def schedule_waiting(ctx: click.Context) -> None:
+    """List what scheduled jobs asked the owner and are waiting on."""
+    from alpi import parked
+
+    h: Path = ctx.obj["home"]
+    rows = parked.waiting(h)
+    if not rows:
+        click.echo("schedule: nothing is waiting for an answer")
+        return
+    for r in rows:
+        left = max(0, int(float(r.get("expires_at") or 0) - time.time()))
+        what = r.get("question") or r.get("command") or ""
+        click.echo(f"{r['request_id']}  [{r.get('kind')}] job {r.get('job_id')}  ·  expires in {left // 3600}h{(left % 3600) // 60:02d}m")
+        click.echo(f"        {what}")
+        if r.get("kind") == parked.QUESTION:
+            labels = " | ".join(str(c.get("label")) for c in r.get("choices") or [])
+            click.echo(f"        choices: {labels}" + ("  (or your own words)" if r.get("allow_other") else ""))
+        else:
+            click.echo("        choices: once | always | deny")
+
+
+@schedule.command("answer")
+@click.argument("request_id")
+@click.argument("choice")
+@click.pass_context
+def schedule_answer(ctx: click.Context, request_id: str, choice: str) -> None:
+    """Answer what a scheduled job asked; its follow-up run starts with the answer."""
+    import asyncio
+
+    from alpi import parked
+    from alpi.host import parked_rpc
+    from alpi.tui import host_client
+
+    h: Path = ctx.obj["home"]
+    _bootstrap(h)
+    request = parked.load(h, request_id)
+    if request is None:
+        raise click.ClickException(f"no waiting request {request_id!r}; see `alpi schedule waiting`")
+    kind = str(request.get("kind"))
+    reply = None
+    if host_client.daemon_present():
+        try:
+            reply = asyncio.run(host_client.acall(f"host.{kind}.respond", {"request_id": request_id, "choice": choice}))
+        except (host_client.HostNotConnected, host_client.HostUnavailable):
+            reply = None
+    if reply is None:
+        from alpi.scheduler import run as scheduler_run
+        reply = parked_rpc.answer(kind, request_id, choice, follow_up=scheduler_run.run_follow_up, home=h)
+    if not isinstance(reply, dict) or reply.get("ok") is not True:
+        reason = (reply or {}).get("reason") if isinstance(reply, dict) else "no reply"
+        click.echo(f"FAIL  {reason}")
+        ctx.exit(1)
+    if reply.get("queued"):
+        click.echo("OK  answer recorded; the job is busy or paused, so its follow-up run starts on a later scheduler tick")
+    else:
+        click.echo("OK  answer recorded; the follow-up run of the job carries it")
 
 
 @schedule.command("fire")

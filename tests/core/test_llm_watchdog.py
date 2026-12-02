@@ -243,7 +243,7 @@ def test_empty_keepalive_stall_retries_same_model(monkeypatch):
     assert "".join(c.get("text_delta", "") for c in out) == "recovered"
 
 
-def test_active_stream_deadline_retries_within_the_same_turn(monkeypatch):
+def test_active_stream_deadline_is_not_retried(monkeypatch):
     calls = {"n": 0}
 
     def fake(kw):
@@ -262,28 +262,20 @@ def test_active_stream_deadline_retries_within_the_same_turn(monkeypatch):
             model="x", messages=[],
             rt=_rt(stream_max_duration_s=0.03, max_retries=2),
         ))
-    assert calls["n"] == 3
+    assert calls["n"] == 1
 
 
-def test_active_stream_deadline_can_recover_within_the_same_turn(monkeypatch):
+def test_stall_before_the_stream_deadline_still_retries(monkeypatch):
     calls = {"n": 0}
 
     def fake(kw):
         calls["n"] += 1
-        if calls["n"] == 2:
-            return iter([_chunk("recovered")])
-
-        def gen():
-            while True:
-                yield _reasoning_chunk("still working")
-                threading.Event().wait(0.005)
-
-        return gen()
+        return _stalling_iter() if calls["n"] == 1 else iter([_chunk("recovered")])
 
     monkeypatch.setattr(llm, "_completion_silenced", fake)
     out = list(llm.stream(
         model="x", messages=[],
-        rt=_rt(stream_max_duration_s=0.03, max_retries=1),
+        rt=_rt(first_byte_timeout_s=0.03, stream_max_duration_s=5, max_retries=1),
     ))
     assert calls["n"] == 2
     assert sum(bool(c.get("retry_reset")) for c in out) == 1

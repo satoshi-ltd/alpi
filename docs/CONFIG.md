@@ -463,9 +463,10 @@ also need a higher acceptance cap.
 
 ### Runtime
 
-Provider stale-call hardening for LLM streaming turns: watchdogs that fail a
-slow/stuck provider instead of hanging the turn, plus jittered retries before
-any output reaches the consumer. A timeout of `0` disables that watchdog.
+Provider stale-call hardening for LLM calls: watchdogs that fail a slow/stuck
+provider instead of hanging the turn, plus jittered retries of a transient
+failure (connection reset, 5xx, rate limit, stall) before any output reaches the
+consumer. A timeout of `0` disables that watchdog.
 
 | Key | Default | Type | Takes effect |
 |---|---|---|---|
@@ -492,6 +493,11 @@ their first token; bump it for very slow local Ollama or long-thinking models.
 `stream_max_duration_s` bounds one provider request even while it keeps emitting
 deltas. The ten-minute default leaves room for long reasoning while preventing
 one request from consuming an entire workgroup phase; set `0` to disable it.
+A request that reaches it fails and is not retried: `max_retries` covers
+transient failures only, so one call never waits the deadline several times.
+The same deadline and the same retries apply to the calls that do not stream
+(`research`, `delegate`, compaction summaries, `web_extract`, `read_image`,
+knowledge maintenance); the first-byte and idle watchdogs are stream-only.
 `max_output_tokens` sends `max_tokens` on the streamed calls of a turn and its
 wrap-up (not on side calls such as summaries, research or image reading, and not on
 the ChatGPT plan, whose route takes none). It is off by default because some

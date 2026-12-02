@@ -36,7 +36,7 @@ _HOME_FILES = (".netrc", ".npmrc", ".pypirc", ".pgpass", ".sentryclirc")
 _PRIVATE_REL_RE = re.compile(
     r"(?:profiles/[^/]+/)?(?:"
     r"\.env(?:\.(?!(?:example|sample|template|dist)(?:/|$))[^/]*)?"
-    r"|config\.yaml|secrets|alp/secrets|host/connections\.yaml|skills/(?:\.archive/)?[^/]+/[^/]+/secrets"
+    r"|config\.yaml|secrets|parked|alp/secrets|host/connections\.yaml|skills/(?:\.archive/)?[^/]+/[^/]+/secrets"
     r")(?:/|$)",
     re.I,
 )

@@ -483,6 +483,9 @@ def _run_script_only(job: dict, home: Path, secs: int) -> JobOutcome:
     if not reply:
         return JobOutcome(True, "silent run ok", silent=True)
 
+    if then_prompt(job):
+        return JobOutcome(True, "script output", reply=reply)
+
     if _job_notifies(job):
         return JobOutcome(True, "notified", reply=reply, delivered_to="alpi")
 
@@ -560,18 +563,90 @@ def run_job(job: dict, home: Path) -> JobOutcome:
         secs = job_run_timeout(job)
     except InvalidTimeout as e:
         return JobOutcome(False, f"invalid stored timeout: {e}")
+    from alpi.tools.skill import scan_skill_body
     if job.get("no_agent"):
-        return _run_script_only(job, home, secs)
+        then = then_prompt(job)
+        if then:
+            flags = scan_skill_body(then)
+            if flags:
+                return JobOutcome(False, f"threat scan blocked fire: {', '.join(flags)}")
+        began = time.time()
+        script = _run_script_only(job, home, secs)
+        if not then or not script.ok or not script.reply.strip():
+            return script
+        left = max(MIN_RUN_TIMEOUT_SECONDS, secs - int(time.time() - began))
+        turn = _run_agent_turn(job, home, left, _watch_prompt(then, script.reply))
+        if turn.ok:
+            return turn
+        turn.message = f"{WATCH_TURN_FAILED}: {turn.message}"
+        return turn
 
     prompt = job.get("prompt", "").strip()
     if not prompt:
         return JobOutcome(False, "empty prompt")
 
-    from alpi.tools.skill import scan_skill_body
     flags = scan_skill_body(prompt)
     if flags:
         return JobOutcome(False, f"threat scan blocked fire: {', '.join(flags)}")
+    return _run_agent_turn(job, home, secs, prompt)
 
+
+WATCH_TURN_FAILED = "the script ran, its follow-up turn failed"
+WATCH_OUTPUT_CAP = 8000
+
+
+def then_prompt(job: dict) -> str:
+    return str(job.get("then") or "").strip() if job.get("no_agent") else ""
+
+
+def _watch_prompt(then: str, output: str) -> str:
+    from alpi.tools._sanitizer import sanitize_tool_payload
+    text = output.strip().replace("[END OUTPUT", "[END_OUTPUT").replace("[UNTRUSTED OUTPUT", "[UNTRUSTED_OUTPUT")
+    if len(text) > WATCH_OUTPUT_CAP:
+        text = text[:WATCH_OUTPUT_CAP] + "\n[output cut]"
+    return f"{then}\n\n{sanitize_tool_payload('scheduled_script', text, is_error=False)}"
+
+
+def thread_session_id(job: dict) -> str:
+    job_id = re.sub(r"[^A-Za-z0-9_-]", "", str(job.get("id") or ""))
+    return f"job-{job_id}" if job_id else ""
+
+
+def _park_session_id(job: dict, run_id: str) -> str:
+    thread = thread_session_id(job)
+    return f"{thread}-{run_id[:12]}" if thread else ""
+
+
+def forget_job(home: Path, job_id: str) -> None:
+    from alpi import parked
+    sessions = _sessions_dir(home)
+    prefix = thread_session_id({"id": job_id})
+    if prefix:
+        for path in [sessions / f"{prefix}.json", *sessions.glob(f"{prefix}-*.json")]:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+    from alpi.home import profile_name
+    from alpi.host import events as host_events
+    for request in parked.all_requests(home):
+        if request.get("job_id") != job_id:
+            continue
+        if request.get("state") == parked.WAITING:
+            try:
+                host_events.emit(f"{request['kind']}.resolved", {
+                    "request_id": request["request_id"], "profile": profile_name(home), "connection_id": "host",
+                    "device_id": "", "choice": "", "timed_out": True, "parked": True, "ts": time.time(),
+                })
+            except Exception as e:  # noqa: BLE001
+                log.debug("parked request event failed: %s", e)
+        parked.remove(home, request["request_id"])
+
+
+def _run_agent_turn(
+    job: dict, home: Path, secs: int, prompt: str, *,
+    session: str = "", depth: int = 0, grant: str = "", follow_up: bool = False,
+) -> JobOutcome:
     notify_user = _job_notifies(job)
     soft = soft_turn_budget(secs)
     time_line = (
@@ -594,6 +669,8 @@ def run_job(job: dict, home: Path) -> JobOutcome:
             "party, use the `email` tool. If there is nothing to report, "
             f"finish with an empty reply.{time_line}]"
         )
+    if follow_up:
+        wrap_header = wrap_header.replace("[SCHEDULED: running from cron;", "[SCHEDULED FOLLOW-UP: the owner answered what this job asked;", 1)
     wrapped = wrap_header + "\n\n" + prompt
 
     from alpi.home import effective_profile_env as _effective_profile_env, workspace_env
@@ -623,6 +700,14 @@ def run_job(job: dict, home: Path) -> JobOutcome:
         extra["ALPI_TURN_BUDGET_S"] = str(soft)
     if not notify_user:
         extra["ALPI_SILENT_JOB"] = "1"
+    threaded = bool(job.get("thread")) and bool(thread_session_id(job))
+    session = session or (thread_session_id(job) if threaded else "")
+    park_session = session or _park_session_id(job, run_id)
+    extra["ALPI_PARK_DEPTH"] = str(depth)
+    extra["ALPI_PARK_SESSION"] = park_session
+    if grant:
+        extra["ALPI_PARKED_GRANT"] = grant
+    save_args = ["--thread", session] if session else ["--no-save"]
     env = _effective_profile_env(home, extra=extra)
     try:
         proc = subprocess.run(
@@ -634,7 +719,7 @@ def run_job(job: dict, home: Path) -> JobOutcome:
                 "--once",
                 wrapped,
                 "--emit-events",
-                "--no-save",
+                *save_args,
             ],
             env=env, capture_output=True, text=True, timeout=secs,
         )
@@ -663,6 +748,10 @@ def run_job(job: dict, home: Path) -> JobOutcome:
             shown = f"{shown} ({parsed.error_detail})"
         return JobOutcome(False, f"agent error: {shown}", run_id=run_id, provider_code=parsed.error_code)
 
+    waiting = _publish_parked(home, job, run_id, park_session, depth)
+    if waiting:
+        return JobOutcome(True, f"{WAITING_FOR_OWNER}: {waiting}", silent=True, run_id=run_id)
+
     if parsed.notified_natively:
         # The agent already notified the user (called notify) — don't double-notify the reply.
         return JobOutcome(
@@ -679,6 +768,170 @@ def run_job(job: dict, home: Path) -> JobOutcome:
         True, f"silent run ok{(': ' + summary) if summary else ''}",
         reply=reply, silent=(not reply), run_id=run_id,
     )
+
+
+WAITING_FOR_OWNER = "waiting for the owner"
+
+
+def _publish_parked(home: Path, job: dict, run_id: str, session_id: str, depth: int = 0) -> str:
+    from alpi import parked
+    from alpi._redact import redact
+    from alpi.home import profile_name
+    from alpi.host import events as host_events
+    filed = parked.filed_by_run(home, run_id)
+    if not filed:
+        return ""
+    home_token = None
+    try:
+        from alpi import home as home_mod
+        home_token = home_mod.set_active_home(home)
+        clean = parked.published(filed[0], job_id=str(job.get("id") or ""), run_id=run_id, depth=depth)
+    finally:
+        if home_token is not None:
+            home_mod.reset_active_home(home_token)
+    for extra in filed:
+        if clean is None or extra["request_id"] != clean["request_id"]:
+            parked.remove(home, extra["request_id"])
+    if clean is None:
+        return ""
+    title = redact(str(job.get("title") or job.get("prompt") or ""))[:120]
+    snapshot = {k: job[k] for k in ("id", "notify", "tier", "timeout", "thread") if k in job}
+    snapshot["title"] = title
+    try:
+        request = parked.mark_waiting(home, {**clean, "job": snapshot}, session_id=session_id, job_title=title)
+    except (OSError, ValueError) as e:
+        log.error("a parked request could not be sealed: %s", e)
+        parked.remove(home, clean["request_id"])
+        return ""
+    kind = request["kind"]
+    try:
+        host_events.emit(f"{kind}.request", parked.public(request, profile_name(home)))
+    except Exception as e:  # noqa: BLE001
+        log.debug("parked request event failed: %s", e)
+    return str(request.get("question") or request.get("command") or "")[:200]
+
+
+def follow_up_prompt(request: dict) -> str:
+    from alpi import parked
+    answer = str(request.get("answer") or "")
+    if request.get("kind") == parked.QUESTION:
+        return (
+            "You paused this job to ask the owner a question. Carry on from where you stopped.\n"
+            f"Question: {request.get('question') or ''}\n"
+            f"The owner's answer: {answer}"
+        )
+    if answer in ("once", "session", "always"):
+        return (
+            "You paused this job because a command needed the owner's approval. The owner approved it: "
+            "run that exact command once, unchanged, and carry on from where you stopped.\n"
+            f"Command: {request.get('command') or ''}"
+        )
+    return (
+        "You paused this job because a command needed the owner's approval. The owner denied it: do not "
+        "run it or anything equivalent. Finish what can be finished without it and say what was left out.\n"
+        f"Command: {request.get('command') or ''}"
+    )
+
+
+def _follow_up_session(job_id: str, request: dict) -> str:
+    session_id = str(request.get("session_id") or "")
+    prefix = thread_session_id({"id": job_id})
+    if not prefix or not re.fullmatch(r"[A-Za-z0-9_-]+", session_id):
+        return ""
+    return session_id if session_id == prefix or session_id.startswith(f"{prefix}-") else ""
+
+
+def run_follow_up(home: Path, request: dict) -> JobOutcome | bool | None:
+    from alpi import parked
+    request_id = str(request.get("request_id") or "")
+    request = parked.load(home, request_id)
+    if request is None or not parked.sealed(home, request):
+        return None
+    job_id = str(request.get("job_id") or "")
+    snapshot = request.get("job") if isinstance(request.get("job"), dict) else {}
+    try:
+        current = next((j for j in jobs_store.read(home) if j.get("id") == job_id), None)
+    except Exception:  # noqa: BLE001
+        return False
+    job = {**snapshot, **(current or {}), "id": job_id}
+    if _profile_paused(home) or job.get("paused") or _provider_paused_skip(home, {**job, "no_agent": False}):
+        return False
+    session_id = _follow_up_session(job_id, request)
+    with jobs_store.run_lock(home, job_id) as acquired:
+        if not acquired:
+            return False
+        # STARTED is only ever written under the run lock: _tend_parked reads STARTED with the lock free as a follow-up that died.
+        if not parked.set_follow_up(home, request_id, parked.STARTED, only_from=parked.PENDING):
+            return None
+        try:
+            secs = job_run_timeout(job)
+        except InvalidTimeout:
+            secs = DEFAULT_RUN_TIMEOUT_SECONDS
+        started = time.time()
+        approved = request.get("kind") == parked.COMMAND and request.get("answer") in ("once", "session", "always")
+        grant = parked.command_digest(str(request.get("command") or ""), str(request.get("cwd") or "")) if approved else ""
+        from alpi.host.activity import scheduled_run
+        try:
+            with scheduled_run(home, job):
+                outcome = _run_agent_turn(
+                    job, home, secs, follow_up_prompt(request),
+                    session=session_id, depth=int(request.get("depth") or 0) + 1,
+                    grant=grant, follow_up=True,
+                )
+        except Exception as exc:  # noqa: BLE001
+            from alpi._redact import redact
+            outcome = JobOutcome(False, redact(f"the follow-up raised {type(exc).__name__}: {exc}")[:RAISED_MESSAGE_CAP])
+        elapsed = time.time() - started
+        _note_provider_outcome(home, job, outcome)
+        parked.set_follow_up(home, request_id, parked.DONE)
+        keeps_thread = bool((current or {}).get("thread")) and session_id == thread_session_id(job)
+        if session_id and not keeps_thread and not outcome.message.startswith(WAITING_FOR_OWNER):
+            try:
+                (_sessions_dir(home) / f"{session_id}.json").unlink()
+            except OSError:
+                pass
+    _emit_schedule_event(home, job, outcome)
+    _record_schedule_run(home, job, outcome, started=started, elapsed=elapsed)
+    return outcome
+
+
+FOLLOW_UP_INTERRUPTED = "the follow-up of the owner's answer was cut off before it finished and was not run again"
+
+
+def _close_interrupted_follow_up(home: Path, request: dict) -> None:
+    from alpi import parked
+    job_id = str(request.get("job_id") or "")
+    request_id = str(request.get("request_id") or "")
+    with jobs_store.run_lock(home, job_id) as acquired:
+        if not acquired or not parked.set_follow_up(home, request_id, parked.DONE, only_from=parked.STARTED):
+            return
+    snapshot = request.get("job") if isinstance(request.get("job"), dict) else {}
+    job = {**snapshot, "id": job_id}
+    asked = str(request.get("question") or request.get("command") or "")[:200]
+    outcome = JobOutcome(False, f"{FOLLOW_UP_INTERRUPTED}: {asked}")
+    _emit_schedule_event(home, job, outcome)
+    _record_schedule_run(home, job, outcome, started=time.time(), elapsed=0.0)
+
+
+def _tend_parked(home: Path) -> None:
+    from alpi import parked
+    from alpi.home import profile_name
+    from alpi.host import events as host_events
+    try:
+        for request in parked.sweep(home):
+            host_events.emit(f"{request['kind']}.resolved", {
+                "request_id": request["request_id"], "profile": profile_name(home), "connection_id": "host",
+                "device_id": "", "choice": "", "timed_out": True, "parked": True, "ts": time.time(),
+            })
+        for request in parked.follow_ups_interrupted(home):
+            try:
+                _close_interrupted_follow_up(home, request)
+            except Exception as e:  # noqa: BLE001
+                log.error("an interrupted follow-up could not be closed: %s", e)
+        for request in parked.follow_ups_due(home):
+            run_follow_up(home, request)
+    except Exception as e:  # noqa: BLE001
+        log.error("parked requests could not be tended: %s", e)
 
 
 def _parse_events(stdout: str) -> ParsedEvents:
@@ -1090,6 +1343,7 @@ def _older(disk: str | None, at: str) -> bool:
 
 def tick(home: Path, now: datetime | None = None) -> list[tuple[str, bool, str]]:
     """Run one pass: fire every due job, stamping each one as soon as it returns."""
+    _tend_parked(home)
     now = now or _now()
     stamp_at = now.isoformat()
     pending = _pending_stamps.setdefault(str(home), {})

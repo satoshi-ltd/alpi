@@ -24,6 +24,7 @@ SYNTHESIS_RESERVE = 0.25
 PARENT_RESERVE = 0.10
 PARTIAL_ITEMS = 10
 PARTIAL_EXCERPT_CHARS = 600
+FAILURE_REASON_CHARS = 200
 
 
 SUB_AGENT_TOOLS = {
@@ -279,11 +280,10 @@ class Research(Tool):
             tool_state_mod.emit_state(f"{depth} · {prefix}")
             try:
                 out = llm.complete(
-                    messages=messages, tools=tools_schema, **call_kwargs
+                    messages=messages, tools=tools_schema, rt=cfg.runtime, **call_kwargs
                 )
             except Exception as e:  # noqa: BLE001
-                return ToolResult(ok=False, output="",
-                                  error=f"research LLM call failed: {e}")
+                return _failed("research", "LLM call", e, notes, gathered)
             tool_state_mod.record_completion_usage(out)
 
             content = out.content or ""
@@ -365,11 +365,10 @@ class Research(Tool):
                 ),
             })
             try:
-                out = llm.complete(messages=messages, **call_kwargs)
+                out = llm.complete(messages=messages, rt=cfg.runtime, **call_kwargs)
                 final_text = out.content or ""
             except Exception as e:  # noqa: BLE001
-                return ToolResult(ok=False, output="",
-                                  error=f"research synthesis failed: {e}")
+                return _failed("research", "synthesis", e, notes, gathered)
             tool_state_mod.record_completion_usage(out)
             if not final_text:
                 final_text = (
@@ -400,12 +399,19 @@ def _charging(budget: _CallBudget):
 def _visited_line(name: str, args: Any) -> str:
     detail = ""
     if isinstance(args, dict):
-        detail = str(args.get("url") or args.get("query") or args.get("path") or args.get("pattern") or "")
+        detail = str(args.get("url") or args.get("query") or args.get("path") or args.get("pattern") or args.get("command") or "")
     return f"{name}: {detail[:160]}" if detail else name
 
 
-def _partial_report(notes: list[str], gathered: list[tuple[str, str]], stopped: str) -> str:
-    parts = [f"[research: stopped by {stopped} before a final report; partial findings follow]"]
+def _failed(label: str, what: str, exc: Exception, notes: list[str], gathered: list[tuple[str, str]]) -> ToolResult:
+    if not notes and not gathered:
+        return ToolResult(ok=False, output="", error=f"{label} {what} failed: {exc}")
+    reason = f"a failed model call ({' '.join(str(exc).split())[:FAILURE_REASON_CHARS]})"
+    return ToolResult(ok=True, output=_partial_report(notes, gathered, reason, label))
+
+
+def _partial_report(notes: list[str], gathered: list[tuple[str, str]], stopped: str, label: str = "research") -> str:
+    parts = [f"[{label}: stopped by {stopped} before a final report; partial findings follow]"]
     if notes:
         parts.append("\n\n".join(notes[-5:]))
     if gathered:

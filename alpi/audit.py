@@ -92,6 +92,7 @@ def _audit_permissions(home: Path) -> list[Check]:
         (home / "logs", "logs/", "warn"),
         (home / "host", "host/", "fail"),
         (home / "mentions", "mentions/", "warn"),
+        (home / "parked", "parked/", "warn"),
         (home / "outputs", "outputs/", "warn"),
     ]
     out: list[Check] = []

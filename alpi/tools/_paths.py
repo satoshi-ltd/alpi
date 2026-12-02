@@ -33,6 +33,7 @@ _SENSITIVE_PATH_REGEX: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?:^|/)Library/Launch(?:Agents|Daemons)/", re.I),
     # Profile secrets and config must only be edited by hand or setup.
     re.compile(r"(?:^|/)\.alpi(?:/profiles/[^/]+)?/config\.yaml$", re.I),
+    re.compile(r"(?:^|/)\.alpi(?:/profiles/[^/]+)?/parked(?:/|$)", re.I),
     # .env* blocked except .env.example/.sample/.template/.dist
     re.compile(r"(?:^|/)\.env(?!\.(?:example|sample|template|dist)$)[^/]*$", re.I),
     # Skill secrets dir (mode 0700, scanner-skipped) — never via file tools.
@@ -43,7 +44,7 @@ _SENSITIVE_PATH_REGEX: tuple[re.Pattern[str], ...] = (
 # Off-limits to members for READ as well as write — reading host/ would leak an admin token and escalate.
 _MEMBER_HOME_AREA: frozenset[str] = frozenset({
     "host", "secrets", "gateway", "cache", "logs", "outputs", "out",
-    "sessions", "memories", "schedule", "skills", "alp", "runs", "mentions", "run", "browser", "recipes",
+    "sessions", "memories", "schedule", "skills", "alp", "runs", "mentions", "parked", "run", "browser", "recipes",
 })
 _MEMBER_HOME_FILE_PREFIXES = ("knowledge.sqlite", "config.yaml")
 _MEMBER_HOME_REGEX = re.compile(
@@ -102,7 +103,7 @@ def _member_home_area(*paths: Path | str) -> str | None:
 
 
 _HOME_TAIL_REGEX = re.compile(r"(?:^|/)\.alpi(?:/profiles/[^/]+)?/(.+)$", re.IGNORECASE)
-_NO_ACCESS_AREAS = frozenset({"secrets", "host"})
+_NO_ACCESS_AREAS = frozenset({"secrets", "host", "parked"})
 _NO_WRITE_AREAS = frozenset({"schedule", "memories", "logs", "runs", "sessions", "recipes"})
 _AREA_OWNER = {"memories": "memory", "schedule": "schedule"}
 

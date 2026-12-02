@@ -58,7 +58,7 @@ def _requests(monkeypatch, kwargs: dict[str, Any], *, stream: bool = True, messa
         if stream:
             list(llm.stream(messages=messages, tools=TOOLS, rt=_Runtime, **kwargs))
         else:
-            llm.complete(messages=messages, tools=TOOLS, num_retries=0, **kwargs)
+            llm.complete(messages=messages, tools=TOOLS, num_retries=0, rt=_Runtime, **kwargs)
     except Exception:  # noqa: BLE001
         pass
     assert seen, "no request reached the transport"

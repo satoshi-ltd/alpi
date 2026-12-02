@@ -18,7 +18,9 @@ from typing import Any, Callable
 
 from alpi.home import get_home
 from alpi.tools import _browser_view
+from alpi.tools._guard_proxy import GuardProxy
 from alpi.tools._guards import check_url
+from alpi.tools._pinned_dns import resolve_and_pin
 from alpi.tools.base import Tool, ToolResult
 
 _DEFAULT_TIMEOUT_MS = 30_000
@@ -31,6 +33,7 @@ _WAIT_MAX_MS = 15_000
 _DOWNLOAD_MAX_BYTES = 50 * 1024 * 1024
 _DOWNLOAD_MAX_S = 60
 _DOWNLOAD_GRACE_S = 1.5
+_NO_UNPROXIED_WEBRTC = "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"
 _BOX = re.compile(r" \[box=[^\]]*\]")
 
 # uv tool installs expose only alpi-agent's own entry points, so the `playwright` console script is not on PATH — the repair has to go through uvx (see docs/INSTALL.md).
@@ -74,6 +77,7 @@ _starting = threading.Lock()
 _state: dict[str, Any] = {"playwright": None, "browser": None, "downloads_dir": None, "dead": False, **_fresh()}
 _parked: dict[Any, dict[str, Any]] = {}
 _lost: dict[Any, str] = {}
+_proxies: dict[bool, GuardProxy] = {}
 _NOTES_MAX = 20
 _reached_browser = threading.local()
 
@@ -262,14 +266,16 @@ def _ensure_page_blocking():
         elif not saved.pop("per_profile"):
             saved = None
             _set_aside(storage_file, "dates from when every profile shared one browser session", "state.json.shared")
+    allow_local = _in_caller(_allow_local)
+    proxy = {"server": _guard_proxy(allow_local), "bypass": "<-loopback>"}
     try:
         try:
-            context = _state["browser"].new_context(**({"storage_state": saved} if saved else {}))
+            context = _state["browser"].new_context(proxy=proxy, **({"storage_state": saved} if saved else {}))
         except Exception:
             if not saved:
                 raise
             saved = None
-            context = _state["browser"].new_context()
+            context = _state["browser"].new_context(proxy=proxy)
             _set_aside(storage_file, "was not accepted by the browser")
     except Exception:
         if not _parked:
@@ -278,7 +284,6 @@ def _ensure_page_blocking():
     _state["origins"] = saved["origins"] if saved else []
     _apply_stealth(context)
 
-    allow_local = _in_caller(_allow_local)
     def _route_guard(route, request):  # noqa: ANN001
         ok, reason = check_url(request.url, allow_loopback=allow_local)
         if not ok:
@@ -302,6 +307,18 @@ def _ensure_page_blocking():
     _state["cookies"] = _call(lambda: json.dumps(context.cookies(), sort_keys=True))
     _state["page"] = page = _open_page(context)
     return page, None
+
+
+def _verified_addresses(url: str, allow_local: bool) -> tuple[bool, str, list[str]]:
+    ok, reason, _host, addresses = resolve_and_pin(url, allow_loopback=allow_local)
+    return ok, reason, addresses
+
+
+def _guard_proxy(allow_local: bool) -> str:
+    proxy = _proxies.get(allow_local)
+    if proxy is None:
+        proxy = _proxies[allow_local] = GuardProxy(partial(_verified_addresses, allow_local=allow_local))
+    return proxy.url
 
 
 def _open_page(context):
@@ -423,7 +440,7 @@ def _apply_stealth(context) -> None:
 
 
 def _launch_chromium(pw, downloads_path: str | None = None):
-    options: dict[str, Any] = {"headless": True}
+    options: dict[str, Any] = {"headless": True, "args": [_NO_UNPROXIED_WEBRTC]}
     if downloads_path:
         options["downloads_path"] = downloads_path
     try:

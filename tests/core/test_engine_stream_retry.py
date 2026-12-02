@@ -349,9 +349,9 @@ def test_llm_stream_retries_visible_text_for_detached_workgroup(monkeypatch) -> 
     assert any(c.get("text_delta") == "recovered" for c in chunks)
 
 
-def test_workgroup_deadline_retries_and_executes_delivery_once(tmp_path, monkeypatch) -> None:
+def test_workgroup_stall_retries_and_executes_delivery_once(tmp_path, monkeypatch) -> None:
     eng = _mk_engine(tmp_path, monkeypatch, max_steps=2)
-    eng.cfg.runtime.stream_max_duration_s = 0.03
+    eng.cfg.runtime.stream_idle_timeout_s = 0.03
     eng.cfg.runtime.max_retries = 1
     monkeypatch.setenv("ALPI_WORKGROUP_DISPATCH", "wg_1")
     monkeypatch.setattr("alpi.alp.agent_context.build", lambda *_a, **_kw: "[workgroup]")
@@ -364,9 +364,7 @@ def test_workgroup_deadline_retries_and_executes_delivery_once(tmp_path, monkeyp
         if provider_calls["n"] == 1:
             def stalled():
                 yield _chunk(text="I will deliver now")
-                while True:
-                    yield _chunk(reasoning="still working")
-                    time.sleep(0.005)
+                time.sleep(1.0)
             return stalled()
         if provider_calls["n"] == 2:
             return iter([_tool_chunk(
@@ -388,6 +386,33 @@ def test_workgroup_deadline_retries_and_executes_delivery_once(tmp_path, monkeyp
     assert provider_calls["n"] == 2
     assert deliveries == [{"wg_id": "wg_1", "text": "media manifest delivered"}]
     assert not any(event.kind == "error" for event in events)
+
+
+def test_workgroup_stream_deadline_surfaces_after_one_call(tmp_path, monkeypatch) -> None:
+    eng = _mk_engine(tmp_path, monkeypatch, max_steps=2)
+    eng.cfg.runtime.stream_max_duration_s = 0.03
+    eng.cfg.runtime.max_retries = 2
+    monkeypatch.setenv("ALPI_WORKGROUP_DISPATCH", "wg_1")
+    monkeypatch.setattr("alpi.alp.agent_context.build", lambda *_a, **_kw: "[workgroup]")
+    monkeypatch.setattr("alpi.llm._backoff_sleep", lambda *_a: None)
+    provider_calls = {"n": 0}
+
+    def fake_completion(_kwargs):
+        provider_calls["n"] += 1
+
+        def working():
+            while True:
+                yield _chunk(reasoning="still working")
+                time.sleep(0.005)
+        return working()
+
+    monkeypatch.setattr("alpi.llm._completion_silenced", fake_completion)
+    events = []
+    eng.run_turn("q", emit=events.append)
+
+    errors = [event for event in events if event.kind == "error"]
+    assert provider_calls["n"] == 1
+    assert len(errors) == 1 and errors[0].transient is True
 
 
 def test_is_transient_unwraps_the_cause_chain() -> None:

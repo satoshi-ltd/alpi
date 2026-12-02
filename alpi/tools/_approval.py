@@ -41,7 +41,14 @@ class Decision:
     reason: str = ""
 
 
+PARKED_ANSWER_DESC = "answering a parked request"
+
 _PATTERNS: list[Pattern] = [
+    Pattern(
+        PARKED_ANSWER_DESC,
+        re.compile(r"\balpi\b[^|;&]*\bschedule\s+answer\b", re.I),
+        Severity.DANGEROUS,
+    ),
     Pattern(
         "recursive rm on sensitive path",
         re.compile(r"\brm\s+-[a-zA-Z]*[rR][a-zA-Z]*\s+(?:/\s*$|/[^ /]|~|\$HOME)", re.I),
@@ -150,6 +157,8 @@ PromptChoice = str  # "once" | "session" | "always" | "deny"
 PromptFn = Callable[[str, str, Severity, Optional[str]], PromptChoice]
 
 UNANSWERED = "unanswered"
+PARKED = "parked"
+RUN_WAITING = "run-waiting"
 
 
 def unreadable_text_advice() -> str:
@@ -281,6 +290,11 @@ def _eval_with_arguments(segment: list[str]) -> bool:
 UNPARSEABLE_DESC = "command could not be checked"
 
 
+def _answers_parked(segment: list[str]) -> bool:
+    words = [str(token).lower() for token in segment if token != "--"]
+    return any(a == "schedule" and b == "answer" for a, b in zip(words, words[1:]))
+
+
 def classify(
     cmd: str, cwd: str | None = None, _depth: int = 0, _budget: list[int] | None = None,
 ) -> tuple[Severity, str]:
@@ -315,6 +329,8 @@ def classify(
     if touches_credential_path(cmd, cwd):
         return Severity.DANGEROUS, "credential path"
     segments = command_segments(cmd) or []
+    if any(_answers_parked(segment) for segment in segments):
+        return Severity.DANGEROUS, PARKED_ANSWER_DESC
     if any(_eval_with_arguments(segment) for segment in segments):
         unparseable = True
     nested = [n for segment in segments for n in _nested_commands(segment)]
@@ -465,6 +481,12 @@ def _check_inner(cmd: str, cwd: str | None = None) -> Decision:
             reason=f"approval prompt crashed: {e}",
         )
 
+    if choice == PARKED:
+        from alpi.parked import COMMAND_FILED
+        return Decision(allowed=False, severity=severity, pattern=desc, reason=COMMAND_FILED)
+    if choice == RUN_WAITING:
+        from alpi.parked import ALREADY_WAITING
+        return Decision(allowed=False, severity=severity, pattern=desc, reason=ALREADY_WAITING)
     if choice == UNANSWERED:
         return Decision(
             allowed=False, severity=severity, pattern=desc,

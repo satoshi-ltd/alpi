@@ -84,7 +84,9 @@ class AskUser(Tool):
         "The tool returns a single string describing the user's choice "
         "(e.g. ``WHOOP``, ``Sleep summary, Training load``, "
         "``No response received before timeout.``). Treat that string "
-        "as authoritative for the rest of the turn."
+        "as authoritative for the rest of the turn. In a scheduled job "
+        "the question is filed for the owner: end the turn there, a "
+        "later run brings the answer."
     )
     parameters = {
         "type": "object",
@@ -138,6 +140,12 @@ class AskUser(Tool):
         # Multi-select + free-text is a UX trap; force the escape hatch off.
         allow_other_bool = False if multi_bool else bool(allow_other)
         if _is_headless():
+            from alpi import parked
+            from alpi.home import get_home
+            if parked.asked_here():
+                return ToolResult(ok=True, output=parked.ALREADY_WAITING)
+            if parked.park_question(get_home(), q, normalised, allow_other_bool, multi_bool) is not None:
+                return ToolResult(ok=True, output=parked.QUESTION_FILED)
             return ToolResult(
                 ok=True,
                 output=(

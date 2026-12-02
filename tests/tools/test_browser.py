@@ -396,7 +396,7 @@ def test_launch_chromium_installs_on_first_run(monkeypatch) -> None:
 
     fake_browser = _FakeBrowser()
 
-    def fake_launch(*, headless):  # noqa: ARG001 — mirrors playwright signature
+    def fake_launch(*, headless, args):  # noqa: ARG001 — mirrors playwright signature
         calls["launch"] += 1
         if calls["launch"] == 1:
             raise RuntimeError(

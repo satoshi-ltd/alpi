@@ -247,6 +247,7 @@ _GITIGNORE_ENTRIES = (
     "secrets/",
     "sessions/",
     "mentions/",
+    "parked/",
     "schedule/output/",
     "schedule/runs.json",
     "logs/",

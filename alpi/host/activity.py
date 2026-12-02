@@ -238,6 +238,20 @@ def _needs_you() -> list[dict[str, Any]]:
         "timeout_s": m.get("timeout_s"),
         "session_id": m.get("session_id"),
     } for m in clarification.pending_requests()]
+    from alpi.host import parked_rpc
+    for kind, field in (("approval", "command"), ("clarification", "question")):
+        rows += [{
+            "kind": kind,
+            "request_id": m.get("request_id"),
+            "profile": m.get("profile"),
+            "title": m.get(field),
+            "ts": m.get("ts"),
+            "timeout_s": m.get("timeout_s"),
+            "session_id": None,
+            "parked": True,
+            "job_id": m.get("job_id"),
+            **({"severity": m.get("severity")} if kind == "approval" else {}),
+        } for m in parked_rpc.pending(kind)]
     rows.sort(key=lambda r: float(r.get("ts") or 0.0))
     return rows
 

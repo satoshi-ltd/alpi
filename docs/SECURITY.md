@@ -98,9 +98,32 @@ not reach.
 - **SSRF block** on `web_fetch`, `web_extract` and `browser`. Private
   ranges, loopback, link-local and cloud metadata endpoints are refused;
   only `http` / `https` are accepted; every DNS answer is checked.
-  `web_fetch` and `web_extract` revalidate every redirect. `browser` checks
-  the URL of every request a page makes, in every tab and frame, but not
-  the target of a redirect that request is answered with.
+  `web_fetch` and `web_extract` revalidate every redirect.
+
+- **The browser connects only through alpi's guard.** Chromium opens no
+  connection itself: every context is bound to a proxy alpi runs on loopback,
+  and that proxy resolves the host, applies the SSRF block to every answer and
+  dials one of the addresses it just verified. That covers the first URL, every
+  redirect hop (each hop is a new request to the proxy), the address actually
+  connected to (a name that answers public to the check and private to the
+  connection is refused, because the check and the connection are one
+  resolution), subresources, iframes, `fetch`, service workers, downloads and
+  WebSockets, including loopback and link-local targets, which Chromium would
+  otherwise dial directly. `tools.browser.allow_local` admits loopback and
+  nothing else. A refused hop is answered `403 refused: <reason>` and is never
+  sent. The per-request URL check in every tab and frame stays in front of it.
+  WebRTC may not send UDP around the proxy
+  (`--force-webrtc-ip-handling-policy=disable_non_proxied_udp`).
+  What it does not do: an `https` or WebSocket connection is a tunnel, so the
+  guard sees its host and port, never the path, and the path of a redirect
+  between two allowed hosts is not inspected; a redirect that stays on an
+  already open HTTP/2 or keep-alive `https` connection to the same host reuses
+  the address verified when that connection was opened; plain `http` requests
+  are relayed one per connection and one with a chunked request body is
+  refused (`501`); HTTP/3 is not used; the proxy listens on `127.0.0.1` without
+  credentials, so a local process may use it to reach what the guard allows;
+  a machine that only reaches the internet through an upstream proxy is not
+  supported by `browser`.
 
 - **Files through the browser.** `browser(action="upload")` sends a local file
   to a site, so its path passes the same guard as `read_file` (sensitive paths,
@@ -365,6 +388,18 @@ not reach.
   goes through the same atomic 0600 writer. Startup tightens `alp/`, `cache/`,
   `browser/` and the `secrets/` subdirectories to 0700, and `alpi restore`
   writes files 0600 and directories 0700 whatever the umask.
+
+- **What a scheduled run asked the owner.** A parked question or command
+  (`parked/<request_id>.json`) is sealed by the scheduler with an HMAC whose
+  key is `secrets/parked.key`; an unsealed or altered file is never listed,
+  answered or followed up. The file tools refuse `parked/`, the terminal
+  guard classes a command naming it as a credential path, and a command
+  where `schedule` is followed by `answer` is refused, quoted or not, so a
+  turn does not approve its own request by accident or by a plain injection;
+  a command that assembles either word (a variable, a substitution, brace or glob expansion, `xargs`) is not caught. An approval covers one run of the exact command in the same
+  working directory. Without the OS sandbox this is defence in depth, not a
+  boundary: a script the agent writes and runs can reach the profile's files
+  and the daemon's local socket.
 
 ## Layer 2 — OS sandbox (per profile, opt-in — with one exception)
 

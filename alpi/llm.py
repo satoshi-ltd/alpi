@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import queue
 import random
 import threading
@@ -371,6 +372,22 @@ def is_transient(exc: Exception) -> bool:
 
 def _is_transient(exc: Exception) -> bool:
     return is_transient(exc)
+
+
+def _retryable(exc: Exception) -> bool:
+    # A fired deadline already spent the whole allowance; is_transient still reports it as transient to turn-level recovery.
+    return not isinstance(exc, ProviderStreamDeadline) and _is_transient(exc)
+
+
+def _runtime(rt: Any) -> Any:
+    if rt is not None:
+        return rt
+    try:
+        from alpi import config
+        from alpi.home import get_home
+        return config.load(get_home()).runtime
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _backoff_sleep(base: float, attempt: int) -> None:
@@ -810,7 +827,7 @@ def stream(
                     "turn budget deadline exceeded"
                 ) from exc
             # Detached workgroup turns can replay partial text because no client observes it.
-            if (not visible or replay_visible) and _is_transient(exc) and attempt < max_retries:
+            if (not visible or replay_visible) and _retryable(exc) and attempt < max_retries:
                 attempt += 1
                 _backoff_sleep(backoff, attempt)
                 # Engine signal, yielded AFTER the backoff: a consumer that stops here (interrupt/deadline) prevents the next provider call entirely.
@@ -819,12 +836,25 @@ def stream(
             raise
 
 
+def _bounded(call: Any, max_duration: float) -> Any:
+    if max_duration <= 0:
+        return call()
+    ctx = contextvars.copy_context()
+
+    def _once():
+        yield ctx.run(call)
+
+    for response in _iter_with_watchdog(_once(), 0, 0, max_duration):
+        return response
+
+
 def complete(
     model: str,
     messages: list[dict[str, Any]],
     tools: list[dict[str, Any]] | None = None,
     api_base: str | None = None,
     api_key: str | None = None,
+    rt: Any = None,
     **extra: Any,
 ) -> Completion:
     """Call the LLM and return a normalized Completion."""
@@ -847,21 +877,47 @@ def complete(
         kwargs = merge_into_kwargs(kwargs, extra)
     kwargs = _provider_bound(kwargs)
 
-    if str(model).startswith(_PLAN_PREFIX):
-        from alpi.providers import chatgpt_responses
-        done = chatgpt_responses.complete(kwargs)
+    rt = _runtime(rt)
+    max_duration = float(getattr(rt, "stream_max_duration_s", DEFAULT_STREAM_MAX_DURATION_S))
+    max_retries = int(getattr(rt, "max_retries", DEFAULT_MAX_RETRIES))
+    backoff = float(getattr(rt, "retry_backoff_s", DEFAULT_RETRY_BACKOFF_S))
+    plan = str(model).startswith(_PLAN_PREFIX)
+    if max_duration > 0 and not plan:
+        kwargs.setdefault("timeout", max_duration)
+
+    def _call() -> Any:
+        if plan:
+            from alpi.providers import chatgpt_responses
+            return chatgpt_responses.complete(kwargs)
+        # No FD redirect around this call: it would starve Textual's render pipeline of stdout for its whole duration.
+        return litellm.completion(**kwargs)
+
+    attempt = 0
+    while True:
+        started = time.monotonic()
+        try:
+            response = _bounded(_call, max_duration)
+            break
+        except Exception as exc:  # noqa: BLE001
+            spent = max_duration > 0 and time.monotonic() - started >= max_duration
+            _breadcrumb(
+                "complete error",
+                f"model={model} attempt={attempt} after={_dt(started)} error={type(exc).__name__} "
+                f"status={getattr(exc, 'status_code', None) or '-'}",
+            )
+            if spent or not _retryable(exc) or attempt >= max_retries:
+                raise
+            attempt += 1
+            _backoff_sleep(backoff, attempt)
+
+    if plan:
+        done = response
         return Completion(
             content=done["content"], tool_calls=done["tool_calls"],
             input_tokens=done["usage"].prompt_tokens, output_tokens=done["usage"].completion_tokens,
             cost_usd=0.0, raw=done, cached_tokens=_cached_tokens(done["usage"]), cost_source="plan",
             generation_id=done["id"] or None, provider="chatgpt-plan", finish_reason=done["finish_reason"],
         )
-
-    # Don't redirect FDs here — _silence_litellm() at import time warmed up
-    # the provider cache, so no more "Provider List" banners. Redirecting
-    # during the call would starve Textual's render pipeline of stdout and
-    # freeze the UI for the duration of the call.
-    response = litellm.completion(**kwargs)
 
     if DEBUG:
         import sys

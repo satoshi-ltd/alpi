@@ -14,6 +14,7 @@ from alpi.tools import _args as tool_args
 from alpi.tools import _policy as _tool_policy
 from alpi.tools._budget import apply as _budget_apply
 from alpi.tools.base import Tool, ToolResult, failure_payload
+from alpi.tools.research import _failed, _visited_line
 from alpi.tools import _state as tool_state_mod
 
 MAX_PARALLEL_TASKS = 3
@@ -334,6 +335,8 @@ class Delegate(Tool):
 
         iteration = 0
         final_text = ""
+        notes: list[str] = []
+        gathered: list[tuple[str, str]] = []
         while iteration < step_cap:
             if tool_state_mod.is_interrupted():
                 return ToolResult(ok=True, output=(
@@ -348,15 +351,16 @@ class Delegate(Tool):
             tool_state_mod.emit_state(prefix)
             try:
                 out = llm.complete(
-                    messages=messages, tools=tools_schema, **call_kwargs
+                    messages=messages, tools=tools_schema, rt=cfg.runtime, **call_kwargs
                 )
             except Exception as e:  # noqa: BLE001
-                return ToolResult(ok=False, output="",
-                                  error=f"delegate LLM call failed: {e}")
+                return _failed("delegate", "LLM call", e, notes, gathered)
             tool_state_mod.record_completion_usage(out)
 
             content = out.content or ""
             tool_calls = out.tool_calls or []
+            if tool_calls and content.strip():
+                notes.append(content.strip())
 
             cut_index = len(tool_calls) - 1 if getattr(out, "finish_reason", None) == "length" else -1
             decoded_args = [
@@ -409,6 +413,8 @@ class Delegate(Tool):
                         payload = _budget_apply(name, payload)
                         from alpi.tools._sanitizer import sanitize_tool_payload
                         payload = sanitize_tool_payload(name, payload, is_error=not result.ok)
+                        if result.ok:
+                            gathered.append((_visited_line(name, args), payload))
                     messages.append({
                         "role": "tool", "tool_call_id": tc["id"],
                         "name": name, "content": payload,
@@ -431,11 +437,10 @@ class Delegate(Tool):
                 ),
             })
             try:
-                out = llm.complete(messages=messages, **call_kwargs)
+                out = llm.complete(messages=messages, rt=cfg.runtime, **call_kwargs)
                 final_text = out.content or ""
             except Exception as e:  # noqa: BLE001
-                return ToolResult(ok=False, output="",
-                                  error=f"delegate synthesis failed: {e}")
+                return _failed("delegate", "synthesis", e, notes, gathered)
             tool_state_mod.record_completion_usage(out)
             if not final_text:
                 final_text = f"[delegate: {step_cap}-step budget exhausted, no summary]"

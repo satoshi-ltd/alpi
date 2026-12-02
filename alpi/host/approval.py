@@ -211,6 +211,13 @@ async def _respond_handler(
     if choice not in _VALID_CHOICES:
         return {"ok": False, "reason": f"choice must be one of {sorted(_VALID_CHOICES)}"}
     with _pending_lock:
+        live = request_id in _pending_meta or request_id in _pending
+    if not live:
+        from alpi.host import parked_rpc
+        parked_reply = await parked_rpc.answer_async("approval", request_id, choice)
+        if parked_reply is not None:
+            return parked_reply
+    with _pending_lock:
         meta = _pending_meta.get(request_id)
         if meta is not None and not _visible(meta):
             return {"ok": False, "reason": "unknown or already resolved"}
@@ -236,7 +243,8 @@ async def _pending_handler(
     resolved prompts. Without this, a 60-second approval window with no
     active client just auto-denies invisibly.
     """
-    return {"requests": pending_requests()}
+    from alpi.host import parked_rpc
+    return {"requests": pending_requests() + await parked_rpc.pending_async("approval")}
 
 
 def pending_requests() -> list[dict[str, Any]]:
