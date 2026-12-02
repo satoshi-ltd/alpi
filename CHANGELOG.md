@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.19.63 — 2026-12-02 — a job that waits for the owner stays put
+
+- A job that asked the owner something, or filed a command for approval, does not run again at its next fires while the request waits: each fire ends silent as `waiting for the owner` until the answer or the 24-hour expiry. Before, every fire redid the work up to the question and a job with `notify: true` announced the wait each time.
+- When a `delegate` subagent files a command for approval in a scheduled run, the parent turn is told the run now waits and to stop. Before, only the subagent stopped and the parent's later work was dropped.
+- The turn a script job starts with `then` counts towards the provider pause like any agent job, and while the provider is paused the script still runs but its turn is skipped instead of failing at every fire.
+
 ## v0.19.62 — 2026-12-02 — a scheduled job can watch, remember and ask
 
 - A script job takes `then`, a prompt: the script runs on schedule with no model call and, only when it prints something, one agent turn runs with that prompt and the output. A watch no longer needs a script that starts `alpi chat` itself, and a quiet check costs nothing.

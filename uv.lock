@@ -113,7 +113,7 @@ wheels = [
 
 [[package]]
 name = "alpi-agent"
-version = "0.19.62"
+version = "0.19.63"
 source = { editable = "." }
 dependencies = [
     { name = "click" },

@@ -40,6 +40,10 @@ class JobOutcome:
     tool_count: int | None = None
     # llm_errors class of the failure that ended the run, when the engine reported one; feeds the provider pause.
     provider_code: str = ""
+    # True when a model turn ran inside a `no_agent` job (its `then` prompt), so the run feeds the provider pause.
+    model_turn: bool = False
+    # True when the fire ran nothing because a request of the job waits for the owner: no provider outcome, no ledger row.
+    skipped: bool = False
 
     def __iter__(self):
         # Back-compat tuple unpack `ok, msg, reply = run_job(...)`.
@@ -563,6 +567,11 @@ def run_job(job: dict, home: Path) -> JobOutcome:
         secs = job_run_timeout(job)
     except InvalidTimeout as e:
         return JobOutcome(False, f"invalid stored timeout: {e}")
+    from alpi import parked
+    asked = parked.waiting_for_job(home, str(job.get("id") or ""))
+    if asked is not None:
+        text = str(asked.get("question") or asked.get("command") or "")[:200]
+        return JobOutcome(True, f"{WAITING_FOR_OWNER}: {text}", silent=True, skipped=True)
     from alpi.tools.skill import scan_skill_body
     if job.get("no_agent"):
         then = then_prompt(job)
@@ -574,8 +583,15 @@ def run_job(job: dict, home: Path) -> JobOutcome:
         script = _run_script_only(job, home, secs)
         if not then or not script.ok or not script.reply.strip():
             return script
+        if _provider_paused_skip(home, {**job, "no_agent": False}):
+            return JobOutcome(True, WATCH_TURN_SKIPPED, silent=True)
         left = max(MIN_RUN_TIMEOUT_SECONDS, secs - int(time.time() - began))
-        turn = _run_agent_turn(job, home, left, _watch_prompt(then, script.reply))
+        try:
+            turn = _run_agent_turn(job, home, left, _watch_prompt(then, script.reply))
+        except Exception as exc:  # noqa: BLE001
+            from alpi._redact import redact
+            turn = JobOutcome(False, redact(f"{type(exc).__name__}: {exc}")[:RAISED_MESSAGE_CAP])
+        turn.model_turn = True
         if turn.ok:
             return turn
         turn.message = f"{WATCH_TURN_FAILED}: {turn.message}"
@@ -592,6 +608,7 @@ def run_job(job: dict, home: Path) -> JobOutcome:
 
 
 WATCH_TURN_FAILED = "the script ran, its follow-up turn failed"
+WATCH_TURN_SKIPPED = "the script reported, its turn was skipped: the provider is paused"
 WATCH_OUTPUT_CAP = 8000
 
 
@@ -882,6 +899,7 @@ def run_follow_up(home: Path, request: dict) -> JobOutcome | bool | None:
             from alpi._redact import redact
             outcome = JobOutcome(False, redact(f"the follow-up raised {type(exc).__name__}: {exc}")[:RAISED_MESSAGE_CAP])
         elapsed = time.time() - started
+        outcome.model_turn = True
         _note_provider_outcome(home, job, outcome)
         parked.set_follow_up(home, request_id, parked.DONE)
         keeps_thread = bool((current or {}).get("thread")) and session_id == thread_session_id(job)
@@ -1064,12 +1082,14 @@ RAISED_MESSAGE_CAP = 500
 
 
 def _note_provider_outcome(home: Path, job: dict, outcome: JobOutcome) -> None:
-    """Agent runs feed the per-profile provider pause; script jobs never touch the provider."""
-    if job.get("no_agent"):
+    if job.get("no_agent") and not outcome.model_turn:
         return
     from alpi import provider_pause
     from alpi.home import profile_name
     profile = profile_name(home)
+    if outcome.skipped:
+        provider_pause.release_probe(profile)
+        return
     if outcome.ok:
         closed = provider_pause.record_success(profile)
         if closed is not None:
@@ -1267,6 +1287,8 @@ def _emit_schedule_event(home: Path, job: dict, outcome: JobOutcome) -> None:
 def _record_schedule_run(
     home: Path, job: dict, outcome: JobOutcome, *, started: float, elapsed: float,
 ) -> None:
+    if outcome.skipped:
+        return
     try:
         from alpi import run_ledger
         from alpi.home import profile_name

@@ -831,3 +831,111 @@ def test_a_follow_up_is_marked_started_only_while_it_holds_the_job(home: Path, m
     _, stored = parked.record_answer(home, request["request_id"], "once")
     scheduler.run_follow_up(home, stored)
     assert held_when_started == [True] and len(seen) == 1
+
+
+def test_a_job_that_waits_for_the_owner_does_not_run_again_until_answered(home: Path, monkeypatch) -> None:
+    quiet(monkeypatch)
+    request = waiting_question(home, monkeypatch)
+    seen = turns_of(monkeypatch)
+    job = {"id": "j1", "kind": "cron", "prompt": "Do the release.", "notify": True}
+    first, second = scheduler.run_job(job, home), scheduler.run_job(job, home)
+    assert seen == [] and first.ok and first.silent and second.silent
+    assert first.message.startswith(scheduler.WAITING_FOR_OWNER) and request["question"] in first.message
+    assert scheduler.run_job({**job, "id": "other"}, home).message == "silent run ok" and len(seen) == 1
+    parked.record_answer(home, request["request_id"], "Yes", follow_up=False)
+    scheduler.run_job(job, home)
+    assert len(seen) == 2
+
+
+def test_an_expired_question_no_longer_holds_its_job(home: Path, monkeypatch) -> None:
+    quiet(monkeypatch)
+    request = waiting_question(home, monkeypatch)
+    seen = turns_of(monkeypatch)
+    parked._write_sealed(home, {**parked.load(home, request["request_id"]), "expires_at": time.time() - 1})
+    scheduler.run_job({"id": "j1", "kind": "cron", "prompt": "Do the release."}, home)
+    assert len(seen) == 1
+
+
+def test_a_command_a_subagent_parks_tells_the_parent_turn_to_stop(home: Path, monkeypatch) -> None:
+    from alpi.tools.base import ToolResult
+    from alpi.tools.delegate import Delegate
+
+    scheduled(monkeypatch)
+
+    def parks(self, goal, context, toolsets, tier, steps):
+        parked.park_command(home, "git push origin main", "git push", "caution", None)
+        return ToolResult(ok=True, output="the subagent stopped")
+
+    monkeypatch.setattr(Delegate, "_run_single", parks)
+    result = Delegate().run(goal="release it")
+    assert result.ok and result.output == f"the subagent stopped\n\n{parked.SUBAGENT_PARKED}"
+    monkeypatch.setattr(Delegate, "_run_single", lambda self, *a: ToolResult(ok=True, output="plain"))
+    assert Delegate().run(goal="again").output == "plain"
+    fresh(monkeypatch)
+    assert Delegate().run(goal="nothing parked").output == "plain"
+
+
+def provider_notes(monkeypatch) -> list[tuple[str, str]]:
+    from alpi import provider_pause
+
+    notes: list[tuple[str, str]] = []
+    monkeypatch.setattr(provider_pause, "record_success", lambda profile: notes.append(("ok", "")) or None)
+    monkeypatch.setattr(provider_pause, "record_failure", lambda profile, code: notes.append(("failed", code)) or None)
+    monkeypatch.setattr(provider_pause, "release_probe", lambda profile: None)
+    return notes
+
+
+def test_the_turn_of_a_watch_job_counts_towards_the_provider_pause_and_a_quiet_script_does_not(home: Path, monkeypatch) -> None:
+    notes = provider_notes(monkeypatch)
+    script(home, "pass\n")
+    turns_of(monkeypatch, scheduler.JobOutcome(False, "agent error: quota", provider_code="insufficient_credit"))
+    job = watch_job(then="Report.")
+    scheduler._note_provider_outcome(home, job, scheduler.run_job(job, home))
+    assert notes == []
+    script(home, "print('news')\n")
+    scheduler._note_provider_outcome(home, job, scheduler.run_job(job, home))
+    assert notes == [("failed", "insufficient_credit")]
+    turns_of(monkeypatch)
+    scheduler._note_provider_outcome(home, job, scheduler.run_job(job, home))
+    assert notes[-1] == ("ok", "")
+
+
+def test_a_watch_job_starts_no_turn_while_its_provider_is_paused(home: Path, monkeypatch) -> None:
+    notes = provider_notes(monkeypatch)
+    script(home, "print('news')\n")
+    seen = turns_of(monkeypatch)
+    monkeypatch.setattr(scheduler, "_provider_paused_skip", lambda h, job: not job.get("no_agent"))
+    job = watch_job(then="Report.", notify=True)
+    outcome = scheduler.run_job(job, home)
+    scheduler._note_provider_outcome(home, job, outcome)
+    assert seen == [] and outcome.ok and outcome.silent and outcome.message == scheduler.WATCH_TURN_SKIPPED
+    assert notes == []
+
+
+def test_a_fire_skipped_because_the_job_waits_is_no_proof_the_provider_answers(home: Path, monkeypatch) -> None:
+    quiet(monkeypatch)
+    notes = provider_notes(monkeypatch)
+    released: list[str] = []
+    monkeypatch.setattr("alpi.provider_pause.release_probe", lambda profile: released.append(profile))
+    waiting_question(home, monkeypatch)
+    job = {"id": "j1", "kind": "cron", "prompt": "Do the release."}
+    outcome = scheduler.run_job(job, home)
+    scheduler._note_provider_outcome(home, job, outcome)
+    assert outcome.skipped and notes == [] and len(released) == 1
+
+
+def test_a_watch_turn_that_raises_still_reports_to_the_provider_pause(home: Path, monkeypatch) -> None:
+    notes = provider_notes(monkeypatch)
+    released: list[str] = []
+    monkeypatch.setattr("alpi.provider_pause.release_probe", lambda profile: released.append(profile))
+    script(home, "print('news')\n")
+
+    def boom(*a, **k):
+        raise RuntimeError("child could not start")
+
+    monkeypatch.setattr(scheduler, "_run_agent_turn", boom)
+    job = watch_job(then="Report.")
+    outcome = scheduler.run_job(job, home)
+    scheduler._note_provider_outcome(home, job, outcome)
+    assert not outcome.ok and outcome.message.startswith(scheduler.WATCH_TURN_FAILED) and "child could not start" in outcome.message
+    assert notes == [] and len(released) == 1

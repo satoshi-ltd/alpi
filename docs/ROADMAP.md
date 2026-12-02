@@ -388,32 +388,13 @@ The fleet runs one family; most users will run another.
 
 #### Unattended runs
 
-- **DECIDE.REASK** — A job that is waiting for the owner runs its whole task again at every fire
-  `bug · alpi · agent · normal`
-  note: while a request of a job waits, each scheduled fire still runs the job from the start
-  ([run.py](../alpi/scheduler/run.py), `run_job`). The repeated `ask_user` is recognised and files nothing new
-  ([parked.py](../alpi/parked.py), `_file`), but the work before the question is done again, and because nothing was
-  filed by that run it ends as an ordinary run: a job with `notify: true` sends its "waiting" line at every fire.
-  Found by review on 2026-12-02; not measured on a deployed daemon.
-  accept: a fire of a job that has a waiting request either skips silently as `waiting for the owner` or ends silent
-  when it re-asks the same thing; a test fires a waiting job twice and sees one notification.
-
-- **DECIDE.SUBAGENT** — A command a `delegate` subagent parks does not stop the parent turn
-  `bug · alpi · agent · normal`
-  note: subagents share the approval callback of the run ([parked.py](../alpi/parked.py), `approval_callback`), so a
-  caution-class command inside `delegate` is filed under the parent's run. Only the subagent is told to end; the
-  parent goes on, and its reply is then dropped because the run ends `waiting for the owner`. Found by review on
-  2026-12-02.
-  accept: the parent's `delegate` result says the run now waits and to end the turn, or a subagent's command is
-  refused instead of parked; a test covers the chosen behaviour.
-
-- **WATCH.PROVIDER-PAUSE** — A failed turn of a watch job does not count towards the provider pause
+- **DECIDE.ONCE** — A `once` job that is waiting for the owner at its hour is spent without running
   `bug · alpi · agent · low`
-  note: `_note_provider_outcome` in [run.py](../alpi/scheduler/run.py) returns early for `no_agent` jobs, so a 402
-  or 429 from the turn a `then` prompt starts, or from its follow-up, never feeds the pause that stops the other
-  jobs of that provider. Found by review on 2026-12-02.
-  accept: the turn of a watch job reports its provider outcome like any agent job; a test with a 402 on the watch
-  turn sees the provider paused.
+  note: a `once` job fired by hand before `run_at` can file a request; at `run_at` the fire ends ok as
+  `waiting for the owner` and the tick removes the job as done ([run.py](../alpi/scheduler/run.py), `tick`). If the
+  request then expires or is denied, the real run never happened. Found by review on 2026-12-02.
+  accept: a `once` job whose fire was skipped because a request waits stays due; a test fires it while it waits and
+  sees it kept.
 
 - **HARN.SUMMARY-BACKOFF** — A failed compaction summary is not asked again on the next step (H4)
   `bug · alpi · agent · normal`

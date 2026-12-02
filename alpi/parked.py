@@ -363,6 +363,15 @@ def waiting(home: Path) -> list[dict[str, Any]]:
     return [r for r in all_requests(home) if r.get("state") == WAITING and sealed(home, r)]
 
 
+def waiting_for_job(home: Path, job_id: str) -> dict[str, Any] | None:
+    now = time.time()
+    return next((
+        r for r in all_requests(home)
+        if r.get("state") == WAITING and r.get("job_id") == job_id and sealed(home, r)
+        and float(r.get("expires_at") or 0) > now
+    ), None) if job_id else None
+
+
 def remove(home: Path, request_id: str) -> None:
     try:
         _path(home, request_id).unlink()
@@ -461,6 +470,12 @@ ALREADY_WAITING = (
     "this run already has a request waiting for the owner, so nothing else can be asked or approved in "
     "it and this did not run. End the turn now with one line that says what is waiting; do not go on "
     "with work that depends on it."
+)
+
+SUBAGENT_PARKED = (
+    "A subagent hit a command that needs the owner's approval: it was filed and this scheduled run now "
+    "waits on it. End the turn now with one line that says what is waiting; do not do the work that "
+    "depends on it and do not run that command yourself."
 )
 
 COMMAND_FILED = (

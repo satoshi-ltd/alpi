@@ -218,14 +218,19 @@ class Delegate(Tool):
         max_steps: int = 0,
     ) -> ToolResult:
         steps = _clamp_steps(max_steps)
-        if tasks:
-            return self._run_batch(tasks, steps)
-        if not goal:
+        if not tasks and not goal:
             return ToolResult(
                 ok=False, output="",
                 error="'goal' required when not using 'tasks'",
             )
-        return self._run_single(goal, context, toolsets, tier, steps)
+        from alpi import parked
+        waited = parked.asked_here()
+        result = self._run_batch(tasks, steps) if tasks else self._run_single(goal, context, toolsets, tier, steps)
+        if waited or not parked.asked_here():
+            return result
+        if result.ok:
+            return ToolResult(ok=True, output=f"{result.output}\n\n{parked.SUBAGENT_PARKED}")
+        return ToolResult(ok=False, output=result.output, error=f"{result.error}\n\n{parked.SUBAGENT_PARKED}")
 
     def _run_batch(self, tasks: list[dict], max_steps: int = 0) -> ToolResult:
         if len(tasks) > MAX_PARALLEL_TASKS:
