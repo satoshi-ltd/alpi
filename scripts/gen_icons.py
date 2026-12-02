@@ -61,6 +61,9 @@ SLASH = ((12.0, 12.0), (90.0, 90.0), 9.0)
 ICNS_ENTRIES = ((b"ic07", 128), (b"ic08", 256), (b"ic09", 512), (b"ic10", 1024), (b"ic11", 32), (b"ic12", 64), (b"ic13", 256), (b"ic14", 512))
 ICO_SIZES = (16, 32, 48, 64, 128, 256)
 SINGLE_INK = ("mobile/assets/ios-tinted.png", "mobile/assets/favicon.png")
+SITE_ICO = "site/assets/favicon.ico"
+SITE_TOUCH = "site/assets/apple-touch-icon.png"
+SITE_TOUCH_SIZE = 180
 SITE_MARKS = {"site/assets/alpi-black.svg": "#14110c", "site/assets/alpi-white.svg": "#ffffff"}
 
 
@@ -540,6 +543,8 @@ def generate():
     files.update(tray_files())
     for rel, colour in SITE_MARKS.items():
         files[rel] = site_mark(colour)
+    files[SITE_ICO] = build_ico(tiles)
+    files[SITE_TOUCH] = flat_icon(SITE_TOUCH_SIZE, PAPER, LIGHT_ACCENT, close, rgb=True)
     return files
 
 

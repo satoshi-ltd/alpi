@@ -270,9 +270,20 @@ test('favicon, brand art and social card are generated from the shared sources',
   assert.ok(!existsSync(join(site, 'assets/alpi-brand.png')));
 });
 
+test('scrapers find a raster icon at the root of the site', () => {
+  for (const name of ['favicon.ico', 'apple-touch-icon.png']) assert.ok(existsSync(join(dist, name)), name);
+  const landing = read('index.html');
+  assert.ok(landing.includes('<link rel="icon" href="favicon.ico" sizes="any" />'));
+  assert.ok(landing.includes('<link rel="apple-touch-icon" href="apple-touch-icon.png" />'));
+  assert.ok(landing.includes('<link rel="canonical" href="https://alpi-agent.com/" />'));
+  const nested = read('docs/index.html');
+  assert.ok(nested.includes('href="../favicon.ico"'));
+  assert.ok(nested.includes('href="../apple-touch-icon.png"'));
+});
+
 test('scrapers keep a raster social image', () => {
   const html = read('index.html');
-  assert.ok(html.includes('og:image" content="https://alpi.satoshi-ltd.com/assets/alpi-social.png"'));
+  assert.ok(html.includes('og:image" content="https://alpi-agent.com/assets/alpi-social.png"'));
   assert.ok(existsSync(join(dist, 'assets/alpi-social.png')));
 });
 

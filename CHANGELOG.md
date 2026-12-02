@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.19.61 — 2026-12-02 — OpenRouter credits alpi-agent.com
+
+- Requests to OpenRouter name `https://alpi-agent.com` as the app, with `alpi/<version>` as its title as before. OpenRouter identifies an app by that address, so usage from this version on appears under a new app entry; earlier usage stays under the old one.
+- The package's homepage on PyPI is `https://alpi-agent.com`.
+- The site serves `favicon.ico` and `apple-touch-icon.png` from its root, for services that take no SVG icon, and its pages name `https://alpi-agent.com` as their address.
+
 ## v0.19.60 — 2026-12-02 — a peer is a lookup, and only a message that starts with @peer goes to it
 
 - A message is sent to a peer only when it starts with `@<pinned peer>`. A mention anywhere else in the text now stays with the profile you are talking to, in the TUI, the apps and `alpi chat --once`. A scheduled job is never handed to a peer: it runs on its own profile, which may consult the peer.

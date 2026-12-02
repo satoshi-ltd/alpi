@@ -19,7 +19,7 @@ const DIST = join(SITE, 'dist');
 const TPL  = join(SITE, 'templates');
 
 // ── deploy metadata (override with env vars on CI if needed) ────────────────
-const SITE_URL    = (process.env.SITE_URL    || 'https://alpi.satoshi-ltd.com').replace(/\/+$/, '');
+const SITE_URL    = (process.env.SITE_URL    || 'https://alpi-agent.com').replace(/\/+$/, '');
 const SITE_NAME   = process.env.SITE_NAME   || 'alpi';
 const SITE_TAGLINE = 'agent infrastructure you run yourself';
 const SITE_DESCRIPTION = "alpi runs long-lived agents on machines you own. Every agent gets an Ed25519 identity, its own memory, a deny-by-default permission list and a daily spend ceiling the daemon enforces below the model. ALP links agents across machines with no registry, no central account and no mandatory cloud.";
@@ -129,7 +129,9 @@ function renderHead({ kind, title, description, path, iconPath, date }) {
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 <meta name="generator" content="${SITE_NAME} static build" />
 <link rel="canonical" href="${canonical}" />
+<link rel="icon" href="${root}favicon.ico" sizes="any" />
 <link rel="icon" href="${iconPath}" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="${root}apple-touch-icon.png" />
 <link rel="mask-icon" href="${iconPath.replace(FAVICON, 'alpi-black.svg')}" color="#14110c" />
 <link rel="stylesheet" href="${root}tokens.css?v=${TOKENS_V}" />
 <link rel="stylesheet" href="${root}brand.css?v=${VERSION}" />${kind === 'landing' ? `\n<link rel="preload" href="assets/fonts/${FONT_FILE}" as="font" type="font/woff2" crossorigin />` : ''}
@@ -278,6 +280,7 @@ const TOKENS_CSS = `:root{${block(SHAPE)};${block(siteTokens(palettes.dark, 'rgb
 
 const TOKENS_V = contentVersion(TOKENS_CSS);
 const FAVICON = 'alpi-favicon.svg';
+const ROOT_ICONS = ['favicon.ico', 'apple-touch-icon.png'];
 
 // Same lucide source the desktop app renders, so the toggle can never drift from it.
 function lucide(name, className) {
@@ -930,6 +933,7 @@ writeFileSync(join(SITE, 'assets', 'alpi-brand.svg'), cardSvg({ height: 520, fon
 writeFileSync(join(SITE, 'assets', 'alpi-social.svg'), cardSvg({ height: OG_IMAGE_H, fontData }));
 
 copyTree(join(SITE, 'assets'), join(DIST, 'assets'));
+for (const name of ROOT_ICONS) copyFileSync(join(SITE, 'assets', name), join(DIST, name));
 writeFileSync(join(DIST, 'brand.css'), brandCss() + copyCss() + '\n' + NAV_CSS);
 writeFileSync(join(DIST, 'tokens.css'), TOKENS_CSS);
 

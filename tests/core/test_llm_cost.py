@@ -39,7 +39,7 @@ def test_openrouter_gets_alpi_attribution_headers() -> None:
     model = "openrouter/deepseek/deepseek-v4-flash"
     k = _with_openrouter_extras({"model": model}, model)
     assert k["extra_headers"]["X-Title"] == f"alpi/{__version__}"
-    assert k["extra_headers"]["HTTP-Referer"] == "https://alpi.satoshi.ltd"
+    assert k["extra_headers"]["HTTP-Referer"] == "https://alpi-agent.com"
 
 
 def test_openrouter_keeps_caller_headers() -> None:

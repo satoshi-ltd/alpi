@@ -4219,6 +4219,7 @@ fn install_app_menu(app: &AppHandle) -> tauri::Result<()> {
         "and trust boundary; ALP links them across\n",
         "machines without a registry or central cloud.\n",
         "\n",
+        "alpi-agent.com\n",
         "github.com/satoshi-ltd/alpi\n",
         "BUSL-1.1",
     );
@@ -4228,8 +4229,8 @@ fn install_app_menu(app: &AppHandle) -> tauri::Result<()> {
         .version(Some(env!("CARGO_PKG_VERSION")))
         .authors(Some(vec!["Satoshi Ltd.".to_string()]))
         .copyright(Some("© 2026 Satoshi Ltd."))
-        .website(Some("https://alpi.satoshi.ltd"))
-        .website_label(Some("alpi.satoshi.ltd"))
+        .website(Some("https://alpi-agent.com"))
+        .website_label(Some("alpi-agent.com"))
         .license(Some("BUSL-1.1"))
         .credits(Some(credits.to_string()));
     if let Some(icon) = icon {

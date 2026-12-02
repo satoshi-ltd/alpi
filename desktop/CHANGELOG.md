@@ -11,6 +11,11 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.31 — 2026-12-02 — About points at alpi-agent.com
+
+- The About window names `alpi-agent.com`, and the package's homepage is `https://alpi-agent.com`.
+- Needs alpi ≥ 0.19.47; the live trace of a running turn needs ≥ 0.19.57, and mentions route from the start of the message only from 0.19.60.
+
 ## v0.10.30 — 2026-12-02 — a streaming answer no longer redraws the app, and long sessions open at their end
 
 - While an answer streams, only the conversation is drawn again: the sidebar, the composer and the command palette stay as they are. Reading a reply aloud redraws that reply, not every turn of the session.

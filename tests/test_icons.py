@@ -17,6 +17,7 @@ sys.modules["gen_icons"] = gen
 SPEC.loader.exec_module(gen)
 
 SIZES = {
+    "site/assets/apple-touch-icon.png": (180, 2),
     "desktop/src-tauri/icons/32x32.png": (32, 6),
     "desktop/src-tauri/icons/64x64.png": (64, 6),
     "desktop/src-tauri/icons/128x128.png": (128, 6),
@@ -424,3 +425,11 @@ def test_the_desktop_close_up_reaches_both_sides_of_its_tile_and_keeps_both_eyes
     assert left <= 50 - half and right >= 50 + half
     for eye in eyes:
         assert all(gen.tile_distance(x, y, 100) < -1 for x, y in eye)
+
+
+def test_the_site_serves_the_desktop_tile_as_its_ico_and_an_opaque_touch_icon():
+    files = gen.generate()
+    assert files[gen.SITE_ICO] == files["desktop/src-tauri/icons/icon.ico"]
+    kind, header, _ = gen.png_fingerprint(files[gen.SITE_TOUCH])
+    width, height, _, colour_type = struct.unpack(">IIBB", header[:10])
+    assert (kind, width, height, colour_type) == ("png", gen.SITE_TOUCH_SIZE, gen.SITE_TOUCH_SIZE, 2)

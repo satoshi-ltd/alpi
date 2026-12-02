@@ -179,7 +179,7 @@ def _with_openrouter_extras(kwargs: dict[str, Any], model: str) -> dict[str, Any
     from alpi.providers.reasoning import merge_into_kwargs
     # App attribution headers — without them OpenRouter's dashboard credits the traffic to litellm.
     headers = dict(kwargs.get("extra_headers") or {})
-    headers.setdefault("HTTP-Referer", "https://alpi.satoshi.ltd")
+    headers.setdefault("HTTP-Referer", "https://alpi-agent.com")
     headers.setdefault("X-Title", f"alpi/{__version__}")
     out = merge_into_kwargs(kwargs, {"extra_body": {"usage": {"include": True}}})
     out["extra_headers"] = headers

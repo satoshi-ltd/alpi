@@ -1748,8 +1748,9 @@ hand, `design/drift.py` fails when they drift). Both clients, the site and the i
 
 ### App icon (`scripts/gen_icons.py`)
 
-Run it to rewrite every icon under `desktop/src-tauri/icons/` and `mobile/assets/` and the site marks `site/assets/alpi-black.svg`
-and `alpi-white.svg`; `tests/test_icons.py` fails on drift (`--check` exits 1). Every icon is Twin read from
+Run it to rewrite every icon under `desktop/src-tauri/icons/` and `mobile/assets/`, the site marks `site/assets/alpi-black.svg`
+and `alpi-white.svg`, and the site's raster icons `favicon.ico` (the desktop tile) and `apple-touch-icon.png` (the opaque store
+icon at 180 px), which the site build serves from its root for scrapers that take no SVG; `tests/test_icons.py` fails on drift (`--check` exits 1). Every icon is Twin read from
 `common/agentMarks.mjs`, projected in its held turn (22°) with the eyes' parallax, one flat ink, no gradient or outline. The desktop
 tile (the PNGs, `icon.icns`, `icon.ico`) is a white superellipse with a soft shadow and a light top edge; from 128 px it shows Twin
 close up, cropped by the tile, and below it the full turned mark. The iOS light and dark icons, the store icon, the iOS tinted icon

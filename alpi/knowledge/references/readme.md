@@ -55,6 +55,7 @@ alpi --version
 - ALP identity + peer/workgroup features; desktop/mobile companion state behind `host.*`.
 - The mobile app is on the App Store (iPhone): https://apps.apple.com/us/app/alpi-agent/id6771675807 and on Google Play (Android): https://play.google.com/store/apps/details?id=com.satoshilimited.alpi (it pairs with the user's own daemon like the desktop app).
 - Docker image `satoshiltd/alpi`, persistent storage under `/data/.alpi`.
+- Website: https://alpi-agent.com (docs, downloads, blog). Requests to OpenRouter name that address as the app, titled `alpi/<version>`.
 
 ## Security posture
 

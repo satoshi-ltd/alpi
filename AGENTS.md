@@ -177,7 +177,7 @@ clients surface every `agent.message`; `schedule.*` fields instead of parsing
     a view that still draws the old look, fails the adversarial review before the commit.
 
 - **App icons are generated.** `python3 scripts/gen_icons.py` rewrites every icon under `desktop/src-tauri/icons/` and
-  `mobile/assets/` (and the site's `alpi-black.svg` / `alpi-white.svg`) from Twin in `common/agentMarks.mjs`, one flat ink;
+  `mobile/assets/` (and the site's `alpi-black.svg` / `alpi-white.svg`, `favicon.ico` and `apple-touch-icon.png`) from Twin in `common/agentMarks.mjs`, one flat ink;
   never edit those PNGs, ICNS, ICO or SVGs by hand, and `tests/test_icons.py` fails when they drift. `common/agentMarks.mjs`
   and `common/workgroupMark.mjs` are generated too, by `python3 design/build.py`.
 - **Console parity is mandatory.** The console (`alpi setup`, the TUI,
