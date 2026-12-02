@@ -182,7 +182,8 @@ def _profile_summary(row: dict[str, Any]) -> dict[str, Any]:
     home = Path(row["home"])
     cfg = cfg_mod.load(home)
     used_usd, used_tokens = _today_ledger(home)
-    latest = _latest_chat_for(home)
+    latest_row, session_count = host_sessions.session_overview(home, can_read=owns_session_row)
+    latest = _latest_chat_row(latest_row)
     default = bool(row.get("is_default"))
     return {
         **row,
@@ -199,7 +200,7 @@ def _profile_summary(row: dict[str, Any]) -> dict[str, Any]:
         "budget_daily_usd": cfg.budget.get("daily_usd"),
         "budget_used_usd": used_usd,
         "budget_used_tokens": used_tokens,
-        "counts": _counts(home),
+        "counts": _counts(home, session_count),
         "latest_session": latest,
         "pubkey_b64": _profile_pubkey(home),
         # Lightweight "is the profile chat-ready?" hint so inbox/empty-state can decide without paying the cost of a host.profile.detail roundtrip per profile.
@@ -1380,9 +1381,8 @@ def _installed_via() -> str | None:
     return None
 
 
-def _latest_chat_for(home: Path) -> dict[str, Any] | None:
+def _latest_chat_row(row: dict[str, Any] | None) -> dict[str, Any] | None:
     """Chat kind only: the profile view must never reopen a workgroup session as normal chat history."""
-    row = host_sessions.latest_chat_summary(home, can_read=owns_session_row)
     if not row:
         return None
     return {
@@ -1450,11 +1450,11 @@ def _mcp_servers(cfg: cfg_mod.Config) -> list[dict[str, Any]]:
     return out
 
 
-def _counts(home: Path) -> dict[str, int]:
+def _counts(home: Path, sessions: int) -> dict[str, int]:
     return {
         "peers": _yaml_entry_count(home / "alp" / "peers.yaml", "- id:"),
         "workgroups": _subdir_count(home / "alp" / "workgroups"),
-        "sessions": host_sessions.count_sessions(home, can_read=owns_session_row),
+        "sessions": sessions,
         "skills": _count_skill_dirs(home),
         "memory_bytes": _path_stats(home / "memories")[0],
     }

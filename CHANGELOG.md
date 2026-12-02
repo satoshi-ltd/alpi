@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.19.59 — 2026-12-02 — listings stay fast with thousands of sessions and while a turn streams
+
+- A session's cached row no longer depends on its replay sidecar, which grows with every streamed frame: while a turn streams, `host.sessions.list` and `host.profile.summaries` stop re-parsing that session and rewriting the whole index on every call.
+- `host.profile.summaries` reads each profile's sessions in one pass instead of two, and a listing reads the directory once, stat-ing each transcript once and a sidecar only where one exists; the row cache holds 32,768 sessions instead of 8,192.
+- `config.load` parses `config.yaml` with the fast YAML loader, which covers the check that runs for every profile every five seconds.
+- Why: on a daemon with 7,400 sessions a cold `host.profile.summaries` took about 380 ms every three seconds per client and one profile's listing 120–270 ms; with 5,000 synthetic sessions a listing went from 42 to 25 ms, the summary pass from 83 to 23 ms and a listing during a stream from 73 to 24 ms.
+
 ## v0.19.58 — 2026-12-02 — long conversations start answering sooner
 
 - Saving a session no longer redacts every earlier turn again: a finished turn's stored row is reused, in the TUI and when the apps continue a session, so the save that runs before each model call no longer grows with the redaction of the whole history (about 170 ms at 200 turns and 420 ms at 500, now the cost of writing the file).

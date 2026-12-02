@@ -1603,7 +1603,7 @@ Turn-based JSON: `schema_version: 3`, `redaction` (the revision of the redaction
 
 Resumed chats and host rewrites retain successful human `ask_user` answers as user clarifications alongside their questions, before the final assistant reply. Ordinary tool results remain excluded. Answers are redacted on save, capped at 4 KiB each and 8 KiB per replayed turn; failed, fallback and clipped answers, or questions over 1 KiB, are excluded. A completed human clarification keeps an otherwise interrupted turn replayable.
 
-Listings are bounded. `host.sessions.list` fully parses normal files but uses a cheap summary path for files above the large-session threshold; `host.profile.summaries` uses `count_sessions()` and `latest_chat_summary()` so profile/sidebar RPCs never parse 50 MB histories just to show a count or latest row.
+Listings are bounded. `host.sessions.list` fully parses normal files but uses a cheap summary path for files above the large-session threshold; `host.profile.summaries` uses `session_overview()`, one directory pass that gives the count and the latest chat row, so profile/sidebar RPCs never parse 50 MB histories just to show a count or latest row. A listing reads the directory once (`os.scandir`) and a row is cached by its transcript's `mtime_ns` and size alone: the replay sidecar, which grows with every streamed frame, only adds to `size_bytes` and, for a large session, to `updated_at` after the lookup, so a streaming turn never invalidates the row or rewrites `_index.json`.
 Scoped counts reuse the same cached session rows and bounded large-file metadata path as listings;
 an unfiltered internal count enumerates session files without parsing them.
 

@@ -446,7 +446,7 @@ def load(home: Path) -> Config:
 
     user_data: dict[str, Any] = {}
     if cfg_path.exists():
-        user_data = yaml.safe_load(cfg_path.read_text()) or {}
+        user_data = yamlfast.safe_load(cfg_path.read_text()) or {}
         user_data = translate_shape(home, user_data)
     data = _deep_merge(DEFAULT_CONFIG, user_data)
 

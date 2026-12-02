@@ -1433,3 +1433,79 @@ def test_large_session_header_exposes_the_device_id(tmp_path: Path) -> None:
 
     assert row["turn_count"] == 0
     assert (row["connection_id"], row["device_id"]) == ("conn", "dev_a")
+
+
+def test_a_streaming_sidecar_never_makes_a_listing_parse_the_session_again(tmp_path: Path, monkeypatch) -> None:
+    _seed_session(tmp_path, "live", "hello there")
+    _seed_session(tmp_path, "idle", "another chat")
+    first = {r["id"]: r for r in data_sessions.list_sessions(tmp_path)}
+    index = tmp_path / "sessions" / "_index.json"
+    stamp = index.stat().st_mtime_ns
+
+    parsed: list[str] = []
+    real = data_sessions._compute_row
+    monkeypatch.setattr(data_sessions, "_compute_row", lambda p, stats: (parsed.append(p.stem), real(p, stats))[1])
+    sidecar = tmp_path / "sessions" / "_events_live.jsonl"
+    for frames in (5, 50):
+        sidecar.write_text('{"seq": 1}\n' * frames, encoding="utf-8")
+        rows = {r["id"]: r for r in data_sessions.list_sessions(tmp_path)}
+        latest, count = data_sessions.session_overview(tmp_path)
+        assert rows["live"]["size_bytes"] == first["live"]["size_bytes"] + sidecar.stat().st_size
+        assert rows["idle"] == first["idle"]
+        assert count == 2 and latest is not None
+    assert parsed == []
+    assert index.stat().st_mtime_ns == stamp
+
+    data_sessions._clear_row_cache()
+    assert {r["id"] for r in data_sessions.list_sessions(tmp_path)} == {"live", "idle"}
+    assert parsed == []
+
+
+def test_one_overview_pass_gives_the_latest_chat_and_the_count_the_two_calls_gave(tmp_path: Path, monkeypatch) -> None:
+    _seed_session(tmp_path, "old", "first chat", started_at=1714000000.0)
+    _seed_session(tmp_path, "new", "second chat", started_at=1714000900.0)
+    _seed_session(tmp_path, "wg", "[workgroup] task", started_at=1714001800.0)
+    scans: list[Path] = []
+    real = data_sessions._scan_sessions
+    monkeypatch.setattr(data_sessions, "_scan_sessions", lambda d: (scans.append(d), real(d))[1])
+    latest, count = data_sessions.session_overview(tmp_path)
+    assert len(scans) == 1
+    assert latest["id"] == "new" and count == 3
+    assert data_sessions.latest_chat_summary(tmp_path)["id"] == "new"
+    assert data_sessions.count_sessions(tmp_path) == 3
+    only_old = lambda row: row["id"] == "old"  # noqa: E731
+    assert data_sessions.session_overview(tmp_path, can_read=only_old) == (data_sessions.latest_chat_summary(tmp_path, can_read=only_old), 1)
+    assert data_sessions.session_overview(tmp_path / "missing") == (None, 0)
+
+
+def test_a_listing_never_probes_for_a_sidecar_the_directory_does_not_hold(tmp_path: Path, monkeypatch) -> None:
+    for i in range(6):
+        _seed_session(tmp_path, f"s{i}", f"chat {i}")
+    (tmp_path / "sessions" / "_events_s3.jsonl").write_text("{}\n", encoding="utf-8")
+    (tmp_path / "sessions" / ".s9.tmp").write_text("{}", encoding="utf-8")
+    (tmp_path / "sessions" / "notes.txt").write_text("x", encoding="utf-8")
+    data_sessions.list_sessions(tmp_path)
+
+    probed: list[str] = []
+    real = os.stat
+
+    def counting(path, *a, **k):
+        probed.append(os.fspath(path))
+        return real(path, *a, **k)
+
+    monkeypatch.setattr(os, "stat", counting)
+    monkeypatch.setattr(Path, "stat", lambda self, **k: counting(self, **k))
+    rows = data_sessions.list_sessions(tmp_path)
+    assert len(rows) == 6
+    assert [p for p in probed if "_events_" in p and not p.endswith("_events_s3.jsonl")] == []
+
+
+def test_a_large_session_still_takes_its_recency_from_the_sidecar(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(data_sessions, "_LARGE_SESSION_BYTES", 64)
+    _seed_session(tmp_path, "big", "x" * 400, started_at=1714000000.0)
+    before = data_sessions.list_sessions(tmp_path)[0]["updated_at"]
+    sidecar = tmp_path / "sessions" / "_events_big.jsonl"
+    sidecar.write_text("{}\n", encoding="utf-8")
+    later = int(before) + 5000
+    os.utime(sidecar, (later, later))
+    assert data_sessions.list_sessions(tmp_path)[0]["updated_at"] == float(later)

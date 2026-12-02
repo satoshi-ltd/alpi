@@ -420,3 +420,16 @@ def test_every_setting_save_writes_is_one_it_never_carries_from_the_old_file() -
     tools = {f.name for f in dataclasses.fields(config.ToolsConfig)}
     assert tools == set(config.DEFAULT_CONFIG["tools"]) == config._SAVED_TOOL_KEYS
 
+
+
+def test_config_load_parses_with_the_fast_loader(tmp_path, monkeypatch) -> None:
+    from alpi import config as cfg_mod
+
+    (tmp_path / "config.yaml").write_text("model: openrouter/x\npaused: true\nbudget:\n  daily_usd: 2.5\n", encoding="utf-8")
+
+    def slow(*_a, **_k):
+        raise AssertionError("config.load fell back to the pure-Python YAML loader")
+
+    monkeypatch.setattr(cfg_mod.yaml, "safe_load", slow)
+    cfg = cfg_mod.load(tmp_path)
+    assert cfg.model == "openrouter/x" and cfg.paused is True and cfg.budget["daily_usd"] == 2.5

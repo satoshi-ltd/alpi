@@ -90,7 +90,7 @@ async def _sessions_list(
     limit = int(limit_raw) if limit_raw is not None else None
     home = _resolve_home(profile)
     from alpi.host.connection_context import owns_session
-    sessions = await asyncio.to_thread(host_sessions.list_sessions, home, None)
+    sessions = await run_read(host_sessions.list_sessions, home, None)
     sessions = [
         row for row in sessions
         if owns_session(row.get("connection_id"), row.get("device_id"))

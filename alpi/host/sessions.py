@@ -39,11 +39,11 @@ def list_sessions(home: Path, limit: int | None = None) -> list[dict[str, Any]]:
     d = home / "sessions"
     if not d.exists():
         return []
-    files = _session_files(d)
+    files = _scan_sessions(d)
     disk = _DiskIndex(d)
     # mtime is unreliable post-checkout/rsync; derive updated_at from content (max turn.at vs started_at).
-    rows = [_session_row(p, disk=disk) for p in files]
-    disk.flush({p.name for p in files})
+    rows = [_session_row(p, disk=disk, stats=stats) for p, stats in files]
+    disk.flush({p.name for p, _ in files})
     rows.sort(key=lambda r: r["updated_at"], reverse=True)
     if limit is not None and limit > 0:
         rows = rows[:limit]
@@ -53,16 +53,7 @@ def list_sessions(home: Path, limit: int | None = None) -> list[dict[str, Any]]:
 def count_sessions(
     home: Path, *, can_read: Callable[[dict[str, Any]], bool] | None = None,
 ) -> int:
-    d = home / "sessions"
-    if not d.exists():
-        return 0
-    files = _session_files(d)
-    if can_read is None:
-        return len(files)
-    disk = _DiskIndex(d)
-    count = sum(1 for p in files if can_read(_session_row(p, disk=disk)))
-    disk.flush({p.name for p in files})
-    return count
+    return session_overview(home, can_read=can_read)[1]
 
 
 def latest_chat_summary(
@@ -70,33 +61,72 @@ def latest_chat_summary(
     *,
     can_read: Callable[[dict[str, Any]], bool] | None = None,
 ) -> dict[str, Any] | None:
+    return session_overview(home, can_read=can_read)[0]
+
+
+def session_overview(
+    home: Path,
+    *,
+    can_read: Callable[[dict[str, Any]], bool] | None = None,
+) -> tuple[dict[str, Any] | None, int]:
     d = home / "sessions"
     if not d.exists():
-        return None
-    files = _session_files(d)
+        return None, 0
+    files = _scan_sessions(d)
     disk = _DiskIndex(d)
     best: dict[str, Any] | None = None
-    for p in files:
-        row = _session_row(p, large_default_kind="chat", disk=disk)
-        if row.get("kind") != "chat":
-            continue
+    count = 0
+    for p, stats in files:
+        row = _session_row(p, large_default_kind="chat", disk=disk, stats=stats)
         if can_read is not None and not can_read(row):
+            continue
+        count += 1
+        if row.get("kind") != "chat":
             continue
         if best is None or float(row.get("updated_at") or 0) > float(best.get("updated_at") or 0):
             best = row
-    disk.flush({p.name for p in files})
-    return best
+    disk.flush({p.name for p, _ in files})
+    return best, count
 
 
-def _session_files(d: Path) -> list[Path]:
+def _scan_sessions(d: Path) -> list[tuple[Path, "_Stats"]]:
+    mains: list[os.DirEntry] = []
+    sidecars: dict[str, os.DirEntry] = {}
+    try:
+        with os.scandir(d) as it:
+            for entry in it:
+                name = entry.name
+                if name.startswith("_events_") and name.endswith(".jsonl"):
+                    sidecars[name[len("_events_"):-len(".jsonl")]] = entry
+                elif name.endswith(".json") and not name.startswith((".", "_")):
+                    mains.append(entry)
+    except OSError:
+        return []
     out = []
-    for p in d.iterdir():
-        if not p.is_file() or p.suffix != ".json":
+    for entry in mains:
+        try:
+            if not entry.is_file():
+                continue
+        except OSError:
             continue
-        if p.name.startswith(".") or p.stem.startswith("_"):
-            continue
-        out.append(p)
+        out.append((Path(entry.path), _entry_stats(entry, sidecars.get(entry.name[:-len(".json")]))))
     return out
+
+
+def _entry_stats(entry: os.DirEntry, sidecar: os.DirEntry | None) -> "_Stats":
+    try:
+        st = entry.stat()
+        mtime, main_size, main_ns, statable = int(st.st_mtime), int(st.st_size), int(st.st_mtime_ns), True
+    except OSError:
+        mtime, main_size, main_ns, statable = 0, 0, 0, False
+    sidecar_mtime = sidecar_size = 0
+    if sidecar is not None:
+        try:
+            st = sidecar.stat()
+            sidecar_mtime, sidecar_size = int(st.st_mtime), int(st.st_size)
+        except OSError:
+            pass
+    return _Stats(mtime, sidecar_mtime, main_size + sidecar_size, main_size, (main_ns, main_size, 0, 0) if statable else None)
 
 
 class _Stats(NamedTuple):
@@ -107,7 +137,7 @@ class _Stats(NamedTuple):
     sig: tuple[int, int, int, int] | None
 
 
-_ROW_CACHE_MAX = 8192
+_ROW_CACHE_MAX = 32768
 _row_cache: OrderedDict[str, tuple[tuple[int, int, int, int], dict[str, Any]]] = OrderedDict()
 _row_cache_lock = threading.Lock()
 
@@ -181,10 +211,14 @@ def _session_row(
     p: Path,
     *,
     large_default_kind: str | None = None,
+    stats: "_Stats",
     disk: "_DiskIndex | None" = None,
 ) -> dict[str, Any]:
-    stats = _session_stats(p)
     row = _cached_row(p, stats, disk=disk)
+    # The cached row describes the transcript alone; the replay sidecar, which grows with every streamed frame, is applied here.
+    row["size_bytes"] = stats.size_bytes
+    if stats.main_size > _LARGE_SESSION_BYTES and stats.sidecar_mtime > float(row.get("updated_at") or 0):
+        row["updated_at"] = float(stats.sidecar_mtime)
     if large_default_kind and stats.main_size > _LARGE_SESSION_BYTES and row.get("kind") == "empty":
         row["kind"] = large_default_kind
     return row
@@ -221,12 +255,7 @@ def _cached_row(p: Path, stats: _Stats, disk: "_DiskIndex | None" = None) -> dic
 
 def _compute_row(p: Path, stats: _Stats) -> dict[str, Any]:
     if stats.main_size > _LARGE_SESSION_BYTES:
-        return _large_session_row(
-            p,
-            mtime=stats.mtime,
-            sidecar_mtime=stats.sidecar_mtime,
-            size_bytes=stats.size_bytes,
-        )
+        return _large_session_row(p, mtime=stats.mtime, sidecar_mtime=0, size_bytes=stats.main_size)
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
@@ -234,34 +263,7 @@ def _compute_row(p: Path, stats: _Stats) -> dict[str, Any]:
     if not isinstance(data, dict):
         # A non-object payload is as unreadable as bad JSON: one such file must not fail the listing.
         data = {}
-    return _row_from_data(p.stem, data, mtime=stats.mtime, size_bytes=stats.size_bytes)
-
-
-def _session_stats(p: Path) -> _Stats:
-    try:
-        st = p.stat()
-        mtime = int(st.st_mtime)
-        main_size = int(st.st_size)
-        main_ns = int(st.st_mtime_ns)
-        statable = True
-    except OSError:
-        mtime = 0
-        main_size = 0
-        main_ns = 0
-        statable = False
-    sidecar_mtime = 0
-    sidecar_ns = 0
-    sidecar_size = 0
-    sidecar = p.parent / f"_events_{p.stem}.jsonl"
-    try:
-        st = sidecar.stat()
-        sidecar_mtime = int(st.st_mtime)
-        sidecar_ns = int(st.st_mtime_ns)
-        sidecar_size = int(st.st_size)
-    except OSError:
-        pass
-    sig = (main_ns, main_size, sidecar_ns, sidecar_size) if statable else None
-    return _Stats(mtime, sidecar_mtime, main_size + sidecar_size, main_size, sig)
+    return _row_from_data(p.stem, data, mtime=stats.mtime, size_bytes=stats.main_size)
 
 
 def _row_from_data(sid: str, data: dict[str, Any], *, mtime: int, size_bytes: int) -> dict[str, Any]:
