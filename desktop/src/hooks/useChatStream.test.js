@@ -46,7 +46,7 @@ function seedTurn(result, partial = {}) {
 }
 
 function turnOf(result, rid = "req-1") {
-  return result.current.pendingTurns[rid] ?? null;
+  return result.current.turnsStore.get()[rid] ?? null;
 }
 
 beforeEach(() => {
@@ -74,6 +74,24 @@ async function settle(ms = 0) {
 }
 
 describe("useChatStream live frames", () => {
+
+  it("does not re-render its owner for streamed text", () => {
+    let renders = 0;
+    const view = renderHook(() => {
+      renders += 1;
+      return useChatStream({ setSessionData: vi.fn(), setView: vi.fn(), setRewriteDraft: vi.fn(), reloadRef: { current: vi.fn() }, notify: vi.fn() });
+    });
+    act(() => { vi.advanceTimersByTime(0); });
+    seedTurn(view.result);
+    const before = renders;
+    for (let i = 0; i < 20; i += 1) {
+      emit({ kind: "assistant_delta", text: "x", request_id: "req-1" });
+      act(() => { vi.advanceTimersByTime(60); });
+    }
+    expect(turnOf(view.result).assistantPreview).toBe("x".repeat(20));
+    expect(renders).toBe(before);
+    view.unmount();
+  });
   it("session_start pins sessionId onto the turn", async () => {
     const { result } = mount();
     await waitForListen();

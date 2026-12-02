@@ -21,10 +21,11 @@ function registerMetadata(endpoint) {
   }, { timeoutMs: VERSION_TIMEOUT_MS }).catch(() => registeredMetadata.delete(key));
 }
 
-export async function probe(endpoint) {
+export async function probe(endpoint, { onSummaries = null } = {}) {
   if (!endpoint) return { status: 'unknown', version: null, updateAvailable: null, deviceName: null, deviceId: null, role: null, connectionId: null, ownDeviceId: null, summaries: null };
   try {
     const summaries = await call(endpoint, 'host.profile.summaries', {}, { timeoutMs: PROBE_TIMEOUT_MS });
+    try { onSummaries?.(summaries); } catch { /* */ }
     let version = null;
     let updateAvailable = null;
     let deviceName = null;

@@ -23,7 +23,8 @@ import WaveBars from "../primitives/WaveBars.jsx";
 import { SkeletonRows } from "../primitives/Skeleton.jsx";
 import Eyebrow from "../primitives/Eyebrow.jsx";
 import Banner from "../primitives/Banner.jsx";
-import { playTts, subscribeTts, VOICE_POOL } from "../lib/tts.js";
+import { playTts, VOICE_POOL } from "../lib/tts.js";
+import { useTtsKind } from "../hooks/useTtsKind.js";
 import { useOnline } from "../lib/useOnline.js";
 import { useNotify } from "../primitives/Notification.jsx";
 import { profileLabel } from "../lib/profile-display.js";
@@ -612,11 +613,9 @@ function DetailPane({ row, accent, shape, connId, connectionName, voiceId, onCop
   const externalDelivery = (row.delivered_to || []).filter((c) => c !== "alpi");
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const [ttsState, setTtsState] = useState(null);
-  useEffect(() => subscribeTts(setTtsState), []);
   const online = useOnline();
   const ttsKey = `notif:${connId}:${row.profile}:${row.id}`;
-  const ttsKind = ttsState?.key === ttsKey ? ttsState.kind : null;
+  const ttsKind = useTtsKind(ttsKey);
   const isLoading = ttsKind === "loading";
   const isPlaying = ttsKind === "playing";
   const ttsDisabled = (!online && !isPlaying) || !row.body;

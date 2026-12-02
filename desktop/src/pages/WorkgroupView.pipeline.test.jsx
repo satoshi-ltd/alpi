@@ -125,6 +125,28 @@ describe("WorkgroupView working heartbeats", () => {
   });
 });
 
+describe("WorkgroupView local file changes", () => {
+  it("refreshes on this computer's transcript change only when the workgroup is local", async () => {
+    tasksReply(null);
+    const local = render(<WorkgroupView workgroup={workgroup} profiles={profiles} connectionId="local" />);
+    await waitFor(() => expect(listeners["fs-change"]).toBeTruthy());
+    await waitFor(() => expect(foldCalls()).toBeGreaterThan(0));
+    let before = foldCalls();
+    act(() => listeners["fs-change"]({ payload: { kind: "workgroup_transcript", profile: "hub", wg_id: "launch" } }));
+    await waitFor(() => expect(foldCalls()).toBeGreaterThan(before));
+    local.unmount();
+
+    delete listeners["fs-change"];
+    render(<WorkgroupView workgroup={workgroup} profiles={profiles} connectionId="mirai" />);
+    await waitFor(() => expect(listeners["fs-change"]).toBeTruthy());
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    before = foldCalls();
+    act(() => listeners["fs-change"]({ payload: { kind: "workgroup_transcript", profile: "hub", wg_id: "launch" } }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    expect(foldCalls()).toBe(before);
+  });
+});
+
 describe("WorkgroupView pipeline strip", () => {
   it("shows phase-sized placeholder chips with several pipelines until the first canonical fold arrives", async () => {
     let resolveTasks;

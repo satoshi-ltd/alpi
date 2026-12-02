@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { createTurnsStore } from "../lib/turnsStore.js";
 import { describeConnectionError } from "../lib/connection-status.js";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -26,8 +27,12 @@ export function useChatStream({
   sessionDataRef,
 }) {
   // request_id -> turn. Many chats stream at once; each frame carries its request_id, so a turn never leaks into another chat.
-  const [pendingTurns, setPendingTurns] = useState({});
-  const pendingTurnsRef = useRef({});
+  const storeRef = useRef(null);
+  if (!storeRef.current) storeRef.current = createTurnsStore();
+  const turnsStore = storeRef.current;
+  const pendingTurnsRef = turnsStore.ref;
+  const setPendingTurns = turnsStore.set;
+  const hasTurns = useSyncExternalStore(turnsStore.subscribe, () => Object.keys(turnsStore.get()).length > 0);
   // request_id -> { lastEventAt, replaying }. Hot per-turn clocks kept off React state so frames don't re-render for timing alone.
   const turnMetaRef = useRef({});
   const deltaBufferRef = useRef({});
@@ -36,10 +41,6 @@ export function useChatStream({
   // { requestId, timer } entries — cleared per-turn so one turn's done/cancel can't drop another's deferred tool_end.
   const toolEndTimersRef = useRef(new Set());
   const settlementsRef = useRef(new Map());
-
-  useEffect(() => {
-    pendingTurnsRef.current = pendingTurns;
-  }, [pendingTurns]);
 
   const fetchFinishedSession = useCallback(async (turn, sid) => {
     const current = sessionDataRef?.current;
@@ -346,7 +347,7 @@ export function useChatStream({
   }, [applyReplayedEvents, dropTurnTimers, loadFinishedTurn, notify, settleTurn, updateTurn]);
 
   useEffect(() => {
-    if (Object.keys(pendingTurns).length === 0) return undefined;
+    if (!hasTurns) return undefined;
     const id = setInterval(() => {
       if (connectionOnlineRef?.current === false) return;
       const now = Date.now();
@@ -360,7 +361,7 @@ export function useChatStream({
       }
     }, STALL_POLL_INTERVAL_MS);
     return () => clearInterval(id);
-  }, [pendingTurns, runReplay, connectionOnlineRef, isActiveConnection]);
+  }, [hasTurns, pendingTurnsRef, runReplay, connectionOnlineRef, isActiveConnection]);
 
   useEffect(() => {
     let cancelled = false;
@@ -571,5 +572,5 @@ export function useChatStream({
     };
   }, [markActivity, scheduleDeltaFlush, updateTurn, dropTurnTimers, loadFinishedTurn, settleTurn, dropSettledTurn, isActiveConnection]);
 
-  return { pendingTurns, pendingTurnsRef, startTurn, removeTurn, clearTurnsForConnection, detachNewChatTurns };
+  return { turnsStore, pendingTurnsRef, startTurn, removeTurn, clearTurnsForConnection, detachNewChatTurns };
 }

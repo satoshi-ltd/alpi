@@ -18,7 +18,7 @@ export function _resetDaemonDataCache() {
 function entryFor(key) {
   let entry = cache.get(key);
   if (!entry) {
-    entry = { data: null, loading: false, error: null, inflight: null, trailing: null, updatedAt: 0, listeners: new Set() };
+    entry = { data: null, loading: false, error: null, inflight: null, trailing: null, seeding: null, wantsFull: false, updatedAt: 0, listeners: new Set() };
     cache.set(key, entry);
   }
   return entry;
@@ -78,6 +78,73 @@ function isMethodNotFound(error) {
   return error?.code === -32601 || String(error?.message || '').includes('method-not-found');
 }
 
+const TRANSCRIPT_METHOD = 'host.workgroup.transcript';
+export const TRANSCRIPT_LIMIT = 200;
+export const TRANSCRIPT_CATCH_UP_PAGES = 5;
+export const TRANSCRIPT_KEPT_POSTS = 1000;
+
+function lastSeqOf(transcript) {
+  const posts = transcript?.posts;
+  const seq = Array.isArray(posts) && posts.length ? posts[posts.length - 1]?.seq : null;
+  return Number.isInteger(seq) ? seq : null;
+}
+
+function samePost(a, b) {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
+export function keepKnownPosts(previous, next) {
+  const before = previous?.posts;
+  const after = next?.posts;
+  if (!Array.isArray(before) || !Array.isArray(after) || !before.length) return next;
+  const known = new Map(before.map((post) => [post?.seq, post]));
+  const posts = after.map((post) => {
+    const old = known.get(post?.seq);
+    return old && samePost(old, post) ? old : post;
+  });
+  const unchanged = posts.length === before.length && posts.every((post, i) => post === before[i]);
+  return unchanged ? previous : { ...next, posts };
+}
+
+function followsInOrder(posts, cursor) {
+  let last = cursor;
+  for (const post of posts) {
+    if (!Number.isInteger(post?.seq) || post.seq <= last) return false;
+    last = post.seq;
+  }
+  return true;
+}
+
+// `appendTo` null asks for the whole tail; a daemon that ignores after_seq, or a gap past the catch-up pages, ends in the whole tail too.
+async function readTranscript(call, params, appendTo, known) {
+  const tail = () => Promise.resolve(call(TRANSCRIPT_METHOD, params)).then((res) => keepKnownPosts(known, res));
+  let cursor = lastSeqOf(appendTo);
+  if (cursor === null) return tail();
+  const appended = [];
+  const grown = () => {
+    if (!appended.length) return appendTo;
+    return { ...appendTo, posts: [...appendTo.posts, ...appended].slice(-TRANSCRIPT_KEPT_POSTS), next_seq: cursor };
+  };
+  for (let page = 0; page < TRANSCRIPT_CATCH_UP_PAGES; page += 1) {
+    let res;
+    try {
+      res = await call(TRANSCRIPT_METHOD, { profile: params.profile, wg_id: params.wg_id, after_seq: cursor, limit: TRANSCRIPT_LIMIT });
+    } catch (error) {
+      if (error?.code === -32601 || error?.code === -32602) return tail();
+      throw error;
+    }
+    const posts = res?.posts;
+    if (!Array.isArray(posts) || typeof res.next_seq !== 'number' || !followsInOrder(posts, cursor)) return tail();
+    if (!posts.length) return grown();
+    appended.push(...posts);
+    cursor = posts[posts.length - 1].seq;
+    if (posts.length < TRANSCRIPT_LIMIT) return grown();
+  }
+  return tail();
+}
+
+const INCREMENTAL_READS = { [TRANSCRIPT_METHOD]: readTranscript };
+
 export const RETRY_BASE_MS = 2000;
 export const RETRY_MAX_MS = 60000;
 export const RETRY_ATTEMPTS = 6;
@@ -87,9 +154,45 @@ function isTransient(error) {
   return !!error && (error.transport === true || error.code === -32029);
 }
 
-// A plain refresh joins the read in flight; an invalidation (an event) gets one trailing read, since that reply may predate it.
-function fetchAndStore(key, call, method, params, { invalidation = false } = {}) {
+export const FRESH_MS = 2000;
+
+function isFresh(entry) {
+  return entry.data !== null && !entry.error && entry.updatedAt > 0 && Date.now() - entry.updatedAt < FRESH_MS;
+}
+
+// Only for a mount, a return from the background or a stream reconnect: a real event must keep using fetchAndStore, however young the data is.
+function readUnlessFresh(key, call, method, params, { background = false, whole = false } = {}) {
   const entry = entryFor(key);
+  if (entry.inflight || entry.trailing) return entry.trailing ?? entry.inflight;
+  if (isFresh(entry)) return Promise.resolve(entry.data);
+  if (entry.seeding) {
+    if (!background && entry.data === null && !entry.loading) {
+      entry.loading = true;
+      notify(entry);
+    }
+    return entry.seeding.then(() => {
+      if (entry.listeners.size) return readUnlessFresh(key, call, method, params, { background, whole });
+      if (!entry.inflight) entry.loading = false;
+      return entry.data;
+    });
+  }
+  return startFetch(key, call, method, params, { background, whole });
+}
+
+function reconcileRead(key, call, method, params) {
+  const entry = entryFor(key);
+  if (entry.inflight || entry.trailing) return fetchAndStore(key, call, method, params, { invalidation: true });
+  if (isFresh(entry)) return Promise.resolve(entry.data);
+  if (entry.seeding) {
+    return entry.seeding.then(() => (entry.listeners.size ? reconcileRead(key, call, method, params) : entry.data));
+  }
+  return startFetch(key, call, method, params);
+}
+
+// A plain refresh joins the read in flight; an invalidation (an event) gets one trailing read, since that reply may predate it.
+function fetchAndStore(key, call, method, params, { invalidation = false, full = false } = {}) {
+  const entry = entryFor(key);
+  if (full) entry.wantsFull = true;
   if (entry.inflight) {
     if (!invalidation) return entry.inflight;
     if (!entry.trailing) {
@@ -109,10 +212,20 @@ function fetchIfIdle(key, call, method, params, minAgeMs = 0) {
   if (entry.inflight || entry.trailing) return;
   if (entry.error && !isTransient(entry.error)) return;
   if (minAgeMs && entry.updatedAt && Date.now() - entry.updatedAt < minAgeMs) return;
-  startFetch(key, call, method, params, { background: true }).catch(() => {});
+  startFetch(key, call, method, params, { background: true, whole: true }).catch(() => {});
 }
 
-function startFetch(key, call, method, params, { background = false } = {}) {
+// Deferred one microtask so a probe started by the same AppState change has announced its seed first.
+function resumeRead(key, call, method, params) {
+  Promise.resolve().then(() => {
+    const entry = entryFor(key);
+    if (entry.error && !isTransient(entry.error)) return;
+    readUnlessFresh(key, call, method, params, { background: true, whole: true }).catch(() => {});
+  });
+}
+
+// `whole` is for reads no event asked for (reconcile, resume, retry): an incremental reader must re-read what it holds, not only append.
+function startFetch(key, call, method, params, { background = false, whole = false } = {}) {
   const entry = entryFor(key);
   if (entry.inflight) return entry.inflight;
   // A reconcile the user did not ask for must not light the Refreshing indicator every minute.
@@ -121,9 +234,12 @@ function startFetch(key, call, method, params, { background = false } = {}) {
     notify(entry);
   }
   const since = editClock();
+  const read = INCREMENTAL_READS[method];
+  const full = entry.wantsFull || whole;
+  entry.wantsFull = false;
   let request;
   try {
-    request = Promise.resolve(call(method, params || {}));
+    request = Promise.resolve(read ? read(call, params, full ? null : entry.data, entry.data) : call(method, params || {}));
   } catch (e) {
     request = Promise.reject(e);
   }
@@ -184,9 +300,8 @@ function usePolledCall(method, params, deps, opts = {}) {
     };
     entry.listeners.add(listener);
     setSnap(snapshotOf(entry));
-    if (!entry.inflight) {
-      fetchAndStore(key, call, method, params).catch(() => {});
-    }
+    if (INCREMENTAL_READS[method]) entry.wantsFull = true;
+    readUnlessFresh(key, call, method, params).catch(() => {});
     return () => {
       entry.listeners.delete(listener);
     };
@@ -202,9 +317,25 @@ function usePolledCall(method, params, deps, opts = {}) {
     return quiet(fetchAndStore(key, call, method, params, { invalidation: true }));
   }, [key, call, method]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const reload = useCallback(() => {
+    if (!key) return Promise.resolve(null);
+    return quiet(fetchAndStore(key, call, method, params, { invalidation: true, full: true }));
+  }, [key, call, method]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Deferred one microtask so a probe started by the same AppState change has announced its seed first.
+  const reconcile = useCallback(() => {
+    if (!key) return Promise.resolve(null);
+    return quiet(Promise.resolve().then(() => reconcileRead(key, call, method, params)));
+  }, [key, call, method]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const revisit = useCallback(() => {
+    if (!key) return Promise.resolve(null);
+    return quiet(Promise.resolve().then(() => readUnlessFresh(key, call, method, params)));
+  }, [key, call, method]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useKeptCurrent(key, call, method, params, snap.error, opts.reconcileMs);
 
-  return { ...snap, refresh, invalidate: invalidateRead };
+  return { ...snap, refresh, invalidate: invalidateRead, reload, reconcile, revisit };
 }
 
 // Screens whose tests stub react-native without AppState still render; they just never reconcile.
@@ -236,7 +367,8 @@ function useKeptCurrent(key, call, method, params, error, reconcileMs) {
       if (now && key) {
         const { call: c, method: m, params: p } = argsRef.current;
         // An inactive blip (Control Center, Face ID, a permission prompt) is not a return from the background.
-        fetchIfIdle(key, c, m, p, previous === 'background' ? 0 : reconcileMs / 2);
+        if (previous === 'background') resumeRead(key, c, m, p);
+        else fetchIfIdle(key, c, m, p, reconcileMs / 2);
       }
       previous = state;
     });
@@ -272,12 +404,38 @@ function useKeptCurrent(key, call, method, params, error, reconcileMs) {
   }, [key, error, active, reconcileMs]);
 }
 
-export function seedCache(endpointId, method, params, data) {
+export function seedCache(endpointId, method, params, data, askedAt = null) {
   if (!endpointId || data == null) return;
   const entry = entryFor(keyFor(endpointId, method, params));
+  if (askedAt !== null && entry.updatedAt > askedAt) return;
   entry.data = data;
   entry.error = null;
+  entry.updatedAt = Date.now();
+  if (!entry.inflight) entry.loading = false;
   notify(entry);
+}
+
+export function expectSeed(endpointId, method, params = {}) {
+  if (!endpointId) return { seed: () => {}, done: () => {} };
+  const entry = entryFor(keyFor(endpointId, method, params));
+  const askedAt = Date.now();
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  entry.seeding = pending;
+  return {
+    seed: (data) => seedCache(endpointId, method, params, data, askedAt),
+    done: () => {
+      if (entry.seeding === pending) entry.seeding = null;
+      release();
+    },
+  };
+}
+
+export function staleInbox(endpointId) {
+  for (const [method, params] of [['host.profile.summaries', {}], ['host.workgroups.list', { include_pipeline_status: true }]]) {
+    const entry = cache.get(keyFor(endpointId, method, params));
+    if (entry) entry.updatedAt = 0;
+  }
 }
 
 export function invalidate(endpointId, method, params = {}) {
@@ -288,6 +446,7 @@ export function invalidate(endpointId, method, params = {}) {
   entry.error = null;
   entry.inflight = null;
   entry.trailing = null;
+  entry.updatedAt = 0;
   notify(entry);
 }
 
@@ -349,8 +508,8 @@ export function useSessionsList(profile, limit = 20, opts = {}) {
 export function useWorkgroupTranscript(profile, wgId) {
   // tail=true + limit=200 keeps first-paint bounded on remote workgroups — a 10k-post hub over Tailscale would otherwise stall the screen for seconds while the full backlog decrypts and ships.
   return usePolledCall(
-    'host.workgroup.transcript',
-    profile && wgId ? { profile, wg_id: wgId, tail: true, limit: 200 } : null,
+    TRANSCRIPT_METHOD,
+    profile && wgId ? { profile, wg_id: wgId, tail: true, limit: TRANSCRIPT_LIMIT } : null,
     [profile, wgId],
     { skipWhen: !profile || !wgId, reconcileMs: RECONCILE_MS },
   );

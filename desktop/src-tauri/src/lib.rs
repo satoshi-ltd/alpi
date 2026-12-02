@@ -3984,11 +3984,16 @@ fn subscribe_daemon_events(app: AppHandle) {
         let states_for_loop = daemon_states();
         let starting_id_for_match = starting_id.clone();
         let key_for_loop = sub_key.clone();
+        let refused = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let refused_in_stream = refused.clone();
 
         let stream_result = host_client::call_stream_until(
             "host.events.subscribe",
             serde_json::json!({}),
             move |frame| {
+                if frame.get("error").is_some() {
+                    refused_in_stream.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
                 if host_client::active_connection_id() != starting_id_for_match {
                     return false;
                 }
@@ -4108,18 +4113,19 @@ fn subscribe_daemon_events(app: AppHandle) {
                 true
             },
         );
-        let sleep_secs = match &stream_result {
-            Ok(()) => {
-                consecutive_failures = 0;
-                2
-            }
-            Err(_) => {
-                consecutive_failures = consecutive_failures.saturating_add(1);
-                (2u64 << consecutive_failures.min(3)).min(10)
-            }
-        };
+        let lived = stream_result.is_ok() && !refused.load(std::sync::atomic::Ordering::Relaxed);
+        let sleep_secs = subscribe_retry_secs(lived, &mut consecutive_failures);
         std::thread::sleep(std::time::Duration::from_secs(sleep_secs));
     }
+}
+
+fn subscribe_retry_secs(lived: bool, consecutive_failures: &mut u32) -> u64 {
+    if lived {
+        *consecutive_failures = 0;
+        return 2;
+    }
+    *consecutive_failures = consecutive_failures.saturating_add(1);
+    (2u64 << (*consecutive_failures).min(3)).min(10)
 }
 
 const INACTIVE_POLL_SECS: u64 = 25;
@@ -5160,5 +5166,16 @@ mod chatgpt_callback_tests {
         assert!(started.elapsed() < std::time::Duration::from_secs(2));
         super::chatgpt_sign_in_cancel();
         assert!(second.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[test]
+    fn a_refused_event_stream_backs_off_like_a_failed_one() {
+        let mut failures = 0u32;
+        assert_eq!(super::subscribe_retry_secs(false, &mut failures), 4);
+        assert_eq!(super::subscribe_retry_secs(false, &mut failures), 8);
+        assert_eq!(super::subscribe_retry_secs(false, &mut failures), 10);
+        assert_eq!(super::subscribe_retry_secs(false, &mut failures), 10);
+        assert_eq!(super::subscribe_retry_secs(true, &mut failures), 2);
+        assert_eq!(failures, 0);
     }
 }

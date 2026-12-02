@@ -626,6 +626,13 @@ impl HostConnection {
         }
     }
 
+    pub fn last_connected(&self) -> Option<i64> {
+        match self {
+            HostConnection::Local { last_connected, .. } => *last_connected,
+            HostConnection::Remote { last_connected, .. } => *last_connected,
+        }
+    }
+
     pub fn set_last_connected(&mut self, value: Option<i64>) {
         match self {
             HostConnection::Local { last_connected, .. } => *last_connected = value,
@@ -889,16 +896,42 @@ pub fn effective_role(conn: &HostConnection) -> Option<String> {
     role_for(conn.id()).or_else(|| conn.last_role().map(str::to_string))
 }
 
+const LAST_CONNECTED_STEP_SECS: i64 = 3600;
+
+fn last_connected_due(previous: Option<i64>, now: i64) -> bool {
+    previous.map_or(true, |at| now - at >= LAST_CONNECTED_STEP_SECS || now < at)
+}
+
 fn persist_last_connected(connection_id: &str) {
     mutate_connections(|state| {
+        let now = now_unix();
         for conn in state.connections.iter_mut() {
             if conn.id() == connection_id {
-                conn.set_last_connected(Some(now_unix()));
+                if !last_connected_due(conn.last_connected(), now) {
+                    return false;
+                }
+                conn.set_last_connected(Some(now));
                 return true;
             }
         }
         false
     });
+}
+
+fn tls_client_config() -> Arc<rustls::ClientConfig> {
+    static CONFIG: std::sync::OnceLock<Arc<rustls::ClientConfig>> = std::sync::OnceLock::new();
+    CONFIG
+        .get_or_init(|| {
+            let roots = rustls::RootCertStore::from_iter(
+                webpki_roots::TLS_SERVER_ROOTS.iter().cloned(),
+            );
+            Arc::new(
+                rustls::ClientConfig::builder()
+                    .with_root_certificates(roots)
+                    .with_no_client_auth(),
+            )
+        })
+        .clone()
 }
 
 #[cfg(unix)]
@@ -2285,15 +2318,9 @@ impl WsClient {
             .with_interval(Duration::from_secs(WS_KEEPALIVE_INTERVAL_SECS));
         socket.set_tcp_keepalive(&ka).ok();
         let mut stream = if endpoint.secure {
-            let roots = rustls::RootCertStore::from_iter(
-                webpki_roots::TLS_SERVER_ROOTS.iter().cloned(),
-            );
-            let config = rustls::ClientConfig::builder()
-                .with_root_certificates(roots)
-                .with_no_client_auth();
             let server_name = rustls::pki_types::ServerName::try_from(endpoint.host.clone())
                 .map_err(|_| "invalid TLS server name".to_string())?;
-            let connection = rustls::ClientConnection::new(Arc::new(config), server_name)
+            let connection = rustls::ClientConnection::new(tls_client_config(), server_name)
                 .map_err(|e| format!("tls setup: {e}"))?;
             WsStream::Tls(Box::new(rustls::StreamOwned::new(connection, stream)))
         } else {
@@ -4196,5 +4223,19 @@ mod tests {
         assert!(!reusable_after_error("connect ws://10.0.0.2:49200: refused"));
         assert!(!reusable_after_error("decode: expected value at line 1"));
         assert!(!reusable_after_error("daemon returned neither result nor error"));
+    }
+
+    #[test]
+    fn last_connected_is_rewritten_once_an_hour() {
+        assert!(last_connected_due(None, 1_000));
+        assert!(!last_connected_due(Some(1_000), 1_030));
+        assert!(!last_connected_due(Some(1_000), 1_000 + LAST_CONNECTED_STEP_SECS - 1));
+        assert!(last_connected_due(Some(1_000), 1_000 + LAST_CONNECTED_STEP_SECS));
+        assert!(last_connected_due(Some(5_000), 1_000));
+    }
+
+    #[test]
+    fn tls_setup_is_built_once_and_shared() {
+        assert!(Arc::ptr_eq(&tls_client_config(), &tls_client_config()));
     }
 }

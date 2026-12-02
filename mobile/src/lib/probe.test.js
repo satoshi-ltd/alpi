@@ -148,3 +148,25 @@ describe('probe summaries payload (cache seed source)', () => {
     expect(result.summaries).toBe(payload);
   });
 });
+
+describe('probe · summaries before the version', () => {
+  it('hands over the summaries before it asks for the version', async () => {
+    const { probe } = await import('./probe');
+    const order = [];
+    mockCall.mockImplementation(async (_endpoint, method) => {
+      order.push(method);
+      return method === 'host.profile.summaries' ? { profiles: [{ name: 'doc' }] } : {};
+    });
+    const onSummaries = vi.fn(() => order.push('handed over'));
+    await probe({ ip: '100.64.0.9', port: 49200, token: 'early' }, { onSummaries });
+    expect(onSummaries).toHaveBeenCalledWith({ profiles: [{ name: 'doc' }] });
+    expect(order.slice(0, 3)).toEqual(['host.profile.summaries', 'handed over', 'host.version']);
+  });
+
+  it('stays online when the receiver throws', async () => {
+    const { probe } = await import('./probe');
+    mockCall.mockResolvedValue({});
+    const result = await probe({ ip: '100.64.0.10', port: 49200, token: 'throws' }, { onSummaries: () => { throw new Error('boom'); } });
+    expect(result.status).toBe('online');
+  });
+});

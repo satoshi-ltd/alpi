@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import AttachmentChips from "../primitives/AttachmentChips.jsx";
 import { PlusIcon } from "../primitives/icons.jsx";
@@ -14,7 +14,7 @@ import { clearDraft, getDraft, setDraft } from "../lib/drafts.js";
 import styles from "../pages/ChatPane.module.css";
 import { effortLevels } from "../../../common/reasoningEfforts.mjs";
 
-export default function ChatComposer({
+function ChatComposer({
   profiles,
   activeProfile,
   availableModels = [],
@@ -74,6 +74,8 @@ export default function ChatComposer({
     });
   }, [effort, activeProfile?.name, connectionId, notify, onProfileSaved]);
   const [baseMentions, setBaseMentions] = useState([]);
+  const [probeWantedFor, setProbeWantedFor] = useState(null);
+  const [peersOf, setPeersOf] = useState(null);
   const [attachments, setAttachments] = useState([]);
 
   const addPaths = useCallback(async (paths) => {
@@ -137,48 +139,57 @@ export default function ChatComposer({
     setAttachments((prev) => (prev.some((a) => a.path === att.path) ? prev : [...prev, att]));
     onPendingAttachmentApplied?.();
   }, [pendingAttachment, onPendingAttachmentApplied, activeProfile?.name, connectionId]);
+  const scope = `${connectionId ?? "local"}\n${activeProfile?.name ?? ""}`;
   useEffect(() => {
     if (!activeProfile?.name) {
       setBaseMentions([]);
       return;
     }
     let cancelled = false;
+    setProbeWantedFor(null);
+    setPeersOf(null);
     invoke("read_file", {
       profile: activeProfile.name,
       relPath: "alp/peers.yaml",
       ...(connectionId ? { connectionId } : {}),
     })
-      .then(async (text) => {
+      .then((text) => {
         if (cancelled) return;
         const parsed = parsePeerMentions(text);
         if (parsed.length === 0) {
           setBaseMentions([]);
           return;
         }
-        let probes = [];
-        if (canManageProfileSurfaces) {
-          try {
-            probes = await invoke("probe_peers", {
-              profile: activeProfile.name,
-              ids: parsed.map((m) => m.id),
-            });
-          } catch {
-            probes = [];
-          }
-        }
-        if (cancelled) return;
-        const statusById = {};
-        for (const r of probes ?? []) statusById[r.id] = r.status;
-        setBaseMentions(parsed.map((m) => ({
-          ...m,
-          status: statusById[m.id] ?? "?",
-        })));
+        setBaseMentions(parsed.map((m) => ({ ...m, status: "?" })));
+        setPeersOf(scope);
       })
       .catch(() => !cancelled && setBaseMentions([]));
     return () => {
       cancelled = true;
     };
-  }, [activeProfile?.name, connectionId, canManageProfileSurfaces]);
+  }, [activeProfile?.name, connectionId]);
+
+  const peerIds = baseMentions.map((m) => m.id).join("\n");
+  useEffect(() => {
+    if (!canManageProfileSurfaces) {
+      setBaseMentions((prev) => (prev.some((m) => m.status !== "?") ? prev.map((m) => ({ ...m, status: "?" })) : prev));
+      return undefined;
+    }
+    if (probeWantedFor !== scope || peersOf !== scope || !peerIds || !activeProfile?.name) return undefined;
+    let cancelled = false;
+    Promise.resolve(invoke("probe_peers", { profile: activeProfile.name, ids: peerIds.split("\n") }))
+      .then((probes) => {
+        if (cancelled) return;
+        const statusById = {};
+        for (const r of probes ?? []) statusById[r.id] = r.status;
+        setBaseMentions((prev) => prev.map((m) => ({ ...m, status: statusById[m.id] ?? "?" })));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [probeWantedFor, peersOf, scope, peerIds, canManageProfileSurfaces, activeProfile?.name]);
+  const onMentionsOpen = useCallback(() => setProbeWantedFor(scope), [scope]);
 
   const mentions = useMemo(
     () =>
@@ -252,6 +263,7 @@ export default function ChatComposer({
       disabledTitle="Type a message"
       mentions={mentions}
       mentionsAtStart
+      onMentionsOpen={onMentionsOpen}
       topBar={
         attachments.length > 0 ? (
           <AttachmentChips
@@ -327,3 +339,5 @@ function parsePeerMentions(text) {
   if (cur && cur.id) out.push(cur);
   return out;
 }
+
+export default memo(ChatComposer);

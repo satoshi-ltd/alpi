@@ -46,7 +46,7 @@ import {
   isActiveWorkgroupView,
 } from "./lib/daemon-frame.js";
 import { subscribeDaemonEvent } from "./lib/daemon-bus.js";
-import { pendingTurnForView } from "./lib/pendingTurnForView.js";
+import { useForegroundTurn, usePendingProfiles } from "./hooks/usePendingTurn.js";
 import { enqueueRequest as enqueueApprovalRequest } from "./lib/approval-queue.js";
 import { enqueueRequest as enqueueClarificationRequest } from "./lib/clarification-queue.js";
 import { invalidateProfileDetailCache } from "./hooks/useProfileDetail.js";
@@ -143,6 +143,8 @@ export function settingsTargetForChatView(view, selectedProfile = null) {
 
 const SETTINGS_DIRTY = "Save or discard your settings changes first";
 const WORKGROUP_GONE = "That workgroup is no longer on this daemon.";
+
+const cycleThemeOnce = () => cycleTheme();
 
 export default function App() {
   const notify = useNotify();
@@ -250,6 +252,7 @@ export default function App() {
 
   const reloadRef = useRef(null);
   const foregroundTurnRef = useRef(null);
+  const sessionLoadRef = useRef(null);
   const activeConnectionIdRef = useRef(null);
   const newSessionProfileRef = useRef(() => null);
 
@@ -414,7 +417,7 @@ export default function App() {
   useNavListener(setView, toggleSettingsRef, openSettingsRef);
 
   const connectionOnlineRef = useRef(true);
-  const { pendingTurns, pendingTurnsRef, startTurn, removeTurn, clearTurnsForConnection, detachNewChatTurns } = useChatStream({
+  const { turnsStore, pendingTurnsRef, startTurn, removeTurn, clearTurnsForConnection, detachNewChatTurns } = useChatStream({
     setSessionData,
     setView,
     setRewriteDraft,
@@ -742,8 +745,17 @@ export default function App() {
       setSessionData(null);
       return undefined;
     }
-    return sessionOpener.open(view.profile, view.sessionId);
+    const session = sessionOpener.open(view.profile, view.sessionId);
+    sessionLoadRef.current = session;
+    return () => {
+      if (sessionLoadRef.current === session) sessionLoadRef.current = null;
+      session();
+    };
   }, [view, hostConnections.active_id, sessionOpener, sessionRetryTick]);
+  const onLoadEarlierTurns = useCallback(() => sessionLoadRef.current?.loadEarlier?.(), []);
+  useEffect(() => {
+    if (searchOpen) sessionLoadRef.current?.loadAll?.();
+  }, [searchOpen, view, sessionRetryTick]);
   const sessionLoadFailure = view.kind === "profile" && sessionLoadError?.key === `${view.profile}:${view.sessionId}`
     ? sessionLoadError.message
     : null;
@@ -834,7 +846,9 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     let unlistenFs = null;
-    listen("fs-change", (e) => applyChange(e.payload))
+    listen("fs-change", (e) => {
+      if ((hostConnectionsRef.current?.active_id ?? "local") === "local") applyChange(e.payload);
+    })
       .then((fn) => {
         if (cancelled) safeUnlisten(fn);
         else unlistenFs = fn;
@@ -1064,15 +1078,11 @@ export default function App() {
     onToggleShortcuts,
   });
 
-  const pendingTurnForCurrentView = useMemo(
-    () => pendingTurnForView({
-      pendingTurns,
-      view,
-      activeProfileName: activeProfile?.name,
-      activeConnectionId: hostConnections.active_id,
-    }),
-    [pendingTurns, view, activeProfile?.name, hostConnections.active_id],
-  );
+  const pendingTurnForCurrentView = useForegroundTurn(turnsStore, {
+    view,
+    activeProfileName: activeProfile?.name,
+    activeConnectionId: hostConnections.active_id,
+  });
   useEffect(() => {
     foregroundTurnRef.current = pendingTurnForCurrentView;
   }, [pendingTurnForCurrentView]);
@@ -1090,13 +1100,7 @@ export default function App() {
     scope: view.kind === "profile" ? `${hostConnections.active_id ?? ""}:${view.profile ?? ""}` : "",
     session: view.kind === "profile" ? view.sessionId ?? null : null,
   });
-  const pendingProfiles = useMemo(() => {
-    const s = new Set();
-    for (const t of Object.values(pendingTurns)) {
-      if ((t.connectionId ?? null) === hostConnections.active_id) s.add(t.profile);
-    }
-    return s;
-  }, [pendingTurns, hostConnections.active_id]);
+  const pendingProfiles = usePendingProfiles(turnsStore, hostConnections.active_id);
 
   const [firstRunHint, setFirstRunHint] = useState(() => !firstRunHintSeen());
   const dismissFirstRunHint = useCallback(() => {
@@ -1476,7 +1480,7 @@ export default function App() {
   const paletteCommands = useCommands({
     view,
     searchOpen,
-    onCycleTheme: () => cycleTheme(),
+    onCycleTheme: cycleThemeOnce,
     activeProfileName,
     historyKind,
     onOpenSettings: adminOnOpenSettings,
@@ -1684,7 +1688,8 @@ export default function App() {
                   loadError={sessionLoadFailure}
                   onRetryLoad={() => setSessionRetryTick((t) => t + 1)}
                   daemonOffline={daemonOffline}
-                  pendingTurn={pendingTurnForCurrentView}
+                  turnsStore={turnsStore}
+                  onLoadEarlierTurns={onLoadEarlierTurns}
                   markState={sessionMark}
                   inlineApprovals={approvalSplit.inline}
                   inlineClarifications={clarificationSplit.inline}

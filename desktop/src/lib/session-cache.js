@@ -8,6 +8,17 @@ const TOOL_OUTPUT_PERSIST_CAP = 4_000;
 
 // Memory holds the server-sourced session (full, or a contiguous slice with turnsOffset); localStorage holds a trimmed tail marked partialTail+displayOnly — turnsOffset kept for absolute indices, displayOnly bars it from the after_turn delta path.
 const _memory = new Map();
+const MAX_MEMORY_SESSIONS = 8;
+
+function remember(k, data) {
+  _memory.delete(k);
+  _memory.set(k, data);
+  while (_memory.size > MAX_MEMORY_SESSIONS) _memory.delete(_memory.keys().next().value);
+}
+
+export function _memorySessions() {
+  return _memory.size;
+}
 
 function key(connectionId, profile, sessionId) {
   return `${KEY_PREFIX}.${connectionId || "local"}.${profile}.${sessionId}`;
@@ -21,6 +32,7 @@ export function loadCachedSession(connectionId, profile, sessionId) {
   const k = key(connectionId, profile, sessionId);
   if (_memory.has(k)) {
     const data = _memory.get(k);
+    remember(k, data);
     return { data, complete: !data?.partialTail };
   }
   try {
@@ -55,7 +67,7 @@ function trimTurnForPersist(turn) {
 export function saveCachedSession(connectionId, profile, sessionId, data, { persist = true } = {}) {
   if (!data || typeof data !== "object" || !Array.isArray(data.turns)) return;
   const k = key(connectionId, profile, sessionId);
-  _memory.set(k, data);
+  remember(k, data);
   if (!persist) return;
   try {
     const absoluteEnd = (Number.isInteger(data.turnsOffset) ? data.turnsOffset : 0) + data.turns.length;

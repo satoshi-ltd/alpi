@@ -5,6 +5,7 @@ import {
   removeCachedSession,
   invalidateSessionCache,
   _clearSessionCache,
+  _memorySessions,
 } from "./session-cache.js";
 
 function sessionWithTurns(id, n) {
@@ -56,6 +57,15 @@ describe("session-cache", () => {
     invalidateSessionCache("c1");
     expect(loadCachedSession("c1", "work", "s1").complete).toBe(false);
     expect(loadCachedSession("c2", "work", "s1").complete).toBe(true);
+  });
+
+  it("keeps the eight sessions used last in memory", () => {
+    for (let i = 0; i < 8; i += 1) saveCachedSession("c", "work", `s${i}`, sessionWithTurns(`s${i}`, 3), { persist: false });
+    loadCachedSession("c", "work", "s0");
+    saveCachedSession("c", "work", "s8", sessionWithTurns("s8", 3), { persist: false });
+    expect(_memorySessions()).toBe(8);
+    expect(loadCachedSession("c", "work", "s0")?.complete).toBe(true);
+    expect(loadCachedSession("c", "work", "s1")).toBeNull();
   });
 
   it("ignores payloads without a turns array", () => {

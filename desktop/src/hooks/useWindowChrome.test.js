@@ -300,4 +300,22 @@ describe("useWindowChrome while an overlay is open", () => {
     panel.unmount();
     chrome.unmount();
   });
+
+  it("binds the key listener once and still calls the newest handler", () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const first = vi.fn();
+    const second = vi.fn();
+    const viewRef = { current: { kind: "profile" } };
+    const paletteOpenRef = { current: false };
+    const hook = renderHook(({ onNewSession }) => useWindowChrome({ viewRef, paletteOpenRef, onNewSession }), { initialProps: { onNewSession: first } });
+    const bound = () => add.mock.calls.filter(([name]) => name === "keydown").length;
+    const once = bound();
+    hook.rerender({ onNewSession: second });
+    hook.rerender({ onNewSession: second });
+    expect(bound()).toBe(once);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", metaKey: true, bubbles: true }));
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+    hook.unmount();
+  });
 });

@@ -38,6 +38,20 @@ function open() {
 afterEach(() => vi.useRealTimers());
 
 describe("ScheduleModal", () => {
+  it("reloads once for a burst of schedule events", async () => {
+    open();
+    await screen.findByText("Run the whoop skill");
+    const lists = () => invokeMock.mock.calls.filter(([method]) => method === "schedules").length;
+    const before = lists();
+    act(() => {
+      for (let i = 0; i < 6; i += 1) {
+        for (const fn of [...h.listeners]) fn({ payload: { replay: true, frame: { event: "schedule.done", data: { profile: "lens", job_id: JOBS[0].id } } } });
+      }
+    });
+    await act(async () => { await new Promise((r) => setTimeout(r, 450)); });
+    expect(lists()).toBe(before + 1);
+  });
+
   it("cannot confirm an earlier deletion after the job starts elsewhere", async () => {
     const { rerender } = open();
     await screen.findByText("Run the whoop skill");

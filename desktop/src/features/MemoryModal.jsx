@@ -98,13 +98,22 @@ export function MemoryPanel({ open = true, profile, connectionId, canEdit = fals
 
   useEffect(() => {
     if (!open || !profile) return undefined;
-    return subscribeDaemonEvent((event) => {
+    let timer = null;
+    const unsubscribe = subscribeDaemonEvent((event) => {
       const payload = event?.payload ?? {};
       const frame = payload.frame ?? payload;
       if (frame?.event !== "memory_changed" || frame?.data?.profile !== profile) return;
       if (connectionId && payload.connection_id && payload.connection_id !== connectionId) return;
-      if (!editingRef.current) setReloadTick((t) => t + 1);
+      if (editingRef.current || timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        if (!editingRef.current) setReloadTick((t) => t + 1);
+      }, RELOAD_COALESCE_MS);
     });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
   }, [open, profile, connectionId]);
 
   useEffect(() => {
@@ -293,6 +302,8 @@ function MemoryFacts({ file }) {
     />
   );
 }
+
+const RELOAD_COALESCE_MS = 300;
 
 export default function MemoryModal({ open, onClose, ...panel }) {
   return (

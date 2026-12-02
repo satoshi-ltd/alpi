@@ -14,8 +14,7 @@ import { CreateProfileSheet } from '../sheets/CreateProfileSheet';
 import { CreateWorkgroupSheet } from '../sheets/CreateWorkgroupSheet';
 import { ShellFooter } from './ShellFooter';
 import { useCanAdminEarly } from '../../hooks/useActiveRole';
-import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
-import { useEventEffect } from '../../hooks/useEvents';
+import { INBOX_VISIT, useInboxEvents } from '../../hooks/useInboxEvents';
 import { rowStateFor, useActivity } from '../../hooks/useActivity';
 import { useInbox } from '../../hooks/useInbox';
 import { usePullRefresh } from '../../hooks/usePullRefresh';
@@ -30,6 +29,17 @@ import { PaneContext } from '../../nav/PaneContext';
 import { useTheme } from '../../theme/ThemeContext';
 
 const LIST_PANE = { twoPane: true, side: 'list' };
+const SIDEBAR_EVENTS = [
+  'session_changed',
+  'wg.post',
+  'wg.done',
+  'schedule.done',
+  'schedule.failed',
+  'workgroup_changed',
+  'workgroup_members',
+  'profile_changed',
+  'peers_changed',
+];
 
 function isRowSelected(item, kind, id) {
   if (!id) return false;
@@ -91,31 +101,17 @@ export function SidebarPane({ onCollapse }) {
   const { refreshing, onRefresh } = pull;
 
   useEffect(() => {
-    refresh();
+    refresh(INBOX_VISIT);
   }, [pathname, refresh]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refresh();
+      if (state === 'active') refresh(INBOX_VISIT);
     });
     return () => sub?.remove?.();
   }, [refresh]);
 
-  const debouncedRefresh = useDebouncedCallback(refresh, 800);
-  useEventEffect(
-    [
-      'session_changed',
-      'wg.post',
-      'wg.done',
-      'schedule.done',
-      'schedule.failed',
-      'workgroup_changed',
-      'workgroup_members',
-      'profile_changed',
-      'peers_changed',
-    ],
-    debouncedRefresh,
-  );
+  useInboxEvents(refresh, SIDEBAR_EVENTS);
 
   const openItem = useCallback(
     (item) => {

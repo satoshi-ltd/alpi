@@ -14,6 +14,14 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.21 — 2026-12-02 — fewer requests on every screen
+
+- The unread count and the notifications list ask the daemon once for every profile instead of once per profile, and share that answer between the screens that show it.
+- Coming back to the app, opening the connection sheet or renaming a connection no longer repeats requests already answered; a finished turn reads its session once, and another chat's activity no longer reloads the one you have open.
+- An open workgroup fetches only the posts it does not have and redraws only those, instead of the last 200 on every post.
+- The unread dot of a chat clears as soon as you read it, without waiting for the next refresh.
+- Needs alpi ≥ 0.19.47; the live trace of a running turn needs ≥ 0.19.57. A daemon that cannot list every profile's notifications at once is asked per profile, as before.
+
 ## v0.10.20 — 2026-12-02 — no hitch when an answer finishes
 
 - When a turn ends the chat reads only that turn instead of downloading the last sixty again, and messages that did not change are not redrawn.

@@ -7,7 +7,9 @@ function postKey(post) {
   return `${post?.from_pubkey}|${post?.body}`;
 }
 
+export const LANDED_WINDOW = 200;
+
 export function unlandedPosts(optimistic, transcript) {
-  const landed = new Set(postsOf(transcript).map(postKey));
+  const landed = new Set(postsOf(transcript).slice(-LANDED_WINDOW).map(postKey));
   return (optimistic ?? []).filter((post) => !landed.has(postKey(post)));
 }

@@ -18,7 +18,7 @@ const BACKFILL_LIMIT = 500;
 
 export function EventsProvider({ children }) {
   const { endpoint, call, callStream } = useEndpoint();
-  // Refs, not deps: EndpointProvider rebuilds call/callStream on every probe and depending on them would tear down the live stream.
+  // Refs, not deps: the stream lives and dies with endpointKey alone, whatever identity call/callStream have.
   const callRef = useRef(call);
   callRef.current = call;
   const callStreamRef = useRef(callStream);

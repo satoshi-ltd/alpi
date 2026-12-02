@@ -18,6 +18,11 @@ vi.mock("../lib/tts.js", () => ({
   clearTtsQueue: vi.fn(),
 }));
 
+let onlineReads = 0;
+vi.mock("../lib/useOnline.js", () => ({
+  useOnline: () => { onlineReads += 1; return true; },
+}));
+
 import ChatPane from "./ChatPane.jsx";
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
@@ -144,5 +149,30 @@ describe("ChatPane sync bar", () => {
     );
     const bar = await screen.findByRole("progressbar", { name: "syncing conversation" }, { timeout: 2000 });
     expect(bar.style.getPropertyValue("--c-light")).toBe(nameTone("#ff3366", palettes.light.bgPane));
+  });
+
+  it("re-renders only the reply a speech event names", async () => {
+    const profile = { name: "lens", model: "x/y", voice_id: "voice-a" };
+    const turns = Array.from({ length: 50 }, (_, i) => ({ user: `q${i}`, assistant: `a${i}`, at: i }));
+    render(
+      <ChatPane
+        view={{ kind: "profile", profile: profile.name, sessionId: "s1" }}
+        profiles={[profile]}
+        activeProfile={profile}
+        sessionData={{ turns, last_ctx_tokens: 0 }}
+        pendingTurn={null}
+        onSend={vi.fn()}
+        onCancel={vi.fn()}
+        onRewriteMessage={vi.fn()}
+        onRetryMessage={vi.fn()}
+      />,
+    );
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    const settled = onlineReads;
+    act(() => { for (const fn of ttsSubs) fn({ key: "notif:local:lens:n1", kind: "playing" }); });
+    act(() => { for (const fn of ttsSubs) fn({ key: "notif:local:lens:n1", kind: "stopped" }); });
+    expect(onlineReads).toBe(settled);
+    act(() => { for (const fn of ttsSubs) fn({ key: "chat:lens:s1:7", kind: "playing" }); });
+    expect(onlineReads).toBe(settled + 1);
   });
 });

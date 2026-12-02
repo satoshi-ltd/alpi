@@ -51,7 +51,9 @@ import {
   Tip,
   VolumeIcon,
 } from "../primitives/index.js";
-import { clearTtsQueue, currentlyPlayingKey, playTts, stopTts, subscribeTts, enqueueTts, VOICE_POOL } from "../lib/tts.js";
+import { clearTtsQueue, currentlyPlayingKey, playTts, stopTts, enqueueTts, VOICE_POOL } from "../lib/tts.js";
+import { useTtsKind } from "../hooks/useTtsKind.js";
+import { usePendingTurn } from "../hooks/usePendingTurn.js";
 import { consumeAutoRead } from "../lib/autoRead.js";
 import { useOnline } from "../lib/useOnline.js";
 import styles from "./ChatPane.module.css";
@@ -68,6 +70,9 @@ import { pickEffectiveModel } from "../lib/effectiveModel.js";
 
 const STOP_GIVE_UP_MS = 8000;
 
+const NO_MODELS = [];
+const LOAD_EARLIER_PX = 1200;
+
 export default function ChatPane({
   view,
   profiles,
@@ -76,7 +81,8 @@ export default function ChatPane({
   connectionName = null,
   sessionData,
   sessionSync = null,
-  pendingTurn,
+  pendingTurn: givenTurn = null,
+  turnsStore = null,
   markState = null,
   onSend,
   onCancel,
@@ -99,6 +105,7 @@ export default function ChatPane({
   sessionsOpenTick = 0,
   readAloudTick = 0,
   onRefreshSession,
+  onLoadEarlierTurns = null,
   daemonOffline = false,
   searchOpen = false,
   onCloseSearch,
@@ -115,6 +122,12 @@ export default function ChatPane({
     onApprovalResolved,
     onClarificationResolved,
   }), [inlineApprovals, inlineClarifications, onApprovalResolved, onClarificationResolved]);
+  const storedTurn = usePendingTurn(turnsStore, {
+    view,
+    activeProfileName: activeProfile?.name,
+    activeConnectionId: connectionId,
+  });
+  const pendingTurn = turnsStore ? storedTurn : givenTurn;
   const inProfile = view.kind === "profile";
   const sessionKey = `${view.profile}:${view.sessionId ?? "new"}`;
   const [modelOverride, setModelOverride] = useState(null);
@@ -153,7 +166,7 @@ export default function ChatPane({
 
   // Lazy heavy fields — voice_id / models / mcps. Scoped per connection so two daemons with the same profile name never share state.
   const { detail: activeDetail, refresh: refreshActiveDetail } = useProfileDetail(connectionId ?? null, activeProfile?.name ?? null);
-  const activeModels = activeProfile?.models ?? activeDetail?.models ?? [];
+  const activeModels = activeProfile?.models ?? activeDetail?.models ?? NO_MODELS;
   const composerProfile = useMemo(
     () => (activeProfile ? { ...(activeDetail ?? {}), ...activeProfile } : activeProfile),
     [activeProfile, activeDetail],
@@ -399,6 +412,7 @@ export default function ChatPane({
           onRewriteMessage={paused ? null : onRewriteMessage}
           onRetryMessage={paused ? null : onRetryMessage}
           onRefreshSession={onRefreshSession}
+          onLoadEarlierTurns={onLoadEarlierTurns}
           sessionId={view.sessionId ?? null}
           rewriteDraft={rewriteDraft}
           searchOpen={searchOpen}
@@ -454,6 +468,7 @@ function SessionView({
   onRewriteMessage,
   onRetryMessage,
   onRefreshSession,
+  onLoadEarlierTurns = null,
   sessionId,
   rewriteDraft,
   searchOpen,
@@ -484,6 +499,7 @@ function SessionView({
         onRewriteMessage={onRewriteMessage}
         onRetryMessage={onRetryMessage}
         onRefreshSession={onRefreshSession}
+        onLoadEarlierTurns={onLoadEarlierTurns}
         sessionId={sessionId}
         rewriteDraft={rewriteDraft}
         searchOpen={searchOpen}
@@ -541,6 +557,7 @@ const Transcript = memo(function Transcript({
   onRetryLoad,
   inline = null,
   onFollowTurn = null,
+  onLoadEarlierTurns = null,
 }) {
   const allTurns = data?.turns ?? [];
   // session model, not current profile default: a model swap must not repaint history as routed
@@ -593,12 +610,23 @@ const Transcript = memo(function Transcript({
   });
   const scrollRef = useStickyScroll([data, pendingTurn, tailTurn, inline], followRef.current.key, followRef.current.transcript);
   const { farFromBottom, scrollToBottom } = useScrollProgress(scrollRef);
-  const search = useTranscriptSearch(scrollRef, searchOpen);
+  const search = useTranscriptSearch(scrollRef, searchOpen, turnBase);
   const closeSearch = () => {
     search.reset();
     onCloseSearch?.();
   };
   useScrollAnchor(scrollRef, turnBase, `${profileName}:${sessionId ?? "new"}`);
+  const hasData = data != null;
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !onLoadEarlierTurns || turnBase <= 0) return undefined;
+    const check = () => {
+      if (el.scrollTop < LOAD_EARLIER_PX) onLoadEarlierTurns();
+    };
+    if (el.scrollHeight <= el.clientHeight + LOAD_EARLIER_PX) onLoadEarlierTurns();
+    el.addEventListener("scroll", check, { passive: true });
+    return () => el.removeEventListener("scroll", check);
+  }, [scrollRef, onLoadEarlierTurns, turnBase, hasData]);
 
   const [showSkeleton, setShowSkeleton] = useState(false);
   useEffect(() => {
@@ -783,11 +811,9 @@ const Turn = memo(function Turn({
   // ask_user result. If the model adds genuine commentary after a cancel /
   // timeout / no-handler (e.g. "no problem, defaulting to X"), keep it.
   const hideAssistant = lastAskUserAnswer && turn.assistant?.trim() === lastAskUserAnswer;
-  const [ttsState, setTtsState] = useState(null);
-  useEffect(() => subscribeTts(setTtsState), []);
   const online = useOnline();
   const ttsKey = `chat:${profileName}:${sessionId ?? "new"}:${turnIndex}`;
-  const ttsKind = ttsState?.key === ttsKey ? ttsState.kind : null;
+  const ttsKind = useTtsKind(ttsKey);
   const isLoading = ttsKind === "loading";
   const isPlaying = ttsKind === "playing";
   const ttsDisabled = !online && !isPlaying;

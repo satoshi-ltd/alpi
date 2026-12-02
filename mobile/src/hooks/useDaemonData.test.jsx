@@ -4,7 +4,7 @@ import { renderHook, act, waitFor } from "@testing-library/react";
 vi.mock("../theme/ThemeContext", () => ({ useTheme: () => ({ colors: { accent: "#14110c" } }) }));
 
 import { EndpointContext } from "../lib/EndpointContext";
-import { _resetDaemonDataCache, useProfileMemory, useProfileSnapshot, useProfileSummaries } from "./useDaemonData";
+import { _resetDaemonDataCache, expectSeed, FRESH_MS, useProfileMemory, useProfileSnapshot, useProfileSummaries } from "./useDaemonData";
 import { _resetProfileEdits, applyEdits, beginEdit, confirmEdit } from "../lib/optimisticProfiles";
 
 beforeEach(() => {
@@ -185,15 +185,37 @@ describe("useProfileSnapshot", () => {
     await waitFor(() => expect(first.result.current.data?.detail?.name).toBe("doc"));
     first.unmount();
 
+    const later = Date.now() + FRESH_MS + 1;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+    try {
+      const second = renderHook(() => useProfileSnapshot("doc"), { wrapper: Wrapper });
+      expect(second.result.current.data?.detail?.name).toBe("doc");
+      expect(second.result.current.loading).toBe(true);
+
+      await act(async () => {
+        await second.result.current.refresh();
+      });
+
+      expect(second.result.current.data?.detail?.model).toBe("openrouter/x");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("a screen mounted over settings read under two seconds ago does not read them again", async () => {
+    const call = vi.fn(async () => ({ detail: { name: "doc" }, usage: { days: [] } }));
+    const Wrapper = ({ children }) => (
+      <EndpointContext.Provider value={{ endpoint: { id: "alpha" }, call }}>{children}</EndpointContext.Provider>
+    );
+    const first = renderHook(() => useProfileSnapshot("doc"), { wrapper: Wrapper });
+    await waitFor(() => expect(first.result.current.data?.detail?.name).toBe("doc"));
+    first.unmount();
+
     const second = renderHook(() => useProfileSnapshot("doc"), { wrapper: Wrapper });
+    await act(async () => {});
     expect(second.result.current.data?.detail?.name).toBe("doc");
-    expect(second.result.current.loading).toBe(true);
-
-    await act(async () => {
-      await second.result.current.refresh();
-    });
-
-    expect(second.result.current.data?.detail?.model).toBe("openrouter/x");
+    expect(second.result.current.loading).toBe(false);
+    expect(call).toHaveBeenCalledTimes(1);
   });
 
   it("keeps cached settings on transient failure", async () => {
@@ -349,10 +371,36 @@ describe('seedCache + useSessionsList skipWhen', () => {
         <EndpointContext.Provider value={{ endpoint, call }}>{children}</EndpointContext.Provider>
       );
     }
-    const { result } = renderHook(() => useProfileSummaries(), { wrapper: Wrapper });
-    // Synchronous first paint from the seed, before any fetch resolves.
-    expect(result.current.data).toEqual(payload);
-    await waitFor(() => expect(result.current.data?.profiles?.[0]?.name).toBe('fresh'));
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + FRESH_MS + 1);
+    try {
+      const { result } = renderHook(() => useProfileSummaries(), { wrapper: Wrapper });
+      // Synchronous first paint from the seed, before any fetch resolves.
+      expect(result.current.data).toEqual(payload);
+      await waitFor(() => expect(result.current.data?.profiles?.[0]?.name).toBe('fresh'));
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('a list marked stale after a delete is read on the next visit although it was just read', async () => {
+    const { seedCache, staleInbox, useProfileSummaries } = await import('./useDaemonData');
+    seedCache('ep-stale', 'host.profile.summaries', {}, { profiles: [{ name: 'gone' }, { name: 'kept' }] });
+    const call = vi.fn(async () => ({ profiles: [{ name: 'kept' }] }));
+    const endpoint = { id: 'ep-stale', name: 'ep-stale' };
+    function Wrapper({ children }) {
+      return (
+        <EndpointContext.Provider value={{ endpoint, call }}>{children}</EndpointContext.Provider>
+      );
+    }
+    const first = renderHook(() => useProfileSummaries(), { wrapper: Wrapper });
+    await act(async () => { await Promise.resolve(); });
+    expect(call).not.toHaveBeenCalled();
+    first.unmount();
+
+    staleInbox('ep-stale');
+    const second = renderHook(() => useProfileSummaries(), { wrapper: Wrapper });
+    expect(second.result.current.data.profiles).toHaveLength(2);
+    await waitFor(() => expect(second.result.current.data.profiles).toEqual([{ name: 'kept' }]));
   });
 
   it('useSessionsList with skipWhen:true issues no RPC', async () => {
@@ -591,5 +639,49 @@ describe("refresh over data that is already on screen", () => {
     await act(async () => { fresh = await result.current.refresh(); });
 
     expect(fresh.profiles[0].name).toBe("doc2");
+  });
+});
+
+describe("a probe answer older than the data on screen", () => {
+  it("does not replace a read that landed after the probe was sent, nor mark it fresh", async () => {
+    let now = 1_000_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      const call = vi.fn(async () => ({ profiles: [{ name: "first" }] }));
+      const wrapper = ({ children }) => (
+        <EndpointContext.Provider value={{ endpoint: { id: "ep-late", name: "ep-late" }, call }}>{children}</EndpointContext.Provider>
+      );
+      const { result } = renderHook(() => useProfileSummaries(), { wrapper });
+      await waitFor(() => expect(result.current.data?.profiles?.[0]?.name).toBe("first"));
+
+      now += 10_000;
+      const probe = expectSeed("ep-late", "host.profile.summaries", {});
+      now += 100;
+      call.mockResolvedValue({ profiles: [{ name: "newer" }] });
+      await act(async () => { await result.current.invalidate(); });
+      const landedAt = result.current.updatedAt;
+
+      now += 100;
+      act(() => { probe.seed({ profiles: [{ name: "from the probe" }] }); probe.done(); });
+
+      expect(result.current.data.profiles[0].name).toBe("newer");
+      expect(result.current.updatedAt).toBe(landedAt);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("still lands when nothing was read since the probe was sent", async () => {
+    const probe = expectSeed("ep-seeded", "host.profile.summaries", {});
+    probe.seed({ profiles: [{ name: "from the probe" }] });
+    probe.done();
+    const call = vi.fn(async () => ({ profiles: [{ name: "read" }] }));
+    const wrapper = ({ children }) => (
+      <EndpointContext.Provider value={{ endpoint: { id: "ep-seeded", name: "ep-seeded" }, call }}>{children}</EndpointContext.Provider>
+    );
+    const { result } = renderHook(() => useProfileSummaries(), { wrapper });
+    await act(async () => {});
+    expect(result.current.data.profiles[0].name).toBe("from the probe");
+    expect(call).not.toHaveBeenCalled();
   });
 });

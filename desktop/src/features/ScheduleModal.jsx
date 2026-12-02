@@ -113,7 +113,8 @@ export function SchedulePanel({ open = true, profile, connectionId, openJob = nu
 
   useEffect(() => {
     if (!open || !profile) return undefined;
-    return subscribeDaemonEvent((event) => {
+    let timer = null;
+    const unsubscribe = subscribeDaemonEvent((event) => {
       const payload = event?.payload ?? {};
       const frame = payload.frame ?? payload;
       if (!REFRESH_EVENTS.has(frame?.event)) return;
@@ -129,8 +130,16 @@ export function SchedulePanel({ open = true, profile, connectionId, openJob = nu
         });
         refreshActivity();
       }
-      load();
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        load();
+      }, RELOAD_COALESCE_MS);
     });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
   }, [open, profile, connectionId]);
 
   useEffect(() => {
@@ -317,6 +326,8 @@ export function SchedulePanel({ open = true, profile, connectionId, openJob = nu
     </BrowseBody>
   );
 }
+
+const RELOAD_COALESCE_MS = 300;
 
 export default function ScheduleModal({ open, onClose, ...panel }) {
   return (

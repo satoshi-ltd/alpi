@@ -16,7 +16,7 @@ vi.mock("../theme/ThemeContext", () => ({ useTheme: () => ({ colors: { accent: "
 
 import { EndpointContext } from "../lib/EndpointContext";
 import {
-  _resetDaemonDataCache, RECONCILE_MS, RETRY_BASE_MS, useWorkgroupTasks,
+  _resetDaemonDataCache, FRESH_MS, RECONCILE_MS, RETRY_BASE_MS, useWorkgroupTasks, useWorkgroupTranscript,
 } from "./useDaemonData";
 
 function deferred() {
@@ -100,10 +100,21 @@ describe("workgroup state stays current", () => {
     setAppState("active");
     await flush();
     expect(call).toHaveBeenCalledTimes(1);
+    await act(async () => { vi.advanceTimersByTime(FRESH_MS + 1); });
     setAppState("background");
     setAppState("active");
     await flush();
     expect(call).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not re-read on a return from the background over data read under two seconds ago", async () => {
+    const call = vi.fn(async () => ({ tasks: [] }));
+    mount(call);
+    await flush();
+    setAppState("background");
+    setAppState("active");
+    await flush();
+    expect(call).toHaveBeenCalledTimes(1);
   });
 
   it("reads again after an invalidation that arrived while a read was in flight", async () => {
@@ -191,5 +202,24 @@ describe("workgroup state stays current", () => {
     await act(async () => { vi.advanceTimersByTime(RECONCILE_MS * 3); });
     expect(call).toHaveBeenCalledTimes(1);
     expect(h.appListeners.size).toBe(0);
+  });
+});
+
+describe("an open workgroup on a return from the background", () => {
+  it("reads the whole tail instead of only what follows the last post", async () => {
+    const call = vi.fn(async () => ({ posts: [{ seq: 1, body: "one" }, { seq: 2, body: "two" }], next_seq: 2, limit: 200 }));
+    const wrapper = ({ children }) => (
+      <EndpointContext.Provider value={{ endpoint: { id: "ep", name: "ep" }, call }}>{children}</EndpointContext.Provider>
+    );
+    renderHook(() => useWorkgroupTranscript("doc", "wg1"), { wrapper });
+    await flush();
+    await act(async () => { vi.advanceTimersByTime(FRESH_MS + 1); });
+    setAppState("background");
+    setAppState("active");
+    await flush();
+    expect(call.mock.calls.map((c) => c[1])).toEqual([
+      { profile: "doc", wg_id: "wg1", tail: true, limit: 200 },
+      { profile: "doc", wg_id: "wg1", tail: true, limit: 200 },
+    ]);
   });
 });

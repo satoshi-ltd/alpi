@@ -1826,7 +1826,9 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   verb — never read `~/.alpi/` directly from Rust, never spawn `alpi` as
   a subprocess. ALP (`alpi/alp/`) is a separate plane for cross-machine
   peer-to-peer (`link.*`, `workgroup.*`) and is **not** what the client
-  calls. The one exception is the local daemon's lifecycle, which no
+  calls. The desktop's watcher of `~/.alpi` is only a refresh hint for the
+  local connection: an `fs-change` is ignored while a remote daemon is the
+  active one, in the roster and in an open workgroup. The one exception is the local daemon's lifecycle, which no
   `host.*` verb can serve while the daemon is down: `local_daemon_state`
   classifies this machine as `running` (`host.version` answers on the
   local socket), `stopped` (an `alpi` binary on `PATH` or the usual install

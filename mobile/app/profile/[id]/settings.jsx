@@ -38,6 +38,7 @@ import {
   useProfileStorage,
   useProfileSnapshot,
   useScheduleList,
+  staleInbox,
 } from '../../../src/hooks/useDaemonData';
 import { useProfile } from '../../../src/hooks/useSubject';
 import { applyEdits, saveOptimistic, useProfileEdits } from '../../../src/lib/optimisticProfiles';
@@ -341,6 +342,7 @@ export default function ProfileSettings() {
       // host.profile.delete takes `{name}`, not `{profile}`.
       await call('host.profile.delete', { name: id });
       toast({ title: 'Profile deleted', message: `@${id}` });
+      staleInbox(endpoint?.id);
       router.replace('/');
     } catch (e) {
       toast({ title: 'Delete failed', message: String(e) });

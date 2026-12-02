@@ -95,6 +95,11 @@ _None._
 
 ### Decisions
 
+- **MOB.BACKGROUND-NOTIFY** — Does the phone keep the event stream open in the background?
+  `decision · mobile · creator · normal`
+  note: with the stream open an approval or a question notifies at once and the radio stays up; closed, the
+  background task delivers it at the system's pace, fifteen minutes or more. There is no remote push.
+
 - **SCOPE.D1** — Does `session_scope: device` bind an admin connection?
   `decision · alpi · creator · high`
   note: `can_read_session` retains the admin bypass, so a remote admin with
@@ -645,15 +650,6 @@ Each entry is written to be worked without that report:
   refused as today; a token revoked mid-flight still closes the socket with 1008; closing the socket cancels its
   tasks.
 
-- **DAEMON.SUMMARIES-SCAN** — Profile summaries read a sessions directory only when it changed (D7)
-  `chore · alpi · agent · normal`
-  note: since alpi 0.19.59 `session_overview` in [sessions.py](../alpi/host/sessions.py) gives the count and the
-  latest chat in one `os.scandir` pass with one `stat` per transcript, but it still runs for every profile each
-  time the 3 s summary cache expires, and every session save drops that cache.
-  accept: the overview is kept per profile and reused while the `sessions/` directory's `mtime_ns` is unchanged
-  (`Session.save` replaces a file there, so it moves); a test counts filesystem calls for two summaries with no
-  change and finds a number that does not grow with the session count; a save between two calls refreshes the row.
-
 - **DAEMON.FOLD-ONCE** — Listing workgroups folds each transcript once (D8)
   `chore · alpi · agent · normal`
   note: `_FOLD_CACHE_CAP = 64`, first in first out ([host/workgroup.py](../alpi/host/workgroup.py) `:297`,
@@ -713,24 +709,24 @@ Each entry is written to be worked without that report:
   (`service.py:1093-1100`); pulls share one parsed transcript keyed by `(mtime, size)`; a test deletes a workgroup
   and finds no entry.
 
-- **DAEMON.LIST-LIMITS** — A list request with a limit builds only the rows it returns (D16)
-  `chore · alpi · agent · low`
-  note: `host.sessions.list` builds every row and applies `limit` afterwards
-  ([handlers.py](../alpi/host/handlers.py)); `host.runs.list` stats every journal and summarises 200 whatever the
-  limit ([host/runs.py](../alpi/host/runs.py)); the session row cache, 32,768 entries since alpi 0.19.59, is still
-  shared by all profiles ([sessions.py](../alpi/host/sessions.py)).
-  accept: with `limit: 20` the two verbs open at most 20 files after ordering by the directory listing; the row
-  cache is sized per profile; tests count the files opened.
-
 - **ALPI.PERF-MEMORY** — Know what the daemon's memory holds before changing it
   `chore · alpi · agent · normal`
   note: a daemon serving nine profiles and about 7,400 session files measured 838 MB of resident memory with 53
-  threads. Candidates, none measured: the session payload cache (eight parsed transcripts, capped by count, not
-  size), the row cache, the index parse and dump in the read workers, allocator arenas across the threads, the
-  model map and the browser. Measuring a deployed daemon needs the creator's order.
-  accept: a report of the top holders from `tracemalloc` or `memray` on a daemon under its usual load, the sizes
-  of `_row_cache` and `_payload_cache`, and the resident size under `MALLOC_ARENA_MAX=2`; each holder worth
-  fixing becomes its own task.
+  threads. None of the process caches is bounded by bytes: the session payload cache holds eight whole parsed
+  transcripts whatever their size, the row cache up to 32,768 rows (about 2.3 KB each), `_summary_cache` one entry
+  per connection, device and profile with no pruning, and the index is parsed and dumped whole in the read
+  workers on every changed transcript. Allocator arenas, the model map and the browser are unmeasured, and
+  `tracemalloc` sees none of the native memory.
+  accept: a report from a synthetic daemon in a temporary home (nine profiles, 7,400 sessions) under listing,
+  summary and session-read load: the top `tracemalloc` holders, the sizes of `_row_cache` and `_payload_cache`,
+  and resident against traced memory; each holder worth fixing becomes its own task. The deployed daemon's
+  figures and `MALLOC_ARENA_MAX=2` (glibc only) are ALPI.PERF-MEMORY-VERIFY.
+
+- **ALPI.PERF-MEMORY-VERIFY** — The deployed daemon's memory, measured
+  `verify · alpi · creator · normal`
+  depends: ALPI.PERF-MEMORY
+  accept: resident memory of the fleet daemon before and after a restart with `MALLOC_ARENA_MAX=2`, and the
+  cache sizes the report of ALPI.PERF-MEMORY names, read on the daemon itself.
 
 #### Harness
 
@@ -863,81 +859,6 @@ Each entry is written to be worked without that report:
   that does not start with an image signature is not returned as a thumbnail; a Rust test reads nothing for an
   unregistered file outside the fixed roots with `roots = [its directory]`; the local connection behaves as today.
 
-- **DESK.PERF-ROSTER** — Reading one reply aloud re-renders only that reply (DP1)
-  `bug · desktop · agent · normal`
-  note: each `Turn` holds its own `subscribeTts(setTtsState)` ([ChatPane.jsx](../desktop/src/pages/ChatPane.jsx)),
-  and [tts.js](../desktop/src/lib/tts.js) notifies about three times per spoken reply, so a 300-turn session
-  renders some 900 turns per read-aloud. The roster half of this task shipped in desktop 0.10.28: an unchanged
-  profile keeps its object.
-  accept: speech state is read through one `useSyncExternalStore` selector that answers "is my key active"; a test
-  renders 50 turns with a render counter, emits a speech event for another key and counts no `Turn` render.
-
-- **DESK.PERF-PEER-PROBE** — Offline peers do not delay a remote chat
-  `bug · desktop · agent · normal`
-  note: opening a chat reads `peers.yaml` and sends one `host.peers.ping` per peer
-  ([ChatComposer.jsx](../desktop/src/features/ChatComposer.jsx), `probe_peers` in
-  [lib.rs](../desktop/src-tauri/src/lib.rs)). On a remote connection they share the four in-flight slots with
-  everything else ([host_client.rs](../desktop/src-tauri/src/host_client.rs) `MAX_INFLIGHT_PER_REMOTE`), and a
-  ping to an unreachable peer holds its slot for up to five seconds, so three offline peers leave one slot for the
-  profile detail, the context window and the rest of the transcript.
-  accept: peers are probed when the mention menu first opens, or at most two at a time; a Rust or hook test shows
-  a transcript read is not queued behind the pings.
-
-- **DESK.PERF-STREAM-STORE** — Streaming re-renders the answer, not the app (DP4)
-  `bug · desktop · agent · normal`
-  note: `pendingTurns` is state of `App` ([useChatStream.js](../desktop/src/hooks/useChatStream.js) `:29`,
-  [App.jsx](../desktop/src/App.jsx) `:412`), so each flush re-runs `App` and re-renders `Sidebar` (its memo broken
-  by a new `pendingProfiles` set, `:1063-1069`), the composer, the header, the palette (`useCommands` recomputes,
-  `:1442`) and the panels; the global `keydown` listener is removed and added again (`:1000-1035`) and the stall
-  watchdog interval is recreated (`useChatStream.js:347-362`).
-  accept: pending turns live in a module store read with `useSyncExternalStore`; `App` selects the key string of
-  the pending profiles and the foreground turn's status, and only `PendingTurn` subscribes to the text; an
-  `App.mount` test with render counters pushes 20 `assistant_delta` frames and counts no render of `Sidebar` or
-  `ChatComposer`.
-
-- **DESK.PERF-WINDOW** — A long session loads and draws the part the user is looking at (DP2)
-  `feature · desktop · agent · normal`
-  note: [session-open.js](../desktop/src/lib/session-open.js) (`:9-10`, `:72-107`) loads the last 60 turns and then
-  every earlier one in chunks of 100; `HistoryTurns` maps them all (`ChatPane.jsx:681`). A 2,000-turn session costs
-  20 requests, 2,000 mounts and 4,000 markdown parses, and stays in `_memory`
-  ([session-cache.js](../desktop/src/lib/session-cache.js) `:10`) with no cap.
-  accept: an earlier chunk is requested only when the scroll nears the top (`useScrollAnchor` already compensates
-  for prepends); `.turn` has `content-visibility: auto` with a `contain-intrinsic-size`; `_memory` keeps the eight
-  most recent sessions; transcript search and export load the remaining turns before they run; tests cover the
-  request trigger, the eviction and a search hit in a turn that was not loaded.
-
-- **DESK.WATCHER** — Local file changes do not refresh a remote daemon's roster (DP6)
-  `bug · desktop · agent · normal`
-  note: [watcher.rs](../desktop/src-tauri/src/watcher.rs) (`:42-68`) watches `~/.alpi` recursively and `App.jsx`
-  (`:818`) applies `fs-change` whatever the active connection, so the local daemon's writes reload a remote roster,
-  and on a local connection each session save triggers both `fs-change` and `session_changed`. It also sits badly
-  with the rule that clients reach the daemon through `host.*` only.
-  accept: `fs-change` is ignored unless the active connection is local; an `App` test with a remote connection
-  sends `fs-change` and counts no `profile_summaries` call. The note of the commit lists every writer outside the
-  daemon (TUI, CLI) and whether it reaches the host event bus, which decides a later entry that removes the
-  watcher.
-
-- **DESK.PERF-THUMBS** — The image cache has a size (DP5)
-  `chore · desktop · agent · low`
-  note: `attachment_thumb` ([lib.rs](../desktop/src-tauri/src/lib.rs)) returns the whole file, up to 6 MB, as a
-  data URL and [markdownImages.js](../desktop/src/lib/markdownImages.js) keeps every one for the life of the app.
-  Scaling the image down needs an image crate; the cap does not.
-  accept: the cache is an LRU of about 24 entries with a unit test for the eviction.
-
-- **DESK.BRIDGE** — The bridge reuses its TLS setup, probes less and backs off when a daemon refuses (DP7, DP8, DP10)
-  `chore · desktop · agent · low`
-  note: one per commit. [host_client.rs](../desktop/src-tauri/src/host_client.rs) builds a root store and a client
-  config per connection (`:2282-2291`), so no TLS session is resumed; a stream frame is parsed twice
-  (`:1919-1925`, `:2001-2006`). The 30 s probe loop (`lib.rs:4126-4129`) calls `host.profiles.list`, discards it,
-  and rewrites `connections.json` each time. A stream that ended on an error frame counts as success
-  (`lib.rs:3862-3866`), so a daemon answering `too-many-connections` is retried every 2 s, and the path without a
-  device id probes every 2 s with no backoff (`:3728-3732`). `MemoryModal.jsx` (`:100-108`) and `ScheduleModal.jsx`
-  (`:114-129`) reload once per replayed frame.
-  accept: one shared client config (a test compares the pointer of two connects); the probe is skipped while a
-  stream frame is recent, calls `host.version` only and persists `last_connected` at most hourly; the sleep
-  decision is a pure function in `event_dispatch.rs`, tested for both cases; the two modals coalesce with the
-  300 ms window `useProfileSnapshot.js` uses.
-
 #### Mobile
 
 - **MOB.PROBE-FLICKER** — An unreachable daemon stays "offline" between retries (M7)
@@ -949,18 +870,6 @@ Each entry is written to be worked without that report:
   accept: `'probing'` is set only while there is no settled status; retries back off 4, 8, 16, 30 s and stop while
   the app is not active; a test with a probe that resolves `offline` advances the timers and finds the state never
   leaves `'offline'` and the probe count on the backoff.
-
-- **MOB.PERF-OUTPUTS** — The unread count costs one request (M3)
-  `bug · mobile · agent · high`
-  note: [useUnifiedOutputs.js](../mobile/src/hooks/useUnifiedOutputs.js) (`:33-65`, `:116-149`) calls
-  `host.profile.summaries` and then `host.outputs.list` per profile, 100 rows with full bodies, on mount, on every
-  output event and on every status change, in each of its three consumers; two of them use only the length. The
-  daemon serves `host.outputs.list {all: true}` with an `aggregate` marker and the desktop uses it
-  ([useOutputs.js](../desktop/src/hooks/useOutputs.js)). Each per-profile call costs the daemon a full inbox read,
-  and they queue on the phone's single socket.
-  accept: the hook asks `{all: true, status, limit}` first and falls back to the fan-out only when the reply lacks
-  `aggregate`; one module-level store serves every consumer of the same connection set; a test with an rpc spy
-  counts one call on a daemon that aggregates and 1 + N on an older one.
 
 - **MOB.SEC-INTENT** — A link opened by the system reaches only known routes with known parameters (M-S4)
   `bug · mobile · agent · normal`
@@ -1006,58 +915,30 @@ Each entry is written to be worked without that report:
   and redraws its SVG ([Chart.jsx](../mobile/src/components/Chart.jsx)) at up to 60 Hz. `held` in
   [Fold.jsx](../mobile/src/components/Fold.jsx) is a new array per render. The followed turn
   ([useTurnFollow.js](../mobile/src/hooks/useTurnFollow.js)) takes the same path.
+  The screen also reads the turn for the follow stub, the live turn, auto-read and the header mark, and
+  `visibleWindow` ([chatWindow.js](../mobile/src/lib/chatWindow.js)) builds a new item per cell on every frame, so
+  each mounted `EnterOnce` renders again too.
   accept: the pending turn lives in a store read with `useSyncExternalStore`; the screen selects `isStreaming`,
-  `error` and `cancelled`, and the list subscribes to the turn; `RichText` reuses an equal block and renders
+  `error`, `cancelled` and what those four readers need, and the list subscribes to the turn; a window item keeps
+  its object while its turn does; `RichText` reuses an equal block and renders
   through a memoised `Block`, so an unchanged chart is neither parsed nor drawn again; `held` is memoised; a test
   pushes 100 deltas with a fake `requestAnimationFrame` and finds the render counts of the header and composer
-  flat and only the last cell rendered again. Its device check is MOB.CLIENT-VERIFY.
+  flat and only the last cell rendered again, and a second one does the same through the followed turn, which
+  publishes on a timer. Its device check is MOB.CLIENT-VERIFY.
 
-- **MOB.PERF-RESUME** — Returning to the app asks each thing once (M4)
+- **MOB.PERF-BACKGROUND** — In the background the app runs no timer and holds no stream it does not need
   `bug · mobile · agent · normal`
-  note: first the bug the refetches hide: `useInbox` memoises its items on `checkProfile`, which never changes
-  identity ([readState.js](../mobile/src/lib/readState.js), `useReadState`), so an unread mark clears only when
-  the data arrives again. Then the duplicates: on resume the probe sends its own `host.profile.summaries`
-  ([probe.js](../mobile/src/lib/probe.js)) outside the request already in flight, `usePolledCall` refetches on
-  every mount with no freshness check ([useDaemonData.js](../mobile/src/hooks/useDaemonData.js)), and a finished
-  turn refreshes the session list and the session twice, once from `onCompleted` and once from `session_changed`
-  400 ms later. Since mobile 0.10.20 the finished turn itself is read alone, not as a 60-turn tail.
-  accept: an unread dot clears with no refetch (a test); the probe's summaries go through `fetchAndStore`; a mount
-  or invalidation is skipped when the data is under two seconds old; `session_changed` no longer invalidates
-  workgroups; a finished turn costs one session read; a test with an rpc counter, a fake `AppState` change to
-  active and a `subscribed` frame counts one summaries call.
-
-- **MOB.PERF-ENDPOINT** — Opening the connection sheet refetches nothing
-  `bug · mobile · agent · normal`
-  note: `probeAllConnections` calls `setConnections` with a freshly loaded array up to three times
-  ([EndpointProvider.jsx](../mobile/src/lib/EndpointProvider.jsx)), `activeEndpoint` is a `find` into it, so
-  `call` and `callStream` change identity and every `usePolledCall` and every effect keyed on them fires again:
-  five to ten requests on an open chat each time the sheet opens, and the same on rename and add.
-  accept: `activeEndpoint` keeps its object while its id, url and token are equal; a test opens the sheet with an
-  rpc counter and counts no data request besides the probes.
-
-- **MOB.PERF-SESSION-EVENT** — A session event refreshes the chat it belongs to
-  `bug · mobile · agent · low`
-  note: the chat screen refreshes its session on any `session_changed` of the profile
-  ([chat/[id].jsx](../mobile/app/chat/[id].jsx)); the event carries the session id, so a scheduled job or another
-  device's chat costs the open chat a session read each time.
-  accept: the session list still refreshes, the session read only when the event names the open session; a test.
-
-- **MOB.PERF-BACKGROUND** — In the background the app holds no socket and runs no timer
-  `bug · mobile · agent · normal`
+  depends: MOB.BACKGROUND-NOTIFY
   note: [useEvents.jsx](../mobile/src/hooks/useEvents.jsx) reconnects when the app becomes active but never closes
   the stream when it leaves, so on Android the daemon's 25 s ping keeps the radio up and every event still
-  triggers the inbox, outputs and open-chat refetches; the 20 s watchdog and the 3 s `useInbox` sweep keep firing.
-  accept: on background the stream is closed and both timers stop; on active it reconnects and the existing
-  backfill catches up by `seq`; a test with a fake `AppState`. Its device check is MOB.CLIENT-VERIFY.
-
-- **MOB.PERF-WG-TAIL** — An open workgroup fetches only the new posts (M5)
-  `bug · mobile · agent · normal`
-  note: `useWorkgroupTranscript` asks `tail: true, limit: 200` on every `wg.post`, `wg.done` and `wg.blocked`
-  ([useDaemonData.js](../mobile/src/hooks/useDaemonData.js) `:349-357`); the daemon decrypts and ships 200 posts,
-  every post object is new and every visible item re-renders ([wg/[id].jsx](../mobile/app/wg/[id].jsx)
-  `:390-400`). The daemon's transcript verb takes `after_seq`.
-  accept: a store per endpoint, profile and workgroup fetches `after_seq: lastSeq` and appends; earlier post
-  objects keep their identity; a reply that ignores `after_seq` is handled as a full tail; a test for each.
+  triggers the inbox, outputs and open-chat refetches; the 20 s watchdog and the 3 s `useInbox` sweep keep firing,
+  as do the follow and send watchdogs and the one-second ticks of a running step. The unary socket of the pool
+  stays open too. Local notifications are delivered from that same live stream
+  ([NotificationBridge.jsx](../mobile/src/features/aln/NotificationBridge.jsx)), which is why this waits for the
+  decision.
+  accept: what MOB.BACKGROUND-NOTIFY decides is applied; every timer that only serves the screen stops in the
+  background; on active the stream reconnects and the existing backfill catches up by `seq`; a test with a fake
+  `AppState`. Its device check is MOB.CLIENT-VERIFY.
 
 - **MOB.PERF-IMAGES** — Agent images are files on disk, not strings in memory (M6)
   `chore · mobile · agent · low`
@@ -1805,6 +1686,8 @@ Each names the condition that promotes it; none is worked on before.
 
 | Decision | Reason |
 |---|---|
+| Listing sessions or runs by opening only the rows a limit returns (DAEMON.LIST-LIMITS) | Since alpi 0.19.59 a warm session listing opens no file; applying the limit earlier would break the order by content date and the ownership filter, and no app calls `host.runs.list`. |
+| Caching a profile's session overview on the directory's modification time (DAEMON.SUMMARIES-SCAN) | About 35 ms per summary request off the event loop at 7,400 sessions after alpi 0.19.59; the cache would have to be kept per connection and device view and trust a directory timestamp. Not noticeable. |
 | Proving a daemon's identity to the phone (SEC.MOBILE-IDENTITY) | The phone trusts the id `host.version` reports, so a daemon the user pairs could claim another one's id and share its notification state. Closing it needs a host key, a signing RPC, verification in JS with new dependencies and a migration of the notification state, for an attack that requires the user to pair a malicious daemon; alpi's users pair only daemons they run. Reopen if pairing third-party daemons becomes a supported use. |
 | Vendor subscription OAuth outside an official flow | alpi respects every provider's ToS: a subscription tied to a vendor's own client is for that client, and reversing its private OAuth flow is a ToS violation and an account-ban risk. alpi uses OpenAI's documented Sign in with ChatGPT for open-source tools and nothing else; Anthropic forbids third-party tools from offering Claude.ai login or routing requests through plan credentials, so Claude runs on API keys. |
 | A generic OpenAI-compatible endpoint with its own key (PROV.COMPATIBLE-ENDPOINT) | Discarded by the creator on 2026-11-27. alpi offers the providers it tests and keeps current; other vendors are reached through OpenRouter and local servers through Ollama. |

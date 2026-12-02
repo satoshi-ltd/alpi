@@ -23,7 +23,7 @@ import { useToast } from '../../../src/components/Toast';
 import { Bold, Code, ConfirmDialog } from '../../../src/components/ConfirmDialog';
 import { useBack } from '../../../src/hooks/useBack';
 import { usePullRefresh } from '../../../src/hooks/usePullRefresh';
-import { useProfileSummaries, useWorkgroupMembers, useWorkgroupTasks, useWorkgroupUsage } from '../../../src/hooks/useDaemonData';
+import { staleInbox, useProfileSummaries, useWorkgroupMembers, useWorkgroupTasks, useWorkgroupUsage } from '../../../src/hooks/useDaemonData';
 import { MemberCard } from '../../../src/features/workgroups/MemberCard';
 import { hasPhaseOwners, orderedPipelines, ownedPhases, sameName } from '../../../../common/pipelinePhases.mjs';
 import { accentLookup, pipelineRunMark, workgroupMarkAccent } from '../../../../common/workgroupMarkState.mjs';
@@ -68,7 +68,7 @@ function WorkgroupSettings() {
   const router = useRouter();
   const goBack = useBack();
   const toast = useToast();
-  const { call } = useEndpoint();
+  const { call, endpoint } = useEndpoint();
   const { colors, fonts, fontSizes } = useTheme();
   const { twoPane } = usePane();
   const { workgroup: wg, loading, error: wgError, refresh } = useWorkgroup(id);
@@ -186,6 +186,7 @@ function WorkgroupSettings() {
     try {
       await call('host.workgroup.remove', { profile: wg.profile, wg_id: wg.id });
       toast({ title: 'Deleted', message: `#${wg.id}` });
+      staleInbox(endpoint?.id);
       router.replace('/');
     } catch (e) {
       toast({ title: 'Delete failed', message: String(e) });

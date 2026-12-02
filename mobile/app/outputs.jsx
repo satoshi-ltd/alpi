@@ -54,7 +54,7 @@ export default function OutputsScreen() {
   const wide = useMasterDetail();
   const [picked, setPicked] = useState(null);
 
-  const { rows, loading, refresh, hasAdmin, unreachable, unreachableCount } = useUnifiedOutputs();
+  const { rows, profiles: knownProfiles, loading, refresh, hasAdmin, unreachable, unreachableCount } = useUnifiedOutputs();
   const adminConnections = useMemo(
     () => adminConnectionsOf(connections, roleState),
     [connections, roleState],
@@ -107,10 +107,10 @@ export default function OutputsScreen() {
   const onMarkAll = useCallback(async () => {
     setUnreadIds(new Set());
     setReadIds(new Set(rows.map(notificationKey)));
-    const total = await markAllUnifiedRead(rows, adminConnections);
+    const total = await markAllUnifiedRead(rows, adminConnections, undefined, knownProfiles);
     if (total) toast({ title: `Marked ${total} read` });
     refresh();
-  }, [rows, adminConnections, refresh, toast]);
+  }, [rows, knownProfiles, adminConnections, refresh, toast]);
 
   const trailOf = useCallback(
     () => items

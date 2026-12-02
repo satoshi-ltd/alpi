@@ -97,19 +97,22 @@ vi.mock("./probe", () => ({
     const versions = new Map();
     const updates = new Map();
     const deviceIds = new Map();
+    const identities = new Map();
     for (const c of connections) {
       const r = probeResults.get(c.id) ?? { status: "online", version: "0.4.54" };
       status.set(c.id, r.status);
       if (r.version) versions.set(c.id, r.version);
       if (r.updateAvailable) updates.set(c.id, r.updateAvailable);
       if (r.deviceId) deviceIds.set(c.id, r.deviceId);
+      if (r.connectionId || r.ownDeviceId) identities.set(c.id, { connectionId: r.connectionId, ownDeviceId: r.ownDeviceId });
     }
-    return { status, versions, updates, deviceIds };
+    return { status, versions, updates, deviceIds, identities };
   },
 }));
 
 const { EndpointProvider } = await import("./EndpointProvider.jsx");
 const { useEndpoint } = await import("./EndpointContext.jsx");
+const { _resetDaemonDataCache, useWorkgroups } = await import("../hooks/useDaemonData.js");
 
 beforeEach(() => {
   drops.length = 0;
@@ -393,5 +396,101 @@ describe("EndpointProvider liveness", () => {
     act(() => handlers.onError(Object.assign(new Error("closed"), { code: -32002, transport: true })));
     expect(onError).toHaveBeenCalled();
     await waitFor(() => expect(captureRef.current.probeState.get("alpha")).toBe("offline"));
+  });
+});
+
+describe("EndpointProvider · opening the connection sheet", () => {
+  const identified = () => ({
+    v: 1,
+    active_id: "alpha",
+    connections: [
+      { id: "alpha", name: "umbrel", ip: "100.0.0.1", port: 49200, token: "a", kind: "remote", deviceId: "dev-a", connectionId: "conn-a", ownDeviceId: "own-a" },
+      { id: "beta", name: "macbook", ip: "100.0.0.2", port: 49200, token: "b", kind: "remote", deviceId: "dev-b", connectionId: "conn-b", ownDeviceId: "own-b" },
+    ],
+  });
+  const answersAsStored = () => {
+    probeResults.set("alpha", { status: "online", version: "0.4.54", deviceId: "dev-a", connectionId: "conn-a", ownDeviceId: "own-a" });
+    probeResults.set("beta", { status: "online", version: "0.4.54", deviceId: "dev-b", connectionId: "conn-b", ownDeviceId: "own-b" });
+  };
+
+  function Reader({ captureRef }) {
+    captureRef.current = useEndpoint();
+    useWorkgroups();
+    return null;
+  }
+
+  async function mountReader() {
+    _resetDaemonDataCache();
+    const captureRef = { current: null };
+    render(<EndpointProvider><Reader captureRef={captureRef} /></EndpointProvider>);
+    await waitFor(() => expect(callSpy).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    return captureRef;
+  }
+
+  it("probing every connection refetches nothing and writes nothing when the daemons answer what is stored", async () => {
+    storeState = identified();
+    answersAsStored();
+    const captureRef = await mountReader();
+    const before = captureRef.current;
+    storeMutations.length = 0;
+
+    await act(async () => { await captureRef.current.probeAll(); });
+    await act(async () => {});
+
+    expect(callSpy).toHaveBeenCalledTimes(1);
+    expect(storeMutations.filter((m) => m.op === "setDeviceIds" || m.op === "setIdentity")).toEqual([]);
+    expect(captureRef.current.call).toBe(before.call);
+    expect(captureRef.current.callStream).toBe(before.callStream);
+    expect(captureRef.current.endpoint).toBe(before.endpoint);
+    expect(captureRef.current.connections).toBe(before.connections);
+  });
+
+  it("a rename reaches endpoint.name and the rpc layer without changing call or refetching", async () => {
+    storeState = identified();
+    answersAsStored();
+    const captureRef = await mountReader();
+    const before = captureRef.current;
+
+    await act(async () => { await captureRef.current.rename("alpha", "umbrel-home"); });
+    await act(async () => {});
+
+    expect(captureRef.current.endpoint.name).toBe("umbrel-home");
+    expect(captureRef.current.call).toBe(before.call);
+    expect(captureRef.current.callStream).toBe(before.callStream);
+    expect(callSpy).toHaveBeenCalledTimes(1);
+    await act(async () => { await captureRef.current.call("host.version", {}); });
+    expect(callSpy.mock.calls.at(-1)[0].name).toBe("umbrel-home");
+  });
+
+  it("an identity a daemon reports for the first time is stored once and leaves the active endpoint alone", async () => {
+    storeState = identified();
+    delete storeState.connections[1].ownDeviceId;
+    answersAsStored();
+    const captureRef = await mountReader();
+    const before = captureRef.current;
+    storeMutations.length = 0;
+
+    await act(async () => { await captureRef.current.probeAll(); });
+    await act(async () => {});
+
+    expect(storeMutations.filter((m) => m.op === "setDeviceIds")).toEqual([]);
+    expect(storeMutations.filter((m) => m.op === "setIdentity")).toEqual([{ op: "setIdentity", count: 1 }]);
+    expect(captureRef.current.connections.find((c) => c.id === "beta").ownDeviceId).toBe("own-b");
+    expect(captureRef.current.endpoint).toBe(before.endpoint);
+    expect(captureRef.current.call).toBe(before.call);
+    expect(callSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("a changed token gives call a new identity", async () => {
+    storeState = identified();
+    answersAsStored();
+    const captureRef = await mountReader();
+    const before = captureRef.current;
+
+    storeState.connections[0].token = "rotated";
+    await act(async () => { await captureRef.current.probeAll(); });
+
+    expect(captureRef.current.call).not.toBe(before.call);
   });
 });

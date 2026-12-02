@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { modalLayerOpen } from "./useOverlay.js";
 
@@ -29,6 +29,8 @@ export function useWindowChrome({
   onToggleActivity,
   onToggleShortcuts,
 } = {}) {
+  const latest = useRef(null);
+  latest.current = { onNewSession, onJumpToProfile, onNewProfile, onNewWorkgroup, onOpenSettings, onToggleSearch, onToggleSidebarSearch, onTogglePalette, onClosePalette, activeProfileName, historyKind, onOpenHistory, onRefreshThread, onToggleContextPause, onToggleReadAloud, onBrowseTools, onBrowseSkills, onBrowseMemory, onBrowseSchedule, onToggleNotifications, onToggleActivity, onToggleShortcuts };
   useEffect(() => {
     function onDown(e) {
       if (e.button !== 0) return;
@@ -57,6 +59,7 @@ export function useWindowChrome({
   useEffect(() => {
     if (!viewRef) return;
     function onKey(e) {
+      const { onNewSession, onJumpToProfile, onNewProfile, onNewWorkgroup, onOpenSettings, onToggleSearch, onToggleSidebarSearch, onTogglePalette, onClosePalette, activeProfileName, historyKind, onOpenHistory, onRefreshThread, onToggleContextPause, onToggleReadAloud, onBrowseTools, onBrowseSkills, onBrowseMemory, onBrowseSchedule, onToggleNotifications, onToggleActivity, onToggleShortcuts } = latest.current;
       const cmd = e.metaKey || e.ctrlKey;
       if (!cmd) return;
       const key = e.key.toLowerCase();
@@ -202,5 +205,5 @@ export function useWindowChrome({
     }
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [viewRef, onNewSession, onJumpToProfile, onNewProfile, onNewWorkgroup, onOpenSettings, onToggleSearch, onToggleSidebarSearch, sidebarSearchAvailableRef, onTogglePalette, paletteOpenRef, onClosePalette, activeProfileName, historyKind, onOpenHistory, onRefreshThread, onToggleContextPause, onToggleReadAloud, onBrowseTools, onBrowseSkills, onBrowseMemory, onBrowseSchedule, onToggleNotifications, onToggleActivity, onToggleShortcuts]);
+  }, [viewRef, sidebarSearchAvailableRef, paletteOpenRef]);
 }

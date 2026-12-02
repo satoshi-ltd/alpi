@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 afterEach(cleanup);
 
@@ -74,7 +74,7 @@ vi.mock('react-native', () => {
     TextInput,
     SectionList,
     RefreshControl: () => null,
-    AppState: { addEventListener: () => ({ remove: () => {} }) },
+    AppState: { addEventListener: (_name, fn) => { h.appState = fn; return { remove: () => {} }; } },
     Keyboard: { addListener: () => ({ remove: () => {} }), dismiss: () => {} },
     StyleSheet: { create: (s) => s },
   };
@@ -687,5 +687,18 @@ describe('SidebarPane surface', () => {
     const source = readFileSync(join(import.meta.dirname, 'SidebarPane.jsx'), 'utf8');
     expect(source).toMatch(/backgroundColor: colors\.bgSide/);
     expect(source).not.toMatch(/borderRight(Width|Color)/);
+  });
+});
+
+describe('SidebarPane reads that no event asked for', () => {
+  it('asks for a visit read on a route change and on a return to the app', () => {
+    h.refresh.mockClear();
+    render(<SidebarPane />);
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+    expect(h.refresh).toHaveBeenLastCalledWith({ profiles: 'visit', workgroups: 'visit' });
+
+    act(() => h.appState('active'));
+    expect(h.refresh).toHaveBeenCalledTimes(2);
+    expect(h.refresh).toHaveBeenLastCalledWith({ profiles: 'visit', workgroups: 'visit' });
   });
 });

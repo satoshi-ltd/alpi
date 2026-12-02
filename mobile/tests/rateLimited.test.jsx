@@ -30,7 +30,7 @@ vi.mock('../src/lib/store', () => ({
   setRoles: vi.fn(),
 }));
 vi.mock('../src/hooks/useCachedImage', () => ({ clearImageCache: vi.fn() }));
-vi.mock('../src/hooks/useDaemonData', () => ({ seedCache: vi.fn() }));
+vi.mock('../src/hooks/useDaemonData', () => ({ seedCache: vi.fn(), expectSeed: () => ({ seed: () => {}, done: () => {} }) }));
 
 import { DAEMON_STATUS_BANNERS, DaemonBanner, isDaemonDown } from '../src/components/DaemonBanner';
 import { RATE_LIMITED_MESSAGE, RATE_LIMITED_STATUS } from '../src/lib/rateLimit';

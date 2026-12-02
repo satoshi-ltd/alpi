@@ -8,7 +8,7 @@ const supportsHighlights =
   typeof CSS.highlights !== "undefined" &&
   typeof Highlight !== "undefined";
 
-export function useTranscriptSearch(scrollRef, open) {
+export function useTranscriptSearch(scrollRef, open, earliestTurn = 0) {
   const [query, setQuery] = useState("");
   const [ranges, setRanges] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -68,6 +68,25 @@ export function useTranscriptSearch(scrollRef, open) {
     setCurrentIndex(0);
   }, [scrollRef, open, query]);
 
+  const shownRef = useRef({ ranges, currentIndex });
+  shownRef.current = { ranges, currentIndex };
+  const earliestRef = useRef(earliestTurn);
+  const stayRef = useRef(false);
+  useEffect(() => {
+    if (earliestRef.current === earliestTurn) return;
+    earliestRef.current = earliestTurn;
+    const root = scrollRef.current;
+    if (!root || !open || !query.trim()) return;
+    const kept = shownRef.current.ranges[shownRef.current.currentIndex];
+    const found = findRanges(root, query);
+    const at = kept
+      ? found.findIndex((r) => r.startContainer === kept.startContainer && r.startOffset === kept.startOffset)
+      : -1;
+    stayRef.current = at !== -1;
+    setRanges(found);
+    setCurrentIndex(at === -1 ? 0 : at);
+  }, [scrollRef, open, query, earliestTurn]);
+
   useEffect(() => {
     const s = searchHL.current;
     const c = currentHL.current;
@@ -79,7 +98,9 @@ export function useTranscriptSearch(scrollRef, open) {
       else s.add(r);
     });
     const current = ranges[currentIndex];
-    if (current && scrollRef.current) {
+    const stay = stayRef.current;
+    stayRef.current = false;
+    if (current && scrollRef.current && !stay) {
       scrollRangeIntoView(scrollRef.current, current);
     }
   }, [ranges, currentIndex, scrollRef]);

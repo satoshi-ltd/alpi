@@ -9,6 +9,7 @@ import { profileLabel } from '../lib/profileName';
 import { useReadState } from '../lib/readState';
 import { useProfileSummaries, useWorkgroups } from './useDaemonData';
 import { useEventEffect } from './useEvents';
+import { INBOX_READ_RANK } from './useInboxEvents';
 import { quiet } from '../lib/settled';
 
 const ACTIVITY_EVENTS = ['wg.post', 'wg.done', 'wg.mention'];
@@ -74,12 +75,25 @@ function fmtRelative(sec) {
   return `${Math.round(diff / (86400 * 7))}w`;
 }
 
+// Callers also hand refresh to press handlers, so anything but a known mode means the whole read.
+function modeOf(scope, list) {
+  const mode = scope?.[list];
+  return typeof mode === 'string' && mode in INBOX_READ_RANK ? mode : 'always';
+}
+
+function readList(query, mode, verb) {
+  if (mode === 'never') return null;
+  if (mode === 'stale' && query.reconcile) return query.reconcile();
+  if (mode === 'visit' && query.revisit) return query.revisit();
+  return query[verb]();
+}
+
 export function useInbox() {
   const profilesQ = useProfileSummaries();
   const wgsQ = useWorkgroups();
   const { endpoint } = useEndpoint();
   // connId-partitioned so switching paired daemons doesn't bleed unreads.
-  const { checkProfile } = useReadState(endpoint?.id);
+  const { checkProfile, revision: readRevision } = useReadState(endpoint?.id);
   const [activity, setActivity] = useState({});
 
   // Keyed by wg_id alone — the event names the emitting profile, which needn't be the deduped row's.
@@ -153,16 +167,22 @@ export function useInbox() {
       if (!!a.needsProvider !== !!b.needsProvider) return a.needsProvider ? 1 : -1;
       return b.sortKey - a.sortKey;
     });
-  }, [profilesQ.data, wgsQ.data, activity, checkProfile]);
+  }, [profilesQ.data, wgsQ.data, activity, checkProfile, readRevision]);
 
   // Stable ref so useFocusEffect(useCallback(refresh, [refresh])) doesn't infinite-loop.
   const refresh = useCallback(
-    () => quiet(Promise.all([profilesQ.refresh(), wgsQ.refresh()]).then(() => undefined)),
-    [profilesQ.refresh, wgsQ.refresh],
+    (scope) => quiet(Promise.all([
+      readList(profilesQ, modeOf(scope, 'profiles'), 'refresh'),
+      readList(wgsQ, modeOf(scope, 'workgroups'), 'refresh'),
+    ]).then(() => undefined)),
+    [profilesQ.refresh, profilesQ.reconcile, profilesQ.revisit, wgsQ.refresh, wgsQ.reconcile, wgsQ.revisit],
   );
   const invalidate = useCallback(
-    () => quiet(Promise.all([profilesQ.invalidate(), wgsQ.invalidate()]).then(() => undefined)),
-    [profilesQ.invalidate, wgsQ.invalidate],
+    (scope) => quiet(Promise.all([
+      readList(profilesQ, modeOf(scope, 'profiles'), 'invalidate'),
+      readList(wgsQ, modeOf(scope, 'workgroups'), 'invalidate'),
+    ]).then(() => undefined)),
+    [profilesQ.invalidate, profilesQ.reconcile, profilesQ.revisit, wgsQ.invalidate, wgsQ.reconcile, wgsQ.revisit],
   );
 
   return {

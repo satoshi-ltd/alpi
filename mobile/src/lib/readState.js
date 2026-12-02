@@ -93,7 +93,7 @@ export function resetReadState() {
 }
 
 export function useReadState(connId) {
-  const [, force] = useState(0);
+  const [revision, force] = useState(0);
   useEffect(() => {
     let cancelled = false;
     ensureLoaded().then(() => {
@@ -110,5 +110,5 @@ export function useReadState(connId) {
     (name, ts) => isProfileUnread(connId, name, ts),
     [connId],
   );
-  return { checkProfile };
+  return { checkProfile, revision };
 }

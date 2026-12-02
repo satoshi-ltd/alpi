@@ -12,9 +12,7 @@ import { RowContextSheet } from '../src/features/inbox/RowContextSheet';
 import { ConnectionSheet } from '../src/features/sheets/ConnectionSheet';
 import { CreateProfileSheet } from '../src/features/sheets/CreateProfileSheet';
 import { CreateWorkgroupSheet } from '../src/features/sheets/CreateWorkgroupSheet';
-import { useDebouncedCallback } from '../src/hooks/useDebouncedCallback';
-import { useEventEffect } from '../src/hooks/useEvents';
-import { STREAM_CONNECTED } from '../src/lib/streamEvents';
+import { INBOX_VISIT, useInboxEvents } from '../src/hooks/useInboxEvents';
 import { useActivity, rowStateFor } from '../src/hooks/useActivity';
 import { useInbox } from '../src/hooks/useInbox';
 import { usePullRefresh } from '../src/hooks/usePullRefresh';
@@ -56,7 +54,7 @@ function InboxScreen({ items, loading, refresh, invalidate = null, error = null 
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
+      refresh(INBOX_VISIT);
     }, [refresh]),
   );
 
@@ -89,24 +87,7 @@ function InboxScreen({ items, loading, refresh, invalidate = null, error = null 
   const { refreshing, onRefresh } = pull;
 
   // Coalesced: a busy workgroup or a reconnect backfill emits bursts — one summaries+workgroups refresh per beat, not per event.
-  const debouncedRefresh = useDebouncedCallback(invalidate ?? refresh, 800);
-  useEventEffect(
-    [
-      'session_changed',
-      'wg.post',
-      'wg.done',
-      'wg.blocked',
-      STREAM_CONNECTED,
-      'schedule.done',
-      'schedule.failed',
-      // Cross-device mutations propagate via these events — avoids polling.
-      'workgroup_changed',
-      'workgroup_members',
-      'profile_changed',
-      'peers_changed',
-    ],
-    debouncedRefresh,
-  );
+  useInboxEvents(invalidate ?? refresh);
 
   const openItem = useCallback(
     (item) => router.push(subjectPath(item)),

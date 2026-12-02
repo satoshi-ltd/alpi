@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { postsOf, unlandedPosts } from './optimisticPosts.js';
+import { LANDED_WINDOW, postsOf, unlandedPosts } from './optimisticPosts.js';
 
 const mine = { seq: -1, from_pubkey: 'local:doc', body: 'hola', pending: true };
 const landed = { seq: 7, from_pubkey: 'local:doc', body: 'hola' };
@@ -29,5 +29,21 @@ describe('unlandedPosts', () => {
 
   it('keeps a same-body post from another author', () => {
     expect(unlandedPosts([mine], { posts: [{ ...landed, from_pubkey: 'peer' }] })).toEqual([mine]);
+  });
+});
+
+describe('unlandedPosts over a long transcript', () => {
+  const filler = (count) => Array.from({ length: count }, (_, i) => ({ seq: 100 + i, from_pubkey: 'pk-other', body: `post ${i}` }));
+
+  it('keeps the echo of a body the author already posted beyond the newest window', () => {
+    const old = { seq: 1, from_pubkey: 'local:doc', body: 'ok' };
+    const again = { seq: -5, from_pubkey: 'local:doc', body: 'ok', pending: true };
+    expect(unlandedPosts([again], { posts: [old, ...filler(LANDED_WINDOW)] })).toEqual([again]);
+  });
+
+  it('drops the echo once the post lands inside the newest window', () => {
+    const again = { seq: -5, from_pubkey: 'local:doc', body: 'ok', pending: true };
+    const landedNow = { seq: 999, from_pubkey: 'local:doc', body: 'ok' };
+    expect(unlandedPosts([again], { posts: [...filler(LANDED_WINDOW), landedNow] })).toEqual([]);
   });
 });

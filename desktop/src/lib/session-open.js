@@ -8,6 +8,13 @@ import { loadCachedSession, saveCachedSession } from "./session-cache.js";
 
 const TAIL_TURNS = 60;
 const BACKFILL_CHUNK_TURNS = 100;
+const RETRY_AFTER_FAILURE_MS = 5000;
+
+const usable = (data, sessionId) => !!data && data.id === sessionId && Array.isArray(data.turns);
+const offsetOf = (data) => (Number.isInteger(data?.turnsOffset) ? data.turnsOffset : 0);
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const SHOWN_WAIT_STEP_MS = 5;
+const SHOWN_WAIT_STEPS = 50;
 
 export function sessionFromSlice(res) {
   const data = { ...res.session, in_flight: res.inFlight };
@@ -69,40 +76,75 @@ export function createSessionOpener({
     const cached = loadCached(connId, profile, sessionId);
     setSessionData(cached?.data ?? null);
 
-    async function backfill(startData) {
-      let cur = startData;
-      for (;;) {
-        // Adopt the rendered state each round: a concurrent refresh/finish-turn replace would otherwise desync the loop and strand the view partial.
-        const liveData = sessionDataRef?.current;
-        if (liveData && liveData.id === sessionId && Array.isArray(liveData.turns)) cur = liveData;
-        if (!live() || !cur || cur.id !== sessionId) return;
-        const offset = Number.isInteger(cur.turnsOffset) ? cur.turnsOffset : 0;
-        if (offset <= 0) {
-          saveCached(connId, profile, sessionId, cur);
-          return;
-        }
-        const res = await fetchDetail(profile, sessionId, {
-          beforeTurn: offset,
-          maxTurns: BACKFILL_CHUNK_TURNS,
-          connectionId: connId,
-        });
+    let base = null;
+    async function prependChunk() {
+      const shown = sessionDataRef?.current;
+      const cur = usable(shown, sessionId) && !shown.displayOnly ? shown : base;
+      if (!live() || !usable(cur, sessionId) || cur.displayOnly) return false;
+      const offset = Number.isInteger(cur.turnsOffset) ? cur.turnsOffset : 0;
+      if (offset <= 0) return false;
+      const res = await fetchDetail(profile, sessionId, {
+        beforeTurn: offset,
+        maxTurns: BACKFILL_CHUNK_TURNS,
+        connectionId: connId,
+      });
+      if (!live()) return false;
+      const r = prependOlderTurns(cur, res);
+      if (r.action === "restart") {
+        const data = await fetchFull(profile, sessionId, { connectionId: connId });
+        if (!live()) return false;
+        saveCached(connId, profile, sessionId, data);
+        setSessionData(data);
+        base = data;
+        return false;
+      }
+      if (r.action === "skip") return false;
+      base = r.data;
+      saveCached(connId, profile, sessionId, r.data, { persist: false });
+      // Re-derive against the true prev so concurrent delta-appends at the tail are never clobbered.
+      setSessionData((prev) => {
+        const rr = prependOlderTurns(prev, res);
+        return rr.action === "applied" || rr.action === "replace" ? rr.data : prev;
+      });
+      const left = Number.isInteger(r.data.turnsOffset) ? r.data.turnsOffset : 0;
+      if (left <= 0) saveCached(connId, profile, sessionId, r.data);
+      return left > 0;
+    }
+
+    let loading = null;
+    let wantAll = false;
+    let failedAt = 0;
+    let again = false;
+    const run = (all) => {
+      if (all) wantAll = true;
+      if (loading) {
+        again = again || all;
+        return loading;
+      }
+      if (Date.now() - failedAt < RETRY_AFTER_FAILURE_MS) return Promise.resolve();
+      loading = drain().finally(() => {
+        loading = null;
+        if (!again) return;
+        again = false;
+        run(true);
+      });
+      return loading;
+    };
+    async function drain() {
+      try {
+        while ((await prependChunk()) && wantAll) await shownCaughtUp();
+      } catch (e) {
+        failedAt = Date.now();
         if (!live()) return;
-        const r = prependOlderTurns(cur, res);
-        if (r.action === "restart") {
-          const data = await fetchFull(profile, sessionId, { connectionId: connId });
-          if (!live()) return;
-          saveCached(connId, profile, sessionId, data);
-          setSessionData(data);
-          return;
-        }
-        if (r.action === "skip") return;
-        cur = r.data;
-        saveCached(connId, profile, sessionId, cur, { persist: false });
-        // Re-derive against the true prev so concurrent delta-appends at the tail are never clobbered.
-        setSessionData((prev) => {
-          const rr = prependOlderTurns(prev, res);
-          return rr.action === "applied" || rr.action === "replace" ? rr.data : prev;
-        });
+        onError?.(e, connId, profile, sessionId);
+        if (wantAll) setTimeout(() => { if (live()) run(true); }, RETRY_AFTER_FAILURE_MS);
+      }
+    }
+    async function shownCaughtUp() {
+      for (let i = 0; i < SHOWN_WAIT_STEPS; i += 1) {
+        const shown = sessionDataRef?.current;
+        if (!live() || !usable(shown, sessionId) || !base || offsetOf(shown) <= offsetOf(base)) return;
+        await pause(SHOWN_WAIT_STEP_MS);
       }
     }
 
@@ -128,9 +170,9 @@ export function createSessionOpener({
         }
         saveCached(connId, profile, sessionId, data);
         setSessionData(data);
-        // The bar tracks what the user sees: once the tail is live it goes dark; history backfill continues silently.
+        base = data;
         sync(null);
-        await backfill(data);
+        if (wantAll) run(true);
       } catch (e) {
         sync(null);
         if (isSessionGone(e)) {
@@ -141,9 +183,12 @@ export function createSessionOpener({
       }
     })();
 
-    return () => {
+    const cancel = () => {
       cancelled = true;
     };
+    cancel.loadEarlier = () => run(false);
+    cancel.loadAll = () => run(true);
+    return cancel;
   }
 
   return { open };

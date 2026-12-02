@@ -120,7 +120,133 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 describe("createSessionOpener", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("cold open: tail first, then backfills older chunks until complete", async () => {
+  it("cold open loads the tail and nothing earlier until asked", async () => {
+    const all = turns(0, 250);
+    const fetchDetail = vi.fn(async (_p, _s, opts) => {
+      if (opts.tailTurns) return envelope("s", all, all.length - 60, all.length);
+      const end = opts.beforeTurn;
+      return envelope("s", all, Math.max(0, end - opts.maxTurns), end);
+    });
+    const { state, opener } = harness({ fetchDetail });
+    const session = opener.open("work", "s");
+    await flush();
+    expect(fetchDetail).toHaveBeenCalledTimes(1);
+    expect(state.data.turns).toHaveLength(60);
+    expect(state.data.turnsOffset).toBe(190);
+
+    await session.loadEarlier();
+    expect(fetchDetail).toHaveBeenCalledTimes(2);
+    expect(state.data.turns).toHaveLength(160);
+    expect(state.data.turnsOffset).toBe(90);
+  });
+
+  it("loads the whole session when it was wanted before the tail arrived", async () => {
+    const all = turns(0, 250);
+    let releaseTail;
+    const fetchDetail = vi.fn(async (_p, _s, opts) => {
+      if (opts.tailTurns) {
+        await new Promise((r) => { releaseTail = r; });
+        return envelope("s", all, all.length - 60, all.length);
+      }
+      const end = opts.beforeTurn;
+      return envelope("s", all, Math.max(0, end - opts.maxTurns), end);
+    });
+    const { state, opener } = harness({ fetchDetail });
+    const session = opener.open("work", "s");
+    await session.loadAll();
+    releaseTail();
+    await flush();
+    await flush();
+    expect(state.data.turns).toHaveLength(250);
+    expect(state.data.turnsOffset).toBeUndefined();
+  });
+
+  it("loads the whole session over a stored tail while the view still shows that tail", async () => {
+    const all = turns(0, 250);
+    const stored = { id: "s", turns: all.slice(190), turnsOffset: 190, partialTail: true, displayOnly: true };
+    const fetchDetail = vi.fn(async (_p, _s, opts) => {
+      if (opts.tailTurns) return envelope("s", all, all.length - 60, all.length);
+      const end = opts.beforeTurn;
+      return envelope("s", all, Math.max(0, end - opts.maxTurns), end);
+    });
+    const shown = { current: undefined };
+    let data;
+    const pending = [];
+    const opener = createSessionOpener({
+      activeConnectionIdRef: { current: "conn-1" },
+      sessionDataRef: shown,
+      setSessionData: (v) => {
+        data = typeof v === "function" ? v(data) : v;
+        const next = data;
+        pending.push(setTimeout(() => { shown.current = next; }, 8));
+      },
+      setSessionSync: () => {},
+      isChatSessionData: () => true,
+      fetchDetail,
+      fetchFull: vi.fn(),
+      loadCached: () => ({ data: stored, complete: false }),
+      saveCached: vi.fn(),
+    });
+    const session = opener.open("work", "s");
+    session.loadAll();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(data.turns).toHaveLength(250);
+    expect(fetchDetail.mock.calls.map(([, , opts]) => opts.beforeTurn ?? "tail")).toEqual(["tail", 190, 90]);
+  });
+
+  it("tries again by itself when a chunk fails while the whole session is wanted", async () => {
+    vi.useFakeTimers();
+    const all = turns(0, 250);
+    let fail = true;
+    const fetchDetail = vi.fn(async (_p, _s, opts) => {
+      if (opts.tailTurns) return envelope("s", all, all.length - 60, all.length);
+      if (fail) throw new Error("offline");
+      const end = opts.beforeTurn;
+      return envelope("s", all, Math.max(0, end - opts.maxTurns), end);
+    });
+    const { state, opener } = harness({ fetchDetail });
+    const session = opener.open("work", "s");
+    await vi.advanceTimersByTimeAsync(10);
+    session.loadAll();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(state.data.turns).toHaveLength(60);
+    fail = false;
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(state.data.turns).toHaveLength(250);
+    vi.useRealTimers();
+  });
+
+  it("does not ask again at once after a chunk failed", async () => {
+    const all = turns(0, 250);
+    const fetchDetail = vi.fn(async (_p, _s, opts) => {
+      if (opts.tailTurns) return envelope("s", all, all.length - 60, all.length);
+      throw new Error("offline");
+    });
+    const { opener } = harness({ fetchDetail });
+    const session = opener.open("work", "s");
+    await flush();
+    await session.loadEarlier();
+    await session.loadEarlier();
+    await session.loadEarlier();
+    expect(fetchDetail).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks for one chunk when two requests for earlier turns overlap", async () => {
+    const all = turns(0, 250);
+    const fetchDetail = vi.fn(async (_p, _s, opts) => {
+      if (opts.tailTurns) return envelope("s", all, all.length - 60, all.length);
+      const end = opts.beforeTurn;
+      return envelope("s", all, Math.max(0, end - opts.maxTurns), end);
+    });
+    const { state, opener } = harness({ fetchDetail });
+    const session = opener.open("work", "s");
+    await flush();
+    await Promise.all([session.loadEarlier(), session.loadEarlier()]);
+    expect(fetchDetail).toHaveBeenCalledTimes(2);
+    expect(state.data.turnsOffset).toBe(90);
+  });
+
+  it("cold open: tail first, then loads every older chunk when the whole session is wanted", async () => {
     const all = turns(0, 250);
     const calls = [];
     const fetchDetail = vi.fn(async (_p, _s, opts) => {
@@ -130,8 +256,9 @@ describe("createSessionOpener", () => {
       return envelope("s", all, Math.max(0, end - opts.maxTurns), end);
     });
     const { state, opener } = harness({ fetchDetail });
-    opener.open("work", "s");
+    const session = opener.open("work", "s");
     await flush();
+    await session.loadAll();
     expect(calls).toEqual([
       { tailTurns: 60, connectionId: "conn-1" },
       { beforeTurn: 190, maxTurns: 100, connectionId: "conn-1" },
@@ -236,6 +363,8 @@ describe("createSessionOpener", () => {
     const { state, opener } = harness({ fetchDetail });
     const cancel = opener.open("work", "s");
     await flush();
+    cancel.loadAll();
+    await flush();
     cancel();
     resolveChunk();
     await flush();
@@ -303,8 +432,9 @@ describe("createSessionOpener", () => {
     });
     const { state, opener } = harness({ fetchDetail });
     stateRef = state;
-    opener.open("work", "s");
+    const session = opener.open("work", "s");
     await flush();
+    await session.loadAll();
     expect(state.data.turns).toHaveLength(300);
     expect(state.data.turnsOffset).toBeUndefined();
     expect(state.data.partialTail).toBeUndefined();
@@ -321,8 +451,9 @@ describe("createSessionOpener", () => {
     });
     const fetchFull = vi.fn(async () => ({ id: "s", turns: turns(0, 100), in_flight: false }));
     const { state, opener } = harness({ fetchDetail, fetchFull });
-    opener.open("work", "s");
+    const session = opener.open("work", "s");
     await flush();
+    await session.loadAll();
     expect(fetchFull).toHaveBeenCalledWith("work", "s", { connectionId: "conn-1" });
     expect(state.data.turns).toHaveLength(100);
   });

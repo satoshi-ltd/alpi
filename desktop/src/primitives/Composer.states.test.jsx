@@ -77,6 +77,14 @@ describe("Composer mentions", () => {
     expect(screen.getByRole("listbox")).toHaveTextContent("ana");
   });
 
+  it("tells its owner when the peer list opens", () => {
+    const onMentionsOpen = vi.fn();
+    const { container } = render(<Controlled mentions={PEERS} onMentionsOpen={onMentionsOpen} />);
+    expect(onMentionsOpen).not.toHaveBeenCalled();
+    typeAt(container.querySelector("textarea"), "@");
+    expect(onMentionsOpen).toHaveBeenCalledTimes(1);
+  });
+
   it("says nothing matches when the query filters every peer out", () => {
     const { container } = render(<Controlled mentions={PEERS} />);
     typeAt(container.querySelector("textarea"), "@zz");

@@ -436,6 +436,7 @@ export default function WorkgroupView({
     listen("fs-change", (event) => {
       const ev = event.payload;
       if (
+        (connectionId || "local") === "local" &&
         ev.kind === "workgroup_transcript" &&
         ev.profile === workgroup.profile &&
         ev.wg_id === workgroup.id

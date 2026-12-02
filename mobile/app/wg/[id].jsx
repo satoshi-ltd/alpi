@@ -87,20 +87,44 @@ const WG_STYLES = StyleSheet.create({
   },
 });
 
+const APPENDING_EVENTS = new Set(['wg.post', 'wg.done', 'wg.blocked']);
+const NO_SEQS = new Set();
+
+export function supersededWorking(messages, hubPubkey) {
+  const stale = new Set();
+  let seenAuthor = new Set();
+  let taskClosed = false;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    const variant = classifyMessage(m.body).variant;
+    const fromHub = hubPubkey == null || m.from_pubkey === hubPubkey;
+    if (fromHub && variant === 'done') taskClosed = true;
+    if (variant === 'working') {
+      if (seenAuthor.has(m.from_pubkey) || taskClosed) stale.add(m.seq);
+    }
+    if (fromHub && variant === 'task') {
+      seenAuthor = new Set();
+      taskClosed = false;
+    }
+    seenAuthor.add(m.from_pubkey);
+  }
+  return stale;
+}
+
 // Always the same element shape: swapping View for bare children on a fold flip remounts the composer and drops its text.
 function PaneColumn({ children }) {
   const { twoPane } = usePane();
   return <View style={twoPane ? WG_STYLES.contentColumn : undefined}>{children}</View>;
 }
 
-const WgItem = memo(function WgItem({ m, hubPubkey, ownPubkey, workingStale, accent, accentFor, shapeFor, setActionTarget, colors, fonts, fontSizes, imageProfile }) {
+const WgItem = memo(function WgItem({ m, hubPubkey, ownPubkey, supersededWork, accent, accentFor, shapeFor, setActionTarget, colors, fonts, fontSizes, imageProfile }) {
   const speakerName = m.from?.startsWith('@') ? m.from.slice(1) : m.from || '';
   const speakerAccent = accentFor(speakerName, accent);
   const speakerShape = shapeFor(speakerName);
   const isFromHub = hubPubkey != null && m.from_pubkey === hubPubkey;
   const isOwn = ownPubkey != null && m.from_pubkey === ownPubkey;
   const c = classifyMessage(m.body);
-  const isStaleWorking = c.variant === 'working' && workingStale.has(m.seq);
+  const isStaleWorking = c.variant === 'working' && supersededWork;
   const makeTarget = (text) => workgroupTarget({ isOwn, body: m.body, text, speakerName, speakerAccent, at: wgPostSeconds(m.at) });
 
   if (c.variant === 'task') {
@@ -201,7 +225,7 @@ const WgList = forwardRef(function WgList(
           m={item}
           hubPubkey={hubPubkey}
           ownPubkey={ownPubkey}
-          workingStale={workingStale}
+          supersededWork={workingStale.has(item.seq)}
           accent={accent}
           accentFor={accentFor}
           shapeFor={shapeFor}
@@ -382,39 +406,32 @@ function WorkgroupChatInner() {
   }, []);
 
   // session_changed excluded — fires on every profile chat turn, would cause wasted wg transcript fetch+decrypt over Tailscale.
-  // Coalesced: each refresh re-fetches and decrypts the 200-post tail, so post bursts must collapse into one.
+  // Coalesced: a burst of posts collapses into one read of what follows the last known post.
+  const wholeTailDueRef = useRef(false);
   const refreshTranscript = useDebouncedCallback(() => {
-    (transcript.invalidate ?? transcript.refresh)().then(pruneOptimistic).catch(() => {});
+    const wholeTail = wholeTailDueRef.current;
+    wholeTailDueRef.current = false;
+    const read = (wholeTail ? transcript.reload : null) ?? transcript.invalidate ?? transcript.refresh;
+    read().then(pruneOptimistic).catch(() => {});
     (taskState.invalidate ?? taskState.refresh)();
   }, 400);
   useEventEffect(['wg.post', 'wg.done', 'wg.blocked', 'workgroup_members', 'workgroup_changed', STREAM_CONNECTED], (ev) => {
     // A reconnect may have dropped events past the replay window, so it re-reads whatever workgroup is open.
     if (ev.event !== STREAM_CONNECTED && ev.data?.wg_id !== id) return;
+    // Only these three mean "posts were appended"; anything else may have changed what is already loaded.
+    if (!APPENDING_EVENTS.has(ev.event)) wholeTailDueRef.current = true;
     refreshTranscript();
   });
 
   // A #working is stale once superseded — by a later post from the same author, or by the hub's #done that closes the task. A member #skip is a per-peer pass, not a close, so it never marks others' #working stale. Scope resets when crossing a #task boundary going backwards.
+  const knownStaleRef = useRef(NO_SEQS);
   const workingStale = useMemo(() => {
-    const stale = new Set();
-    if (!messages.length) return stale;
-    let seenAuthor = new Set();
-    let taskClosed = false;
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const m = messages[i];
-      const variant = classifyMessage(m.body).variant;
-      const fromHub = hubPubkey == null || m.from_pubkey === hubPubkey;
-      if (fromHub && variant === 'done') taskClosed = true;
-      if (variant === 'working') {
-        if (seenAuthor.has(m.from_pubkey) || taskClosed) stale.add(m.seq);
-      }
-      if (fromHub && variant === 'task') {
-        seenAuthor = new Set();
-        taskClosed = false;
-      }
-      seenAuthor.add(m.from_pubkey);
-    }
+    const stale = supersededWorking(messages, hubPubkey);
+    const known = knownStaleRef.current;
+    if (stale.size === known.size && [...stale].every((seq) => known.has(seq))) return known;
+    knownStaleRef.current = stale;
     return stale;
-  }, [messages]);
+  }, [messages, hubPubkey]);
 
   const tasks = useMemo(() => buildTasks(messages, hubPubkey), [messages, hubPubkey]);
   const loadedSeqs = useMemo(() => new Set(messages.map((m) => m.seq)), [messages]);
@@ -612,7 +629,7 @@ function WorkgroupChatInner() {
             .catch((e) => toast({ title: 'auto-read failed', message: String(e) }))
       : null,
     onRefresh: () => {
-      transcript.refresh();
+      (transcript.reload ?? transcript.refresh)();
       taskState.refresh();
     },
   });

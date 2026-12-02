@@ -3,20 +3,56 @@ import { AppState } from 'react-native';
 
 import { EndpointContext } from './EndpointContext';
 import { clearImageCache } from '../hooks/useCachedImage';
-import { seedCache } from '../hooks/useDaemonData';
+import { expectSeed } from '../hooks/useDaemonData';
 import { probe, probeAll } from './probe';
 import { call as rpcCall, callStream as rpcCallStream, dropEndpointPool } from './rpc';
 import { clearAll, loadConnections, removeConnection, renameConnection, rolesFromConnections, saveConnection, setActiveConnection, setDeviceIds, setIdentity, setRoles } from './store';
 import { RATE_LIMITED_REPROBE_MS, RATE_LIMITED_STATUS } from './rateLimit';
+import { endpointHost } from './endpoint';
 
 const OFFLINE_REPROBE_MS = 4000;
 export function isTransportFailure(error) {
   return error?.transport === true;
 }
 
+function sameConnection(a, b) {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const key of keys) {
+    if (a[key] !== b[key] && JSON.stringify(a[key]) !== JSON.stringify(b[key])) return false;
+  }
+  return true;
+}
+
+export function keepUnchangedConnections(previous, next) {
+  const known = new Map(previous.map((c) => [c.id, c]));
+  const merged = next.map((c) => {
+    const old = known.get(c.id);
+    return old && sameConnection(old, c) ? old : c;
+  });
+  const untouched = merged.length === previous.length && merged.every((c, i) => c === previous[i]);
+  return untouched ? previous : merged;
+}
+
+function changedDeviceIds(connections, deviceIds) {
+  const stored = new Map(connections.map((c) => [c.id, c]));
+  return new Map([...deviceIds].filter(([id, deviceId]) => deviceId && stored.get(id)?.deviceId !== deviceId));
+}
+
+function changedIdentities(connections, identities) {
+  const stored = new Map(connections.map((c) => [c.id, c]));
+  return new Map([...identities].filter(([id, identity]) => {
+    const known = stored.get(id);
+    return (
+      (identity?.connectionId && identity.connectionId !== known?.connectionId) ||
+      (identity?.ownDeviceId && identity.ownDeviceId !== known?.ownDeviceId)
+    );
+  }));
+}
+
 // Rejected-token handling lives in <AuthFailedBridge> because it needs router and toast context.
 export function EndpointProvider({ children }) {
-  const [connections, setConnections] = useState([]);
+  const [connections, setConnectionsState] = useState([]);
+  const setConnections = useCallback((next) => setConnectionsState((previous) => keepUnchangedConnections(previous, next)), []);
   const [activeId, setActiveId] = useState(null);
   const [probeState, setProbeState] = useState(() => new Map());
   const [versionState, setVersionState] = useState(() => new Map());
@@ -38,8 +74,20 @@ export function EndpointProvider({ children }) {
       next.set(id, 'probing');
       return next;
     });
-    const { status, version, updateAvailable, installer, selfUpdate, deviceId, role, connectionId, ownDeviceId, summaries } = await probe(target);
-    if (summaries) seedCache(id, 'host.profile.summaries', {}, summaries);
+    const seeding = expectSeed(id, 'host.profile.summaries', {});
+    let answer;
+    try {
+      answer = await probe(target, {
+        onSummaries: (summaries) => {
+          seeding.seed(summaries);
+          seeding.done();
+        },
+      });
+      if (answer.summaries) seeding.seed(answer.summaries);
+    } finally {
+      seeding.done();
+    }
+    const { status, version, updateAvailable, installer, selfUpdate, deviceId, role, connectionId, ownDeviceId } = answer;
     setProbeState((m) => {
       const next = new Map(m);
       next.set(id, status);
@@ -82,7 +130,7 @@ export function EndpointProvider({ children }) {
       setConnections(next.connections);
     }
     return status;
-  }, []);
+  }, [setConnections]);
 
   // Cold-start probes ONLY the active; full-list probe lives in probeAllConnections (sheet on-open).
   const refresh = useCallback(async () => {
@@ -94,7 +142,7 @@ export function EndpointProvider({ children }) {
     if (state.active_id) {
       await probeByIdFrom(state.connections, state.active_id);
     }
-  }, [probeByIdFrom]);
+  }, [probeByIdFrom, setConnections]);
 
   const probeAllConnections = useCallback(async () => {
     const state = await loadConnections();
@@ -109,15 +157,17 @@ export function EndpointProvider({ children }) {
     // Fresh probe roles overlay the persisted ones; an offline connection keeps its last-known role instead of vanishing from the map.
     setRoleState(new Map([...rolesFromConnections(state.connections), ...roles]));
     if (roles.size > 0) await setRoles(roles);
-    if (deviceIds.size > 0) {
-      const next = await setDeviceIds(deviceIds);
+    const newDeviceIds = changedDeviceIds(state.connections, deviceIds);
+    if (newDeviceIds.size > 0) {
+      const next = await setDeviceIds(newDeviceIds);
       setConnections(next.connections);
     }
-    if (identities.size > 0) {
-      const next = await setIdentity(identities);
+    const newIdentities = changedIdentities(state.connections, identities);
+    if (newIdentities.size > 0) {
+      const next = await setIdentity(newIdentities);
       setConnections(next.connections);
     }
-  }, []);
+  }, [setConnections]);
 
   useEffect(() => {
     refresh().catch(() => setReady(true));
@@ -171,7 +221,7 @@ export function EndpointProvider({ children }) {
     await setActiveConnection(id);
     setActiveId(id);
     probeByIdFrom(list, id).catch(() => {});
-  }, [activeId, probeByIdFrom]);
+  }, [activeId, probeByIdFrom, setConnections]);
 
   const addConnection = useCallback(async (endpoint, options) => {
     await saveConnection({ ...endpoint, added_at: Date.now() }, options);
@@ -234,26 +284,32 @@ export function EndpointProvider({ children }) {
     });
   }, []);
 
+  const activeEndpointRef = useRef(activeEndpoint);
+  activeEndpointRef.current = activeEndpoint;
+  const transportKey = activeEndpoint ? `${activeEndpoint.id}|${endpointHost(activeEndpoint)}|${activeEndpoint.token ?? ''}` : null;
+
   const call = useCallback(
     (method, params, options) => {
-      if (!activeEndpoint) {
+      const target = activeEndpointRef.current;
+      if (!target) {
         return Promise.reject(new Error('No active daemon endpoint'));
       }
-      return rpcCall(activeEndpoint, method, params, options).catch((error) => {
+      return rpcCall(target, method, params, options).catch((error) => {
         if (isTransportFailure(error)) reprobeActive();
         throw error;
       });
     },
-    [activeEndpoint, reprobeActive],
+    [transportKey, reprobeActive],
   );
 
   const callStream = useCallback(
     (method, params, handlers) => {
-      if (!activeEndpoint) {
+      const target = activeEndpointRef.current;
+      if (!target) {
         handlers?.onError?.(new Error('No active daemon endpoint'));
         return { cancel: () => {} };
       }
-      return rpcCallStream(activeEndpoint, method, params, {
+      return rpcCallStream(target, method, params, {
         ...handlers,
         onError: (error) => {
           if (isTransportFailure(error)) reprobeActive();
@@ -261,7 +317,7 @@ export function EndpointProvider({ children }) {
         },
       });
     },
-    [activeEndpoint, reprobeActive],
+    [transportKey, reprobeActive],
   );
 
   const activeRole = activeId ? (roleState.get(activeId) ?? null) : null;

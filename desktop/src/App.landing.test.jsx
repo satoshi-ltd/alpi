@@ -1105,6 +1105,20 @@ describe("App landing", () => {
     expect(screen.getByText(EMPTY.profiles.title)).toBeInTheDocument();
   });
 
+  it("ignores this computer's file changes while a remote daemon is the active connection", async () => {
+    const state = daemon({ remote: { profiles: [ALPI] } });
+    state.active = "remote";
+    render(<App />);
+    await waitFor(() => expect(row("alpi")).toBeTruthy());
+    await waitFor(() => expect(listeners["fs-change"]).toBeTruthy());
+    await act(async () => { await new Promise((r) => setTimeout(r, 700)); });
+    const before = state.calls.filter(([cmd]) => cmd === "profile_summaries").length;
+    act(() => listeners["fs-change"]({ payload: { kind: "config" } }));
+    act(() => listeners["fs-change"]({ payload: { kind: "workgroup_transcript", profile: "alpi", wg_id: "crew" } }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 900)); });
+    expect(state.calls.filter(([cmd]) => cmd === "profile_summaries").length).toBe(before);
+  });
+
   it("shows the empty roster state with no profiles, and ⌘N does nothing", async () => {
     daemon({ profiles: [], workgroups: [] });
     render(<App />);

@@ -11,6 +11,15 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.30 — 2026-12-02 — a streaming answer no longer redraws the app, and long sessions open at their end
+
+- While an answer streams, only the conversation is drawn again: the sidebar, the composer and the command palette stay as they are. Reading a reply aloud redraws that reply, not every turn of the session.
+- A long session opens with its last 60 turns and asks for earlier ones as you scroll up; searching the transcript loads the rest first and keeps your place as they arrive. The app keeps the eight sessions used last in memory, and frees the images of messages no longer on screen once they pass 48 MB.
+- With a remote daemon active, changes to this computer's `~/.alpi` no longer reload its roster, and a local workgroup no longer marks a remote one of the same name as active.
+- Peers are probed when you open the `@` list, not when a chat opens, so unreachable peers stop holding the slots a remote conversation needs to load. An image that cannot be read is asked for once, not on every update of the answer around it.
+- When a daemon refuses the event stream the app waits longer between attempts (up to 10 s) instead of retrying every 2 s, and the memory and schedule windows reload once per burst of events.
+- Needs alpi ≥ 0.19.47; the live trace of a running turn needs ≥ 0.19.57, and mentions route from the start of the message only from 0.19.60.
+
 ## v0.10.29 — 2026-12-02 — a peer's card only for a peer's own answer
 
 - An answer is shown as a peer's card only when it is that peer's reply word for word: a message you sent with `@peer`, or a relay profile. When the profile consulted a peer and then wrote its own answer, the answer is the profile's, with the consultation in its work line.

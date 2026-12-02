@@ -51,7 +51,7 @@ import { sessionMarkKey, useSessionMark } from '../../src/lib/sessionMark';
 import { oversizeError, resolveAttachmentMime, stageAttachment } from '../../src/lib/attachments';
 import { useProfileSummaries, useSessionsList } from '../../src/hooks/useDaemonData';
 import { isMissingSession, useSessionTranscript } from '../../src/hooks/useSessionTranscript';
-import { useDebouncedCallback } from '../../src/hooks/useDebouncedCallback';
+import { useSessionRefresh } from '../../src/features/chat/useSessionRefresh';
 import { useEventEffect } from '../../src/hooks/useEvents';
 import { useTurnFollow } from '../../src/hooks/useTurnFollow';
 import { useEndpoint } from '../../src/lib/EndpointContext';
@@ -472,15 +472,19 @@ function ProfileChatInner() {
 
   const accent = profile?.accent ?? colors.ink3;
 
+  const sessionRefresh = useSessionRefresh({ sessionId, refreshList: sessionsList.refresh, refreshSession: session.refresh });
+  const refreshSession = sessionRefresh.refresh;
+
   const { send: streamSend, cancel: streamCancel, isSending, pendingTurn, isStreaming } = useChatSend({
     profile: id,
     sessionId,
-    onCompleted: async ({ sessionId: streamSid, baseline } = {}) => {
+    onCompleted: async ({ ok, sessionId: streamSid, baseline } = {}) => {
       if (streamSid && streamSid !== sessionId) {
         setSessionPicked(true);
         setSessionId(streamSid);
       }
-      sessionsList.refresh();
+      sessionRefresh.turnFinished(ok ? streamSid || sessionId : null);
+      (sessionsList.invalidate ?? sessionsList.refresh)();
       const snap = await session.refresh(streamSid || sessionId);
       if (turnLandedSince(snap, baseline)) return true;
       toast({ title: 'Answer saved, not shown', message: 'The transcript did not load — refresh from the ··· menu.', duration: 2600 });
@@ -501,12 +505,8 @@ function ProfileChatInner() {
     cancelled: !!pendingTurn?.cancelled,
   });
 
-  const refreshSession = useDebouncedCallback(() => {
-    sessionsList.refresh();
-    session.refresh();
-  }, 400);
   useEventEffect('session_changed', (ev) => {
-    if (ev.data?.profile === id) refreshSession();
+    if (ev.data?.profile === id) sessionRefresh.onSessionChanged(ev);
   });
 
   const followStub = useMemo(

@@ -598,3 +598,12 @@ describe('Inbox screen catches up after missed events', () => {
     expect(h.invalidate).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('Inbox screen on focus', () => {
+  it('asks for a visit read, which a pending probe or data two seconds old answers', () => {
+    h.refresh.mockClear();
+    render(<Index />);
+    expect(h.refresh).toHaveBeenCalledWith({ profiles: 'visit', workgroups: 'visit' });
+    expect(h.refresh.mock.calls.every((c) => c[0]?.profiles === 'visit')).toBe(true);
+  });
+});

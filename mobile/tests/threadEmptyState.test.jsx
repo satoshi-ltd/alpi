@@ -9,9 +9,12 @@ const h = vi.hoisted(() => ({
   params: { id: 'doc' },
   handlers: {},
   events: [],
+  asked: [],
+  chat: null,
 }));
 
 function reply(method, params) {
+  h.asked.push(method);
   const handler = h.handlers[method];
   if (!handler) return Promise.resolve({});
   return Promise.resolve(handler(params));
@@ -141,7 +144,10 @@ vi.mock('../src/features/aln/deeplink', () => ({ isForeignConnection: () => fals
 
 vi.mock('../src/hooks/useActiveRole', () => ({ useCanAdminEarly: () => true }));
 vi.mock('../src/hooks/useChatSend', () => ({
-  useChatSend: () => ({ send: vi.fn(), isSending: () => false, pendingTurn: null, isStreaming: false }),
+  useChatSend: (options) => {
+    h.chat = options;
+    return { send: vi.fn(), isSending: () => false, pendingTurn: null, isStreaming: false };
+  },
 }));
 vi.mock('../src/hooks/useDebouncedCallback', () => ({ useDebouncedCallback: (fn) => fn }));
 vi.mock('../src/hooks/useEvents', () => ({
@@ -190,6 +196,8 @@ beforeEach(() => {
   _resetDaemonDataCache();
   _resetSessionTranscriptStore();
   h.events = [];
+  h.asked = [];
+  h.chat = null;
   h.params = { id: 'doc' };
   h.handlers = {
     'host.profile.summaries': () => ({ profiles: [DOC] }),
@@ -397,5 +405,132 @@ describe('workgroup thread with nothing to load', () => {
 
     expect(skeleton()).toBeNull();
     expect(hasText('No posts yet')).toBe(true);
+  });
+});
+
+describe('profile thread reads the open session only when it changed', () => {
+  const turn = (text) => ({ user: text, assistant: `re: ${text}`, tool_calls: [] });
+  const asked = (method) => h.asked.filter((m) => m === method).length;
+
+  beforeEach(() => {
+    h.handlers['host.profile.summaries'] = () => ({ profiles: [{ ...DOC, latest_session: { id: 's1', kind: 'chat' } }] });
+    h.handlers['host.sessions.list'] = () => ({ sessions: [{ id: 's1', kind: 'chat' }, { id: 's2', kind: 'chat' }] });
+    h.handlers['host.session.read'] = (params) => (params.after_turn == null
+      ? { session: { id: 's1', turns: [turn('hello')] }, total_turns: 1, turns_offset: 0 }
+      : { session: { id: 's1', turns: [] }, total_turns: 1, turns_offset: params.after_turn });
+  });
+
+  async function opened() {
+    render(<ProfileChat />);
+    await settle();
+    expect(asked('host.session.read')).toBeGreaterThan(0);
+    h.asked = [];
+  }
+
+  it('reads the session list but not the session when another session of the profile changed', async () => {
+    await opened();
+    await emit('session_changed', { profile: 'doc', id: 's2' });
+    await settle();
+    expect(asked('host.sessions.list')).toBe(1);
+    expect(asked('host.session.read')).toBe(0);
+  });
+
+  it('reads the open session when the event names it', async () => {
+    await opened();
+    await emit('session_changed', { profile: 'doc', id: 's1' });
+    await settle();
+    expect(asked('host.sessions.list')).toBe(1);
+    expect(asked('host.session.read')).toBe(1);
+  });
+
+  it('reads the open session when the event does not say which session changed', async () => {
+    await opened();
+    await emit('session_changed', { profile: 'doc' });
+    await settle();
+    expect(asked('host.session.read')).toBe(1);
+  });
+
+  it('ignores a change in another profile', async () => {
+    await opened();
+    await emit('session_changed', { profile: 'other', id: 's1' });
+    await settle();
+    expect(h.asked).toEqual([]);
+  });
+
+  it('a finished turn reads the session and the list once when the daemon event follows it', async () => {
+    await opened();
+    await act(async () => { await h.chat.onCompleted({ ok: true, sessionId: 's1', baseline: null }); });
+    expect(asked('host.session.read')).toBe(1);
+    expect(asked('host.sessions.list')).toBe(1);
+    await emit('session_changed', { profile: 'doc', id: 's1', in_flight: false });
+    await settle();
+    expect(asked('host.session.read')).toBe(1);
+    expect(asked('host.sessions.list')).toBe(1);
+  });
+
+  it('still reads after a finished turn when the same session starts another turn', async () => {
+    await opened();
+    await act(async () => { await h.chat.onCompleted({ ok: true, sessionId: 's1', baseline: null }); });
+    await emit('session_changed', { profile: 'doc', id: 's1', in_flight: true });
+    await settle();
+    expect(asked('host.session.read')).toBe(2);
+  });
+});
+
+describe('profile thread after a turn that did not finish', () => {
+  const turn = (text) => ({ user: text, assistant: `re: ${text}`, tool_calls: [] });
+  const asked = (method) => h.asked.filter((m) => m === method).length;
+
+  beforeEach(() => {
+    h.handlers['host.profile.summaries'] = () => ({ profiles: [{ ...DOC, latest_session: { id: 's1', kind: 'chat' } }] });
+    h.handlers['host.sessions.list'] = () => ({ sessions: [{ id: 's1', kind: 'chat' }] });
+    h.handlers['host.session.read'] = (params) => (params.after_turn == null
+      ? { session: { id: 's1', turns: [turn('hello')] }, total_turns: 1, turns_offset: 0 }
+      : { session: { id: 's1', turns: [] }, total_turns: 1, turns_offset: params.after_turn });
+  });
+
+  async function opened() {
+    render(<ProfileChat />);
+    await settle();
+    h.asked = [];
+  }
+
+  it.each([
+    ['cancelled', { ok: false, cancelled: true }],
+    ['failed', { ok: false, error: new Error('socket closed') }],
+  ])('reads the session when the daemon closes a %s turn later', async (_name, outcome) => {
+    await opened();
+    await act(async () => { await h.chat.onCompleted({ ...outcome, sessionId: 's1', baseline: null }); });
+    expect(asked('host.session.read')).toBe(1);
+
+    await emit('session_changed', { profile: 'doc', id: 's1', in_flight: false });
+    await settle();
+    expect(asked('host.session.read')).toBe(2);
+  });
+
+  it('reads the session for a turn cancelled right after another one finished', async () => {
+    await opened();
+    await act(async () => { await h.chat.onCompleted({ ok: true, sessionId: 's1', baseline: null }); });
+    await act(async () => { await h.chat.onCompleted({ ok: false, cancelled: true, sessionId: 's1', baseline: null }); });
+    const before = asked('host.session.read');
+
+    await emit('session_changed', { profile: 'doc', id: 's1', in_flight: false });
+    await settle();
+    expect(asked('host.session.read')).toBe(before + 1);
+  });
+
+  it('a finished turn reads the session list again when a list read was already on its way', async () => {
+    await opened();
+    const early = deferred();
+    h.handlers['host.sessions.list'] = () => early.promise;
+    await emit('session_changed', { profile: 'doc', id: 's2' });
+    expect(asked('host.sessions.list')).toBe(1);
+
+    h.handlers['host.sessions.list'] = () => ({ sessions: [{ id: 's1', kind: 'chat', title: 'after the save' }] });
+    await act(async () => { await h.chat.onCompleted({ ok: true, sessionId: 's1', baseline: null }); });
+    early.resolve({ sessions: [{ id: 's1', kind: 'chat' }] });
+    await settle();
+
+    expect(asked('host.sessions.list')).toBe(2);
   });
 });

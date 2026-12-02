@@ -20,6 +20,7 @@ export default function Composer({
   focusOnOpen = null,
   mentions,
   mentionsAtStart = false,
+  onMentionsOpen,
   accent = null,
   topBar = null,
   minHeight = null,
@@ -35,6 +36,9 @@ export default function Composer({
   const [mentionState, setMentionState] = useState(null);
   const isMentionOpen = mentionState != null && mentionState.items.length > 0;
   const isPopoverShown = mentionState != null;
+  useEffect(() => {
+    if (isPopoverShown) onMentionsOpen?.();
+  }, [isPopoverShown, onMentionsOpen]);
   const activeOptionId = isMentionOpen ? `${popoverId}-${mentionState.selected}` : undefined;
 
   useEffect(() => {
