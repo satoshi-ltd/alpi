@@ -17,6 +17,7 @@ import { invalidateProfileDetailCache } from "./useProfileDetail.js";
 import { announceActiveConnection } from "./useActiveRole.js";
 import { purgeConnectionReadState } from "./useReadState.js";
 import { LANDING_VIEW } from "../lib/landing.js";
+import { keepUnchanged } from "../lib/stableList.js";
 import {
   applyEditsToRows,
   editClock,
@@ -138,7 +139,7 @@ export function useHostConnections({
   }, []);
 
   const applyProfilesAndWorkgroups = useCallback((ps, ws) => {
-    setProfiles(ps);
+    setProfiles((prev) => keepUnchanged(prev, ps));
     setWorkgroups(ws);
     pruneCachedMessages(hostConnectionsRef.current?.active_id, ws);
   }, []);
@@ -275,7 +276,7 @@ export function useHostConnections({
           }
           if (!canApply()) return;
           if (Array.isArray(ps)) ps = ps.map(defaultAsTwin("var(--accent)"));
-          setProfiles(ps);
+          setProfiles((prev) => keepUnchanged(prev, ps));
           saveToCache(activeId, ps, undefined);
           releaseLanded(activeId, since, ps);
           return true;

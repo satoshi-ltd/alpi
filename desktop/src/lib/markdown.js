@@ -115,18 +115,27 @@ function parseWithCharts(text) {
 const cache = new Map();
 const CACHE_MAX = 500;
 
-export function renderMarkdown(text) {
+export function renderMarkdown(text, { keep = true } = {}) {
   if (!text) return "";
   const key = String(text);
   const hit = cache.get(key);
-  if (hit !== undefined) return hit;
+  if (hit !== undefined) {
+    cache.delete(key);
+    cache.set(key, hit);
+    return hit;
+  }
   const html = parseWithCharts(key);
+  if (!keep) return html;
   if (cache.size >= CACHE_MAX) {
     const firstKey = cache.keys().next().value;
     cache.delete(firstKey);
   }
   cache.set(key, html);
   return html;
+}
+
+export function lexMarkdown(text) {
+  return text ? marked.lexer(String(text)) : [];
 }
 
 export function renderMarkdownInline(text) {

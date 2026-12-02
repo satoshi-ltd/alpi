@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { renderMarkdown } from "./markdown.js";
 
 describe("renderMarkdown tables", () => {
@@ -108,5 +108,31 @@ describe("code block copy affordance", () => {
     const html = renderMarkdown("```js\nconst a = 1;\n```");
     expect(html).toContain('class="md-code-copy"');
     expect(html).toContain('type="button"');
+  });
+});
+
+describe("renderMarkdown cache", () => {
+  it("does not keep a streaming prefix, so a long answer cannot push history out", async () => {
+    const { marked } = await import("marked");
+    const spy = vi.spyOn(marked, "parse");
+    renderMarkdown("streaming prefix one", { keep: false });
+    renderMarkdown("streaming prefix one", { keep: false });
+    expect(spy).toHaveBeenCalledTimes(2);
+    renderMarkdown("a finished message");
+    renderMarkdown("a finished message");
+    expect(spy).toHaveBeenCalledTimes(3);
+    spy.mockRestore();
+  });
+
+  it("keeps a message that is still being read when newer ones fill the cache", async () => {
+    const { marked } = await import("marked");
+    renderMarkdown("the message on screen");
+    for (let i = 0; i < 499; i += 1) renderMarkdown(`filler ${i}`);
+    renderMarkdown("the message on screen");
+    for (let i = 0; i < 10; i += 1) renderMarkdown(`newer ${i}`);
+    const spy = vi.spyOn(marked, "parse");
+    renderMarkdown("the message on screen");
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 });

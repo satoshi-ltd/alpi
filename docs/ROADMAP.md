@@ -855,31 +855,29 @@ Each entry is written to be worked without that report:
   that does not start with an image signature is not returned as a thumbnail; a Rust test reads nothing for an
   unregistered file outside the fixed roots with `roots = [its directory]`; the local connection behaves as today.
 
-- **DESK.PERF-ROSTER** — A roster refresh that changes nothing re-renders nothing (DP1)
+- **DESK.PERF-ROSTER** — A roster refresh that changes nothing re-renders no turn (DP1)
   `bug · desktop · agent · high`
-  note: [useHostConnections.js](../desktop/src/hooks/useHostConnections.js) (`:278`) calls `setProfiles(ps)` with a
-  new array on every reload: the 60 s poll and each `session_changed`, config, schedule or workgroup event, at
-  least twice per turn. `profiles` is a prop of the memoised `Transcript`, `HistoryTurns` and `Turn`
-  ([ChatPane.jsx](../desktop/src/pages/ChatPane.jsx) `:490`, `:661`, `:717`), where `Turn` needs only the peer's
-  accent and shape, so every turn of the open session re-renders. Each `Turn` also holds its own
-  `subscribeTts(setTtsState)` (`:755`), so any speech state change re-renders them all.
-  accept: `setProfiles` and `setWorkgroups` are skipped when the serialised roster equals the last one
-  (`saveToCache` at `:185` already builds the string); `Turn` receives the derived accent and shape; speech state is
-  read through one `useSyncExternalStore` selector that answers "is my key active"; a test renders 50 turns with a
-  render counter, supplies an equal roster and emits a speech event for another key, and counts no `Turn` render.
+  note: since desktop 0.10.28 an equal roster keeps its profile objects
+  ([stableList.js](../desktop/src/lib/stableList.js)), so `profiles` only changes identity when a profile does.
+  Still open: the workgroup list is replaced on every reload, `Turn` receives the whole `profiles` list where it
+  needs only the peer's accent and shape ([ChatPane.jsx](../desktop/src/pages/ChatPane.jsx)), and each `Turn` holds
+  its own `subscribeTts(setTtsState)`, so any speech state change re-renders them all.
+  accept: `setWorkgroups` keeps unchanged rows without stopping the retry of a failed task fetch in
+  [useWorkgroupTasks.js](../desktop/src/hooks/useWorkgroupTasks.js); `Turn` receives the derived accent and shape;
+  speech state is read through one `useSyncExternalStore` selector that answers "is my key active"; a test renders
+  50 turns with a render counter, changes one profile and emits a speech event for another key, and counts no
+  `Turn` render.
 
-- **DESK.PERF-STREAM-MD** — A streaming answer parses only its open tail (DP3)
-  `bug · desktop · agent · normal`
-  note: every 50 ms flush, [StreamingMarkdown.jsx](../desktop/src/features/StreamingMarkdown.jsx) (`:40-56`) parses
-  and sanitises the whole message and replaces its HTML, and `renderMarkdown` stores every prefix as a cache key
-  ([markdown.js](../desktop/src/lib/markdown.js) `:115-129`). `marked` alone re-parses 250 MB for a 100 KB answer
-  (8 s) and 1 GB for 200 KB; one 100 KB answer keeps 345 MB in the cache until 500 later renders evict it, and
-  evicts the finished messages' entries. Selection in the streaming message is lost at each flush.
-  accept: streaming text bypasses the cache; the stream is split at the last top-level token boundary
-  (`marked.lexer` tokens carry `raw`), closed blocks are memoised children and only the tail is parsed again; a
-  test streams a 200 KB document in 20-character deltas and finds the total characters parsed under three times
-  the document, the cache size unchanged and the earlier block nodes kept; the final HTML equals the non-streaming
-  render for documents with a chart, a table, a loose list and reference-style links.
+- **DESK.PERF-STREAM-ONE-BLOCK** — A streaming answer made of one long block still parses all of it
+  `bug · desktop · agent · low`
+  note: since desktop 0.10.28 [streamBlocks.js](../desktop/src/lib/streamBlocks.js) settles every top-level block
+  but the last, so an answer that is one long list, one table or one code fence keeps its whole text in the open
+  tail and is lexed and parsed again at every flush. While streaming, raw HTML that spans a blank line is sanitised
+  per block, and a link definition written inside a list item or a quote is not seen by the other blocks; the
+  finished message is rendered whole.
+  accept: a 60 KB loose list and a 60 KB code fence streamed in 20-character deltas lex under three times their
+  size (settle finished list items and render a fence as plain text until it closes), with the final HTML equal
+  to the whole render.
 
 - **DESK.PERF-STREAM-STORE** — Streaming re-renders the answer, not the app (DP4)
   `bug · desktop · agent · normal`

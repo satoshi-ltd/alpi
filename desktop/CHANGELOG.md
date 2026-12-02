@@ -11,6 +11,13 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.28 — 2026-12-02 — long answers stream without slowing down
+
+- A streaming answer redraws only the block still being written; finished paragraphs, lists and code blocks are drawn once and left alone. Before, the whole answer was re-parsed and rebuilt twenty times a second, which made typing stutter late in a long answer.
+- Streaming text stays out of the markdown cache, so a long answer no longer pushes the open conversation's history out of it.
+- A turn streaming on this computer no longer reloads the profile list every few seconds, and a reload that brings no change to a profile no longer redraws its row.
+- Needs alpi ≥ 0.19.47; the live trace of a running turn needs ≥ 0.19.57.
+
 ## v0.10.27 — 2026-12-01 — a running turn keeps its trace when you come back to it
 
 - Coming back to a chat whose turn is still running (after changing connection, or after the stream dropped) shows the turn exactly as if you had never left: its steps, its reasoning and the reply streaming in, instead of a "Still working…" line.

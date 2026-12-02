@@ -392,3 +392,86 @@ def test_arguments_too_wide_to_shrink_fall_back_to_the_text_clip(tmp_path: Path)
     assert len(tool["args"].encode()) <= TOOL_ARGS_CAP
     assert tool["args_meta"]["truncated"] is True
     assert "key_0000" in tool["args"]
+
+
+def test_a_save_redacts_only_the_turns_that_can_still_change(tmp_path: Path, monkeypatch) -> None:
+    import alpi._redact as redact_mod
+
+    seen: list[str] = []
+    real = redact_mod.redact
+
+    def counting(value):
+        if isinstance(value, str) and value.startswith(("ask ", "answer ")):
+            seen.append(value)
+        return real(value)
+
+    monkeypatch.setattr(redact_mod, "redact", counting)
+    session = Session(home=tmp_path, model="openai/gpt-4o")
+    for i in range(4):
+        session.log_turn(
+            user=f"ask {i}", assistant=f"answer {i} sk-ant-api03-{'a' * 40}",
+            tools=[ToolLog(at=float(i), name="t", args={"q": i}, result="r", ok=True, duration_s=0.1)], started_at=float(i),
+        )
+    session.save()
+    seen.clear()
+    first = json.loads(session.save().read_text())
+    assert [s.split()[1] for s in seen if s.startswith("ask")] == ["3"]
+
+    session.log_turn(user="ask 4", assistant="answer 4", tools=[], started_at=4.0)
+    seen.clear()
+    second = json.loads(session.save().read_text())
+    assert sorted({s.split()[1] for s in seen}) == ["3", "4"]
+    assert second["turns"][:4] == first["turns"]
+    assert "sk-ant" not in json.dumps(second)
+
+    session.turns[1].assistant = "answer 1 rewritten at another length"
+    seen.clear()
+    third = json.loads(session.save().read_text())
+    assert "1" in {s.split()[1] for s in seen}
+    assert third["turns"][1]["assistant"] == "answer 1 rewritten at another length"
+
+    fresh = Session(home=tmp_path / "other", model="openai/gpt-4o")
+    fresh.turns = list(session.turns)
+    fresh.id = session.id
+    assert json.loads(fresh.save().read_text())["turns"] == third["turns"]
+
+
+def test_a_session_loaded_from_disk_saves_without_redacting_its_history_again(tmp_path: Path, monkeypatch) -> None:
+    import alpi._redact as redact_mod
+    from alpi.session import load_turns
+
+    session = Session(home=tmp_path, model="openai/gpt-4o")
+    for i in range(3):
+        session.log_turn(user=f"ask {i}", assistant=f"answer {i} " + "x" * 40, tools=[], started_at=float(i))
+    path = session.save()
+    stored = json.loads(path.read_text())
+    from alpi.session import _row_revision
+
+    assert stored["redaction"] == _row_revision()
+    assert redact_mod.REVISION in _row_revision()
+    stored["turns"][0]["assistant_meta"] = {"clipped": True}
+    path.write_text(json.dumps(stored))
+
+    seen: list[str] = []
+    real = redact_mod.redact
+    monkeypatch.setattr(redact_mod, "redact", lambda v: (seen.append(v) if isinstance(v, str) and v.startswith("ask ") else None, real(v))[1])
+
+    resumed = Session(home=tmp_path, model="openai/gpt-4o")
+    resumed.id = session.id
+    resumed.turns = load_turns(stored)
+    resumed.turns.append(Turn(at=9.0, user="ask new", tools=[], assistant=""))
+    again = json.loads(resumed.save().read_text())
+    assert seen == ["ask new"]
+    assert again["turns"][:3] == stored["turns"]
+    assert again["turns"][0]["assistant_meta"] == {"clipped": True}
+
+    stale = dict(stored, redaction="another-revision")
+    stale["turns"][1]["assistant"] = "answer 1 sk-ant-api03-" + "b" * 40
+    older = Session(home=tmp_path / "older", model="openai/gpt-4o")
+    older.turns = load_turns(stale)
+    older.turns.append(Turn(at=9.0, user="ask new", tools=[], assistant=""))
+    seen.clear()
+    rewritten = json.loads(older.save().read_text())
+    assert sorted(seen) == ["ask 0", "ask 1", "ask 2", "ask new"]
+    assert "sk-ant" not in json.dumps(rewritten)
+    assert rewritten["redaction"] == _row_revision()

@@ -6,6 +6,7 @@ legitimate fields whose name happens to contain ``password`` / ``token`` / etc."
 from __future__ import annotations
 
 import re
+import zlib
 from typing import Any
 
 
@@ -41,6 +42,11 @@ _VALUE_PATTERNS: tuple[tuple[re.Pattern, str], ...] = (
 _PEM_BEGIN = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----")
 _PEM_END = re.compile(r"-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----")
 _HEADER_KEYS = frozenset({"cookie", "set-cookie", "x-api-key", "authorization", "proxy-authorization"})
+# Changes whenever a rule does: a transcript row written under another revision is redacted again before it is reused.
+REVISION = format(zlib.crc32("\n".join(
+    [f"{pat.pattern}\t{repl}" for pat, repl in _VALUE_PATTERNS]
+    + [_PEM_BEGIN.pattern, _PEM_END.pattern, *sorted(_HEADER_KEYS)],
+).encode()), "08x")
 
 
 def redact(value: Any) -> Any:

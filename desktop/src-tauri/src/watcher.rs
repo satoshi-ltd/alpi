@@ -85,6 +85,8 @@ fn classify(root: &Path, path: &Path) -> FsChange {
         ("default".to_string(), &parts[..])
     };
     match sub {
+        // The replay sidecar is appended once per streamed frame; only the transcript itself is a session change.
+        ["sessions", file] if file.starts_with('_') || file.starts_with('.') || !file.ends_with(".json") => FsChange::Other,
         ["sessions", file] => {
             let id = Path::new(file)
                 .file_stem()
@@ -116,5 +118,23 @@ fn classify(root: &Path, path: &Path) -> FsChange {
         ["alp", "secrets", "subscriptions.yaml"] => FsChange::Subscriptions { profile },
         ["config.yaml"] => FsChange::Config { profile },
         _ => FsChange::Other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_streamed_frame_or_a_temp_file_is_not_a_session_change() {
+        let root = Path::new("/home/.alpi");
+        assert!(matches!(
+            classify(root, &root.join("profiles/doc/sessions/abc123.json")),
+            FsChange::Session { profile, session_id } if profile == "doc" && session_id == "abc123"
+        ));
+        assert!(matches!(classify(root, &root.join("sessions/abc123.json")), FsChange::Session { .. }));
+        for noise in ["_events_abc123.jsonl", "_index.json", ".abc123.x1.tmp", "abc123.json.bak"] {
+            assert!(matches!(classify(root, &root.join("profiles/doc/sessions").join(noise)), FsChange::Other), "{noise}");
+        }
     }
 }

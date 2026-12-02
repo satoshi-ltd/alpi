@@ -52,6 +52,13 @@ TOOL_REASONING_CAP = 8 * 1024
 TOOL_ARGS_CAP = 16 * 1024
 
 
+# A stored row is reused only under the same rules and caps; bump the leading number when the row format or redact() changes otherwise.
+def _row_revision() -> str:
+    from alpi._redact import REVISION
+
+    return f"1:{REVISION}:{USER_CAP}:{ASSISTANT_CAP}:{TURN_REASONING_CAP}:{TOOL_REASONING_CAP}:{TOOL_ARGS_CAP}:{TOOL_RESULT_CAP}"
+
+
 @dataclass
 class ToolLog:
     at: float
@@ -187,6 +194,7 @@ class Session:
         from alpi._redact import redact
         payload = {
             "schema_version": SESSION_SCHEMA_VERSION,
+            "redaction": _row_revision(),
             "id": self.id,
             "model": self.model,
             "connection_id": self.connection_id,
@@ -200,7 +208,7 @@ class Session:
             "cost_usd": self.cost_usd,
             "last_ctx_tokens": self.last_ctx_tokens,
             "turns": [
-                _serialize_turn_v2(t, redact=redact) for t in self.turns
+                _saved_row(t, redact, settled=i < len(self.turns) - 1) for i, t in enumerate(self.turns)
             ],
         }
         with sessions_lock(path.parent, exclusive=False):
@@ -218,6 +226,27 @@ class Session:
                     pass
                 raise
         return path
+
+
+def _turn_mark(t: Turn) -> tuple:
+    return (
+        t.at, t.ended_at, len(t.user), len(t.assistant), len(t.reasoning), t.reasoned_s, len(t.reasoning_spans),
+        len(t.attachments), len(t.output_attachments), t.interrupted, t.model, len(t.host_context),
+        tuple((tl.at, tl.name, tl.ok, tl.duration_s, len(tl.args or ()), len(str(tl.result)), len(tl.reasoning or "")) for tl in t.tools),
+    )
+
+
+# Redaction is pure and a finished turn before the last is never edited in place: its row is reused until its mark changes.
+def _saved_row(t: Turn, redact, *, settled: bool) -> dict[str, Any]:  # noqa: ANN001
+    if not settled or not t.ended_at:
+        return _serialize_turn_v2(t, redact=redact)
+    mark = _turn_mark(t)
+    cached = getattr(t, "_saved", None)
+    if cached is not None and cached[0] == mark:
+        return cached[1]
+    row = _serialize_turn_v2(t, redact=redact)
+    t._saved = (mark, row)
+    return row
 
 
 def _serialize_turn_v2(t: Turn, *, redact) -> dict[str, Any]:  # noqa: ANN001
@@ -412,6 +441,7 @@ def _normalize_tool_payload(tl: dict[str, Any]) -> dict[str, Any]:
 
 def load_turns(data: dict[str, Any]) -> list[Turn]:
     """Parse the turns list from a serialized session payload."""
+    reusable = data.get("schema_version") == SESSION_SCHEMA_VERSION and data.get("redaction") == _row_revision()
     out: list[Turn] = []
     for t in data.get("turns", []):
         tools = [
@@ -441,6 +471,8 @@ def load_turns(data: dict[str, Any]) -> list[Turn]:
             model=str(t.get("model", "") or ""),
             host_context=str(t.get("host_context", "") or ""),
         ))
+        if reusable and out[-1].ended_at:
+            out[-1]._saved = (_turn_mark(out[-1]), t)
     return out
 
 

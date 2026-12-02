@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.19.58 — 2026-12-02 — long conversations start answering sooner
+
+- Saving a session no longer redacts every earlier turn again: a finished turn's stored row is reused, in the TUI and when the apps continue a session, so the save that runs before each model call no longer grows with the redaction of the whole history (about 170 ms at 200 turns and 420 ms at 500, now the cost of writing the file).
+- A session file records the revision of the redaction rules it was written under; a file from another revision is redacted in full once, on its next save.
+- `host.profile.detail` and the settings snapshot parse the curated model catalog once instead of six times on every call.
+- Why: both sat on paths the apps hit on every message and on every chat or settings open, and the first grew with the length of the conversation.
+
 ## v0.19.57 — 2026-12-01 — follow a turn that is already running
 
 - `host.chat.follow {profile, session_id, after_seq}` is a stream that attaches to the turn a session is running: it replays the turn's frames so far, then sends each new one as it happens (with its `seq` and `ts`, and a heartbeat while a tool is silent) until `done`.

@@ -161,7 +161,7 @@ describe("useSessionTranscript", () => {
     expect(result.current.totalTurns).toBe(50);
   });
 
-  it("refetches a full tail while the tail is the daemon's in-flight stub, which it overwrites in place", async () => {
+  it("reads from the in-flight stub and replaces only it, keeping every earlier turn object", async () => {
     const stub = { at: 5, user: "u5", assistant: "", tools: [] };
     const finished = { at: 5, ended_at: 6, user: "u5", assistant: "a5", tools: [] };
     let all = [turn(0), stub];
@@ -178,15 +178,65 @@ describe("useSessionTranscript", () => {
       wrapper: wrapperWith(call),
     });
     await waitFor(() => expect(result.current.data?.turns).toHaveLength(2));
+    const first = result.current.data.turns[0];
 
-    all = [turn(0), finished];
+    all = [turn(0), finished, { at: 9, user: "u9", assistant: "", tools: [] }];
     await act(() => result.current.refresh());
-    expect(calls[1]).toEqual({ profile: "doc", id: "s1", tail_turns: 60 });
-    expect(result.current.data.turns).toHaveLength(2);
+    expect(calls[1]).toEqual({ profile: "doc", id: "s1", after_turn: 1 });
+    expect(result.current.data.turns).toHaveLength(3);
     expect(result.current.data.turns[1].assistant).toBe("a5");
+    expect(result.current.data.turns[0]).toBe(first);
 
+    all = [turn(0), finished, { at: 9, ended_at: 10, user: "u9", assistant: "a9", tools: [] }];
     await act(() => result.current.refresh());
     expect(calls[2]).toEqual({ profile: "doc", id: "s1", after_turn: 2 });
+    expect(result.current.data.turns[2].assistant).toBe("a9");
+
+    await act(() => result.current.refresh());
+    expect(calls[3]).toEqual({ profile: "doc", id: "s1", after_turn: 3 });
+  });
+
+  it("does not graft new turns onto a transcript that was rewritten under the stub", async () => {
+    const stub = { at: 5, user: "u5", assistant: "", tools: [] };
+    let all = [turn(0), turn(1), stub];
+    const calls = [];
+    const call = vi.fn(async (_m, params) => {
+      calls.push(params);
+      if (params.tail_turns) return envelope(all, Math.max(0, all.length - params.tail_turns), all.length);
+      return envelope(all, Math.min(params.after_turn, all.length), all.length);
+    });
+    const { result } = renderHook(() => useSessionTranscript("doc", "s1"), { wrapper: wrapperWith(call) });
+    await waitFor(() => expect(result.current.data?.turns).toHaveLength(3));
+
+    const rewritten = { at: 40, ended_at: 41, user: "rewritten", assistant: "new", tools: [] };
+    all = [turn(0), rewritten, { at: 42, ended_at: 43, user: "after", assistant: "x", tools: [] }];
+    await act(() => result.current.refresh());
+    expect(calls[calls.length - 1]).toEqual({ profile: "doc", id: "s1", tail_turns: 60 });
+    expect(result.current.data.turns.map((t) => t.user)).toEqual([turn(0).user, "rewritten", "after"]);
+  });
+
+  it("falls back to the tail when the stub read does not line up, and still keeps the unchanged turn objects", async () => {
+    const stub = { at: 5, user: "u5", assistant: "", tools: [] };
+    let all = [turn(0), turn(1), stub];
+    const calls = [];
+    const call = vi.fn(async (_m, params) => {
+      calls.push(params);
+      if (params.tail_turns) return envelope(all, Math.max(0, all.length - params.tail_turns), all.length);
+      return envelope(all, Math.min(params.after_turn, all.length), all.length);
+    });
+    const { result } = renderHook(() => useSessionTranscript("doc", "s1"), { wrapper: wrapperWith(call) });
+    await waitFor(() => expect(result.current.data?.turns).toHaveLength(3));
+    const [t0, t1] = result.current.data.turns;
+
+    all = [turn(0), turn(1)];
+    await act(() => result.current.refresh());
+    expect(calls.slice(1)).toEqual([
+      { profile: "doc", id: "s1", after_turn: 2 },
+      { profile: "doc", id: "s1", tail_turns: 60 },
+    ]);
+    expect(result.current.data.turns).toHaveLength(2);
+    expect(result.current.data.turns[0]).toBe(t0);
+    expect(result.current.data.turns[1]).toBe(t1);
   });
 
   it("ancient daemons without the envelope keep working with full refetches", async () => {

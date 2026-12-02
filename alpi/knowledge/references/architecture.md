@@ -58,7 +58,7 @@ live at `{home}/skills/<category>/<name>/`.
 
 - `Engine.run_turn()` owns one turn: append input, call model, execute tools, record usage, save session.
 - `assistant_done` may be pre-tool narration or final output. Consumers delivering a canonical reply must filter `final=True`.
-- Chat history lives in `sessions/`. New files use `schema_version: 2`: large user/assistant/reasoning/tool payloads are stored as bounded previews plus byte/hash metadata, not raw unbounded blobs. Scheduler/workgroup/system turns must not appear as ordinary profile chats.
+- Chat history lives in `sessions/`. A file carries `redaction`, the revision of the redaction rules it was written under; a save reuses the stored rows of finished turns when it matches and redacts the whole file again when it does not. New files use `schema_version: 3`: large user/assistant/reasoning/tool payloads are stored as bounded previews plus byte/hash metadata, not raw unbounded blobs. Scheduler/workgroup/system turns must not appear as ordinary profile chats.
 - Client-facing reads go through `host.session.read`, which normalizes legacy and v2 payloads back to the shape clients render. Code that needs a durable review should use that path instead of assuming `tools[].args`, `tools[].result`, or `reasoning` are raw strings on disk.
 - Session listings are bounded: large files are summarized from stat/head data, while `host.profile.summaries` uses `count_sessions()` / `latest_chat_summary()` so sidebar and Settings do not parse huge histories.
 - Live reconnect replay uses `sessions/_events_<id>.jsonl`; incremental deltas are preserved exactly, while oversized text frames are clipped. The sidecar is reconnect/backfill, not the full durable archive, so do not treat it as the canonical session log.

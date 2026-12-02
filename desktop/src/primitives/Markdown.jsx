@@ -6,8 +6,8 @@ import { getImageRoots } from "../lib/imageRoots.js";
 import { copyText } from "../lib/clipboard.js";
 import ImageLightbox from "./ImageLightbox.jsx";
 
-export default function Markdown({ source, as = "div", className = "", style, accent }) {
-  const html = useRenderedMarkdown(source);
+export default function Markdown({ source, as = "div", className = "", style, accent, keep = true }) {
+  const html = useRenderedMarkdown(source, { keep });
   const [zoom, setZoom] = useState(null);
 
   const onClick = useCallback((e) => {

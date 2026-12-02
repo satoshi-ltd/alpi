@@ -2317,3 +2317,18 @@ def test_a_chatgpt_sign_in_counts_as_a_provider_and_lists_its_models(tmp_path: P
     assert host_device_state._models(cfg, home) == ["chatgpt-plan/gpt-6.2-sol", "chatgpt-plan/gpt-6-luna"]
     assert host_device_state._has_any_provider(home, cfg)
     assert "" not in host_device_state._provider_catalog()
+
+
+def test_the_model_catalog_is_parsed_once_not_on_every_profile_detail(monkeypatch) -> None:
+    from alpi.providers import curated
+
+    curated._load_all.cache_clear()
+    host_device_state._provider_catalog()
+
+    def no_reparse(*_a, **_k):
+        raise AssertionError("the curated catalog was parsed again")
+
+    monkeypatch.setattr(curated.yaml, "safe_load", no_reparse)
+    monkeypatch.setattr(host_device_state.yaml, "safe_load", no_reparse)
+    assert host_device_state._provider_catalog()["OPENROUTER_API_KEY"] == len(host_device_state._curated_ids_for("openrouter"))
+    assert host_device_state._curated_ids_for("anthropic")

@@ -1575,13 +1575,10 @@ def _provider_catalog() -> dict[str, int]:
 def _curated_ids_for(provider: str) -> list[str]:
     from alpi import providers as prov_mod
 
-    path = Path(__file__).parents[1] / "providers" / "curated_models.yaml"
-    try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    except OSError:
-        return []
+    from alpi.providers.curated import load_curated
+
     prefix = next((p.model_prefix or p.name for p in prov_mod.builtin() if p.name == provider), provider)
-    return [f"{prefix}/{row['id']}" for row in data.get(provider, []) if row.get("id")]
+    return [f"{prefix}/{row['id']}" for row in load_curated(provider) if row.get("id")]
 
 
 def _env_keys(home: Path) -> dict[str, str]:

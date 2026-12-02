@@ -14,6 +14,11 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.20 — 2026-12-02 — no hitch when an answer finishes
+
+- When a turn ends the chat reads only that turn instead of downloading the last sixty again, and messages that did not change are not redrawn.
+- Needs alpi ≥ 0.19.47; the live trace of a running turn needs ≥ 0.19.57.
+
 ## v0.10.19 — 2026-12-01 — a running turn keeps its trace when you come back to it
 
 - Opening a chat whose turn is still running (after leaving it, changing connection or losing the network) shows the turn as it happens: its steps, its reasoning and the reply streaming in, instead of only "Still working…".

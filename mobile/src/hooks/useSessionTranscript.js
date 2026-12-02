@@ -129,6 +129,40 @@ export function mergeOlder(prev, res) {
   };
 }
 
+// null ⇒ the reply does not start on the stub it should replace — caller refetches the tail.
+export function mergeOverStub(prev, res) {
+  const known = prev.session?.turns ?? [];
+  const stubIndex = prev.turnsOffset + known.length - 1;
+  const fresh = Array.isArray(res.session?.turns) ? res.session.turns : [];
+  if (res.totalTurns == null || !known.length || res.turnsOffset !== stubIndex || !fresh.length) return null;
+  if (res.totalTurns < stubIndex + 1 || fresh[0]?.at !== known[known.length - 1]?.at) return null;
+  return {
+    session: { ...prev.session, ...res.session, turns: [...known.slice(0, -1), ...fresh] },
+    turnsOffset: prev.turnsOffset,
+    totalTurns: res.totalTurns,
+    inFlight: res.inFlight,
+  };
+}
+
+function sameTurn(a, b) {
+  return !!a && !!b && a.at === b.at && (a.ended_at ?? 0) === (b.ended_at ?? 0) && a.user === b.user
+    && (a.assistant ?? '') === (b.assistant ?? '') && (a.tools?.length ?? 0) === (b.tools?.length ?? 0)
+    && !!a.unfinished === !!b.unfinished && (a.output_attachments?.length ?? 0) === (b.output_attachments?.length ?? 0);
+}
+
+// A refetched tail keeps the turn objects that did not change, so the list does not re-render every message.
+export function keepKnownTurns(prev, next) {
+  const before = prev?.session?.turns;
+  const after = next?.session?.turns;
+  if (!Array.isArray(before) || !Array.isArray(after) || !before.length) return next;
+  const shift = (next.turnsOffset ?? 0) - (prev.turnsOffset ?? 0);
+  const turns = after.map((turn, i) => {
+    const old = before[i + shift];
+    return sameTurn(old, turn) ? old : turn;
+  });
+  return { ...next, session: { ...next.session, turns } };
+}
+
 function currentState(entry) {
   return {
     session: entry.session,
@@ -165,17 +199,18 @@ function startRefresh(entry, call, profile, sessionId) {
   entry.error = null;
   notify(entry);
   const knownEnd = entry.turnsOffset + (entry.session?.turns?.length ?? 0);
-  // The daemon overwrites the stub in place, so after_turn=knownEnd would skip the finished turn forever.
-  const useDelta = entry.session != null && entry.totalTurns != null && knownEnd > 0
-    && !isUnfinishedStub(entry.session.turns?.[entry.session.turns.length - 1]);
+  const canDelta = entry.session != null && entry.totalTurns != null && knownEnd > 0;
+  // The daemon overwrites the stub in place, so the read starts on it and replaces it instead of skipping past.
+  const overStub = canDelta && isUnfinishedStub(entry.session.turns?.[entry.session.turns.length - 1]);
+  const useDelta = canDelta;
   const params = useDelta
-    ? { profile, id: sessionId, after_turn: knownEnd }
+    ? { profile, id: sessionId, after_turn: overStub ? knownEnd - 1 : knownEnd }
     : { profile, id: sessionId, tail_turns: TAIL_TURNS };
   const promise = call('host.session.read', params)
     .then(async (raw) => {
       const res = normalizeSessionRead(raw);
       if (useDelta) {
-        const merged = mergeDelta(currentState(entry), res);
+        const merged = overStub ? mergeOverStub(currentState(entry), res) : mergeDelta(currentState(entry), res);
         if (merged) {
           applyState(entry, merged);
           return;
@@ -183,10 +218,10 @@ function startRefresh(entry, call, profile, sessionId) {
         const fresh = await call('host.session.read', {
           profile, id: sessionId, tail_turns: TAIL_TURNS,
         });
-        applyState(entry, fromTail(normalizeSessionRead(fresh)));
+        applyState(entry, keepKnownTurns(currentState(entry), fromTail(normalizeSessionRead(fresh))));
         return;
       }
-      applyState(entry, fromTail(res));
+      applyState(entry, keepKnownTurns(currentState(entry), fromTail(res)));
     })
     .catch((e) => {
       entry.error = e;

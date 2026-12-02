@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useMemo, useReducer } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { renderMarkdown } from "./markdown.js";
 import { getImageRoots } from "./imageRoots.js";
@@ -21,9 +21,9 @@ function pendingPaths(html) {
   return out;
 }
 
-export function useRenderedMarkdown(source) {
+export function useRenderedMarkdown(source, { keep = true } = {}) {
   const [, force] = useReducer((x) => x + 1, 0);
-  const base = source ? renderMarkdown(source) : "";
+  const base = useMemo(() => (source ? renderMarkdown(source, { keep }) : ""), [source, keep]);
   useEffect(() => {
     if (!base) return undefined;
     const paths = pendingPaths(base);
