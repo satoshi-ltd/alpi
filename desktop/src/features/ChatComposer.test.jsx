@@ -8,8 +8,8 @@ vi.mock("../primitives/AttachmentChips.jsx", () => ({
   default: ({ items }) => <ul aria-label="attachments">{items.map((a) => <li key={a.path}>{a.name}</li>)}</ul>,
 }));
 vi.mock("../primitives/Composer.jsx", () => ({
-  default: ({ value, onChange, onSubmit, canSend, topBar, mentions, placeholder }) => (
-    <div>
+  default: ({ value, onChange, onSubmit, canSend, topBar, mentions, mentionsAtStart, placeholder }) => (
+    <div data-mentions-at-start={String(!!mentionsAtStart)}>
       <ul aria-label="mentions">{(mentions ?? []).map((m) => <li key={m.id}>{`${m.id}:${m.status}`}</li>)}</ul>
       <textarea aria-label="message" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
       <button type="button" disabled={!canSend} onClick={onSubmit}>send</button>
@@ -38,6 +38,13 @@ async function send() {
 
 beforeEach(() => {
   clearDraft("chat|pk-scout");
+});
+
+describe("composer mentions", () => {
+  it("offers peers only at the start of a chat message", () => {
+    const { container } = mount(vi.fn());
+    expect(container.querySelector("[data-mentions-at-start]").dataset.mentionsAtStart).toBe("true");
+  });
 });
 
 describe("composer send", () => {

@@ -10,23 +10,21 @@ rules, same resolution rules, same error shapes. The ``peer`` tool
 (``alpi/tools/peer.py``) uses the same executor so LLM-invoked
 calls and direct ``@``-mentions hit the same code path.
 
-Detection rules (relaxed in v0.2.96 as ALP.3.1):
+Detection rules:
 
-- The ``@`` may appear anywhere in the text, but it must be
-  preceded by whitespace or be at the very start. That single
-  boundary keeps email addresses (``hello@soyjavi.com``) from
-  ever matching.
-- The peer-id token after ``@`` is ``[A-Za-z0-9_-]+``.
+- Only a message that STARTS with ``@<peer>`` (leading whitespace
+  allowed) routes. A mention anywhere else is plain text for the local
+  agent, which may consult the peer through the ``peer`` tool. A
+  scheduled prompt reaches the parser behind its ``[SCHEDULED: …]``
+  header, so a job never routes: it always runs on its own profile.
+- The peer-id token after ``@`` is ``[A-Za-z0-9_-]+``, optionally
+  followed by one of ``,`` ``:`` ``;``, then whitespace or the end, so
+  ``@alice.md``, ``@alice's`` and ``@alice:8080`` stay local.
 - A ``home`` Path may be passed; when given, the parser also
-  requires the matched id to resolve to a pinned peer. That filters
-  false positives like ``@property`` or ``@deprecated`` in code
-  snippets — they look syntactically right but aren't peers, so the
-  caller falls through to the LLM instead of trying to route an
-  ``@property`` mention.
-- The "prompt" is the original text with the ``@<peer>`` token (and
-  its boundary whitespace) removed. ``"hey @alice can you check?"``
-  yields ``prompt="hey can you check?"``. A bare mention with no
-  surrounding text yields ``None``.
+  requires the matched id to resolve to a pinned peer, so ``@property``
+  at the top of a pasted snippet falls through to the LLM.
+- The "prompt" is the text after the token. A bare mention yields
+  ``None``.
 """
 
 from __future__ import annotations
@@ -45,9 +43,7 @@ from alpi.alp import peers as peers_mod
 from alpi.alp.keys import Keypair, load_or_generate
 
 
-# Boundary ``(?:^|\s)`` excludes ``email@example.com``; trailing
-# ``\b`` keeps ``@alice,`` from greedily eating the comma into the id.
-_MENTION_RE = re.compile(r"(?:^|\s)@([A-Za-z0-9_-]+)\b")
+_MENTION_RE = re.compile(r"\s*@([A-Za-z0-9_-]+)[,:;]?(?=\s|$)")
 
 log = logging.getLogger("alpi.alp.mention")
 
@@ -156,31 +152,15 @@ async def _cancel(
 
 
 def parse(text: str, home: Path | None = None) -> Mention | None:
-    """Return a ``Mention`` if ``text`` contains a valid ``@<peer>``
-    token (anywhere, with whitespace boundary), otherwise ``None``.
-
-    When ``home`` is given, the matched id must also resolve to a
-    pinned peer in that profile's ``peers.yaml`` — so an ``@property``
-    in a code snippet falls through to the LLM instead of erroring on
-    a missing peer.
-    """
     if not text:
         return None
-    m = _MENTION_RE.search(text)
+    m = _MENTION_RE.match(text)
     if m is None:
         return None
     peer_id = m.group(1)
     if home is not None and peers_mod.get_by_id(home, peer_id) is None:
         return None
-    # Strip only the boundary whitespace around the ``@<peer>`` token,
-    # never internal runs — the prompt may be quoted code or
-    # deliberately formatted text.
-    before = text[: m.start()].rstrip()
-    after = text[m.end():].lstrip()
-    if before and after:
-        prompt = before + " " + after
-    else:
-        prompt = before + after
+    prompt = text[m.end():].strip()
     if not prompt:
         return None
     return Mention(peer_id=peer_id, prompt=prompt)

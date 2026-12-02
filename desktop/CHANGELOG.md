@@ -11,6 +11,12 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.29 — 2026-12-02 — a peer's card only for a peer's own answer
+
+- An answer is shown as a peer's card only when it is that peer's reply word for word: a message you sent with `@peer`, or a relay profile. When the profile consulted a peer and then wrote its own answer, the answer is the profile's, with the consultation in its work line.
+- In a chat the peer list opens only when `@` starts the message, which is the only place where a mention sends the message to a peer; the attach tooltip says so. Workgroups keep mentions anywhere.
+- Needs alpi ≥ 0.19.47; the live trace of a running turn needs ≥ 0.19.57, and mentions route from the start of the message only from 0.19.60.
+
 ## v0.10.28 — 2026-12-02 — long answers stream without slowing down
 
 - A streaming answer redraws only the block still being written; finished paragraphs, lists and code blocks are drawn once and left alone. Before, the whole answer was re-parsed and rebuilt twenty times a second, which made typing stutter late in a long answer.

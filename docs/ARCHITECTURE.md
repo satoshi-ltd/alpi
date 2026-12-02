@@ -1811,6 +1811,14 @@ Key fixtures (`tests/conftest.py`):
 
 Breaking one of these breaks a client, a gateway or a peer. Change the contract, its consumers and this section in the same change.
 
+- **A peer's reply is the answer only when the turn's answer is that reply.** `alp/mention.py::parse` routes a message
+  to a peer only when it starts with `@<pinned peer>`; host chat, the TUI and `chat --once` share it, and a scheduled
+  job never routes because its prompt arrives behind the `[SCHEDULED: …]` header. A `peer` tool call inside a turn is a
+  lookup: its reply returns to the model as a tool result, and only `relay.peer` ends the turn on it. A client
+  attributes an answer to a peer only when the turn's last successful tool is `peer` and either the user text starts
+  with `@<that peer> <prompt>` or the answer equals that tool's reply (usage footer stripped; a result clipped with `…`
+  at 1,000 characters or more counts as a prefix); otherwise the answer is the profile's own.
+
 - **The desktop / mobile client talks to the daemon, not the filesystem.**
   Verbs in the `host.*` namespace (in `alpi/host/`) are served over
   `~/.alpi/host/host.sock` (Unix socket, 0600 + same-user trust boundary;
@@ -2376,7 +2384,7 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   a 760 px column (`--stream-max`) with 24 px between turns; your message sits in a `fill` bubble at `surface`, an answer is
   plain 16 px prose; a turn's time sits on its outer edge (the bubble's right edge for yours, the text's left edge for an
   answer) with its actions inside it, so actions hidden at rest never move it. The composer is one pill on the `fill` at `sheet`, at least 56 px: a leading + (attach; its tooltip
-  names @ mentions), the 16 px input, the model picker (under the models it holds the reasoning effort as a slider: the level's name above,
+  says a message that starts with @ asks a peer, and the peer popover opens only there), the 16 px input, the model picker (under the models it holds the reasoning effort as a slider: the level's name above,
   one stop per level of `reasoning_efforts`, the track filled in the profile's accent, Use default to clear it, applied on
   release; the label is truncated before its effort; settings' Reasoning, Fast reasoning and Deep reasoning rows use the same
   `EffortSlider`, flush in the row) and a round send whose tooltip names ⌘↵; there is no hint row, and a composer error or

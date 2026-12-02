@@ -777,7 +777,7 @@ const Turn = memo(function Turn({
     ),
     [turn.tools, turn.output_attachments, turn.reasoning, parts.reasonedSeconds, turn.reasoning_spans],
   );
-  const peerTool = peerReplyFrom(allTools);
+  const peerTool = peerReplyFrom(allTools, turn.assistant, turn.user);
   const lastAskUserAnswer = parts.askUsers[parts.askUsers.length - 1]?.result;
   // Only suppress the assistant message when it is the *exact* echo of the
   // ask_user result. If the model adds genuine commentary after a cancel /
@@ -982,13 +982,50 @@ function accentForPeer(peerId, profiles) {
   return ACCENT_HEXES[Math.abs(h) % ACCENT_HEXES.length];
 }
 
-function peerReplyFrom(tools) {
+const PEER_USAGE_MARKER = "\n\n---\ntokens:";
+const PEER_CLIPPED_MIN = 1000;
+
+function peerRawText(tool) {
+  return typeof tool.output === "string" && tool.output ? tool.output : typeof tool.result === "string" ? tool.result : "";
+}
+
+function peerReplyText(tool) {
+  const raw = peerRawText(tool);
+  const cut = raw.lastIndexOf(PEER_USAGE_MARKER);
+  if (cut !== -1) return raw.slice(0, cut).trim();
+  if (!raw.endsWith("…")) return raw.trim();
+  const body = raw.slice(0, -1);
+  for (let n = PEER_USAGE_MARKER.length - 1; n > 0; n -= 1) {
+    if (body.endsWith(PEER_USAGE_MARKER.slice(0, n))) return `${body.slice(0, -n).trim()}…`;
+  }
+  return raw.trim();
+}
+
+function sentToPeer(tool, user) {
+  const id = tool.args?.peer_id;
+  const text = typeof user === "string" ? user.trimStart() : "";
+  if (!id || !text.startsWith(`@${id}`)) return false;
+  return /^[,:;]?\s+\S/.test(text.slice(id.length + 1));
+}
+
+function isPeerVerbatim(tool, answer, user) {
+  if (sentToPeer(tool, user)) return true;
+  const shown = typeof answer === "string" ? answer.trim() : "";
+  const reply = peerReplyText(tool);
+  if (!shown || !reply) return false;
+  if (shown === reply || shown === peerRawText(tool).trim()) return true;
+  if (!reply.endsWith("…")) return false;
+  const head = reply.slice(0, -1).trimEnd();
+  return head.length >= PEER_CLIPPED_MIN && shown.startsWith(head);
+}
+
+function peerReplyFrom(tools, answer, user) {
   const list = Array.isArray(tools) ? tools : [];
   for (let i = list.length - 1; i >= 0; i -= 1) {
     const t = list[i];
     if (t.ok === false) continue;
     if (t.ok == null) return null;
-    return t.name === "peer" ? t : null;
+    return t.name === "peer" && isPeerVerbatim(t, answer, user) ? t : null;
   }
   return null;
 }
@@ -1076,7 +1113,7 @@ function PendingTurn({ turn, accent, shape, profiles, fresh = false, inline = nu
     turn.reasoningPreview,
     parts.reasonedSeconds,
   );
-  const peerTool = peerReplyFrom(allTools);
+  const peerTool = peerReplyFrom(allTools, turn.assistantPreview, turn.user);
   return (
     <div className={`${styles.turn} ${fresh ? styles.turnEnter : ""}`} data-enter={fresh ? "" : undefined}>
       {turn.user && (

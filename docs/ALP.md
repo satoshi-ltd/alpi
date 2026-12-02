@@ -476,6 +476,20 @@ the control frames as liveness, so long active turns are bounded by an idle
 watchdog rather than a fixed total duration. The protocol retains
 `stream: false` for compatibility with callers that require one response.
 
+Two ways to ask from a chat, with different outcomes:
+
+- **Direct mention.** A message that *starts* with `@<pinned peer>` (leading
+  whitespace allowed; after the id comes whitespace or the end, with one `,`,
+  `:` or `;` allowed in between) goes to that peer without a local turn, and the peer's reply is the
+  answer. This holds in the TUI, the apps and `alpi chat --once`. A mention
+  anywhere else in the text routes nothing: the message stays with the local
+  agent. A scheduled job never routes, even when its prompt starts with
+  `@<peer>`: it runs on its own profile, which consults the peer as a lookup.
+- **Lookup.** When the agent calls the `peer` tool, the reply comes back as a
+  tool result and the turn continues: the agent weighs it, may use other tools
+  and writes its own answer. Only a `relay.peer` profile surfaces the consulted
+  peer's reply as the answer (see CONFIG.md).
+
 Wire shape unchanged: same envelope, same signature, same Noise
 session if applicable. Each streamed chunk is its own signed envelope
 with the request `id` repeated and `stream` indicating chunk vs final.

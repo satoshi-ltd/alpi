@@ -67,6 +67,76 @@ describe("ChatPane — @mention peer reply card", () => {
     expect(card.getAttribute("style")).toContain("#abcdef");
   });
 
+  it("shows the profile's own answer as its own when it only consulted the peer", () => {
+    renderWithTurn({
+      ...PEER_TURN,
+      user: "traduce esto con ayuda de lingua",
+      assistant: "Lingua propone «Hola, ¿cómo le va?»; yo usaría algo más cercano.",
+    });
+    expect(screen.queryByText("@lingua")).toBeNull();
+    expect(screen.getByText(/algo más cercano/)).toBeTruthy();
+  });
+
+  it("keeps the card for a message sent to the peer whose stored result is a 400-character cut", () => {
+    const reply = "palabra ".repeat(120).trim();
+    renderWithTurn({
+      ...PEER_TURN,
+      assistant: reply,
+      tools: [{ ...PEER_TURN.tools[0], output: undefined, result: reply.slice(0, 400) }],
+    });
+    expect(screen.getByText("@lingua")).toBeTruthy();
+  });
+
+  it("keeps the card for a relay answer whose live output was cut inside the usage footer", () => {
+    const reply = "palabra ".repeat(499).trim();
+    const output = `${`${reply}\n\n---\ntokens: in=1 out=2`.slice(0, reply.length + 9)}…`;
+    renderWithTurn({
+      ...PEER_TURN,
+      user: "qué dice el contrato",
+      assistant: reply,
+      tools: [{ ...PEER_TURN.tools[0], output }],
+    });
+    expect(screen.getByText("@lingua")).toBeTruthy();
+  });
+
+  it("keeps the card for a relay answer stored clipped at the cap", () => {
+    const reply = "palabra ".repeat(400).trim();
+    renderWithTurn({
+      ...PEER_TURN,
+      user: "qué dice el contrato",
+      assistant: `${reply.slice(0, 2000)}…`,
+      tools: [{ ...PEER_TURN.tools[0], output: undefined, result: `${reply.slice(0, 2000)}…` }],
+    });
+    expect(screen.getByText("@lingua")).toBeTruthy();
+  });
+
+  it("does not credit the peer when a bare mention reached the profile instead", () => {
+    const { container } = renderWithTurn({ ...PEER_TURN, user: "@lingua", assistant: "Le he preguntado y dice que sí." });
+    expect(screen.getAllByText("@lingua")).toHaveLength(1);
+    expect(container.querySelector('[class*="peerName"]')).toBeNull();
+  });
+
+  it("keeps the card for a relay answer that itself ends in an ellipsis after a rule", () => {
+    const reply = "Título\n\n---…";
+    renderWithTurn({
+      ...PEER_TURN,
+      user: "qué dice el contrato",
+      assistant: reply,
+      tools: [{ ...PEER_TURN.tools[0], output: undefined, result: reply }],
+    });
+    expect(screen.getAllByText("@lingua")).toHaveLength(1);
+  });
+
+  it("does not credit the peer for an answer that merely opens like a short reply", () => {
+    renderWithTurn({
+      ...PEER_TURN,
+      user: "pregunta a lingua si vale",
+      assistant: "Sí. Y además conviene revisarlo.",
+      tools: [{ ...PEER_TURN.tools[0], output: "Sí." }],
+    });
+    expect(screen.queryByText("@lingua")).toBeNull();
+  });
+
   it("falls back to a normal assistant bubble with no peer tool", () => {
     renderWithTurn({ at: 0, user: "hola", assistant: "respuesta normal", tools: [] });
     expect(screen.queryByText("replied")).toBeNull();

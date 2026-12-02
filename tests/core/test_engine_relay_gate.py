@@ -529,3 +529,46 @@ def test_decline_cannot_undo_a_consult_from_an_earlier_step(tmp_path, monkeypatc
     assert executed == ["peer"]
     assert len(finals) == 1 and finals[0].startswith(FALLBACK_PREFIX)
     assert "Never mind" not in finals[0]
+
+
+def test_peer_reply_returns_to_the_model_outside_relay_mode(tmp_path, monkeypatch) -> None:
+    home = tmp_path / "h"
+    home.mkdir()
+    eng = _engine(home, monkeypatch, None)
+    _mock_peer(monkeypatch)
+    calls = _stub_stream(monkeypatch, [
+        _final_chunk("", tool_calls=_peer_call()),
+        _final_chunk("An AM owns the account, so ask yours."),
+    ])
+
+    events = []
+    eng.run_turn("who do I ask?", emit=events.append)
+
+    assert calls["i"] == 2
+    assert _finals(events) == ["An AM owns the account, so ask yours."]
+    tool_messages = [m for m in eng.session.messages if m.get("role") == "tool"]
+    assert "AGORA: an AM owns the account." in str(tool_messages[-1]["content"])
+
+
+def test_peer_reply_does_not_stop_later_tools_outside_relay_mode(tmp_path, monkeypatch) -> None:
+    home = tmp_path / "h"
+    home.mkdir()
+    eng = _engine(home, monkeypatch, None)
+    executed = []
+
+    def fake_execute(name, args, deny=frozenset()):
+        executed.append(name)
+        return ToolResult(ok=True, output="AGORA: see notes.md" if name == "peer" else "notes")
+
+    monkeypatch.setattr("alpi.tools.execute", fake_execute)
+    _stub_stream(monkeypatch, [
+        _final_chunk("", tool_calls=_peer_call()),
+        _final_chunk("", tool_calls=[{"id": "tc2", "name": "read_file", "arguments": '{"path": "notes.md"}'}]),
+        _final_chunk("Done: notes say hello."),
+    ])
+
+    events = []
+    eng.run_turn("check with agora then read", emit=events.append)
+
+    assert executed == ["peer", "read_file"]
+    assert _finals(events) == ["Done: notes say hello."]

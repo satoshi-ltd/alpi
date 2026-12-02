@@ -1541,7 +1541,7 @@ class Engine:
                     return
 
                 peer_reply = _last_peer_reply(turn_tools)
-                if peer_reply and not dispatch_wg_id and (not relay_peer or relay_consulted):
+                if peer_reply and not dispatch_wg_id and relay_peer and relay_consulted:
                     final_assistant = peer_reply
                     turn_completed = True
                     emit(AgentEvent(kind="assistant_done", text=peer_reply, final=True))

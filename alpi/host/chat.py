@@ -557,6 +557,7 @@ async def _send_mention(
     import time as _time
     from alpi import session as sess
     from alpi.alp import mention as alp_mention
+    from alpi.engine import _result_for_log
 
     if isinstance(session_id, str) and session_id:
         from alpi.host.handlers import _check_id
@@ -633,7 +634,7 @@ async def _send_mention(
             assistant=reply,
             tools=[sess.ToolLog(
                 at=started, name="peer", args=args,
-                result=reply[:sess.TOOL_RESULT_CAP], ok=ok,
+                result=_result_for_log("peer", reply), ok=ok,
                 duration_s=_time.time() - started,
             )],
             started_at=started,

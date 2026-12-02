@@ -62,6 +62,21 @@ describe("Composer mentions", () => {
     expect(screen.getByRole("listbox")).toHaveTextContent("No peers yet. Add one in Connections.");
   });
 
+  it("offers peers anywhere in the text by default", () => {
+    const { container } = render(<Controlled mentions={PEERS} />);
+    typeAt(container.querySelector("textarea"), "ask @");
+    expect(screen.getByRole("listbox")).toBeTruthy();
+  });
+
+  it("offers peers only at the start of the message when mentions route from there", () => {
+    const { container } = render(<Controlled mentions={PEERS} mentionsAtStart />);
+    const ta = container.querySelector("textarea");
+    typeAt(ta, "ask @");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    typeAt(ta, "  @a");
+    expect(screen.getByRole("listbox")).toHaveTextContent("ana");
+  });
+
   it("says nothing matches when the query filters every peer out", () => {
     const { container } = render(<Controlled mentions={PEERS} />);
     typeAt(container.querySelector("textarea"), "@zz");

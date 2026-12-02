@@ -251,6 +251,7 @@ export default function ChatComposer({
       reason={reason}
       disabledTitle="Type a message"
       mentions={mentions}
+      mentionsAtStart
       topBar={
         attachments.length > 0 ? (
           <AttachmentChips
@@ -263,7 +264,7 @@ export default function ChatComposer({
         <IconBtn
             size="md"
             aria-label="Attach files"
-            tip={mentions ? "Attach files · @ mentions a peer" : "Attach files"}
+            tip={mentions ? "Attach files · start with @ to ask a peer" : "Attach files"}
             disabled={disabled || daemonOffline}
             onClick={async () => {
               try {

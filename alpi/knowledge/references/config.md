@@ -184,7 +184,7 @@ tools:
 
 ## Relay (read-only front door to one peer)
 
-`relay.peer` makes a profile a pure conduit to one pinned peer. The engine then offers only the `peer` and `decline` tools and hard-gates every turn: it must consult that exact peer via `link.ask` before answering; a wrong peer id is rejected pre-execute, an empty reply doesn't count, and a turn that ends (or hits the step/time limit) with no valid reply fails closed with a fixed message instead of answering from the model's own knowledge. The peer's reply is surfaced verbatim. `decline(reason)` is the one other exit: for a request the relay must not forward (a change, an action) the reason, in the user's language, becomes the answer and the peer is never consulted; an empty reason does not count. Just pin the peer in `peers.yaml` with `link.ask` — no separate `tools.deny` needed.
+`relay.peer` makes a profile a pure conduit to one pinned peer. The engine then offers only the `peer` and `decline` tools and hard-gates every turn: it must consult that exact peer via `link.ask` before answering; a wrong peer id is rejected pre-execute, an empty reply doesn't count, and a turn that ends (or hits the step/time limit) with no valid reply fails closed with a fixed message instead of answering from the model's own knowledge. The peer's reply is surfaced verbatim; only relay mode does that, in any other profile a `peer` call is a lookup whose reply returns to the model. `decline(reason)` is the one other exit: for a request the relay must not forward (a change, an action) the reason, in the user's language, becomes the answer and the peer is never consulted; an empty reason does not count. Just pin the peer in `peers.yaml` with `link.ask` — no separate `tools.deny` needed.
 
 ```yaml
 relay:

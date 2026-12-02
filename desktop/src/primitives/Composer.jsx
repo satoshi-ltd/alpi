@@ -19,6 +19,7 @@ export default function Composer({
   leftActions = null,
   focusOnOpen = null,
   mentions,
+  mentionsAtStart = false,
   accent = null,
   topBar = null,
   minHeight = null,
@@ -68,7 +69,8 @@ export default function Composer({
     if (composingRef.current) return;
     if (!ta) return;
     const caret = ta.selectionStart ?? value.length;
-    const ctx = getMentionContext(value, caret);
+    const found = getMentionContext(value, caret);
+    const ctx = found && mentionsAtStart && value.slice(0, found.startIndex).trim() ? null : found;
     if (!ctx) {
       if (mentionState) setMentionState(null);
       return;

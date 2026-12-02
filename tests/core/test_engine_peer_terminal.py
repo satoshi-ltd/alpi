@@ -1,4 +1,4 @@
-"""Engine surfaces the `peer` tool reply as the assistant message."""
+"""`_last_peer_reply` finds the reply a relay turn ends on."""
 
 from __future__ import annotations
 

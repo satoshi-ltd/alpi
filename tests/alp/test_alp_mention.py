@@ -21,20 +21,45 @@ def test_basic_mention_at_start_parses() -> None:
     assert m.prompt == "what time is it?"
 
 
-def test_mention_in_middle_of_text_parses() -> None:
-    """Humans can write '@mirai' mid-sentence."""
-    m = parse("hey @mirai can you check this?")
-    assert m is not None
-    assert m.peer_id == "mirai"
-    assert m.prompt == "hey can you check this?"
+def test_mention_in_middle_of_text_stays_local() -> None:
+    assert parse("hey @mirai can you check this?") is None
 
 
-def test_mention_at_end_of_text_parses() -> None:
-    """Trailing mention with content before is still routable."""
-    m = parse("thanks @mirai")
+def test_mention_at_end_of_text_stays_local() -> None:
+    assert parse("thanks @mirai") is None
+
+
+def test_mention_on_a_later_line_stays_local() -> None:
+    assert parse("Summarise the folder.\n@mirai owns the client docs") is None
+
+
+def test_leading_whitespace_before_the_mention_still_routes() -> None:
+    m = parse("  \n@mirai what time is it?")
     assert m is not None
     assert m.peer_id == "mirai"
-    assert m.prompt == "thanks"
+    assert m.prompt == "what time is it?"
+
+
+def test_scheduled_prompt_never_routes_behind_its_header() -> None:
+    assert parse("[SCHEDULED: running from cron]\n\n@mirai summarise the week") is None
+
+
+def test_one_separator_after_the_id_is_dropped_and_the_rest_kept() -> None:
+    m = parse("@mirai: ;) hi")
+    assert m is not None
+    assert m.prompt == ";) hi"
+    m = parse("@mirai ::1 is loopback")
+    assert m is not None
+    assert m.prompt == "::1 is loopback"
+    m = parse("@mirai\u00a0hola")
+    assert m is not None
+    assert m.prompt == "hola"
+
+
+def test_token_glued_to_other_text_stays_local() -> None:
+    assert parse("@mirai.md is the file to read") is None
+    assert parse("@mirai's report is late") is None
+    assert parse("@mirai:8080 is down") is None
 
 
 def test_email_inside_message_does_not_match() -> None:
@@ -62,27 +87,17 @@ def test_internal_whitespace_preserved_in_prompt() -> None:
     assert m.prompt == "hello   world"
 
 
-def test_mention_in_middle_preserves_internal_whitespace() -> None:
-    m = parse("look at  this:\n@mirai\n   what gives?")
-    assert m is not None
-    assert m.peer_id == "mirai"
-    # The seam between the two halves gets exactly one space.
-    assert m.prompt == "look at  this: what gives?"
-
-
 def test_handle_with_hyphens_and_digits() -> None:
     m = parse("@home-server-01 status?")
     assert m is not None
     assert m.peer_id == "home-server-01"
 
 
-def test_punctuation_after_handle_does_not_eat_into_id() -> None:
-    """``@alice,`` should detect id ``alice`` (the comma is just
-    punctuation in the prompt, not part of the peer id)."""
-    m = parse("hey @alice, please review")
+def test_punctuation_after_handle_is_not_part_of_the_id_or_prompt() -> None:
+    m = parse("@alice, please review")
     assert m is not None
     assert m.peer_id == "alice"
-    assert m.prompt == "hey , please review"
+    assert m.prompt == "please review"
 
 
 def test_first_mention_wins() -> None:
@@ -106,19 +121,19 @@ def home_with_pinned_alice(tmp_path: Path) -> Path:
 
 
 def test_pinned_peer_resolves(home_with_pinned_alice: Path) -> None:
-    m = parse("hey @alice ping", home=home_with_pinned_alice)
+    m = parse("@alice ping", home=home_with_pinned_alice)
     assert m is not None
     assert m.peer_id == "alice"
 
 
 def test_unpinned_id_falls_through_to_none(home_with_pinned_alice: Path) -> None:
     """`@property` in code should stay plain text."""
-    assert parse("use the @property decorator", home=home_with_pinned_alice) is None
+    assert parse("@property is a decorator", home=home_with_pinned_alice) is None
 
 
 def test_no_home_skips_roster_validation() -> None:
     """Without `home`, the parser only checks structure."""
-    m = parse("use @property here")
+    m = parse("@property here")
     assert m is not None
     assert m.peer_id == "property"
 

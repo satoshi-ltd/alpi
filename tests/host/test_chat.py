@@ -1485,6 +1485,39 @@ async def test_send_mention_scopes_the_peer_history_to_the_chat_session(monkeypa
 
 
 @pytest.mark.asyncio
+async def test_send_mention_stores_the_whole_reply_as_the_peer_result(monkeypatch, tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    import alpi.engine
+    from alpi import config as cfg_mod
+    from alpi.alp import mention as alp_mention
+    from alpi.host import chat as dc
+
+    reply = "word " * 400
+
+    async def fake_stream(home, peer_id, prompt, **kwargs):
+        yield {"kind": "final", "text": reply}
+
+    logged: dict = {}
+    monkeypatch.setattr(alp_mention, "execute_stream", fake_stream)
+    monkeypatch.setattr(cfg_mod, "load", lambda h: SimpleNamespace(model="x"))
+    session = SimpleNamespace(id="chat-sess-1", log_turn=lambda **kw: logged.update(kw), save=lambda: None)
+    monkeypatch.setattr(
+        alpi.engine, "Engine", lambda *, home, cfg: SimpleNamespace(home=home, session=session),
+    )
+
+    async def send_frame(frame: dict) -> None:
+        return None
+
+    await dc._send_mention(
+        tmp_path, SimpleNamespace(peer_id="bob", prompt="ping"), "req-1", None, send_frame,
+    )
+
+    assert logged["assistant"] == reply.strip()
+    assert logged["tools"][0].result == logged["assistant"]
+
+
+@pytest.mark.asyncio
 async def test_send_mention_tells_the_client_when_the_peer_shares_history(monkeypatch, tmp_path: Path) -> None:
     from types import SimpleNamespace
 

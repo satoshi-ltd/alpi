@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.19.60 — 2026-12-02 — a peer is a lookup, and only a message that starts with @peer goes to it
+
+- A message is sent to a peer only when it starts with `@<pinned peer>`. A mention anywhere else in the text now stays with the profile you are talking to, in the TUI, the apps and `alpi chat --once`. A scheduled job is never handed to a peer: it runs on its own profile, which may consult the peer.
+- When an agent consults a peer through the `peer` tool, the reply comes back to the agent, which goes on with the turn and writes its own answer. Before, the peer's reply ended the turn and replaced the answer. A `relay.peer` profile is unchanged: it still answers with the peer's reply.
+- `@peer` glued to other characters (`@alice.md`, `@alice's`, `@alice:8080`) is plain text; after the id comes whitespace or the end, with one `,`, `:` or `;` allowed in between.
+- A message sent to a peer from the apps stores the peer's whole reply as the tool result instead of its first 400 characters.
+- Why: a scheduled prompt that named a peer in passing was handed over whole to that peer, which acted on it; and an agent that asked a peer one question lost the rest of its turn. If you relied on a mid-sentence mention, move it to the start of the message; if a job should run on a peer, schedule it on that peer's profile.
+
 ## v0.19.59 — 2026-12-02 — listings stay fast with thousands of sessions and while a turn streams
 
 - A session's cached row no longer depends on its replay sidecar, which grows with every streamed frame: while a turn streams, `host.sessions.list` and `host.profile.summaries` stop re-parsing that session and rewriting the whole index on every call.
