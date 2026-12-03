@@ -1,4 +1,5 @@
 import { Text, View } from 'react-native';
+import { Swap } from '../../components/Swap';
 import { Pressable } from '../../components/Pressable';
 import { lineHeights, mobile, radii, space } from '../../theme/tokens';
 
@@ -99,14 +100,18 @@ export function ConnHeader({
         >
           {name}
         </Text>
-        <View testID="conn-status-dot" style={{ ...dotShape('md'), backgroundColor: statusColor }} />
+        <Swap k={word}>
+          <View testID="conn-status-dot" style={{ ...dotShape('md'), backgroundColor: statusColor }} />
+        </Swap>
         {online ? null : (
-          <Text
-            numberOfLines={1}
-            style={{ flexShrink: 1, fontFamily: fonts.sans.medium ?? fonts.sans.semibold, fontSize: fontSizes.sm, color: statusInk }}
-          >
-            {word}
-          </Text>
+          <Swap k={word}>
+            <Text
+              numberOfLines={1}
+              style={{ flexShrink: 1, fontFamily: fonts.sans.medium ?? fonts.sans.semibold, fontSize: fontSizes.sm, color: statusInk }}
+            >
+              {word}
+            </Text>
+          </Swap>
         )}
         <Icon name="chevron-down" size="xs" color={colors.ink3} />
       </Pressable>

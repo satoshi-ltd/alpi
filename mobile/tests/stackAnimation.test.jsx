@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   window: { width: 393, height: 852 },
   pathname: '/',
   options: [],
+  screens: {},
   mounts: 0,
   reduceMotion: false,
   toast: vi.fn(),
@@ -28,13 +29,18 @@ vi.mock('react-native', () => ({
 vi.mock('expo-router', () => ({
   usePathname: () => h.pathname,
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
-  Stack: ({ screenOptions }) => {
+  Stack: Object.assign(({ screenOptions, children }) => {
     h.options.push(screenOptions);
     React.useEffect(() => {
       h.mounts += 1;
     }, []);
-    return React.createElement('div', { 'data-testid': 'stack' });
-  },
+    return React.createElement('div', { 'data-testid': 'stack' }, children);
+  }, {
+    Screen: ({ name, options }) => {
+      h.screens[name] = options;
+      return null;
+    },
+  }),
 }));
 
 vi.mock('expo-font', () => ({ useFonts: () => [true] }));
@@ -75,6 +81,7 @@ vi.mock('../src/components/StepBack', () => ({
 }));
 vi.mock('../src/features/clarification/ClarificationSheet', () => ({ ClarificationSheet: () => null }));
 vi.mock('../src/features/aln/deeplink', () => ({ useNotificationTapRouter: () => {} }));
+vi.mock('../src/features/handoff/HandoffLayer', () => ({ HandoffLayer: () => React.createElement('i', { 'data-testid': 'handoff-layer' }) }));
 vi.mock('../src/features/aln/NotificationBridge', () => ({ NotificationBridge: () => null }));
 vi.mock('../src/features/shell/SidebarPane', () => ({
   SidebarPane: () => React.createElement('div', { 'data-testid': 'sidebar' }),
@@ -118,6 +125,26 @@ describe('root layout and the screen that steps back', () => {
     expect(surface).not.toBeNull();
     expect(surface.contains(stackNode(container))).toBe(true);
     expect(surface.contains(container.querySelector('[data-testid="approval"]'))).toBe(true);
+  });
+});
+
+describe('opening a chat on the phone', () => {
+  it('fades the chat up in place of the slide, so the mark can fly into its header above the stack', () => {
+    const { container } = render(<RootLayout />);
+    expect(h.screens['chat/[id]']).toEqual({ animation: 'fade', animationMatchesGesture: true });
+    expect(container.querySelector('[data-testid="handoff-layer"]')).not.toBeNull();
+  });
+
+  it('keeps the slide under reduced motion and the cut on a fold', () => {
+    h.reduceMotion = true;
+    render(<RootLayout />);
+    expect(h.screens['chat/[id]']).toEqual({});
+    h.reduceMotion = false;
+    cleanup();
+    h.window = { width: 900, height: 1200 };
+    render(<RootLayout />);
+    expect(h.screens['chat/[id]']).toEqual({});
+    h.window = { width: 393, height: 852 };
   });
 });
 

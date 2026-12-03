@@ -8,6 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { alpha, iconSizes, mobile, radii, space, typeLeading, typography } from '../../theme/tokens';
 
 import { Icon } from '../../components/Icon';
+import { MorphIcon } from '../../components/MorphIcon';
+import { DictationWave } from './DictationWave';
+import { appendDictated } from '../../lib/dictation';
 import { COMPOSER_PAD_Y, PANE_PAD_X, tapSlop } from '../../lib/panes';
 import { useTheme } from '../../theme/ThemeContext';
 import { AttachmentCards } from './AttachmentCards';
@@ -133,6 +136,7 @@ export function Composer({
   onStop,
   offline = false,
   modelChip = null,
+  dictation = null,
 }) {
   const { colors, fonts , fontSizes} = useTheme();
   const insets = useSafeAreaInsets();
@@ -191,6 +195,11 @@ export function Composer({
     setText('');
     onSend?.(trimmed, attachments);
   };
+  const recording = !!dictation && dictation.state !== 'idle';
+  const listening = dictation?.state === 'listening';
+  useEffect(() => {
+    if (disabled && recording) dictation.cancel?.();
+  }, [disabled, recording, dictation]);
   const stop = () => {
     sendHaptic();
     onStop?.();
@@ -262,11 +271,18 @@ export function Composer({
             backgroundColor: colors.fill,
           }}
         >
-          {plus ? (
+          {recording ? (
+            <RoundButton label={dictation.state === 'transcribing' ? 'Cancel transcription' : 'Discard recording'} onPress={dictation.cancel} fill={colors.pressed}>
+              <Icon name="x" size="md" color={colors.ink} />
+            </RoundButton>
+          ) : plus ? (
             <RoundButton label={menu.length === 1 && onPickAttachment ? 'Attach file' : 'Add'} onPress={plus} disabled={disabled}>
               <Icon name="plus" size="md" color={colors.ink2} />
             </RoundButton>
           ) : null}
+          {recording ? (
+            <DictationWave recorder={dictation.recorder} state={dictation.state} level={dictation.level} seconds={dictation.seconds} />
+          ) : (
           <TextInput
             value={text}
             onChangeText={setText}
@@ -291,17 +307,33 @@ export function Composer({
               paddingVertical: 0,
             }}
           />
+          )}
+          {recording ? (
+            <RoundButton
+              label={listening ? 'Stop and transcribe' : dictation.state === 'starting' ? 'Starting…' : 'Transcribing…'}
+              onPress={listening ? () => dictation.toggle() : undefined}
+              disabled={!listening}
+              dimmed={false}
+              fill={colors.pressed}
+            >
+              <MorphIcon name={listening ? 'square' : 'spinner'} size="md" color={listening ? colors.ink : colors.ink3} />
+            </RoundButton>
+          ) : dictation?.available ? (
+            <RoundButton label="Dictate" onPress={() => dictation.toggle((heard) => setText((t) => appendDictated(t, heard)))} disabled={!!disabled}>
+              <MorphIcon name="mic" size="md" color={colors.ink2} />
+            </RoundButton>
+          ) : null}
           <RoundButton
             label={stoppable ? 'Stop' : 'Send'}
-            onPress={stoppable ? stop : canSend ? submit : undefined}
-            disabled={!stoppable && !canSend}
-            dimmed={!!disabled || (!stoppable && !canSend)}
-            fill={!stoppable && !canSend ? colors.pressed : actionBg}
+            onPress={stoppable ? stop : canSend && !recording ? submit : undefined}
+            disabled={!stoppable && (!canSend || recording)}
+            dimmed={!!disabled || (!stoppable && (!canSend || recording))}
+            fill={!stoppable && (!canSend || recording) ? colors.pressed : actionBg}
           >
-            <Icon
+            <MorphIcon
               name={stoppable ? 'square' : 'arrow-up'}
               size="md"
-              color={!stoppable && !canSend ? colors.ink3 : contrastText(actionBg)}
+              color={!stoppable && (!canSend || recording) ? colors.ink3 : contrastText(actionBg)}
             />
           </RoundButton>
         </View>

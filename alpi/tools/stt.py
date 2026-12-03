@@ -36,14 +36,14 @@ json.dump({'text': text, 'language': info.language}, sys.stdout)
 """
 
 
-def _transcribe(audio_path: Path, model_name: str, language: str) -> tuple[dict | None, str]:
+def _transcribe(audio_path: Path, model_name: str, language: str, timeout: int = 600) -> tuple[dict | None, str]:
     try:
         proc = subprocess.run(
             [sys.executable, "-c", _WORKER_SCRIPT, model_name, str(audio_path), language],
-            capture_output=True, text=True, timeout=600,
+            capture_output=True, text=True, timeout=timeout,
         )
     except subprocess.TimeoutExpired:
-        return None, "whisper worker timed out after 10 minutes"
+        return None, f"whisper worker timed out after {timeout} s"
     if proc.returncode != 0:
         tail = (proc.stderr or "").strip().splitlines()[-1:] or [""]
         return None, tail[0]

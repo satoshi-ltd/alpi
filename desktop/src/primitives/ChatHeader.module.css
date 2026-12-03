@@ -50,6 +50,35 @@
   transition: none;
 }
 
+.rollOut {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  animation: rollOut var(--dur-surface) var(--spring-surface) forwards;
+}
+
+.rollOut :global(.ds-name) {
+  font-size: var(--text-title);
+}
+
+.rollIn {
+  animation: rollIn var(--dur-surface) var(--spring-surface) both;
+}
+
+@keyframes rollOut {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--sp-8) * -1));
+  }
+}
+
+@keyframes rollIn {
+  from {
+    opacity: 0;
+    transform: translateY(var(--sp-8));
+  }
+}
+
 .label {
   font-family: var(--font-sans);
   font-size: var(--text-title);
@@ -138,6 +167,11 @@
   min-height: var(--row-h);
   padding: 0 var(--sp-12);
   border-radius: var(--r-control);
+}
+
+.detailDense {
+  min-height: 0;
+  padding-block: var(--sp-4);
 }
 
 .detailLabel {

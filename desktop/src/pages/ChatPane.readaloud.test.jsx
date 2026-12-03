@@ -126,7 +126,7 @@ describe("ChatPane read aloud while preparing", () => {
     render(chatElement(0));
     act(() => ttsSubs.forEach((fn) => fn({ key: "chat:lens:s1:5", kind: "loading" })));
     const button = screen.getByRole("button", { name: "Read aloud, preparing audio" });
-    expect(button.querySelector("svg.ds-spin")).not.toBeNull();
+    expect(button.querySelector('svg[data-icon="spinner"] circle[stroke-dasharray="33 57"]')).not.toBeNull();
     expect(screen.getAllByRole("button", { name: "Read aloud" })).toHaveLength(1);
     expect(document.body.textContent).not.toContain("Loading");
   });

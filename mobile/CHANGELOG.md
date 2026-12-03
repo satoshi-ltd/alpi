@@ -14,6 +14,13 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.24 — 2026-12-03 — dictate into the composer, motion that settles
+
+- A mic beside Send records your voice and the daemon turns it into text in the field, ready to edit and never sent on its own. While it records, the pill shows Cancel, a level wave and Stop; leaving the app stops and transcribes what was captured. The app asks for the microphone the first time.
+- The model sheet shows each model's context window, input modes and price under its name.
+- Opening a chat from the roster flies its mark into the chat header and back on the back swipe; segmented controls slide their thumb, the roster's rows move to their new place, and counts and the connection status cross over instead of cutting. Nothing moves under reduce motion.
+- Needs alpi ≥ 0.19.66 for the mic (older daemons simply hide it); everything else needs ≥ 0.19.47.
+
 ## v0.10.23 — 2026-12-03 — toasts like the desktop's, Twin in the pull, replies that settle in
 
 - Toasts match the desktop: the same titles, hints, actions, timings and pile, shown above open sheets and dialogs without blocking taps around them; Android's back button dismisses the front one.

@@ -45,7 +45,6 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock('../../components/Toast', () => ({ useToast: () => toast }));
 vi.mock('../../hooks/useDaemonData', () => ({ useOllamaModels: () => ({ data: null, loading: false }) }));
 vi.mock('../../lib/EndpointContext', () => ({ useEndpoint: () => ({ call: vi.fn() }) }));
-vi.mock('../../lib/curatedModels', () => ({ noteFor: () => null }));
 vi.mock('../../lib/voices', () => ({ VOICE_SHORTLIST: [] }));
 vi.mock('../../lib/voicePreview', () => ({
   currentlyPlayingVoice: () => null,

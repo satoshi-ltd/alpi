@@ -13,7 +13,8 @@ import { useToast } from '../../components/Toast';
 import { nextSheetValue } from '../../lib/sheet-value';
 import { useOllamaModels } from '../../hooks/useDaemonData';
 import { useEndpoint } from '../../lib/EndpointContext';
-import { noteFor } from '../../lib/curatedModels';
+import { modelFactsLine } from '../../../../common/modelFacts.mjs';
+import { distinctModelLabels } from '../../../../common/modelLabel.mjs';
 import { CHATGPT_USAGE_URL } from '../../lib/chatgptPlan';
 import { PROFILE_MODEL, modelLabel, modelProvider, runsOnPlan } from '../../lib/modelLabel';
 import { VOICE_SHORTLIST } from '../../lib/voices';
@@ -324,9 +325,9 @@ export function ModelSheet({
           cats.map((cat) => (
             <View key={cat}>
               <SectionHeader bare>{cat.startsWith('ollama/') ? cat : modelProvider(`${cat}/x`) || cat}</SectionHeader>
-              {groups[cat].map((m, i) => {
-                const tag = noteFor(m);
-                const labelText = m.includes('/') ? m.split('/').slice(1).join('/') : m;
+              {(() => { const labels = distinctModelLabels(groups[cat]); return groups[cat].map((m, i) => {
+                const facts = modelFactsLine(m);
+                const labelText = labels[m];
                 return (
                   <View key={m}>
                     {i > 0 ? <RowSeparator /> : null}
@@ -334,12 +335,12 @@ export function ModelSheet({
                       selected={picked === m}
                       accent={accent}
                       label={labelText}
-                      meta={tag ? <Pill>{tag}</Pill> : null}
+                      helper={facts || undefined}
                       onPress={() => setPicked(m)}
                     />
                   </View>
                 );
-              })}
+              }); })()}
               {cat === 'chatgpt-plan' ? (
                 <>
                   <RowSeparator />

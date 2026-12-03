@@ -1,4 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import MorphIcon from "../primitives/MorphIcon.jsx";
+import useFadeOnChange from "../hooks/useFadeOnChange.js";
 import { invoke } from "@tauri-apps/api/core";
 import ChatComposer from "../features/ChatComposer.jsx";
 import AttachmentChips from "../primitives/AttachmentChips.jsx";
@@ -38,18 +40,13 @@ import { setImageRoots } from "../lib/imageRoots.js";
 import { Banner, JumpToLatest, LoadFailed, MessageBubble, ProfileChatHeader } from "../primitives/index.js";
 import { ProfileMessage } from "../primitives/index.js";
 import {
-  CheckIcon as DSCheckIcon,
-  CopyIcon as DSCopyIcon,
   EditIcon,
   Fold,
   IconBtn,
   Kbd,
   RefreshBar,
   RefreshIcon,
-  SpinnerIcon as DSSpinnerIcon,
-  StopIcon,
   Tip,
-  VolumeIcon,
 } from "../primitives/index.js";
 import { clearTtsQueue, currentlyPlayingKey, playTts, stopTts, enqueueTts, VOICE_POOL } from "../lib/tts.js";
 import { useTtsKind } from "../hooks/useTtsKind.js";
@@ -277,6 +274,7 @@ export default function ChatPane({
     return { ...session, title };
   }, [latestKey, connectionId, activeProfile?.name, titlesSeen]);
   const contextWindow = useContextWindow(activeProfile?.name, effectiveModel, connectionId);
+  const bodyRef = useFadeOnChange(`${connectionId}/${activeProfile?.name ?? ""}`);
   const liveCtxTokens = pendingTurn?.ctxTokens ?? null;
 
   if (noModel) {
@@ -386,7 +384,7 @@ export default function ChatPane({
           <strong>This profile is paused.</strong> You can read the history; resume to chat.
         </Banner>
       )}
-      <div className={styles.body}>
+      <div ref={bodyRef} className={styles.body}>
         <RefreshBar
           key={syncVisible ? "sync" : refreshBeat}
           active={refreshBeat > 0 || syncVisible}
@@ -858,7 +856,7 @@ const Turn = memo(function Turn({
                   onClick={() => copyMessage("user", turn.user)}
                   className={styles.userActionBtn}
                 >
-                  {copiedKey === "user" ? <DSCheckIcon size="sm" /> : <DSCopyIcon size="sm" />}
+                  <MorphIcon name={copiedKey === "user" ? "check" : "copy"} size="sm" />
                 </IconBtn>
               </Tip>
             </TurnFooter>
@@ -897,7 +895,7 @@ const Turn = memo(function Turn({
                   onClick={() => copyMessage("assistant", turn.assistant)}
                   className={styles.agentActionBtn}
                 >
-                  {copiedKey === "assistant" ? <DSCheckIcon size="sm" /> : <DSCopyIcon size="sm" />}
+                  <MorphIcon name={copiedKey === "assistant" ? "check" : "copy"} size="sm" />
                 </IconBtn>
               </Tip>
               {onRetryMessage && turn.user && (
@@ -920,13 +918,7 @@ const Turn = memo(function Turn({
                   onClick={onSpeak}
                   className={styles.agentActionBtn}
                 >
-                  {isLoading ? (
-                    <DSSpinnerIcon size="sm" />
-                  ) : isPlaying ? (
-                    <StopIcon size="sm" />
-                  ) : (
-                    <VolumeIcon size="sm" />
-                  )}
+                  <MorphIcon name={isLoading ? "spinner" : isPlaying ? "stop" : "volume"} size="sm" />
                 </IconBtn>
               </Tip>
               <ExportMenu

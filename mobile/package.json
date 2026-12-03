@@ -1,6 +1,6 @@
 {
   "name": "mobile",
-  "version": "0.10.23",
+  "version": "0.10.24",
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",

@@ -6,6 +6,7 @@ import { Pressable } from '../../components/Pressable';
 
 import { dotShape } from '../../components/dotShape';
 import { Icon } from '../../components/Icon';
+import { MorphIcon } from '../../components/MorphIcon';
 import { CHROME_H } from '../../lib/panes';
 import { usePane } from '../../nav/PaneContext';
 import { useTheme } from '../../theme/ThemeContext';
@@ -145,7 +146,7 @@ export function ShellFooter({ unread = 0, onNotificationsPress, onSettingsPress,
           accessibilityLabel={`Theme: ${THEME_LABEL[pref] ?? THEME_LABEL.system}`}
           accessibilityHint={`Switches to ${THEME_LABEL[nextTheme(pref)]}`}
         >
-          <Icon name={THEME_ICON[pref] ?? THEME_ICON.system} size="md" color={colors.ink2} />
+          <MorphIcon name={THEME_ICON[pref] ?? THEME_ICON.system} size="md" color={colors.ink2} />
         </Pressable>
       ) : null}
       {showVersion ? (

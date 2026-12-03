@@ -1,13 +1,13 @@
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { WORKGROUP_SHAPE } from "../../../common/shapes.mjs";
 import { MUTED_NAME, nameVars } from "../lib/nameVars.js";
 import { useDismissOnOutside } from "../hooks/useDismissOnOutside.js";
 import { ChevDownIcon, Fold, Tip } from "./index.js";
 import styles from "./ChatHeader.module.css";
 
-export function HeaderDetail({ label, children }) {
+export function HeaderDetail({ label, children, dense = false }) {
   return (
-    <div className={styles.detail}>
+    <div className={dense ? `${styles.detail} ${styles.detailDense}` : styles.detail}>
       <span className={styles.detailLabel}>{label}</span>
       <span className={styles.detailValue}>{children}</span>
     </div>
@@ -45,18 +45,40 @@ export default function ChatHeader({
   const titleGlyph = trimmedBio
     ? <Tip text={trimmedBio} side="l">{glyph}</Tip>
     : glyph;
+  const nameStyle = paused ? MUTED_NAME : isWg ? null : nameVars(accent);
+  const last = useRef(null);
+  const [roll, setRoll] = useState({ id, prev: null, n: 0 });
+  if (roll.id !== id) setRoll({ id, prev: last.current, n: roll.n + 1 });
+  useEffect(() => {
+    last.current = { id, glyph, nameStyle, label };
+  });
+  const prev = roll.id === id ? roll.prev : null;
   return (
     <header className={["ds-chat-header", styles.bar, className].filter(Boolean).join(" ")} style={{ "--c": accent }} data-drag>
       <div ref={wrapRef} className={styles.titleWrap}>
-        <div className={`title-row ${styles.titleRow}`} data-menu={meta ? "" : undefined}>
+        {prev ? (
+          <div
+            key={`out${roll.n}`}
+            className={`title-row ${styles.titleRow} ${styles.rollOut}`}
+            aria-hidden="true"
+            data-roll-out={prev.id}
+            onAnimationEnd={(e) => { if (e.target === e.currentTarget) setRoll((r) => (r.n === roll.n ? { ...r, prev: null } : r)); }}
+          >
+            {prev.glyph}
+            <span className="ds-name" style={prev.nameStyle}>{prev.id}</span>
+            {prev.label ? <span className={styles.label}>{prev.label}</span> : null}
+          </div>
+        ) : null}
+        <div key={`in${roll.n}`} className={`title-row ${styles.titleRow} ${prev ? styles.rollIn : ""}`.trim()} data-menu={meta ? "" : undefined}>
           {titleGlyph}
-          <h1 id={nameId} className="ds-name" style={paused ? MUTED_NAME : isWg ? null : nameVars(accent)}>{id}</h1>
+          <h1 id={nameId} className="ds-name" style={nameStyle}>{id}</h1>
           {label ? <span className={styles.label}>{label}</span> : null}
           {flag ? <span className={styles.flag} data-flag={flag.tone || "warning"} role="img" aria-label={flag.label} title={flag.label} /> : null}
           {meta ? (
             <button
               type="button"
               className={styles.title}
+              data-no-press
               aria-haspopup="dialog"
               aria-expanded={open}
               aria-controls={menuId}

@@ -38,32 +38,22 @@ vi.mock('react-native', () => {
       onChange: (e) => onChangeText?.(e.target.value),
       'aria-label': accessibilityLabel,
     });
-  const SectionList = (props) => {
+  const FlatList = (props) => {
     h.list = props;
-    const { sections = [], renderItem, renderSectionHeader, keyExtractor, ListEmptyComponent, ListFooterComponent } = props;
-    const el = (c) => (typeof c === 'function' ? React.createElement(c) : c);
-    const rows = sections.flatMap((section) => [
-      React.createElement('div', { key: `h-${section.key}` }, renderSectionHeader?.({ section })),
-      ...section.data.map((item, index) =>
-        React.createElement(
-          'div',
-          { key: keyExtractor(item, index), 'data-item': keyExtractor(item, index) },
-          renderItem({ item, index, section }),
-        )),
-    ]);
-    return React.createElement(
-      'div',
-      { 'data-testid': 'list' },
-      rows.length ? rows : el(ListEmptyComponent),
-      el(ListFooterComponent),
-    );
+    const { data = [], renderItem, keyExtractor, ListEmptyComponent, ListFooterComponent } = props;
+    const el = (c) => (typeof c === 'function' ? React.createElement(c) : c ?? null);
+    const rows = data.map((entry, index) => {
+      const key = keyExtractor(entry, index);
+      return React.createElement('div', { key, 'data-item': entry.type === 'item' ? key : undefined }, renderItem({ item: entry, index }));
+    });
+    return React.createElement('div', { 'data-testid': 'list' }, rows.length ? rows : el(ListEmptyComponent), el(ListFooterComponent));
   };
   return {
     View,
     Text,
     Pressable,
     TextInput,
-    SectionList,
+    FlatList,
     RefreshControl: () => null,
     Keyboard: { addListener: () => ({ remove: () => {} }), dismiss: () => {} },
     StyleSheet: { create: (s) => s },
@@ -442,7 +432,7 @@ describe('Inbox screen rows', () => {
   it('wraps no row in a swipe container — long-press owns row actions', () => {
     const { container } = render(<Index />);
     expect(container.querySelector('[data-gesture]')).toBeNull();
-    expect(row('doc').parentElement.getAttribute('data-item')).toBe('profile:doc');
+    expect(row('doc').closest('[data-item]').getAttribute('data-item')).toBe('profile:doc');
   });
 
   it('keeps long-press opening the context sheet with Pin', () => {

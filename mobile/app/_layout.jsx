@@ -33,7 +33,8 @@ import { useTwoPane } from '../src/hooks/useTwoPane';
 import { AppBootstrap } from '../src/lib/AppBootstrap';
 import { useEndpoint } from '../src/lib/EndpointContext';
 import { EndpointProvider } from '../src/lib/EndpointProvider';
-import { isPaneRoot, PANE_FADE_MS, paneAnimation } from '../src/lib/panes';
+import { handoffAnimation, isPaneRoot, PANE_FADE_MS, paneAnimation } from '../src/lib/panes';
+import { HandoffLayer } from '../src/features/handoff/HandoffLayer';
 import { useReduceMotion } from '../src/lib/reduceMotion';
 import { hasLiveSocket, setAuthFailedHandler, setRateLimitedHandler } from '../src/lib/rpc';
 import { RATE_LIMITED_STATUS } from '../src/lib/rateLimit';
@@ -117,6 +118,7 @@ function Routes() {
     gestureEnabled: !paneRoot,
     freezeOnBlur: true,
   }), [colors.bg, twoPane, paneRoot, reduceMotion]);
+  const chatOptions = useMemo(() => handoffAnimation(twoPane, reduceMotion), [twoPane, reduceMotion]);
   return (
     <>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
@@ -126,7 +128,10 @@ function Routes() {
           <PaneShell>
             <NotificationBridge />
             <SystemBack twoPane={twoPane} />
-            <Stack screenOptions={screenOptions} />
+            <Stack screenOptions={screenOptions}>
+              <Stack.Screen name="chat/[id]" options={chatOptions} />
+            </Stack>
+            <HandoffLayer />
             <ApprovalSheet />
             <ClarificationSheet />
           </PaneShell>

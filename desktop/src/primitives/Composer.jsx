@@ -1,5 +1,8 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { forwardRef, useEffect, useId, useRef, useState } from "react";
 import { Button, Fold, SendButton } from "./index.js";
+import DictationWave from "./DictationWave.jsx";
+import MorphIcon from "./MorphIcon.jsx";
+import Tip from "./Tip.jsx";
 import styles from "./Composer.module.css";
 import { isComposing } from "../lib/composition.js";
 
@@ -27,8 +30,29 @@ export default function Composer({
   reason = null,
   reasonAction = null,
   onReasonAction = null,
+  dictation = null,
 }) {
+  const recording = !!dictation && dictation.state !== "idle";
+  const dictState = dictation?.state ?? "idle";
   const textareaRef = useRef(null);
+  const stopRingRef = useRef(null);
+  const wasRecording = useRef(false);
+  useEffect(() => {
+    if (dictState === "listening") stopRingRef.current?.focus();
+    if (dictState === "idle" && wasRecording.current) {
+      const el = textareaRef.current;
+      const held = document.activeElement;
+      const ours = !held || held === document.body || el?.closest("[data-composer]")?.contains(held);
+      if (el && !el.disabled && ours) {
+        el.focus();
+        el.setSelectionRange?.(el.value.length, el.value.length);
+      }
+    }
+    wasRecording.current = dictState !== "idle";
+  }, [dictState]);
+  useEffect(() => {
+    if (disabled && recording) dictation.cancel?.();
+  }, [disabled, recording, dictation]);
   const popoverRef = useRef(null);
   const popoverId = useId();
   const composingRef = useRef(false);
@@ -181,13 +205,19 @@ export default function Composer({
     <div className={styles.wrap}>
       <div
         className={styles.body}
+        data-composer=""
         data-disabled={disabled || undefined}
         data-busy={busy || undefined}
         onMouseDown={focusOnBlankClick}
+        onKeyDown={recording ? (e) => { if (e.key === "Escape") { e.preventDefault(); dictation.cancel(); } } : undefined}
       >
         {topBar && <div className={styles.topBar}>{topBar}</div>}
         <div className={styles.line}>
-        {leading && <div className={styles.leading}>{leading}</div>}
+        {recording ? (
+          <div className={styles.leading}>
+            <DictationRing label={dictation.state === "transcribing" ? "Cancel transcription" : "Discard recording"} icon="x" onClick={dictation.cancel} />
+          </div>
+        ) : leading && <div className={styles.leading}>{leading}</div>}
         {isPopoverShown && (
           <div ref={popoverRef} id={popoverId} className={`anim-menu ${styles.mentionPopover}`} role="listbox">
             {mentionState.items.length === 0 && (
@@ -240,8 +270,12 @@ export default function Composer({
             })}
           </div>
         )}
+        {recording ? (
+          <DictationWave level={dictation.level} seconds={dictation.seconds} state={dictation.state} />
+        ) : null}
         <textarea
           ref={textareaRef}
+          hidden={recording}
           className={styles.input}
           placeholder={placeholder}
           value={value}
@@ -267,7 +301,20 @@ export default function Composer({
           aria-activedescendant={activeOptionId}
         />
         <div className={styles.row}>
-          {leftActions}
+          {recording ? (
+            <DictationRing
+              ref={stopRingRef}
+              label={dictation.state === "listening" ? "Stop and transcribe" : dictation.state === "starting" ? "Starting…" : "Transcribing…"}
+              icon={dictation.state === "listening" ? "square" : "spinner"}
+              onClick={dictation.state === "listening" ? dictation.toggle : undefined}
+              busy={dictation.state !== "listening"}
+            />
+          ) : (
+            <>
+              {leftActions}
+              {dictation?.available ? <MicButton onClick={dictation.toggle} disabled={disabled} /> : null}
+            </>
+          )}
           {onCancel ? (
             <SendButton
               variant="stop"
@@ -278,7 +325,7 @@ export default function Composer({
             />
           ) : (
             <SendButton
-              canSend={canSend && !disabled}
+              canSend={canSend && !disabled && !recording}
               accent={accent}
               onClick={() => onSubmit?.()}
               title={canSend ? sendTitle : disabledTitle}
@@ -315,3 +362,24 @@ function getMentionContext(text, caret) {
   }
   return null;
 }
+
+
+function MicButton({ onClick, disabled }) {
+  return (
+    <Tip text="Dictate" side="up">
+      <button type="button" className={styles.mic} aria-label="Dictate" disabled={disabled} onClick={onClick}>
+        <MorphIcon name="mic" size="md" />
+      </button>
+    </Tip>
+  );
+}
+
+const DictationRing = forwardRef(function DictationRing({ label, icon, onClick, busy = false }, ref) {
+  return (
+    <Tip text={label} side="up">
+      <button ref={ref} type="button" className={styles.ring} aria-label={label} aria-busy={busy || undefined} aria-disabled={busy || undefined} onClick={busy ? undefined : onClick}>
+        <MorphIcon name={icon} size="md" />
+      </button>
+    </Tip>
+  );
+});

@@ -97,7 +97,8 @@ describe('concentric corners', () => {
   it('draws the segmented choice as a raised pill cell on a fill pill track', () => {
     const source = read('src/components/Segmented.jsx');
     expect(source).toMatch(/padding: INSET, borderRadius: radii\.pill, backgroundColor: colors\.fill/);
-    expect(source).toMatch(/borderRadius: radii\.pill,\s*borderWidth: 1,\s*borderColor: [^,]+,\s*backgroundColor: on \? colors\.raised/);
+    expect(source).toMatch(/borderRadius: radii\.pill,\s*borderWidth: 1,\s*borderColor: [^,]+,\s*backgroundColor: on && !thumb \? colors\.raised/);
+    expect(source).toMatch(/testID="segmented-thumb"[\s\S]*?borderRadius: radii\.pill,\s*borderWidth: 1,[\s\S]*?backgroundColor: colors\.raised/);
   });
 
   it('pairs the action popover at surface with its rows at control, 4 pt in', () => {

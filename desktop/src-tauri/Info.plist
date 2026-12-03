@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Alpi uses the microphone for macOS dictation, so you can speak instead of type in the composer.</string>
+	<string>Alpi uses the microphone for the composer's mic, which records what you say for your alpi daemon to transcribe, and for macOS dictation.</string>
 </dict>
 </plist>

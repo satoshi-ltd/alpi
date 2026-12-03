@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import NavRow from "../../primitives/NavRow.jsx";
+import GlideFill from "../../primitives/GlideFill.jsx";
 import { SearchIcon } from "../../primitives/icons.jsx";
 import styles from "./Settings.module.css";
 import { isComposing } from "../../lib/composition.js";
@@ -115,6 +116,7 @@ export default function SettingsNav({ scrollRef, children }) {
             className={styles.railSearchInput}
           />
         </label>
+        <GlideFill selector='[aria-current="true"]' />
         {visible.map((s) => (
           <NavRow
             key={s.id}

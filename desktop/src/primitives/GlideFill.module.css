@@ -1,0 +1,45 @@
+.fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+  transition:
+    transform var(--dur-surface) var(--spring-surface),
+    width var(--dur-surface) var(--spring-surface),
+    height var(--dur-surface) var(--spring-surface),
+    opacity var(--state-in);
+}
+
+.fill[data-jump] {
+  transition: none;
+}
+
+.still,
+.stretch {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-control);
+  background: var(--selected);
+}
+
+.stretch {
+  animation: stretch var(--dur-surface) var(--spring-surface);
+}
+
+.stretch[data-axis="x"] {
+  animation-name: stretch-x;
+}
+
+@keyframes stretch {
+  35% {
+    transform: scaleY(1.06);
+  }
+}
+
+@keyframes stretch-x {
+  35% {
+    transform: scaleX(1.04);
+  }
+}

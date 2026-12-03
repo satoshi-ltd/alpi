@@ -32,4 +32,11 @@ describe("plainError limits", () => {
       "Couldn't save notes.md: This device has too many open connections to the daemon. Wait a few seconds and try again.",
     );
   });
+
+  it("words the transcription errors and never shows the daemon's worker line", () => {
+    expect(plainError("alp -32011: transcription-failed — cannot decode <audio>/audio.m4a")).toBe("The daemon couldn’t turn the recording into text.");
+    expect(plainError("transcription-failed")).toBe("The daemon couldn’t turn the recording into text.");
+    expect(plainError("alp -32012: busy — another transcription is running")).toBe("Another transcription is running on this daemon. Try again in a moment.");
+    expect(plainError("unavailable")).toBe("This daemon has no speech model installed.");
+  });
 });

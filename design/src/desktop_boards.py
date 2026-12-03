@@ -173,7 +173,7 @@ def textarea(text, rows=3, w=520, placeholder=False):
 
 
 def inherited_model():
-    return selectish(f'<span style="display: inline-flex; align-items: center; gap: 8px">{ic("sparkle", 16, INK3)}<span style="color: {INK3}">Profile model</span></span>', mono=False)
+    return selectish(f'<span style="color: {INK3}">Profile model</span>', mono=False)
 
 
 def muted(text):

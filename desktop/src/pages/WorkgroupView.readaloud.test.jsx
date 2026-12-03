@@ -33,7 +33,7 @@ describe("WorkgroupView read aloud while preparing", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Read aloud" })).toBeInTheDocument());
     act(() => ttsSubs.forEach((fn) => fn({ key: "wg:wg:7", kind: "loading" })));
     const button = screen.getByRole("button", { name: "Read aloud, preparing audio" });
-    expect(button.querySelector("svg.ds-spin")).not.toBeNull();
+    expect(button.querySelector('svg[data-icon="spinner"] circle[stroke-dasharray="33 57"]')).not.toBeNull();
     expect(document.body.textContent).not.toContain("Loading");
   });
 });

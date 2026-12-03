@@ -46,7 +46,6 @@ vi.mock('../../components/Toast', () => ({ useToast: () => toast }));
 vi.mock('../../components/ConfirmProvider', () => ({ useConfirm: () => async () => false }));
 vi.mock('../../hooks/useDaemonData', () => ({ useOllamaModels: () => ({ data: null, loading: false }) }));
 vi.mock('../../lib/EndpointContext', () => ({ useEndpoint: () => ({ call: vi.fn() }) }));
-vi.mock('../../lib/curatedModels', () => ({ noteFor: () => null }));
 vi.mock('../../lib/voices', () => ({ VOICE_SHORTLIST: [] }));
 vi.mock('../../lib/voicePreview', () => ({
   currentlyPlayingVoice: () => null,
@@ -182,7 +181,7 @@ describe('ModelSheet', () => {
     expect(chosen()).toEqual(['gpt-x']);
 
     fireEvent.click(screen.getByText('gpt-6.2-sol'));
-    expect(chosen()).toEqual(['gpt-6.2-sol']);
+    expect(chosen()).toEqual(['gpt-6.2-sol922K · text, image, PDF · plan']);
     expect(screen.getByText(/Using ChatGPT plan/)).toBeTruthy();
   });
 

@@ -6,19 +6,19 @@ import { MARK_SIZES } from '../../../common/agentMarks.mjs';
 import { TWIN_SHAPE } from '../../../common/shapes.mjs';
 import { selection } from '../lib/haptics';
 import { useReduceMotion } from '../lib/reduceMotion';
-import { POP_SPRING, SURFACE_SPRING } from '../lib/springs';
+import { SURFACE_SPRING } from '../lib/springs';
 import { useTheme } from '../theme/ThemeContext';
 import { Fold } from './Fold';
 
 export const PULL_GAP = 60;
-export const PULL_STRETCH = 1.12;
+export const PULL_STRETCH = 1.05;
 export const PULL_DONE_MS = 600;
 
 function PullTwin({ phase }) {
   const reduceMotion = useReduceMotion();
   const sy = useSharedValue(1);
   useEffect(() => {
-    if (phase === 'working' && !reduceMotion) sy.value = withSequence(withSpring(PULL_STRETCH, POP_SPRING), withSpring(1, SURFACE_SPRING));
+    if (phase === 'working' && !reduceMotion) sy.value = withSequence(withSpring(PULL_STRETCH, SURFACE_SPRING), withSpring(1, SURFACE_SPRING));
   }, [phase, reduceMotion]);
   const stretched = useAnimatedStyle(() => ({ transform: [{ scaleY: sy.value }] }));
   const state = reduceMotion ? 'working' : phase === 'rest' ? 'idle' : phase;

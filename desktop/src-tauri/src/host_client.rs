@@ -1485,6 +1485,10 @@ fn read_timeout_for(conn: &HostConnection, method: &str, over: Option<Duration>)
     if matches!(method, "host.workgroups.list" | "host.profile.summaries") {
         return Duration::from_secs(READ_TIMEOUT_FETCH_SECS);
     }
+    // A first transcription downloads the speech model before it answers.
+    if method == "host.transcribe" {
+        return Duration::from_secs(READ_TIMEOUT_UPDATE_SECS);
+    }
     match conn {
         HostConnection::Local { .. } => Duration::from_secs(READ_TIMEOUT_LOCAL_SECS),
         HostConnection::Remote { .. } => Duration::from_secs(READ_TIMEOUT_REMOTE_SECS),
@@ -2800,6 +2804,9 @@ mod tests {
         assert_eq!(read_timeout_for(&local, "host.version", Some(update)), Duration::from_secs(360));
         assert_eq!(read_timeout_for(&remote, "host.version", Some(update)), Duration::from_secs(360));
         assert_eq!(read_timeout_for(&remote, "host.version", None), Duration::from_secs(20));
+        assert_eq!(read_timeout_for(&local, "host.transcribe", None), Duration::from_secs(360));
+        assert_eq!(read_timeout_for(&remote, "host.transcribe", None), Duration::from_secs(360));
+        assert_eq!(read_timeout_for(&local, "host.transcribe.status", None), Duration::from_secs(READ_TIMEOUT_LOCAL_SECS));
     }
 
     #[test]

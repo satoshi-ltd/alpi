@@ -1,5 +1,6 @@
-import { useCallback, useMemo } from 'react';
-import { SectionList, Text, TextInput, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Text, TextInput, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, LinearTransition } from 'react-native-reanimated';
 import { Pressable } from '../../components/Pressable';
 import { mobile, radii, space } from '../../theme/tokens';
 import { TWIN_SHAPE } from '../../../../common/shapes.mjs';
@@ -21,10 +22,24 @@ import { plainError } from '../../../../common/plainError.mjs';
 import { useWell } from '../../components/well';
 import { Busy } from '../../components/Busy';
 import { PullRefresh } from '../../components/PullRefresh';
+import { SURFACE_SPRING } from '../../lib/springs';
+import { useReduceMotion } from '../../lib/reduceMotion';
 
 const CONTENT_PAD_BOTTOM = space.s9;
 
+export const ROW_MOVE = LinearTransition.springify().damping(SURFACE_SPRING.damping).stiffness(SURFACE_SPRING.stiffness).mass(SURFACE_SPRING.mass);
+
+export function flattenSections(sections) {
+  return sections.flatMap((section) => [
+    { type: 'header', section },
+    ...section.data.map((item) => ({ type: 'item', item, section })),
+    { type: 'footer', section },
+  ]);
+}
+
 function rosterKey(item) {
+  if (item.type === 'header' || item.type === 'footer') return `${item.type}:${item.section.key}`;
+  if (item.type === 'item') return rosterKey(item.item);
   if (item.kind === TILES_KEY || item.kind === ALL_WORKGROUPS_KEY) return item.kind;
   return `${item.kind}:${item.kind === 'workgroup' ? `${item.profile}/` : ''}${item.id}`;
 }
@@ -229,20 +244,39 @@ export function Roster({
   );
 
   const pull = useCallback(() => onRefresh?.(), [onRefresh]);
+  const reduceMotion = useReduceMotion();
+  const [scrolling, setScrolling] = useState(false);
+  const still = reduceMotion || scrolling;
+  const data = useMemo(() => flattenSections(sections), [sections]);
+  const renderEntry = useCallback(
+    ({ item: entry, index }) => {
+      const node = entry.type === 'header'
+        ? renderSectionHeader({ section: entry.section })
+        : entry.type === 'footer'
+          ? renderSectionFooter({ section: entry.section })
+          : renderItem({ item: entry.item, index, section: entry.section });
+      if (!node) return null;
+      return <Animated.View entering={still ? undefined : FadeIn} exiting={still ? undefined : FadeOut}>{node}</Animated.View>;
+    },
+    [renderSectionHeader, renderSectionFooter, renderItem, still],
+  );
 
   return (
-    <View style={{ flex: 1 }}>
+    <Animated.View layout={reduceMotion ? undefined : ROW_MOVE} style={{ flex: 1 }}>
       {searchOpen ? (
         <SearchField query={query} onQueryChange={onQueryChange} gutter={gutter} />
       ) : null}
-      <SectionList
+      <LayoutAnimationConfig skipEntering>
+      <Animated.FlatList
         style={{ flex: 1 }}
-        sections={sections}
+        data={data}
         keyExtractor={rosterKey}
-        renderItem={renderItem}
-        renderSectionHeader={renderSectionHeader}
-        renderSectionFooter={renderSectionFooter}
-        stickySectionHeadersEnabled={false}
+        renderItem={renderEntry}
+        itemLayoutAnimation={still ? undefined : ROW_MOVE}
+        onScrollBeginDrag={() => setScrolling(true)}
+        onScrollEndDrag={() => setScrolling(false)}
+        onMomentumScrollBegin={() => setScrolling(true)}
+        onMomentumScrollEnd={() => setScrolling(false)}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: first ? 0 : CONTENT_PAD_BOTTOM, flexGrow: 1 }}
         refreshControl={
@@ -259,6 +293,7 @@ export function Roster({
           ) : null
         }
       />
-    </View>
+      </LayoutAnimationConfig>
+    </Animated.View>
   );
 }

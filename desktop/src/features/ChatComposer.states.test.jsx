@@ -59,9 +59,11 @@ describe("ChatComposer paused and offline", () => {
 });
 
 describe("ChatComposer model and effort", () => {
-  it("carries the effort in the model label", () => {
+  it("names only the model on the trigger; the effort shows in the open menu", () => {
     mount();
-    expect(screen.getByRole("button", { name: /x/ })).toHaveTextContent("x · medium");
+    const trigger = screen.getByRole("button", { name: /x/ });
+    expect(trigger).toHaveTextContent("x");
+    expect(trigger).not.toHaveTextContent("medium");
   });
 
   it("applies an effort pick through the same config field settings use, without a Save", async () => {
@@ -85,7 +87,8 @@ describe("ChatComposer model and effort", () => {
     await waitFor(() => expect(onProfileSaved).toHaveBeenCalledTimes(1));
     view.unmount();
     mount({ activeProfile: { ...PROFILE, model_reasoning_effort: "high" } });
-    expect(screen.getByRole("button", { name: /x/ })).toHaveTextContent("x · high");
+    fireEvent.click(screen.getByText("x").closest("button"));
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuetext", "High");
   });
 
   it("does not refresh when the save fails", async () => {
@@ -130,5 +133,37 @@ describe("ChatComposer model picker by role", () => {
     mount({ canManageProfileSurfaces: false });
     expect(document.querySelector("button[aria-expanded]")).toBeNull();
     expect(screen.queryByRole("slider", { name: "Reasoning effort" })).toBeNull();
+  });
+});
+
+describe("ChatComposer dictation errors", () => {
+  class Rec {
+    static isTypeSupported = (t) => t === "audio/mp4";
+    constructor() { this.state = "inactive"; this.mimeType = "audio/mp4"; }
+    start() { this.state = "recording"; }
+    stop() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["x"], { type: "audio/mp4" }) }); this.onstop?.(); }
+  }
+
+  it("words a daemon refusal through the plain-error sentences, never the raw alp line", async () => {
+    globalThis.MediaRecorder = Rec;
+    globalThis.navigator.mediaDevices = { getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop() {} }] })) };
+    invoke.mockImplementation(async (cmd) => {
+      if (cmd === "transcribe_status") return { available: true };
+      if (cmd === "transcribe_audio") throw "alp -32012: busy — another transcription is running";
+      return [];
+    });
+    try {
+      mount();
+      fireEvent.click(await screen.findByRole("button", { name: "Dictate" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Stop and transcribe" }));
+      await waitFor(() => expect(notify).toHaveBeenCalled());
+      const toast = JSON.stringify(notify.mock.calls.at(-1)[0]);
+      expect(toast).toMatch(/Couldn’t transcribe/);
+      expect(toast).toMatch(/Another transcription is running on this daemon/);
+      expect(toast).not.toMatch(/alp -32012/);
+    } finally {
+      delete globalThis.MediaRecorder;
+      delete globalThis.navigator.mediaDevices;
+    }
   });
 });

@@ -44,6 +44,8 @@ import { JumpToLatest, JUMP_THRESHOLD } from '../../src/features/chat/JumpToLate
 import { LoadFailed } from '../../src/components/LoadFailed';
 import { askUserNoAnswerTag } from '../../src/features/chat/askUserAnswer';
 import { Fold } from '../../src/components/Fold';
+import { HandoffScreen, useHandoffScreen } from '../../src/features/handoff/transitionMotion';
+import { useDictation } from '../../src/features/chat/useDictation';
 import { SessionsSheet } from '../../src/features/sheets/SessionsSheet';
 import { useChatSend } from '../../src/hooks/useChatSend';
 import { profileKey, useActivity } from '../../src/hooks/useActivity';
@@ -364,6 +366,9 @@ export default function ProfileChat() {
   const goBack = useBack();
   const { colors } = useTheme();
   const { activeId } = useEndpoint();
+  const { twoPane } = usePane();
+  const reduceMotion = useReduceMotion();
+  const handoff = useHandoffScreen(id, !twoPane && !reduceMotion);
   if (isForeignConnection(activeId, connectionId)) {
     return (
       <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -372,7 +377,11 @@ export default function ProfileChat() {
       </SafeAreaView>
     );
   }
-  return <ProfileChatInner key={`${activeId ?? ''}:${id}:${sid ?? ''}:${fresh ?? ''}`} />;
+  return (
+    <HandoffScreen.Provider value={handoff}>
+      <ProfileChatInner key={`${activeId ?? ''}:${id}:${sid ?? ''}:${fresh ?? ''}`} />
+    </HandoffScreen.Provider>
+  );
 }
 
 const SPENT_REPLIES = new Set();
@@ -467,6 +476,10 @@ function ProfileChatInner() {
     : !sessionPicked && (!!seedSessionId || (sessionsList.loading && !sessionsList.data));
 
   const toast = useToast();
+  const dictation = useDictation({
+    profile: id,
+    onError: (e) => toast(typeof e === 'string' ? { title: e, kind: 'info' } : toastFailed('Couldn’t transcribe', e?.message || e)),
+  });
   const [actionTarget, setActionTarget] = useState(null);
   const [sessionsOpen, setSessionsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -833,6 +846,7 @@ function ProfileChatInner() {
               busy={isStreaming || !!follow.turn}
               onStop={isStreaming ? streamCancel : follow.cancel}
               onSend={onComposerSend}
+              dictation={dictation}
               seedText={composerSeed?.text}
               seedKey={composerSeed?.key}
               initialText={draftText}

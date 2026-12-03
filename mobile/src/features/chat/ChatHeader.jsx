@@ -16,6 +16,7 @@ import { usePane } from '../../nav/PaneContext';
 import { dotShape } from '../../components/dotShape';
 import { useTheme } from '../../theme/ThemeContext';
 import { ProfileDetails } from './ProfileDetails';
+import { HandoffSlot } from '../handoff/HandoffSlot';
 
 export const PHONE_HEADER_H = 56;
 export const PHONE_SIDE_W = 88;
@@ -274,7 +275,7 @@ export function ChatHeader({ kind, accent, shape, named = false, paused = false,
               setDetailsOpen(true);
             }}
           >
-            {markNode}
+            <HandoffSlot>{markNode}</HandoffSlot>
             <HeaderName kind={kind} accent={accent} paused={paused} showName={showName} title={title} size={titleSize} />
           </ProfileChip>
           <HeaderFlag flag={flag} />
@@ -305,7 +306,7 @@ export function ChatHeader({ kind, accent, shape, named = false, paused = false,
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>{backNode}</View>
         <View testID="header-centre" style={{ flexShrink: 1, minWidth: 0, alignItems: 'center', gap: space.s1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s3, maxWidth: '100%' }}>
-            {markNode}
+            <HandoffSlot>{markNode}</HandoffSlot>
             <HeaderName kind={kind} accent={accent} paused={paused} showName={showName} title={title} size={titleSize} />
             <HeaderFlag flag={flag} />
           </View>

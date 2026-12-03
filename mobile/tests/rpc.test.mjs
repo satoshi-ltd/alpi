@@ -746,6 +746,40 @@ await test('a frame larger than any honest reply is dropped before it is parsed'
   assert.strictEqual(parsedHuge, false);
 });
 
+await test('an alone call gets its own socket, leaves the pool free and closes once answered', async () => {
+  _resetPoolForTests();
+  nextWs = null;
+  const pooled = call(endpoint, 'host.echo', {});
+  const poolWs = nextWs;
+  poolWs.open();
+  const long = call(endpoint, 'host.transcribe', { profile: 'doc' }, { alone: true, timeoutMs: 5000 });
+  const ownWs = nextWs;
+  assert.notStrictEqual(ownWs, poolWs);
+  ownWs.open();
+  const sent = JSON.parse(ownWs.sent[0]);
+  assert.strictEqual(sent.method, 'host.transcribe');
+  poolWs.message({ id: JSON.parse(poolWs.sent[0]).id, result: { ok: true } });
+  assert.deepStrictEqual(await pooled, { ok: true });
+  ownWs.message({ id: sent.id, result: { text: 'book the lab' } });
+  assert.deepStrictEqual(await long, { text: 'book the lab' });
+  assert.strictEqual(ownWs.readyState, 3);
+});
+
+await test('an alone call rejects with the daemon error and on its own timeout', async () => {
+  _resetPoolForTests();
+  nextWs = null;
+  const failing = call(endpoint, 'host.transcribe', {}, { alone: true, timeoutMs: 5000 });
+  const ws = nextWs;
+  ws.open();
+  ws.message({ id: JSON.parse(ws.sent[0]).id, error: { code: -32012, message: 'busy' } });
+  await assert.rejects(failing, (e) => e.code === -32012);
+  nextWs = null;
+  const slow = call(endpoint, 'host.transcribe', {}, { alone: true, timeoutMs: 20 });
+  nextWs.open();
+  await assert.rejects(slow, /timed out/);
+  assert.strictEqual(nextWs.readyState, 3);
+});
+
 if (failed > 0) {
   console.error(`\n${failed} failed, ${passed} passed`);
   process.exit(1);

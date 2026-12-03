@@ -230,7 +230,7 @@ describe("one content edge per surface", () => {
     expect(rule(picker, ".modelPickerPop")).toMatch(/--menu-pad-x: calc\(var\(--nest-inset\) \+ var\(--sp-12\)\)/);
     expect(rule(picker, ".modelPickerList")).toMatch(/padding: var\(--nest-inset\)/);
     expect(rule(picker, ".modelPickerOption")).toMatch(/padding: var\(--sp-8\) var\(--sp-12\)/);
-    expect(rule(picker, ".modelPickerPlan")).toMatch(/padding: var\(--sp-8\) var\(--menu-pad-x\)/);
+    expect(rule(picker, ".modelPickerPlanLink")).toMatch(/right: var\(--menu-pad-x\)/);
     expect(rule(picker, ".modelPickerFooter")).toMatch(/padding: var\(--sp-8\) var\(--menu-pad-x\)/);
     expect(rule(css("primitives/EffortSlider.module.css"), ".effort")).toMatch(/padding: var\(--sp-12\) var\(--menu-pad-x, var\(--sp-16\)\) var\(--sp-16\)/);
   });

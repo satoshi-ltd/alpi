@@ -90,10 +90,10 @@ export const motionTokens = {
   pulseLow: 0.4,
   easeEnter: [0.2, 0.7, 0.2, 1],
   easeExit: [0.8, 0, 0.8, 0.3],
-  press: { ms: 100, scale: 0.96, squash: { x: 1.04, y: 0.9 } },
+  press: { ms: 100, scale: 0.98, squash: { x: 0.98, y: 0.96 } },
   springs: {
     surface: { dampingRatio: 1, response: 0.24 },
-    pop: { dampingRatio: 0.7, response: 0.3 },
+    pop: { dampingRatio: 0.85, response: 0.3 },
     exit: { dampingRatio: 1, response: 0.15 },
   },
 };

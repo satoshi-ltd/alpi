@@ -170,7 +170,7 @@ describe("discrete profile fields save optimistically", () => {
     const detail = detailRead({ tiers: PROFILE.tiers });
     render(<TierField profile={PROFILE} name="fast" connectionId="local" onSaved={detail.read} />);
     fireEvent.click(screen.getAllByRole("button", { expanded: false })[0]);
-    fireEvent.click(screen.getByText("deepseek/vision"));
+    fireEvent.click(screen.getByText("vision"));
     pickProfileModel();
     expect(shown().tiers.fast.model).toBe("");
     await act(async () => pending[0].resolve(null));

@@ -11,6 +11,13 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.33 — 2026-12-03 — dictate into the composer, and a model card beside the picker
+
+- A mic beside Send records your voice and the daemon turns it into text in the field, ready to edit and never sent on its own. While it records, the pill shows Cancel, a level wave and Stop; Escape cancels and the last 30 seconds of the five-minute cap count down.
+- The model picker drops its leading glyph, fits its width to the models, keeps Manage usage in the ChatGPT plan header, and opens a card beside the row you point at or arrow onto with its provider, model, context window, input modes and price.
+- State changes move instead of cutting: icons morph (copy to check, send to stop), the selection glides between rows and tabs, re-sorted rows slide to their place, values cross over, and switching profile rolls the header. Everything is calmer than before and still under reduced motion.
+- Needs alpi ≥ 0.19.66 for the mic (older daemons simply hide it); everything else needs ≥ 0.19.47.
+
 ## v0.10.32 — 2026-12-03 — toasts that say what happened, and an app that moves on springs
 
 - Toasts are one system shared with the phone: a one-line title that says what happened, an optional hint, at most one action, a repeat counts up instead of stacking, and up to three pile in the corner and fan out on hover or keyboard focus. Screen readers hear each new one.

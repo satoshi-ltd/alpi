@@ -1,10 +1,5 @@
 import re
 
-import model_card_proposal
-import morph_proposal
-import organic_flow_proposals
-import organic_motion_proposals
-import transcribe_proposal
 from desktop_boards import INK3, MONO
 
 
@@ -28,4 +23,4 @@ def labelled(text, inner):
     return stack(f'<span style="font-family: {MONO}; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: {INK3}">{text}</span>', inner, gap=6)
 
 
-PROPOSALS = [*organic_motion_proposals.PROPOSALS, morph_proposal.PROPOSAL, *organic_flow_proposals.PROPOSALS, model_card_proposal.PROPOSAL, transcribe_proposal.PROPOSAL]
+PROPOSALS = []

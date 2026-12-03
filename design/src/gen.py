@@ -108,7 +108,8 @@ FOCUS_IN = f"outline: {FOCUS_RING['width']}px solid {RING_COLOUR}; outline-offse
 
 
 def _svg_children(elements):
-    return "".join("<" + tag + "".join(f' {k}="{v}"' for k, v in attrs.items()) + "/>" for tag, attrs in elements)
+    kebab = lambda k: re.sub(r"[A-Z]", lambda m: "-" + m.group(0).lower(), k)
+    return "".join("<" + tag + "".join(f' {kebab(k)}="{v}"' for k, v in attrs.items()) + "/>" for tag, attrs in elements)
 
 
 def ic(name, size=16, color="currentColor", stroke=2):

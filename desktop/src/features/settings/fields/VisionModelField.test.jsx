@@ -26,7 +26,7 @@ describe("VisionModelField", () => {
       fireEvent.click(screen.getByRole("button", { expanded: false }));
     });
     await act(async () => {
-      fireEvent.click(screen.getByText("deepseek/vision"));
+      fireEvent.click(screen.getByText("vision"));
     });
     expect(h.invoke).toHaveBeenCalledWith("set_config_field", {
       profile: "work",

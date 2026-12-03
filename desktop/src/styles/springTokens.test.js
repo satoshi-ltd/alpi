@@ -58,3 +58,26 @@ describe("springs", () => {
     expect(damping / (2 * Math.sqrt(stiffness))).toBeCloseTo(motionTokens.springs.surface.dampingRatio, 6);
   });
 });
+
+describe("organic, never jelly", () => {
+  it("keeps the press a small sink, the tile settling without widening and the pop spring barely past its rest", async () => {
+    const { motionTokens } = await import("../../../common/tokens.mjs");
+    const { springAt } = await import("../../../common/springs.mjs");
+    const { scale, squash } = motionTokens.press;
+    expect(scale).toBeGreaterThanOrEqual(0.98);
+    expect(squash.x).toBeLessThanOrEqual(1);
+    expect(squash.x).toBeGreaterThanOrEqual(0.95);
+    expect(squash.y).toBeGreaterThanOrEqual(0.95);
+    for (const [name, { dampingRatio, response }] of Object.entries(motionTokens.springs)) {
+      let peak = 0;
+      for (let t = 0; t < 2; t += 0.001) peak = Math.max(peak, springAt(t, dampingRatio, response));
+      expect(peak - 1, name).toBeLessThan(0.01);
+    }
+  });
+
+  it("stretches a travelling selection by a few percent at most", () => {
+    const glide = readFileSync(join(import.meta.dirname, "../primitives/GlideFill.module.css"), "utf8");
+    const [, k] = glide.match(/scaleY\(([\d.]+)\)/);
+    expect(Number(k)).toBeLessThanOrEqual(1.08);
+  });
+});

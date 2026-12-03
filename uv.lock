@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-11-19T13:50:30.520094Z"
+exclude-newer = "2026-11-26T13:13:06.03272Z"
 exclude-newer-span = "P7D"
 
 [[package]]
@@ -113,9 +113,10 @@ wheels = [
 
 [[package]]
 name = "alpi-agent"
-version = "0.19.65"
+version = "0.19.66"
 source = { editable = "." }
 dependencies = [
+    { name = "av" },
     { name = "click" },
     { name = "croniter" },
     { name = "cryptography" },
@@ -158,6 +159,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "av", specifier = ">=11,<19" },
     { name = "click", specifier = ">=8.1.0" },
     { name = "croniter", specifier = ">=2.0.0" },
     { name = "cryptography", specifier = ">=42.0" },

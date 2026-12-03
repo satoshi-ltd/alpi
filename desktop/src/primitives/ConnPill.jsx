@@ -2,6 +2,7 @@ import { useId } from "react";
 import { CpuIcon, Dot, ServerIcon, ChevDownIcon, Tip } from "./index.js";
 import { RATE_LIMITED, RATE_LIMITED_MESSAGE } from "../lib/connection-status.js";
 import styles from "./ConnPill.module.css";
+import Swap from "./Swap.jsx";
 
 const STATUS_COLORS = {
   online: "var(--c-success)",
@@ -74,15 +75,17 @@ export default function ConnPill({
                   : styles.host
             }`}
           >
-            {isDisabled
-              ? "disabled"
-              : isRateLimited
-                ? "rate limited · retrying in a minute"
-              : isOffline
-                ? "offline"
-                : isProbing
-                  ? "connecting…"
-                  : host || ""}
+            <Swap k={stateWord}>
+              {isDisabled
+                ? "disabled"
+                : isRateLimited
+                  ? "rate limited · retrying in a minute"
+                : isOffline
+                  ? "offline"
+                  : isProbing
+                    ? "connecting…"
+                    : host || ""}
+            </Swap>
           </span>
         </span>
         <ChevDownIcon className={styles.chev} />

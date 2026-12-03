@@ -20,7 +20,7 @@ vi.mock('./Fold', () => ({
 }));
 
 import { state } from '../../tests/mocks/reanimated.js';
-import { POP_SPRING } from '../lib/springs';
+import { SURFACE_SPRING } from '../lib/springs';
 import { PULL_DONE_MS, PULL_STRETCH, PullRefresh } from './PullRefresh';
 
 const last = () => h.controls[h.controls.length - 1];
@@ -56,7 +56,8 @@ describe('pull to refresh on iOS', () => {
     const { rerender } = render(<PullRefresh refreshing={false} onRefresh={() => {}} />);
     rerender(<PullRefresh refreshing onRefresh={() => {}} />);
     expect(twin().getAttribute('data-state')).toBe('working');
-    expect(state.timings.some((t) => t.to === PULL_STRETCH && t.spring === POP_SPRING)).toBe(true);
+    expect(state.timings.some((t) => t.to === PULL_STRETCH && t.spring === SURFACE_SPRING)).toBe(true);
+    expect(PULL_STRETCH).toBeLessThanOrEqual(1.08);
     rerender(<PullRefresh refreshing={false} onRefresh={() => {}} />);
     expect(twin().getAttribute('data-state')).toBe('done');
     expect(last().refreshing).toBe(true);

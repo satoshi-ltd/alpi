@@ -194,12 +194,18 @@ def effort_block(on, w=292, pad="12px 16px 16px"):
 
 def model_picker_panel():
     from conversation_boards import d_composer
-    option = lambda name, ctx, on=False: dropdown_row(name, ctx, on).replace("font-size: 15px; font-weight: 400", f"font-family: {MONO}; font-size: 14px; font-weight: 400", 1)
-    pop = (f'<div style="position: absolute; left: 100px; bottom: 84px; width: 340px; padding: 8px 0 0; box-sizing: border-box; border-radius: {MENU_R}px; background: {ELEV}; {FLOAT}">'
-           f'<div role="listbox" style="padding: 0 8px">{option("deepseek-v4.1-flash", "128K ctx", True)}{option("deepseek-v4.1-pro", "128K ctx")}</div>'
+    def option(name, on=False, hover=False):
+        row = dropdown_row(name, "", on).replace("font-size: 15px; font-weight: 400", f"font-family: {MONO}; font-size: 14px; font-weight: 400", 1)
+        return row.replace("background: transparent", f"background: {SELECTED}", 1) if hover else row
+    fact = lambda k, v, mono=False: (f'<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 12px">'
+                                     f'<span style="font-size: 15px; color: {INK2}">{k}</span><span style="font-size: {13 if mono else 14}px; font-weight: 500; {"font-family: " + MONO + ";" if mono else ""} color: {INK}">{v}</span></div>')
+    card = (f'<div data-model-card style="position: absolute; left: 14px; bottom: 170px; min-width: 260px; padding: 8px 6px; box-sizing: border-box; border-radius: {R_SURFACE}px; background: {ELEV}; {FLOAT}">'
+            f'{fact("Provider", "OpenRouter")}{fact("Model", "deepseek-v4-pro-0813", True)}{fact("Context", "1M")}{fact("Input", "text")}{fact("Price", "$0.27 · $4.40 / 1M")}</div>')
+    pop = (f'<div style="position: absolute; right: 14px; bottom: 84px; width: 380px; padding: 8px 0 0; box-sizing: border-box; border-radius: {MENU_R}px; background: {ELEV}; {FLOAT}">'
+           f'<div role="listbox" style="padding: 0 8px">{option("deepseek-v4.1-flash", True)}{option("deepseek-v4-pro-0813", hover=True)}{option("glm-5.3-flash")}</div>'
            f'{effort_block("Medium", w=300, pad="12px 20px 16px")}</div>')
-    composer = f'<div style="position: absolute; left: 12px; right: 12px; bottom: 12px">{d_composer(name="doc", hint=False, model_name="deepseek-v4.1-flash", effort="medium")}</div>'
-    return panel("ModelPicker popover · listbox on the menu rows, effort slider when reasoning is supported", composer + pop, 456, 300, bg=PANE)
+    composer = f'<div style="position: absolute; left: 12px; right: 12px; bottom: 12px">{d_composer(name="doc", hint=False, model_name="deepseek-v4.1-flash")}</div>'
+    return panel("ModelPicker popover · short model names, no glyph on the trigger; a beat after the pointer rests on a row (at once from the keyboard, and gliding between rows) a card opens beside it with provider, model, context window, input and price from the bundled catalog, on the right when the left has no room", composer + pop + card, 690, 340, bg=PANE)
 
 
 def confirm_panel():

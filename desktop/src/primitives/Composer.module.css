@@ -111,6 +111,10 @@
   display: block;
 }
 
+.input[hidden] {
+  display: none;
+}
+
 .input:focus,
 .input:focus-visible {
   outline: none;
@@ -209,4 +213,50 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.mic {
+  width: var(--ctl-40);
+  height: var(--ctl-40);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color var(--dur-surface) var(--spring-surface), color var(--dur-surface) var(--spring-surface);
+}
+
+.ring {
+  width: var(--ctl-40);
+  height: var(--ctl-40);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--selected);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--dur-surface) var(--spring-surface);
+}
+
+.ring:hover:not([aria-disabled]) {
+  background: var(--pressed);
+}
+
+.ring[aria-disabled] {
+  cursor: default;
+  color: var(--ink-3);
+}
+
+.mic:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.mic:disabled {
+  cursor: default;
+  opacity: var(--alpha-disabled, 0.45);
 }

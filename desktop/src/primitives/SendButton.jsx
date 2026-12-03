@@ -1,4 +1,4 @@
-import { SendIcon, StopIcon, SpinnerIcon } from "./icons.jsx";
+import MorphIcon from "./MorphIcon.jsx";
 import Tip from "./Tip.jsx";
 import { contrastRatio } from "../../../common/name.mjs";
 import { BRAND_INK, isHexColour } from "../../../common/shapes.mjs";
@@ -47,19 +47,11 @@ export default function SendButton({
         display: "grid",
         placeItems: "center",
         cursor: clickable ? "pointer" : "default",
-        transition: "background-color var(--state-out), opacity var(--state-out)",
+        transition: "background-color var(--dur-pop) var(--spring-pop), opacity var(--state-out)",
       }}
       {...rest}
     >
-      {isStop ? (
-        stopping ? (
-          <SpinnerIcon size="md" />
-        ) : (
-          <StopIcon size="md" />
-        )
-      ) : (
-        <SendIcon size="md" />
-      )}
+      <MorphIcon name={isStop ? (stopping ? "spinner" : "stop") : "send"} size="md" />
     </button>
   );
   return title ? <Tip text={title} side="up">{btn}</Tip> : btn;

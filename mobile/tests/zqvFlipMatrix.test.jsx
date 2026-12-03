@@ -62,6 +62,7 @@ vi.mock('react-native', () => {
 });
 
 vi.mock('expo-router', () => ({
+  useNavigation: () => ({ addListener: () => () => {} }),
   usePathname: () => h.top(),
   useRouter: () => h.router,
   useLocalSearchParams: () => ({ id: h.top().split('/')[2] ?? 'doc' }),

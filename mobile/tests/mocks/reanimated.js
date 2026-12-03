@@ -37,6 +37,18 @@ const Animated = {
   View: wrap('View'),
   Text: wrap('Text'),
   ScrollView: wrap('ScrollView'),
+  FlatList: function AnimatedFlatList(props) {
+    const host = hostFor('FlatList');
+    if (host !== plain) return React.createElement(host, props);
+    const { data = [], renderItem, keyExtractor, ListEmptyComponent, ListFooterComponent } = props;
+    const el = (c) => (typeof c === 'function' ? React.createElement(c) : c ?? null);
+    return React.createElement(
+      'div',
+      { 'data-testid': props.testID },
+      data.length ? data.map((item, index) => React.createElement(React.Fragment, { key: keyExtractor ? keyExtractor(item, index) : index }, renderItem({ item, index }))) : el(ListEmptyComponent),
+      el(ListFooterComponent),
+    );
+  },
   createAnimatedComponent: (C) => function AnimatedComponent({ animatedProps, ...props }) {
     return React.createElement(C, { ...props, ...animatedProps });
   },
@@ -44,6 +56,13 @@ const Animated = {
 
 export default Animated;
 export const FadeIn = builder('FadeIn');
+function transition(label) {
+  const t = { label };
+  for (const key of ['springify', 'damping', 'stiffness', 'mass', 'duration', 'reduceMotion']) t[key] = () => t;
+  return t;
+}
+export const LinearTransition = transition('LinearTransition');
+export const LayoutAnimationConfig = ({ children }) => children;
 export const FadeInDown = builder('FadeInDown');
 export const FadeOut = builder('FadeOut');
 export const Easing = { bezier: () => 'bezier', inOut: (e) => e, ease: 'ease', linear: 'linear' };

@@ -54,8 +54,14 @@ openrouter:
   - id: deepseek/deepseek-v4-flash-vision-exp
     note: text+image · up to 1M · experimental endpoint
     reasoning: true
-  - id: minimax/minimax-m3
+  - id: minimax/minimax-m3.1-flash
     note: text+image+video · up to 1M · mid-tier
+    reasoning: true
+  - id: tencent/hy4-flash
+    note: text+image · up to 1M · cheap
+    reasoning: true
+  - id: moonshotai/kimi-k3.1-pro
+    note: text+image+video · up to 1M · open weights
     reasoning: true
   - id: deepseek/deepseek-v4-pro-0813
     note: text · up to 1M · pro tier · 2026-08 build

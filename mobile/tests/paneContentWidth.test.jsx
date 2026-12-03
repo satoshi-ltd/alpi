@@ -26,6 +26,7 @@ vi.mock('react-native', () => {
       ),
     );
   return {
+    AppState: { addEventListener: () => ({ remove: () => {} }) },
     View,
     Text,
     Pressable,
@@ -39,6 +40,7 @@ vi.mock('react-native', () => {
 });
 
 vi.mock('expo-router', () => ({
+  useNavigation: () => ({ addListener: () => () => {} }),
   useLocalSearchParams: () => h.params,
   usePathname: () => '/',
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),

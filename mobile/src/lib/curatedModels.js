@@ -58,17 +58,3 @@ export function synthesizeModels({ model, providerKeys, openrouterModels }) {
   }
   return dedup;
 }
-
-export function noteFor(modelId) {
-  if (!modelId) return null;
-  const slash = modelId.indexOf('/');
-  if (slash < 0) return null;
-  const provider = modelId.slice(0, slash);
-  const tail = modelId.slice(slash + 1);
-  const rows = CURATED_BY_PROVIDER[provider];
-  if (!rows) return null;
-  for (let i = 0; i < rows.length; i += 1) {
-    if (rows[i].id === tail) return rows[i].note || null;
-  }
-  return null;
-}

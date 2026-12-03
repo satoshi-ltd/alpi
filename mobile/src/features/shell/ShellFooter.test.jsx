@@ -36,6 +36,7 @@ vi.mock('react-native', () => {
 vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '0.9.0' } } }));
 
 vi.mock('../../components/Icon', () => ({ Icon: ({ name, color }) => React.createElement('span', { 'data-icon': name, 'data-color': color }) }));
+vi.mock('../../components/MorphIcon', () => ({ MorphIcon: ({ name, color }) => React.createElement('span', { 'data-icon': name, 'data-color': color, 'data-morph-icon': '' }) }));
 
 vi.mock('../../theme/ThemeContext', () => ({
   useTheme: () => ({

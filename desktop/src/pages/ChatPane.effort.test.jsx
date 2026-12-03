@@ -35,12 +35,12 @@ describe("ChatPane composer effort", () => {
       />,
     );
     const trigger = await waitFor(() => {
-      const found = screen.getAllByRole("button").find((b) => b.textContent === "x · max");
+      const found = screen.getAllByRole("button").find((b) => b.textContent === "x");
       expect(found).toBeTruthy();
       return found;
     });
     fireEvent.click(trigger);
-    const slider = screen.getByRole("slider", { name: "Reasoning effort" });
+    const slider = await waitFor(() => screen.getByRole("slider", { name: "Reasoning effort" }));
     expect(slider).toHaveAttribute("aria-valuemax", "4");
     expect(slider).toHaveAttribute("aria-valuetext", "Max");
     fireEvent.keyDown(slider, { key: "ArrowLeft" });

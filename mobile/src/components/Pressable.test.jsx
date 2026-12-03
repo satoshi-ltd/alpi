@@ -46,7 +46,7 @@ const styleOf = () => JSON.parse(screen.getByRole('button').getAttribute('data-s
 describe('the shared Pressable', () => {
   it('reads its press from the shared tokens', () => {
     expect(motion.press).toEqual(motionTokens.press);
-    expect(motion.press.scale).toBe(0.96);
+    expect(motion.press.scale).toBe(0.98);
   });
 
   it('sinks on the press curve and springs back on the pop spring', () => {

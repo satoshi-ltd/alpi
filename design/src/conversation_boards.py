@@ -18,6 +18,11 @@ def label(text):
     return f'<span style="font-size: 14px; color: {INK3}">{text}</span>'
 
 
+def _dictation(name):
+    import dictation_views
+    return getattr(dictation_views, name)()
+
+
 def spec(title, inner, w=None, pad=20, bg=PANE):
     width = f"width: {w}px;" if w else ""
     return (f'<div style="display: flex; flex-direction: column; gap: 8px; {width} flex-shrink: 0">{label(title)}'
@@ -165,12 +170,11 @@ def d_send(state="idle", accent=AMBER):
     return f'<button aria-label="Send · ⌘↵" title="Send · ⌘↵" style="width: 40px; height: 40px; border: 0; border-radius: 999px; background: {bg}; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0">{ic("up", 20, fg)}</button>'
 
 
-def d_composer(text="", state="idle", hint=True, model=True, name="alpi", model_name="sonnet-4", effort=None, reason=None, reason_action=None, dim=False, placeholder=None):
+def d_composer(text="", state="idle", hint=True, model=True, name="alpi", model_name="sonnet-4", reason=None, reason_action=None, dim=False, placeholder=None):
     shown = placeholder or f"Message {name}"
     value = f'<span style="font-size: 16px; line-height: 1.5; color: {INK}">{text}</span>' if text else f'<span style="font-size: 16px; line-height: 1.5; color: {INK3}">{shown}</span>'
-    tail = f'<span style="flex: none; white-space: pre">{" · " + effort}</span>' if effort else ""
     label = (f'<span style="display: inline-flex; min-width: 0; max-width: 160px; font-family: {MONO}; font-size: 13px; color: {INK2}">'
-             f'<span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{model_name}</span>{tail}</span>')
+             f'<span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{model_name}</span></span>')
     picker = f'<span style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 12px; border-radius: 999px; flex-shrink: 0">{label}{ic("chev-d", 16, INK3)}</span>' if model else ""
     fade = "opacity: 0.6;" if dim else ""
     why = ""
@@ -320,7 +324,8 @@ def desktop_conversation():
 {row(spec("Attachments · composer and message variants", d_attachment("deploy-report.pdf", "1.2 MB") + d_attachment("chart.png", "png · 240 KB", "message"), 380), spec("Produced images · 2-column grid, 4:3", d_images(), 380), spec("Ask user · answered and unanswered", d_ask_answered() + d_ask_missing(), 380))}
 {row(spec("Composer · idle", d_composer(), 580), spec("Composer · ready to send", d_composer("Open a fix for the lint error", "ready"), 580))}
 {row(spec("Composer · busy (Stop)", d_composer("Open a fix for the lint error", "busy"), 580), spec("Mention popover · peer alias caption, 1 px edge ring · jump to latest", row(d_mention(), d_jump()), 580))}
-{row(spec("Composer · model label capped at 160 px with an ellipsis, the effort stays after it", d_composer(model_name="claude-sonnet-4-5-20251001-extended", effort="medium"), 580), spec("Composer · paused: grey only here, with no edge; the input dims and the banner above is the one place that says it and offers Resume", d_composer(name="doc", dim=True, placeholder="Paused — resume to chat"), 580))}
+{row(spec("Composer · the trigger names only the model, capped with an ellipsis; the effort lives in the open menu", d_composer(model_name="claude-sonnet-4-5-20251001-extended"), 580), spec("Composer · paused: grey only here, with no edge; the input dims and the banner above is the one place that says it and offers Resume", d_composer(name="doc", dim=True, placeholder="Paused — resume to chat"), 580))}
+{row(spec("Composer · dictating: cancel on the left, the level wave scrolling across the whole pill (silence as dots), stop beside a held-off Send", _dictation("desktop_listening"), 580), spec("Composer · transcribing: the daemon turns the recording into text, which lands in the field to edit, never sent; cancel drops it", _dictation("desktop_transcribing"), 580))}
 {row(spec("Composer · offline: the placeholder stays normal, the reason line is the only offline text", d_composer(name="doc", dim=True, reason="Daemon offline — sending paused"), 580), spec("Mention popover · empty rows: no peers, no match", d_mention(empty="No peers yet. Add one in Connections.") + d_mention(empty="No peer matches @zz"), 580))}
 </div>"""
     return page("System · desktop conversation", 1280, 3200, body)
@@ -582,6 +587,7 @@ def mobile_conversation():
 {row(spec("Work line · the sentence alpi writes before its next tool call is the running step, never an answer", phone(m_user("How many force reviews in the last 30 days?") + work_line("running", action="Sweeping Bitbucket now", secs="1m 54s", phone=True)), 420, 16))}
 {row(spec("Composer · idle", phone(m_composer()), 420, 0), spec("Composer · ready", phone(m_composer("Open a fix", "ready")), 420, 0))}
 {row(spec("Composer · busy (Stop on the accent)", phone(m_composer("Open a fix", "busy")), 420, 0), spec("Jump to latest · floating, edged in the edge ink", m_jump(), 300))}
+{row(spec("Composer · dictating (the mic shows only when the daemon can transcribe)", phone(_dictation("phone_listening")), 420, 0))}
 {row(spec("Composer · daemon unreachable (controls dim, the reason stays readable on an edged well)", phone(m_composer(state="offline")), 420, 0), spec("Composer · paused (no Resume here; the banner above is the one place that offers it)", phone(m_composer(state="paused")), 420, 0))}
 {row(spec("Mention · 44 pt rows on the composer’s 16 pt edge, scrolls past four", phone(m_mention_popover((("mira", AMBER, True, "deepseek-v4.1"), ("morpheus", BUILDER, False, "sonnet-4"), ("maya", DOC_ACCENT, False, "gpt-5")), "m") + m_composer(workgroup=True, text="@m", mention=True)), 420, 0), spec("Mention · no match says so", phone(m_mention_popover() + m_composer(workgroup=True, text="@zz", mention=True)), 420, 0))}
 {row(spec("Banners and failures · paused is the warning banner with Resume; each failure is one row: icon, sentence, Retry", m_chat_states(), 420, 0), spec("Last agent message · the visible ‘…’ opens the same actions as a long press", phone(m_agent_text("Triglycerides moved most: <strong>142 → 88 mg/dL</strong> since March.", more=True)), 420, 16))}

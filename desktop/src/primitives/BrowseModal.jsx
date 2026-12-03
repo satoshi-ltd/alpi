@@ -1,8 +1,11 @@
 import { OverlayScope, useOverlay } from "../hooks/useOverlay.js";
+import MorphIcon from "./MorphIcon.jsx";
+import GlideFill from "./GlideFill.jsx";
+import { RollingCount } from "./RollingCount.jsx";
 import useExit from "../hooks/useExit.js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { CheckIcon, CopyIcon, IconBtn, RefreshBar, SearchIcon, Tip, XIcon } from "./index.js";
+import { IconBtn, RefreshBar, SearchIcon, Tip, XIcon } from "./index.js";
 import { useCopyFeedback } from "../hooks/useCopyFeedback.js";
 import Fold from "./Fold.jsx";
 import { badgeCount } from "../../../common/countBadge.mjs";
@@ -120,6 +123,7 @@ export function BrowseBody({
             </span>
             {sections ? (
               <span className={styles.sections} role="tablist" aria-label={`${profileLabel(owner.name)} panels`}>
+                <GlideFill selector='[aria-selected="true"]' />
                 {sections.map((s) => {
                   const on = s.id === section;
                   return (
@@ -135,7 +139,7 @@ export function BrowseBody({
                       {s.label}
                       {on && count != null ? <span className={styles.count}>{count}</span> : null}
                       {shell?.badges?.[s.id]?.count > 0 ? (
-                        <span className={styles.flag} aria-hidden>{badgeCount(shell.badges[s.id].count)}</span>
+                        <span className={styles.flag} aria-hidden><RollingCount n={shell.badges[s.id].count} k={badgeCount(shell.badges[s.id].count)}>{badgeCount(shell.badges[s.id].count)}</RollingCount></span>
                       ) : null}
                     </button>
                   );
@@ -238,7 +242,7 @@ export function BrowseDetailHead({ title, state = null, stateTone = null, id = n
           <div className={styles.detailIdLine}>
             <span className={styles.detailId}>{id}</span>
             <IconBtn tip={copied === "id" ? "Copied" : "Copy"} aria-label={`Copy ${id}`} onClick={() => copy("id", id)}>
-              {copied === "id" ? <CheckIcon /> : <CopyIcon />}
+              <MorphIcon name={copied === "id" ? "check" : "copy"} />
             </IconBtn>
           </div>
         ) : null}

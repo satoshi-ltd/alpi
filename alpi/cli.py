@@ -659,6 +659,26 @@ def cmd_ctx(ctx: click.Context, model: str) -> None:
     click.echo(ctx_window.resolve(h, cfg, model))
 
 
+@main.command("transcribe")
+@click.argument("audio", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--language", default="", help="ISO code to force a language (default: detect).")
+@click.pass_context
+def transcribe_cmd(ctx: click.Context, audio: Path, language: str) -> None:
+    """Transcribe AUDIO with this profile's speech model, as the apps' composer mic does."""
+    from alpi.host import transcribe as transcribe_mod
+
+    ok, reason = transcribe_mod.available()
+    if not ok:
+        raise click.ClickException(f"transcription unavailable: {reason}")
+    if audio.stat().st_size > transcribe_mod.MAX_AUDIO_BYTES:
+        raise click.ClickException(f"audio exceeds the {transcribe_mod.MAX_AUDIO_BYTES}-byte cap")
+    try:
+        out = transcribe_mod.transcribe_file(ctx.obj["home"], audio, language)
+    except RuntimeError as e:
+        raise click.ClickException(f"transcription failed: {e}") from e
+    click.echo(out["text"])
+
+
 @main.group("runs")
 def runs_group() -> None:
     """Inspect and cancel durable agent runs."""

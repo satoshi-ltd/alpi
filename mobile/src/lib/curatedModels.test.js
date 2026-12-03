@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { CURATED_BY_PROVIDER, DEFAULT_MODEL_BY_PROVIDER, noteFor } from './curatedModels';
+import { CURATED_BY_PROVIDER, DEFAULT_MODEL_BY_PROVIDER } from './curatedModels';
 
 const YAML = readFileSync(join(import.meta.dirname, '..', '..', '..', 'alpi', 'providers', 'curated_models.yaml'), 'utf8');
 
@@ -25,7 +25,7 @@ describe('anthropic catalog', () => {
 
   it('leads with Fable 5.2 as flagship and offers Opus 5.5 and Sonnet 5.5', () => {
     expect(ids[0]).toBe('claude-fable-5-2');
-    expect(noteFor('anthropic/claude-fable-5-2')).toBe('flagship · 1M');
+    expect(CURATED_BY_PROVIDER.anthropic[0].note).toBe('flagship · 1M');
     expect(ids).toContain('claude-opus-5-5');
     expect(ids).toContain('claude-sonnet-5-5');
   });

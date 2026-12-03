@@ -44,7 +44,7 @@
    "x": 1360,
    "y": 240,
    "w": 1280,
-   "h": 1820,
+   "h": 2280,
    "title": "System \u00b7 motion and feel",
    "page": "system"
   },
@@ -719,70 +719,6 @@
    "h": 590,
    "title": "Brand \u00b7 gate",
    "page": "brand"
-  },
-  "Proposals-UX.SWAP.dc.html": {
-   "x": 0,
-   "y": 240,
-   "w": 1280,
-   "h": 900,
-   "title": "Proposals \u00b7 ux.swap \u00b7 a changed value morphs instead of cutting",
-   "page": "proposals"
-  },
-  "Proposals-UX.MORPH.dc.html": {
-   "x": 0,
-   "y": 1380,
-   "w": 1280,
-   "h": 1960,
-   "title": "Proposals \u00b7 ux.morph \u00b7 icons morph into their next state",
-   "page": "proposals"
-  },
-  "Proposals-UX.HANDOFF.dc.html": {
-   "x": 0,
-   "y": 3580,
-   "w": 1280,
-   "h": 1160,
-   "title": "Proposals \u00b7 ux.handoff \u00b7 opening a profile carries its mark into the chat",
-   "page": "proposals"
-  },
-  "Proposals-UX.GLIDE.dc.html": {
-   "x": 0,
-   "y": 4980,
-   "w": 1280,
-   "h": 1230,
-   "title": "Proposals \u00b7 ux.glide \u00b7 the selection glides to what you picked",
-   "page": "proposals"
-  },
-  "Proposals-UX.REFLOW.dc.html": {
-   "x": 0,
-   "y": 6450,
-   "w": 1280,
-   "h": 1360,
-   "title": "Proposals \u00b7 ux.reflow \u00b7 lists move instead of jumping",
-   "page": "proposals"
-  },
-  "Proposals-UX.SEND-STOP.dc.html": {
-   "x": 0,
-   "y": 8050,
-   "w": 1280,
-   "h": 990,
-   "title": "Proposals \u00b7 ux.send-stop \u00b7 send folds into stop",
-   "page": "proposals"
-  },
-  "Proposals-UI-HOST.MODEL-INFO.dc.html": {
-   "x": 0,
-   "y": 9280,
-   "w": 1280,
-   "h": 1800,
-   "title": "Proposals \u00b7 ui-host.model-info \u00b7 the model picker says what each model is to this profile",
-   "page": "proposals"
-  },
-  "Proposals-UI-HOST.TRANSCRIBE.dc.html": {
-   "x": 0,
-   "y": 11320,
-   "w": 1280,
-   "h": 1540,
-   "title": "Proposals \u00b7 ui-host.transcribe \u00b7 a mic in the composer that transcribes with the daemon",
-   "page": "proposals"
   }
  },
  "order": [
@@ -871,15 +807,7 @@
   "Brand-Motion.dc.html",
   "Brand-Names.dc.html",
   "Brand-Workgroups.dc.html",
-  "Brand-Gate.dc.html",
-  "Proposals-UX.SWAP.dc.html",
-  "Proposals-UX.MORPH.dc.html",
-  "Proposals-UX.HANDOFF.dc.html",
-  "Proposals-UX.GLIDE.dc.html",
-  "Proposals-UX.REFLOW.dc.html",
-  "Proposals-UX.SEND-STOP.dc.html",
-  "Proposals-UI-HOST.MODEL-INFO.dc.html",
-  "Proposals-UI-HOST.TRANSCRIBE.dc.html"
+  "Brand-Gate.dc.html"
  ],
  "notes": {
   "s-Foundations": {
@@ -1257,70 +1185,6 @@
    "kind": "title1",
    "maxW": 2600,
    "page": "brand"
-  },
-  "p-UX.SWAP \u00b7 A changed value morphs instead of cutting": {
-   "x": 0,
-   "y": 17,
-   "text": "UX.SWAP \u00b7 A changed value morphs instead of cutting",
-   "kind": "title1",
-   "maxW": 2600,
-   "page": "proposals"
-  },
-  "p-UX.MORPH \u00b7 Icons morph into their next state": {
-   "x": 0,
-   "y": 1157,
-   "text": "UX.MORPH \u00b7 Icons morph into their next state",
-   "kind": "title1",
-   "maxW": 2600,
-   "page": "proposals"
-  },
-  "p-UX.HANDOFF \u00b7 Opening a profile carries its mark into the chat": {
-   "x": 0,
-   "y": 3357,
-   "text": "UX.HANDOFF \u00b7 Opening a profile carries its mark into the chat",
-   "kind": "title1",
-   "maxW": 2600,
-   "page": "proposals"
-  },
-  "p-UX.GLIDE \u00b7 The selection glides to what you picked": {
-   "x": 0,
-   "y": 4757,
-   "text": "UX.GLIDE \u00b7 The selection glides to what you picked",
-   "kind": "title1",
-   "maxW": 2600,
-   "page": "proposals"
-  },
-  "p-UX.REFLOW \u00b7 Lists move instead of jumping": {
-   "x": 0,
-   "y": 6227,
-   "text": "UX.REFLOW \u00b7 Lists move instead of jumping",
-   "kind": "title1",
-   "maxW": 2600,
-   "page": "proposals"
-  },
-  "p-UX.SEND-STOP \u00b7 Send folds into Stop": {
-   "x": 0,
-   "y": 7827,
-   "text": "UX.SEND-STOP \u00b7 Send folds into Stop",
-   "kind": "title1",
-   "maxW": 2600,
-   "page": "proposals"
-  },
-  "p-UI-HOST.MODEL-INFO \u00b7 The model picker says what each model is to this profile": {
-   "x": 0,
-   "y": 9057,
-   "text": "UI-HOST.MODEL-INFO \u00b7 The model picker says what each model is to this profile",
-   "kind": "title1",
-   "maxW": 2600,
-   "page": "proposals"
-  },
-  "p-UI-HOST.TRANSCRIBE \u00b7 A mic in the composer that transcribes with the daemon": {
-   "x": 0,
-   "y": 11097,
-   "text": "UI-HOST.TRANSCRIBE \u00b7 A mic in the composer that transcribes with the daemon",
-   "kind": "title1",
-   "maxW": 2600,
-   "page": "proposals"
   }
  },
  "designSystems": []

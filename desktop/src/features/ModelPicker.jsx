@@ -1,6 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import DsModelPicker from "../primitives/ModelPicker.jsx";
+import ModelCard from "./ModelCard.jsx";
+import { distinctModelLabels } from "../../../common/modelLabel.mjs";
+
+export function shortLabels(groups) {
+  const out = {};
+  for (const [provider, rows] of Object.entries(groups)) {
+    const labels = distinctModelLabels(rows.map((r) => r.id));
+    out[provider] = rows.map((r) => ({ ...r, label: labels[r.id] }));
+  }
+  return out;
+}
 
 export default function ModelPicker({
   profile,
@@ -61,7 +72,7 @@ export default function ModelPicker({
       if (!groups[provider]) groups[provider] = [];
       groups[provider].push({ id: m, label });
     }
-    return groups;
+    return shortLabels(groups);
   }, [models, ollamaModels, ollamaModelSet, exclude]);
 
   const active = value ?? defaultModel ?? null;
@@ -88,6 +99,7 @@ export default function ModelPicker({
       onSetDefault={onSetDefault}
       placeholder={placeholder}
       inherit={inherit}
+      renderCard={(m, provider) => <ModelCard model={m} provider={provider} />}
       onPick={(id) => {
         if (mode === "default") onChange?.(id);
         else onChange?.(id === defaultModel ? null : id);

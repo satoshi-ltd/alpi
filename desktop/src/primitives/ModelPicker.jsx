@@ -1,18 +1,31 @@
 import Button from "./Button.jsx";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { useDismissOnOutside } from "../hooks/useDismissOnOutside.js";
 import { navigateMenu } from "../lib/menuNavigation.js";
 import { I } from "./icons.jsx";
 import Tip from "./Tip.jsx";
 import { fmtTok } from "../lib/format.js";
-import { CHATGPT_USAGE_URL, modelLabel, modelProvider, runsOnPlan } from "../lib/modelLabel.js";
+import { CHATGPT_USAGE_URL, modelLabel, modelProvider } from "../lib/modelLabel.js";
 import { openExternal } from "../lib/openExternal.js";
 import ActionLink from "./ActionLink.jsx";
+import { layoutBox } from "../lib/layoutBox.js";
 import useExit from "../hooks/useExit.js";
 import styles from "./ModelPicker.module.css";
 import { LEGACY_EFFORTS } from "../../../common/reasoningEfforts.mjs";
 import EffortSlider from "./EffortSlider.jsx";
+
+function keyboardFocus(el) {
+  if (el.ownerDocument?.documentElement?.dataset.modality === "keyboard") return true;
+  try {
+    return el.matches(":focus-visible") && el.ownerDocument?.documentElement?.dataset.modality !== "pointer";
+  } catch {
+    return false;
+  }
+}
+
+export const CARD_HOVER_MS = 120;
+const CARD_ROOM = 356;
 
 export default function ModelPicker({
   currentModel,
@@ -29,8 +42,14 @@ export default function ModelPicker({
   onEffortChange,
   placeholder = null,
   inherit = null,
+  renderCard = null,
 }) {
   const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(null);
+  const hoverTimer = useRef(0);
+  const cardId = useId();
+  const [planTop, setPlanTop] = useState(null);
+  const listRef = useRef(null);
   const { mounted, closing } = useExit(open);
   const [picked, setPicked] = useState(currentModel);
   const ref = useRef(null);
@@ -40,7 +59,7 @@ export default function ModelPicker({
   useDismissOnOutside({ open, onClose: () => setOpen(false), wrapRef: ref });
 
   useEffect(() => {
-    if (open) popRef.current?.querySelector("button:not(:disabled)")?.focus();
+    if (open) (popRef.current?.querySelector('[role="option"][aria-selected="true"]') ?? popRef.current?.querySelector('[role="option"]:not(:disabled)') ?? popRef.current?.querySelector("button:not(:disabled)"))?.focus();
     else if (ref.current?.contains(document.activeElement) || document.activeElement === document.body) triggerRef.current?.focus();
   }, [open]);
 
@@ -48,10 +67,59 @@ export default function ModelPicker({
     setPicked(currentModel);
   }, [currentModel]);
 
+  const openRef = useRef(open);
+  openRef.current = open;
+  useEffect(() => {
+    if (open) return;
+    clearTimeout(hoverTimer.current);
+    setFocused(null);
+  }, [open]);
+
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
+  const dropCard = () => {
+    clearTimeout(hoverTimer.current);
+    setFocused(null);
+  };
+
+  // Layout boxes, not client rects: the menu is still scaling in from its corner when the first row is focused.
+  const focusRow = (model, provider, row) => {
+    clearTimeout(hoverTimer.current);
+    const wrap = ref.current;
+    const pop = popRef.current;
+    if (!openRef.current || !wrap || !row || !pop) return;
+    const r = layoutBox(row, wrap);
+    r.top -= listRef.current?.scrollTop ?? 0;
+    const p = layoutBox(pop, wrap);
+    const wrapLeft = wrap.getBoundingClientRect().left;
+    const viewport = document.documentElement.clientWidth || window.innerWidth;
+    const roomLeft = wrapLeft + p.left;
+    const roomRight = viewport - (wrapLeft + p.left + p.width);
+    const side = roomLeft >= CARD_ROOM || roomLeft >= roomRight ? "left" : "right";
+    setFocused({
+      model,
+      provider,
+      top: r.top + r.height / 2,
+      side,
+      edge: side === "left" ? wrap.offsetWidth - p.left : p.left + p.width,
+    });
+  };
+
+  const hoverRow = (model, provider, row) => {
+    if (focused) return focusRow(model, provider, row);
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => focusRow(model, provider, row), CARD_HOVER_MS);
+  };
+
+  const hasPlan = Object.keys(models).includes("chatgpt-plan");
+  useLayoutEffect(() => {
+    if (!mounted || !hasPlan) return;
+    const head = listRef.current?.querySelector("[data-plan-eyebrow]");
+    setPlanTop(head ? head.offsetTop + head.offsetHeight / 2 : null);
+  }, [mounted, hasPlan, models]);
+
   const inherited = inherit != null && !picked;
   const label = modelLabel(picked) || (inherited ? inherit.label : placeholder) || "";
   const supported = typeof effortSupported === "function" ? !!effortSupported(picked) : !!effortSupported;
-  const effortTag = supported && effort ? effort : null;
 
   return (
     <span ref={ref} className={styles.modelPickerWrap}>
@@ -69,14 +137,13 @@ export default function ModelPicker({
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
         >
-          <I.Sparkle
-            size="sm"
-            className={override ? styles.modelPickerIconOverride : styles.modelPickerIcon}
-            style={override && accent ? { "--c": accent } : undefined}
-          />
-          <span className={styles.modelPickerLabel}>
-            <span className={`${styles.modelPickerLabelModel} ${inherited ? styles.modelPickerLabelInherited : ""}`}>{label}</span>
-            {effortTag && <span className={styles.modelPickerLabelEffort}>{` · ${effortTag}`}</span>}
+          <span className={styles.modelPickerLabel} style={override && accent ? { "--c": accent } : undefined}>
+            <span
+              className={`${styles.modelPickerLabelModel} ${inherited ? styles.modelPickerLabelInherited : ""} ${override ? styles.modelPickerLabelOverride : ""}`}
+              data-override={override || undefined}
+            >
+              {label}
+            </span>
           </span>
           <I.ChevDown size="sm" />
         </Button>
@@ -91,7 +158,19 @@ export default function ModelPicker({
             mode === "default" ? styles.modelPickerPopDown : styles.modelPickerPopUp
           }`}
         >
-          <div role="listbox" aria-label="Model" className={`col ${styles.modelPickerList}`}>
+          <div ref={listRef} className={styles.modelPickerList} onScroll={dropCard}>
+          {hasPlan ? (
+            <span className={styles.modelPickerPlanLink} style={planTop != null ? { top: planTop } : undefined}>
+              <ActionLink data-menu-skip="" onClick={() => openExternal(CHATGPT_USAGE_URL).catch(() => {})}>Manage usage</ActionLink>
+            </span>
+          ) : null}
+          <div
+            role="listbox"
+            aria-label="Model"
+            className="col"
+            onMouseLeave={dropCard}
+            onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) dropCard(); }}
+          >
             {inherit != null && (
               <div role="group" className={styles.modelPickerInherit}>
                 <button
@@ -120,10 +199,12 @@ export default function ModelPicker({
                 </button>
               </div>
             )}
-            {Object.entries(models).map(([provider, list]) => (
+            {Object.entries(models).map(([provider, list]) => {
+              const providerName = modelProvider(`${provider}/x`) || provider;
+              return (
               <div key={provider} role="group" aria-label={provider}>
-                <div role="presentation" className={`eyebrow ${styles.modelPickerEyebrow}`}>
-                  {modelProvider(`${provider}/x`) || provider}
+                <div role="presentation" data-plan-eyebrow={provider === "chatgpt-plan" ? "" : undefined} className={`eyebrow ${styles.modelPickerEyebrow}`}>
+                  {providerName}
                 </div>
                 {list.map((m) => {
                   const sel = picked === m.id;
@@ -133,6 +214,9 @@ export default function ModelPicker({
                       type="button"
                       role="option"
                       aria-selected={sel}
+                      aria-describedby={focused?.model.id === m.id ? cardId : undefined}
+                      onMouseEnter={renderCard ? (e) => hoverRow(m, providerName, e.currentTarget) : undefined}
+                      onFocus={renderCard ? (e) => { if (keyboardFocus(e.currentTarget)) focusRow(m, providerName, e.currentTarget); } : undefined}
                       onClick={() => {
                         if (placeholder == null) setPicked(m.id);
                         onPick?.(m.id);
@@ -179,14 +263,10 @@ export default function ModelPicker({
                   );
                 })}
               </div>
-            ))}
+              );
+            })}
           </div>
-          {runsOnPlan(picked) && (
-            <div className={`row ${styles.modelPickerPlan}`}>
-              <span>Using ChatGPT plan</span>
-              <ActionLink onClick={() => openExternal(CHATGPT_USAGE_URL).catch(() => {})}>Manage usage</ActionLink>
-            </div>
-          )}
+          </div>
           {supported && (
             <EffortSlider value={effort ?? ""} levels={effortLevels} accent={accent} onChange={onEffortChange} />
           )}
@@ -209,6 +289,16 @@ export default function ModelPicker({
           )}
         </div>
       )}
+      {mounted && !closing && focused && renderCard ? (
+        <div
+          id={cardId}
+          className={styles.modelPickerCard}
+          data-side={focused.side}
+          style={focused.side === "left" ? { top: focused.top, right: `calc(${focused.edge}px + var(--sp-8))` } : { top: focused.top, left: `calc(${focused.edge}px + var(--sp-8))` }}
+        >
+          {renderCard(focused.model, focused.provider)}
+        </div>
+      ) : null}
     </span>
   );
 }

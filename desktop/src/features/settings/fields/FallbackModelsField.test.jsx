@@ -57,7 +57,7 @@ describe("FallbackModelsField", () => {
     expect(down).toMatch(/right:\s*0/);
     expect(down).not.toMatch(/left:/);
     fireEvent.click(screen.getByRole("button", { name: /Add/ }));
-    expect(screen.getByRole("listbox").parentElement.style.transformOrigin).toBe("top right");
+    expect(screen.getByRole("listbox").closest("[class*=modelPickerPop]").style.transformOrigin).toBe("top right");
   });
 
   it("keeps a model's buttons together beside a label that truncates", () => {

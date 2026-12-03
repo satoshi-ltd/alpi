@@ -1,11 +1,13 @@
 import { memo, useEffect, useRef, useState } from "react";
+import MorphIcon from "../primitives/MorphIcon.jsx";
+import Swap from "../primitives/Swap.jsx";
 
 import CodeView from "../primitives/CodeView.jsx";
 import IconBtn from "../primitives/IconBtn.jsx";
 import Reasoning from "../primitives/Reasoning.jsx";
 import Reveal from "../primitives/Reveal.jsx";
 import Tip from "../primitives/Tip.jsx";
-import { CheckIcon, CopyIcon, Icon } from "../primitives/icons.jsx";
+import { Icon } from "../primitives/icons.jsx";
 import { useNotify } from "../primitives/Notification.jsx";
 import { pluralize } from "../../../common/pluralize.mjs";
 import { workClock, workSummary } from "../../../common/workLine.mjs";
@@ -55,7 +57,7 @@ function CopyButton({ text, label }) {
   return (
     <Tip text={shown} side="up-r" escape>
       <IconBtn aria-label={shown} onClick={onCopy} className={styles.copyBtn}>
-        {copied ? <CheckIcon size="sm" /> : <CopyIcon size="sm" />}
+        <MorphIcon name={copied ? "check" : "copy"} size="sm" />
       </IconBtn>
     </Tip>
   );
@@ -94,7 +96,7 @@ export const ToolStep = memo(function ToolStep({ tool, accent, open: openProp, o
         <span className={styles.name}>{tool.name}</span>
         <Icon name="chevron-right" size="sm" className={`${styles.chev} ${open ? styles.chevOpen : ""}`} />
         <span className={styles.summary}>{summary}</span>
-        {statusText && <span className={`tnum ${styles.status}`}>{statusText}</span>}
+        {statusText && <span className={`tnum ${styles.status}`}><Swap k={status}>{statusText}</Swap></span>}
       </button>
       <Reveal open={open}>
         <div className={styles.detail}>
@@ -241,7 +243,7 @@ export const ProcessBlock = memo(function ProcessBlock({ entries, accent, shape,
         data-work-state={summary.running ? "running" : "done"}
       >
         <Fold shape={shape} color={accent} size="row" state={summary.running ? "working" : "idle"} />
-        <span className={styles.workLead}>{lead}</span>
+        <span className={styles.workLead}><Swap k={summary.running ? "running" : "done"}>{lead}</Swap></span>
         {summary.running ? (
           <span className={styles.workDetail}>{summary.phrase}…</span>
         ) : (

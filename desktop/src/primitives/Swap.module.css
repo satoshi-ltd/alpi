@@ -1,0 +1,43 @@
+.swap {
+  display: inline-grid;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: baseline;
+}
+
+.swap > * {
+  grid-area: 1 / 1;
+}
+
+.rest,
+.in,
+.out {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.in {
+  animation: swapIn var(--dur-surface) var(--spring-surface) both;
+}
+
+.out {
+  pointer-events: none;
+  animation: swapOut var(--dur-surface) var(--spring-surface) forwards;
+}
+
+@keyframes swapIn {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--swap-dir) * 3px)) scale(0.98);
+  }
+}
+
+@keyframes swapOut {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--swap-dir) * -3px));
+  }
+}

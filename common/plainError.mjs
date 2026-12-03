@@ -23,6 +23,9 @@ const RULES = [
   ["connect ws://\\S+: .*|connection failed to \\S+|stream open timed out after \\d+ms", UNREACHABLE],
   ["send failed: .*|websocket (?:read|write|handshake)\\b[^:]*: .*", "The connection to the daemon failed."],
   ["invalid JSON in (?:response|frame)", "The daemon sent something this app could not read."],
+  ["transcription-failed", "The daemon couldn’t turn the recording into text."],
+  ["busy", "Another transcription is running on this daemon. Try again in a moment."],
+  ["unavailable", "This daemon has no speech model installed."],
 ].map(([body, sentence, keepDetail]) => [
   new RegExp(`(^|: )(?:alp -?\\d+: )?(?:${body})(?: — (.*))?$`),
   sentence,

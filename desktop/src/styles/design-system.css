@@ -112,6 +112,7 @@
   height: var(--dot-md);
   border-radius: 50%;
   background: var(--c, var(--ink-3));
+  transition: background-color var(--dur-surface) var(--spring-surface);
   flex-shrink: 0;
 }
 
@@ -946,4 +947,12 @@ textarea.ds-field, textarea.field { resize: vertical; min-height: 88px; height: 
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+[data-glide-group] {
+  isolation: isolate;
+}
+[data-glide-group] [data-glide-on],
+[data-glide-group] [data-glide-on]:hover {
+  background-color: transparent !important;
 }

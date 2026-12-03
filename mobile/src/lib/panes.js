@@ -134,6 +134,10 @@ export function stackAnimation(twoPane) {
   return twoPane ? 'none' : 'slide_from_right';
 }
 
+export function handoffAnimation(twoPane, reduceMotion = false) {
+  return twoPane || reduceMotion ? {} : { animation: 'fade', animationMatchesGesture: true };
+}
+
 export function paneAnimation(twoPane, reduceMotion = false) {
   if (!twoPane) return stackAnimation(false);
   return reduceMotion ? 'none' : 'fade';

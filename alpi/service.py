@@ -4378,6 +4378,7 @@ async def _run_host(home: Path, profile: str) -> None:
     from alpi.host import outputs as host_outputs
     from alpi.host import runs as host_runs
     from alpi.host import probes as host_probes
+    from alpi.host import transcribe as host_transcribe
     from alpi.host import schedule as host_schedule
     from alpi.host import tools as host_tools
     from alpi.host import usage as host_usage
@@ -4405,6 +4406,7 @@ async def _run_host(home: Path, profile: str) -> None:
     host_wg_admin.register(server)
     host_recipes.register(server)
     host_probes.register(server)
+    host_transcribe.register(server)
     host_connections.register(server)
     host_network.register(server)
     host_outputs.register(server)

@@ -133,6 +133,7 @@
 }
 
 .nav {
+  position: relative;
   flex: 1;
   overflow: auto;
   padding: 0 var(--sp-12) var(--sp-12);

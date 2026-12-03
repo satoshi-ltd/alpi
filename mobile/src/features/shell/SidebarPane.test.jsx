@@ -52,27 +52,22 @@ vi.mock('react-native', () => {
       onChange: (e) => onChangeText?.(e.target.value),
       'aria-label': accessibilityLabel,
     });
-  const SectionList = (props) => {
+  const FlatList = (props) => {
     h.list = props;
-    const { sections = [], renderItem, renderSectionHeader, keyExtractor, ListEmptyComponent } = props;
-    const empty = typeof ListEmptyComponent === 'function' ? React.createElement(ListEmptyComponent) : ListEmptyComponent;
-    const rows = sections.flatMap((section) => [
-      React.createElement('div', { key: `h-${section.key}` }, renderSectionHeader?.({ section })),
-      ...section.data.map((item, index) =>
-        React.createElement(
-          'div',
-          { key: keyExtractor(item, index), 'data-item': keyExtractor(item, index) },
-          renderItem({ item, index, section }),
-        )),
-    ]);
-    return React.createElement('div', { 'data-testid': 'list' }, rows.length ? rows : empty);
+    const { data = [], renderItem, keyExtractor, ListEmptyComponent, ListFooterComponent } = props;
+    const el = (c) => (typeof c === 'function' ? React.createElement(c) : c ?? null);
+    const rows = data.map((entry, index) => {
+      const key = keyExtractor(entry, index);
+      return React.createElement('div', { key, 'data-item': entry.type === 'item' ? key : undefined }, renderItem({ item: entry, index }));
+    });
+    return React.createElement('div', { 'data-testid': 'list' }, rows.length ? rows : el(ListEmptyComponent), el(ListFooterComponent));
   };
   return {
     View,
     Text,
     Pressable,
     TextInput,
-    SectionList,
+    FlatList,
     RefreshControl: () => null,
     AppState: { addEventListener: (_name, fn) => { h.appState = fn; return { remove: () => {} }; } },
     Keyboard: { addListener: () => ({ remove: () => {} }), dismiss: () => {} },
@@ -399,7 +394,7 @@ describe('SidebarPane rows', () => {
   it('wraps no row in a swipe container — long-press owns row actions on both surfaces', () => {
     const { container } = render(<SidebarPane />);
     expect(container.querySelector('[data-gesture]')).toBeNull();
-    expect(row('doc').parentElement.getAttribute('data-item')).toBe('profile:doc');
+    expect(row('doc').closest('[data-item]').getAttribute('data-item')).toBe('profile:doc');
   });
 
   it('opens the row context sheet on long-press', () => {

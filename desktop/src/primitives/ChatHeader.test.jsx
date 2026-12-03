@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import ChatHeader from "./ChatHeader.jsx";
 import { nameTone } from "../../../common/name.mjs";
 import { palettes } from "../../../common/tokens.mjs";
@@ -129,5 +129,65 @@ describe("ChatHeader bar type", () => {
     const flag = container.querySelector("[data-flag]");
     expect(flag).toHaveAttribute("aria-label", "Context 90% full");
     expect(flag.tagName).toBe("SPAN");
+  });
+});
+
+describe("ChatHeader handoff roll", () => {
+  const anim = (el) => act(() => {
+    for (const type of ["animationend", "webkitAnimationEnd"]) el.dispatchEvent(new Event(type, { bubbles: true }));
+  });
+
+  it("rolls the old name out while the new one rises in, then keeps only the new header", () => {
+    const { container, rerender } = render(<ChatHeader id="doc" accent="#3899e2" shape="bell" />);
+    expect(container.querySelector("[data-roll-out]")).toBeNull();
+    rerender(<ChatHeader id="lingo" accent="#9b5ad9" shape="kite" />);
+    const out = container.querySelector("[data-roll-out]");
+    expect(out.dataset.rollOut).toBe("doc");
+    expect(out.getAttribute("aria-hidden")).toBe("true");
+    expect(out.className).toMatch(/rollOut/);
+    expect(screen.getByRole("heading").textContent).toBe("lingo");
+    expect(container.querySelector("h1").parentElement.className).toMatch(/rollIn/);
+    anim(out);
+    expect(container.querySelector("[data-roll-out]")).toBeNull();
+  });
+
+  it("ignores an animation ending inside the old mark and rolls the label with the name", () => {
+    const { container, rerender } = render(<ChatHeader id="doc" accent="#3899e2" shape="bell" label="Settings" />);
+    rerender(<ChatHeader id="lingo" accent="#9b5ad9" shape="kite" label="Settings" />);
+    const out = container.querySelector("[data-roll-out]");
+    expect(out.textContent).toContain("Settings");
+    anim(out.firstElementChild);
+    expect(container.querySelector("[data-roll-out]")).not.toBeNull();
+    anim(out);
+    expect(container.querySelector("[data-roll-out]")).toBeNull();
+  });
+
+  it("does not roll on the first paint or when other props change", () => {
+    const { container, rerender } = render(<ChatHeader id="doc" accent="#3899e2" shape="bell" />);
+    rerender(<ChatHeader id="doc" accent="#3899e2" shape="bell" paused />);
+    expect(container.querySelector("[data-roll-out]")).toBeNull();
+    expect(container.querySelector("h1").parentElement.className).not.toMatch(/rollIn/);
+  });
+});
+
+describe("ChatHeader whole-pill click", () => {
+  it("keeps the press sink off the title button, so its full-row hit area survives every press", async () => {
+    const { installPress } = await import("../lib/press.js");
+    const animate = vi.fn(() => ({ finished: Promise.resolve(), cancel() {} }));
+    Element.prototype.animate = animate;
+    const uninstall = installPress(document, window);
+    try {
+      render(<ChatHeader id="lingo" accent="#9b5ad9" shape="kite" meta={<span>Model x</span>} />);
+      const title = screen.getByRole("button", { name: /details/ });
+      expect(title.hasAttribute("data-no-press")).toBe(true);
+      for (const type of ["pointerdown", "pointerup"]) title.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0 }));
+      expect(title.dataset.press).toBeUndefined();
+      expect(animate.mock.contexts.includes(title)).toBe(false);
+    } finally {
+      uninstall();
+      delete Element.prototype.animate;
+    }
+    const css = readFileSync(join(import.meta.dirname, "ChatHeader.module.css"), "utf8");
+    expect(css).toMatch(/\.title::after \{[^}]*position: absolute;[^}]*inset: 0;/);
   });
 });

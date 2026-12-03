@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import MorphIcon from "../primitives/MorphIcon.jsx";
 import { profileLabel } from "../lib/profile-display.js";
 import { useStickyScroll } from "../lib/useStickyScroll.js";
 import { useScrollProgress } from "../lib/useScrollProgress.js";
@@ -48,17 +49,12 @@ import { ChatLoadSkeleton } from "./ChatSkeletons.jsx";
 import { JumpToLatest, MarkerCard, MessageBubble } from "../primitives/index.js";
 import {
   Banner,
-  CheckIcon,
-  CopyIcon,
   Fold,
   IconBtn,
   Kbd,
   Mono,
   RefreshBar,
-  SpinnerIcon,
-  StopIcon,
   Tip,
-  VolumeIcon,
 } from "../primitives/index.js";
 import styles from "./WorkgroupView.module.css";
 import ExportMenu from "../features/ExportMenu.jsx";
@@ -723,7 +719,7 @@ function renderWgFooter({
           onClick={() => onCopy(plainText)}
           className={styles.footerBtn}
         >
-          {copied ? <CheckIcon size="sm" /> : <CopyIcon size="sm" />}
+          <MorphIcon name={copied ? "check" : "copy"} size="sm" />
         </IconBtn>
       </Tip>
       <Tip text={tipText} side="up">
@@ -738,13 +734,7 @@ function renderWgFooter({
           })}
           className={styles.footerBtn}
         >
-          {isLoading ? (
-            <SpinnerIcon size="sm" />
-          ) : isPlaying ? (
-            <StopIcon size="sm" />
-          ) : (
-            <VolumeIcon size="sm" />
-          )}
+          <MorphIcon name={isLoading ? "spinner" : isPlaying ? "stop" : "volume"} size="sm" />
         </IconBtn>
       </Tip>
       <ExportMenu message={exportMessage} accent={exportAccent} className={styles.footerBtn} />

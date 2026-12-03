@@ -13,6 +13,24 @@ describe("SendButton", () => {
   });
 });
 
+describe("SendButton fold", () => {
+  it("folds the arrow into the stop square and the fill eases on the pop spring", () => {
+    const { container, rerender } = render(<SendButton variant="send" canSend />);
+    rerender(<SendButton variant="stop" canSend />);
+    expect(container.querySelector("svg").dataset.morph).toBe("arrow-up>square");
+    expect(screen.getByRole("button").style.transition).toMatch(/background-color var\(--dur-pop\) var\(--spring-pop\)/);
+    rerender(<SendButton variant="stop" canSend stopping />);
+    expect(container.querySelector("svg").dataset.icon).toBe("spinner");
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
+  });
+
+  it("unfolds back to send when the turn ends", () => {
+    const { container, rerender } = render(<SendButton variant="stop" canSend />);
+    rerender(<SendButton variant="send" canSend />);
+    expect(container.querySelector("svg").dataset.morph).toBe("square>arrow-up");
+  });
+});
+
 describe("SendButton foreground", () => {
   const colourOf = (props) => {
     render(<SendButton canSend {...props} />);

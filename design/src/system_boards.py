@@ -398,7 +398,7 @@ SURF, POP, EXIT = SPRING["surface"], SPRING["pop"], SPRING["exit"]
 
 DESKTOP_MOTION = [
     ("Hover, tooltip", "--dur-1 · 120 ms", "colour and opacity only"),
-    ("Press", f"--dur-press · {T['motion']['press']['ms']} ms · pop {POP} ms", f"every pressable sinks to {T['motion']['press']['scale']:g} while held and springs back on the pop spring, through one installer (lib/press.js, Web Animations, so no control's own transitions are touched); a pinned tile also squashes its mark onto its base; motionless under reduced motion"),
+    ("Press", f"--dur-press · {T['motion']['press']['ms']} ms · pop {POP} ms", f"every pressable sinks to {T['motion']['press']['scale']:g} while held and springs back on the pop spring, through one installer (lib/press.js, Web Animations, so no control's own transitions are touched); a pinned tile also settles its mark onto its base, never wider than at rest; motionless under reduced motion"),
     ("New turn", "--dur-2 · 200 ms", "rises 8 px and fades in; only turns appended after the thread is on screen"),
     ("Streaming text", "150 ms", "only the newest chunk fades; nothing already shown re-animates"),
     ("Steps and reasoning open", "--dur-2 · 200 ms", "grid-rows reveal; reasoning folds itself when the answer lands"),
@@ -407,10 +407,16 @@ DESKTOP_MOTION = [
     ("Menu, popover, dropdown in", f"--spring-surface · {SURF} ms", "drifts 4 px out of its anchor and unfolds from 0.90 at the anchor corner; menu rows follow 18 ms apart, capped at 90 ms"),
     ("Toast in", f"--spring-surface · {SURF} ms", "rises 8 px from its screen edge, no scale"),
     ("Every exit", f"--spring-exit · {EXIT} ms", "half the entrance travel: a dialog and a toast sink 4 px, a menu only settles to 0.98; inert while it leaves, and a timer one exit long closes it if the animation never ends"),
-    ("Springs", f"surface ζ {SPRINGS['surface']['dampingRatio']:g} · pop ζ {SPRINGS['pop']['dampingRatio']:g} · exit ζ {SPRINGS['exit']['dampingRatio']:g}", f"one set in common/springs.mjs, played by CSS linear(): surface and exit never overshoot, pop ({POP} ms) does a little for small things; where linear() is missing (macOS 11 to 14) the old curves stand in; hover keeps the enter and exit curves"),
+    ("Springs", f"surface ζ {SPRINGS['surface']['dampingRatio']:g} · pop ζ {SPRINGS['pop']['dampingRatio']:g} · exit ζ {SPRINGS['exit']['dampingRatio']:g}", f"one set in common/springs.mjs, played by CSS linear(): surface and exit never overshoot, pop ({POP} ms) passes its rest by under 1 %, so small things land softly instead of wobbling; where linear() is missing (macOS 11 to 14) the old curves stand in; hover keeps the enter and exit curves"),
     ("Working pulse, dots", "--dur-loop · 1.4 s", "a phase or a profile at work; the only loop that carries a profile colour"),
     ("Busy mark", f"{BUSY_TURN_S} s turn", "Twin busy for a page or section wait: after 300 ms, at least 400 ms on screen; still below 20 px and under reduced motion"),
-    ("Spinner", f"--dur-spin · {DUR_SPIN} s", "SpinnerIcon, a dashed circle inside Button, Chip, the stopping Send, attachments and read aloud"),
+    ("Spinner", f"--dur-spin · {DUR_SPIN} s", "SpinnerIcon, a dashed circle inside Button, Chip and attachments; the stopping Send and read aloud spin the same arc as a morph glyph"),
+    ("Icon morph", "--dur-morph · 240 ms", "copy → check, the sidebar pin, read aloud (idle → loading → playing) and the theme button morph between the shipped glyphs from common/iconMorphs.mjs: leaving parts shrink and fade, entering parts grow, strokes draw in by dash offset"),
+    ("Send ↔ Stop", f"--spring-pop · {POP} ms", "the arrow turns 35° and folds into the stop square while the fill eases from the accent to ink, and unfolds when the turn ends"),
+    ("Selection glide", f"--spring-surface · {SURF} ms", "one selected fill per group travels to the new row and stretches a few percent on the way: the sidebar rows, the profile window’s tabs and the settings sections; hover stays per row"),
+    ("Profile switch", f"--spring-surface · {SURF} ms", "the chat header rolls: the old mark and name lift away as the new ones rise in, and the conversation fades up"),
+    ("List reflow", f"--spring-surface · {SURF} ms", "sidebar and workgroups rows play their move from where they were to where they land, a new row fades and grows in; nothing moves while the list is scrolled"),
+    ("Value swap", f"--spring-surface · {SURF} ms", "a status word, a count or a step state that changes in place crosses: the old value drifts 3 px away and fades as the new one settles from 3 px on the other side and 0.98, counts rolling up or down, and status dots ease their colour; at once under reduced motion"),
     ("Skeleton breath", f"{BREATH_S} s · {STAGGER_MS} ms apart", "opacity 0.55 ↔ 1 over bones in the 7 % line ink; static under reduced motion"),
     ("Reduced motion", "global rule", "one prefers-reduced-motion rule stops every animation and transition"),
 ]
@@ -423,7 +429,7 @@ MOBILE_MOTION = [
     ("Sheet in and out", f"surface {SURF} · exit {EXIT} ms", "drag to dismiss on the header when the sheet is dismissible; a released drag hands the finger's speed to the spring, and the sheet unmounts when the spring settles; on the phone the screen behind steps back to 93 %, 14 pt down with the sheet radius, following the sheet and its drag (not on the fold or under reduce motion)"),
     ("Dialog and toast", "surface · exit spring", "the dialog fades and scales from 0.94; the toast slides and fades"),
     ("Springs", "withSpring · Animated.spring", "the same three presets from common/springs.mjs as stiffness and damping at mass 1"),
-    ("Press", f"{T['motion']['press']['ms']} ms · pop {POP} ms", f"every control sinks to {T['motion']['press']['scale']:g} through the shared Pressable after a 60 ms beat and springs back; a pinned tile squashes its mark and a selection haptic confirms its tap; motionless under reduce motion"),
+    ("Press", f"{T['motion']['press']['ms']} ms · pop {POP} ms", f"every control sinks to {T['motion']['press']['scale']:g} through the shared Pressable after a 60 ms beat and springs back; a pinned tile settles its mark a little and a selection haptic confirms its tap; motionless under reduce motion"),
     ("Lift", "shadow follows the surface", "sheets, dialogs, the action popover, the prompt, the lifted row and its menu, and toasts lift their float shadow from 2 pt to rest under its full tint as they rise (the iOS offset, the Android elevation in the same share) and lay it down before they fade; a sheet's shadow follows its drag"),
     ("Keyboard", "frame by frame", "the composer rides the keyboard with useAnimatedKeyboard; swipe down dismisses"),
     ("Row long press", "surface · exit spring", "the pressed roster row lifts in place (raised, 102 %) over a list dimmed toward the page, and its menu unfolds from 0.90 under it, above it in the lower third, rows 18 ms apart; reduce motion shows the menu without the lift"),
@@ -432,6 +438,11 @@ MOBILE_MOTION = [
     ("Busy mark", f"{BUSY_TURN_S} s turn", "Twin busy for a page or section wait: after 300 ms, at least 400 ms on screen; still under reduce motion"),
     ("Spinner", f"{SPINNER_TURN_MS} ms turn", "a 270° arc inside Button, attachment cards, rich text images, the member sheet and the model sheets; RefreshControl stays the system gesture"),
     ("Skeleton", f"{BREATH_S} s breath", f"bones in the 7 % line ink, opacity 0.4 ↔ 1, rows {STAGGER_MS} ms apart; static under reduce motion"),
+    ("Icon morph", "surface · pop spring", "the theme button, the id copy in detail headers and Send ↔ Stop (on the pop spring, on the accent fill) morph between the shipped glyphs from common/iconMorphs.mjs"),
+    ("Segmented thumb", "surface spring", "one raised thumb slides under the new choice, stretching a few percent while it travels; a drag across the control moves it with the finger"),
+    ("Opening a chat", "native fade · transition progress", "the chat fades up in place of the slide and the tapped row’s mark flies into the header (40 → 28 pt) in an overlay above the stack, driven by the transition itself, so the swipe back carries it home and a cancelled swipe returns it; the fold keeps its cut"),
+    ("Value swap", "surface spring", "the connection header's dot and word and every count badge cross the same way, the old value drifting off as the new one settles, counts rolling up or down; at once under reduce motion"),
+    ("Roster reflow", "surface spring", "rows move to their new place, new rows fade in and removed ones fade out, never while the list is being scrolled; the Needs you band grows open from nothing and collapses when answered"),
     ("Reduce motion", "one shared value", "every fade, pulse and breath reads one app-wide setting"),
 ]
 HAPTICS = [
@@ -440,6 +451,16 @@ HAPTICS = [
     ("warning", "warning notification", "an approval or a question sheet opens; a destructive typed confirm"),
     ("success", "success notification", "available for confirmations; unused today"),
 ]
+
+
+MORPH_PAIRS = (("copy", "check"), ("pin", "pin-off"), ("sun", "moon", "sun-moon", "sun"), ("volume-2", "spinner", "square"), ("arrow-up", "square"))
+
+
+def morph_pairs():
+    arrow = f'<span style="font-size: 12px; color: {INK3}">→</span>'
+    def chain(names):
+        return f'<span style="display: inline-flex; align-items: center; gap: 8px">{arrow.join(di(n, 20, INK) for n in names)}</span>'
+    return "".join(chain(names) for names in MORPH_PAIRS)
 
 
 def motion_board():
@@ -454,9 +475,10 @@ def motion_board():
 <div style="display: flex; flex-direction: column">{label("Desktop")}<div style="height: 8px"></div>{table(DESKTOP_MOTION, "170px 140px 1fr")}</div>
 <div style="display: flex; flex-direction: column">{label("Phone and Fold")}<div style="height: 8px"></div>{table(MOBILE_MOTION, "150px 130px 1fr")}</div>
 </div>
+<div style="display: flex; flex-direction: column; gap: 10px">{label("Icon morphs · common/iconMorphs.mjs")}<div style="display: flex; flex-wrap: wrap; gap: 26px">{morph_pairs()}</div></div>
 <div style="display: flex; flex-direction: column">{label("Haptics · src/lib/haptics.js")}<div style="height: 8px"></div>{table(HAPTICS, "120px 180px 1fr")}</div>
 </div>"""
-    return page("System · motion and feel", 1280, 1820, body)
+    return page("System · motion and feel", 1280, 2280, body)
 
 
 SYSTEM = {"tokens": tokens_board, "motion": motion_board, "desktop": desktop_components_board, "mobile": mobile_components_board}

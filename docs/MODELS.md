@@ -96,7 +96,9 @@ daily interactive alpi use.
 | **DeepSeek V4 Flash 0731** | `deepseek/deepseek-v4-flash-0731` | Text only, up to 1.25M context, served by a large number of providers. Eleventh by weekly tokens among tool-capable models on OpenRouter (read 2026-10-21). |
 | **Claude Sonnet 5.5** | `anthropic/claude-sonnet-5.5` | Premium daily driver; strongest tool discipline and coding judgement at this tier. $2 / $10 per MTok, 1M context. |
 | **MiMo V2.6 Pro** | `xiaomi/mimo-v2.6-pro` | Pro tier of MiMo V2.6. Text, image, video and audio input, 1M context, $0.43 / $0.87 per MTok. |
-| **MiniMax M3** | `minimax/minimax-m3` | Mid-tier agent model. 1M is the announced ceiling; several of its endpoints serve 512K or 256K, so the window you get depends on routing. |
+| **MiniMax M3.1 Flash** | `minimax/minimax-m3.1-flash` | MiniMax's cheap tier. Text, image and video input, 1M context, $0.15 / $0.60 per MTok. |
+| **Hy4 Flash** | `tencent/hy4-flash` | Tencent's cost-efficient Hy4 variant. Text and image input, 1M context, $0.07 / $0.28 per MTok. Second by weekly tokens among tool-capable models on OpenRouter (read 2026-12-03). |
+| **Kimi K3.1 Pro** | `moonshotai/kimi-k3.1-pro` | Moonshot's open-weight flagship. Text, image and video input, 1M context, $0.25 / $8.80 per MTok. Eighth by weekly tokens among tool-capable models (read 2026-12-03). |
 
 If you can only choose one model for a skill-heavy profile, start with
 DeepSeek V4.1 Flash, the alpi team's recommendation. Move to Sonnet 5.5
@@ -324,8 +326,21 @@ Three files, three jobs:
 - `alpi/providers/curated_models.yaml` is the hand-picked picker list
   (OpenRouter, OpenAI, Anthropic, Google, Groq), edited by hand; its OpenAI and
   Anthropic lists are mirrored in `mobile/src/lib/curatedModels.js`.
+- `scripts/openrouter_meta.yaml` keeps, per OpenRouter model, its context
+  window, its input modes (text, image, PDF, audio, video) and its price in and
+  out per million tokens, as the same OpenRouter list gives them; only the
+  generator reads it, so it stays out of the package.
+- `common/modelCatalog.mjs` is generated from these files (context, input modes
+  and price per model id, `openrouter/…`, `openai/…`, `anthropic/…`, `gemini/…`, `groq/…`;
+  a model LiteLLM's bundled map already knows is not in `native_models.yaml` and shows no facts) and both
+  apps import it: the model picker shows each model's provider, model, context,
+  input and price from it, with no daemon call; a `chatgpt-plan/` model reads
+  the OpenAI row and says "on your plan" instead of a price. `tests/test_model_catalog.py`
+  fails when it drifts; `python3 scripts/refresh_models.py --catalog` rewrites
+  it from the yaml files alone.
 
-`python3 scripts/refresh_models.py` regenerates the first two (from
+`python3 scripts/refresh_models.py` regenerates the first two, the meta file
+and the client catalog (from
 `https://openrouter.ai/api/v1/models` and LiteLLM's price map; each keeps its
 old file if its fetch fails, and the native one refuses to write if a curated
 model has no window or price yet) and lists the OpenAI and Anthropic chat

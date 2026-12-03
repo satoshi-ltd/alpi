@@ -263,7 +263,30 @@ function ensureEntry(endpoint) {
   return entry;
 }
 
+// `alone`: a long unary verb (host.transcribe) gets its own socket, since the daemon answers one socket's requests in order.
+function callAlone(endpoint, method, params, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let stream = null;
+    let timer = null;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      stream?.detach();
+      fn(value);
+    };
+    stream = callStream(endpoint, method, params, {
+      onFrame: (body) => finish(resolve, body.result),
+      onError: (err) => finish(reject, err),
+    });
+    if (settled) stream.detach();
+    else timer = setTimeout(() => finish(reject, transportError(-32000, `request timed out after ${timeoutMs}ms`)), timeoutMs);
+  });
+}
+
 export async function call(endpoint, method, params = {}, options = {}) {
+  if (options.alone) return callAlone(endpoint, method, params, options.timeoutMs ?? REQUEST_TIMEOUT_MS);
   try {
     return await callOnce(endpoint, method, params, options);
   } catch (err) {

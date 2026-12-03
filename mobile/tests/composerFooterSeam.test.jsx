@@ -70,6 +70,9 @@ vi.mock('../src/theme/ThemeContext', async () => {
 vi.mock('../src/components/Icon', () => ({
   Icon: ({ name, size }) => React.createElement('span', { 'data-icon': name, 'data-size': size }),
 }));
+vi.mock('../src/components/MorphIcon', () => ({
+  MorphIcon: ({ name, size }) => React.createElement('span', { 'data-icon': name, 'data-size': size, 'data-morph-icon': '' }),
+}));
 vi.mock('../src/features/chat/AttachmentCards', () => ({ AttachmentCards: () => React.createElement('span', {}) }));
 vi.mock('../src/features/chat/MentionPopover', () => ({ MentionPopover: () => null }));
 
@@ -168,7 +171,7 @@ describe('composer controls', () => {
     expect(screen.queryByLabelText('Send')).toBeNull();
     const button = screen.getByLabelText('Stop');
     expect(button.disabled).toBe(false);
-    expect(button.querySelector('[data-icon="square"]')).not.toBeNull();
+    expect(button.querySelector('[data-icon="square"][data-morph-icon]')).not.toBeNull();
     fireEvent.click(button);
     expect(onStop).toHaveBeenCalledTimes(1);
   });
@@ -244,5 +247,48 @@ describe('composer bottom clearance', () => {
     expect(composerPlaceholder({ offline: true, disabled: true, placeholder: 'Message @doc…' })).toBe('Daemon unreachable — sending paused');
     expect(composerPlaceholder({ disabled: true, placeholder: 'Message @doc…' })).toBe('Paused — resume to chat');
     expect(composerPlaceholder({ placeholder: 'Message @doc…' })).toBe('Message @doc…');
+  });
+});
+
+describe('composer dictation', () => {
+  it('shows the mic only when the daemon can transcribe, and lands the transcript after the typed text', () => {
+    const toggle = vi.fn();
+    const { rerender } = render(<Composer placeholder="Message @doc…" dictation={{ available: false, state: 'idle', seconds: 0, level: 0, toggle }} />);
+    expect(screen.queryByLabelText('Dictate')).toBeNull();
+    rerender(<Composer placeholder="Message @doc…" dictation={{ available: true, state: 'idle', seconds: 0, level: 0, toggle }} />);
+    fireEvent.click(screen.getByLabelText('Dictate'));
+    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(typeof toggle.mock.calls[0][0]).toBe('function');
+  });
+
+  it('turns the pill into cancel, the wave and stop while listening, with Send held off', () => {
+    const toggle = vi.fn();
+    const cancel = vi.fn();
+    const onSend = vi.fn();
+    render(<Composer placeholder="Message @doc…" onSend={onSend} dictation={{ available: true, state: 'listening', seconds: 4, level: 0.5, toggle, cancel }} />);
+    expect(screen.queryByPlaceholderText('Message @doc…')).toBeNull();
+    expect(screen.queryByLabelText('Dictate')).toBeNull();
+    expect(screen.queryByLabelText('Add')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Stop and transcribe'));
+    expect(toggle).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByLabelText('Discard recording'));
+    expect(cancel).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByLabelText('Send'));
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('offers to cancel a transcription in flight and spins in the stop slot', () => {
+    render(<Composer placeholder="Message @doc…" dictation={{ available: true, state: 'transcribing', seconds: 0, level: 0, toggle: vi.fn(), cancel: vi.fn() }} />);
+    expect(screen.getByLabelText('Cancel transcription')).toBeTruthy();
+    expect(screen.getByText('Transcribing…')).toBeTruthy();
+  });
+
+  it('cancels a recording when the composer is disabled under it', () => {
+    const cancel = vi.fn();
+    const dictation = { available: true, state: 'listening', seconds: 0, level: 0, toggle: vi.fn(), cancel };
+    const { rerender } = render(<Composer placeholder="Message @doc…" dictation={dictation} />);
+    expect(cancel).not.toHaveBeenCalled();
+    rerender(<Composer placeholder="Message @doc…" disabled dictation={dictation} />);
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 });

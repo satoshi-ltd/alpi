@@ -1,0 +1,15 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: var(--pop-sm);
+  padding: var(--sp-8) var(--nest-inset);
+  border-radius: var(--r-surface);
+  background: var(--raised);
+  box-shadow: var(--shadow-float);
+}
+
+.value {
+  font-weight: var(--fw-medium);
+  color: var(--ink);
+}

@@ -16,15 +16,14 @@ function mount(props = {}) {
 }
 
 describe("ModelPicker effort", () => {
-  it("caps the label with an ellipsis on the model and never on the effort", () => {
+  it("caps the label with an ellipsis on the model", () => {
     expect(css).toMatch(/\.modelPickerLabel\s*\{[^}]*max-width:\s*200px/);
     expect(css).toMatch(/\.modelPickerLabelModel\s*\{[^}]*text-overflow:\s*ellipsis/);
-    expect(css).toMatch(/\.modelPickerLabelEffort\s*\{[^}]*flex:\s*none/);
   });
 
-  it("appends the effort to the label only when the model supports it", () => {
+  it("keeps the effort out of the trigger, whatever the model supports", () => {
     const { unmount } = mount({ effort: "high", effortSupported: true });
-    expect(screen.getByRole("button")).toHaveTextContent("x · high");
+    expect(screen.getByRole("button")).not.toHaveTextContent("high");
     unmount();
     mount({ effort: "high", effortSupported: false });
     expect(screen.getByRole("button")).not.toHaveTextContent("high");
@@ -81,11 +80,9 @@ describe("ModelPicker effort", () => {
 
   it("gates the effort row on the model picked when given a per-model check", () => {
     mount({ effort: "low", effortSupported: (id) => id === "a/x" });
-    expect(screen.getByRole("button")).toHaveTextContent("x · low");
     fireEvent.click(screen.getByRole("button"));
     expect(screen.getByRole("slider")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("option", { name: /y/ }));
-    expect(screen.getByRole("button")).not.toHaveTextContent("low");
     fireEvent.click(screen.getByRole("button"));
     expect(screen.queryByRole("slider")).toBeNull();
   });
@@ -100,27 +97,33 @@ describe("ModelPicker effort", () => {
 describe("a model on the ChatGPT plan", () => {
   const WITH_PLAN = { openai: [{ id: "openai/x", label: "x" }], "chatgpt-plan": [{ id: "chatgpt-plan/sol", label: "sol" }] };
 
-  it("says so under the list, outside it, with a way to manage usage", () => {
-    render(<ModelPicker currentModel="chatgpt-plan/sol" models={WITH_PLAN} onPick={() => {}} />);
+  it("puts Manage usage at the right of the ChatGPT plan header, outside the listbox", () => {
+    render(<ModelPicker currentModel="openai/x" models={WITH_PLAN} onPick={() => {}} />);
     fireEvent.click(screen.getByRole("button"));
     const listbox = screen.getByRole("listbox");
-
-    expect(screen.getByText("ChatGPT plan")).toBeInTheDocument();
-    expect(screen.getByText("Using ChatGPT plan")).toBeInTheDocument();
-    expect(listbox.contains(screen.getByText("Using ChatGPT plan"))).toBe(false);
-    expect(listbox.contains(screen.getByText("Manage usage"))).toBe(false);
+    expect(listbox.querySelector("[data-plan-eyebrow]").textContent).toBe("ChatGPT plan");
+    const link = screen.getByText("Manage usage");
+    expect(listbox.contains(link)).toBe(false);
+    expect(link.closest("[class*=modelPickerList]")).not.toBeNull();
+    expect(screen.queryByText("Using ChatGPT plan")).toBeNull();
     for (const child of listbox.querySelectorAll("*")) {
       expect(["option", "group", "presentation", null]).toContain(child.getAttribute("role") ?? (child.tagName === "BUTTON" ? "button" : null));
     }
-
-    fireEvent.click(screen.getByText("Manage usage"));
+    fireEvent.click(link);
     expect(openUrl).toHaveBeenCalledWith("https://chatgpt.com/settings/usage");
   });
 
-  it("says nothing while the picked model is paid for with a key", () => {
-    render(<ModelPicker currentModel="openai/x" models={WITH_PLAN} onPick={() => {}} />);
+  it("offers no usage link without a ChatGPT plan group", () => {
+    render(<ModelPicker currentModel="openai/x" models={{ openai: WITH_PLAN.openai }} onPick={() => {}} />);
     fireEvent.click(screen.getByRole("button"));
+    expect(screen.queryByText("Manage usage")).toBeNull();
+  });
+});
 
-    expect(screen.queryByText("Using ChatGPT plan")).toBeNull();
+describe("model rows fit the menu", () => {
+  it("fits the menu to its longest model between the medium and extra-large widths, never wrapping an id", () => {
+    expect(css).toMatch(/\.modelPickerPop \{[^}]*width: max-content;[^}]*min-width: var\(--pop-md\);[^}]*max-width: var\(--pop-xl\)/);
+    expect(css).toMatch(/\.modelPickerOptionLabel \{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis/);
+    expect(css).toMatch(/\.modelPickerOptionBody \{[^}]*min-width: 0/);
   });
 });

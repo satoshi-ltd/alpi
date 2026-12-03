@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.19.66 — 2026-12-03 — dictation for the apps' composer
+
+- New `host.transcribe` and `host.transcribe.status` turn a recording from the desktop or phone composer into text, on the connected daemon with its local speech model; `alpi transcribe FILE` does the same from the console.
+- One transcription runs at a time per daemon; another request answers busy instead of queueing, and the audio never touches the profile's home: it lives in a temporary folder deleted after each run, which is cut off at 300 s.
+- The `stt` tool works again on fresh installs: the audio decoder is held below the release that broke faster-whisper.
+- The bundled model catalog carries each model's real context window, input modes and price, and the curated OpenRouter list gains MiniMax M3.1 Flash, Hy4 Flash and Kimi K3.1 Pro.
+
 ## v0.19.65 — 2026-12-03 — a longer identity before the bar turns red
 
 - The advisory budget of a profile's identity (`AGENT.md`) is 12,000 characters, up from 8,000. The apps mark the file as over only past the new figure, and the agent is told to consolidate from 80 % of it (9,600 characters).

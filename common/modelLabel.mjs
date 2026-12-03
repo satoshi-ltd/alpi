@@ -4,6 +4,12 @@ export function modelLabel(model) {
   return segments.length ? segments[segments.length - 1] : "";
 }
 
+export function distinctModelLabels(ids) {
+  const counts = {};
+  for (const id of ids) counts[modelLabel(id)] = (counts[modelLabel(id)] ?? 0) + 1;
+  return Object.fromEntries(ids.map((id) => [id, counts[modelLabel(id)] === 1 ? modelLabel(id) : id.split('/').slice(1).join('/') || id]));
+}
+
 const PROVIDER_NAMES = {
   openrouter: "OpenRouter",
   anthropic: "Anthropic",

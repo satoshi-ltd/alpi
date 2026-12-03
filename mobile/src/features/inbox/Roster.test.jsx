@@ -38,26 +38,20 @@ vi.mock('react-native', () => {
       'aria-label': accessibilityLabel,
       onChange: (e) => onChangeText?.(e.target.value),
     });
-  const SectionList = (props) => {
+  const FlatList = (props) => {
     h.list = props;
-    const { sections = [], renderItem, renderSectionHeader, renderSectionFooter, keyExtractor, ListEmptyComponent, ListFooterComponent } = props;
+    const { data = [], renderItem, keyExtractor, ListEmptyComponent, ListFooterComponent } = props;
     const el = (c) => (typeof c === 'function' ? React.createElement(c) : c);
+    const groups = [];
+    data.forEach((entry, index) => {
+      const key = entry.section?.key;
+      if (!groups.length || groups[groups.length - 1].key !== key) groups.push({ key, rows: [] });
+      groups[groups.length - 1].rows.push(React.createElement('div', { key: keyExtractor(entry, index) }, renderItem({ item: entry, index })));
+    });
     return React.createElement(
       'div',
       { 'data-testid': 'roster' },
-      sections.length
-        ? sections.map((section) =>
-            React.createElement(
-              'div',
-              { key: section.key, 'data-section': section.key },
-              renderSectionHeader({ section }),
-              ...section.data.map((item, index) =>
-                React.createElement('div', { key: keyExtractor(item, index) }, renderItem({ item, index, section })),
-              ),
-              renderSectionFooter?.({ section }) ?? null,
-            ),
-          )
-        : el(ListEmptyComponent),
+      data.length ? groups.map((g) => React.createElement('div', { key: g.key, 'data-section': g.key }, ...g.rows)) : el(ListEmptyComponent),
       el(ListFooterComponent),
     );
   };
@@ -66,7 +60,7 @@ vi.mock('react-native', () => {
     Text,
     Pressable,
     TextInput,
-    SectionList,
+    FlatList,
     RefreshControl: () => null,
     Keyboard: { addListener: () => ({ remove: () => {} }), dismiss: () => {} },
     StyleSheet: { create: (s) => s },
@@ -523,5 +517,46 @@ describe('Roster workgroup cap in two panes', () => {
     expect(screen.getByRole('button', { name: 'All workgroups, 6' }).getAttribute('data-fill')).toBe('transparent');
     rerender(view(false));
     expect(screen.getByRole('button', { name: 'All workgroups, 6' }).getAttribute('data-fill')).toBe('#f1f3f5');
+  });
+});
+
+describe('Roster reflow', () => {
+  it('moves rows on the surface spring and holds them still while the list is being scrolled', async () => {
+    const { ROW_MOVE } = await import('./Roster');
+    const { act } = await import('@testing-library/react');
+    render(<Roster items={ITEMS} query="" onQueryChange={() => {}} renderRow={plainRow} />);
+    expect(h.list.itemLayoutAnimation).toBe(ROW_MOVE);
+    act(() => h.list.onScrollBeginDrag());
+    expect(h.list.itemLayoutAnimation).toBeUndefined();
+    act(() => h.list.onMomentumScrollEnd());
+    expect(h.list.itemLayoutAnimation).toBe(ROW_MOVE);
+    act(() => h.list.onScrollBeginDrag());
+    act(() => h.list.onScrollEndDrag({ nativeEvent: { velocity: { y: 0.2 } } }));
+    expect(h.list.itemLayoutAnimation).toBe(ROW_MOVE);
+  });
+
+  it('flattens each section into a header, its rows and a footer, keyed apart from the rows', async () => {
+    const { flattenSections } = await import('./Roster');
+    const flat = flattenSections([{ key: 'profiles', data: [pixel] }]);
+    expect(flat.map((e) => e.type)).toEqual(['header', 'item', 'footer']);
+    render(<Roster items={ITEMS} query="" onQueryChange={() => {}} renderRow={plainRow} />);
+    const keys = h.list.data.map((e, i) => h.list.keyExtractor(e, i));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toContain('profile:pixel');
+  });
+});
+
+describe('Roster rows across a scroll', () => {
+  it('keeps every row in the same wrapper whether or not the list is scrolling, only dropping the fades', async () => {
+    const { act } = await import('@testing-library/react');
+    render(<Roster items={ITEMS} query="" onQueryChange={() => {}} renderRow={plainRow} />);
+    const entry = h.list.data.find((e) => e.type === 'item');
+    const idle = h.list.renderItem({ item: entry, index: 0 });
+    act(() => h.list.onScrollBeginDrag());
+    const moving = h.list.renderItem({ item: entry, index: 0 });
+    expect(moving.type).toBe(idle.type);
+    expect(idle.props.entering).toBeTruthy();
+    expect(moving.props.entering).toBeUndefined();
+    expect(moving.props.exiting).toBeUndefined();
   });
 });

@@ -12,6 +12,8 @@ import { Glyph } from '../../components/Glyph';
 import { sessionMarkKey, useSharedSessionMark } from '../../lib/sessionMark';
 import { usePane } from '../../nav/PaneContext';
 import { useTheme } from '../../theme/ThemeContext';
+import { useReduceMotion } from '../../lib/reduceMotion';
+import { beginHandoff, useMarkAway } from '../handoff/handoff';
 import { Pip } from './Pip';
 import { RowState, STATE_TEXT } from './RowState';
 
@@ -54,6 +56,7 @@ const STATIC = StyleSheet.create({
   },
   glyph: { width: GLYPH_SLOT, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   compactGlyph: { width: MARK_SIZES.row, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  away: { opacity: 0 },
   body: { flex: 1, minWidth: 0, flexDirection: 'column', gap: space.s1 },
   meta: { alignItems: 'flex-end', justifyContent: 'center', gap: space.s1, flexShrink: 0 },
   pip: { width: 16, height: 16 },
@@ -85,11 +88,25 @@ export const InboxRow = memo(function InboxRow({ item, onPress, onLongPress, sel
     item.ts,
   ].filter(Boolean).join(', ');
 
+  const reduceMotion = useReduceMotion();
+  const markRef = useRef(null);
+  const away = useMarkAway(item.kind === 'profile' ? item.id : null);
+  const handsOff = !tile && !compact && !reduceMotion && item.kind === 'profile';
   const handlePress = useCallback(() => {
     if (tile) selection();
     Keyboard.dismiss();
-    onPress?.(item);
-  }, [onPress, item, tile]);
+    const node = markRef.current;
+    if (!handsOff || typeof node?.measureInWindow !== 'function') {
+      onPress?.(item);
+      return;
+    }
+    node.measureInWindow((x, y, width, height) => {
+      if ([x, y, width, height].every(Number.isFinite) && width > 0) {
+        beginHandoff({ name: item.id, shape: item.shape, accent, from: { x, y, width, height } });
+      }
+      onPress?.(item);
+    });
+  }, [onPress, item, tile, handsOff, accent]);
   const size = useRef(null);
   const handleLayout = useCallback((e) => {
     size.current = e?.nativeEvent?.layout ?? null;
@@ -227,7 +244,7 @@ export const InboxRow = memo(function InboxRow({ item, onPress, onLongPress, sel
       accessibilityState={{ selected }}
       style={rowStyle}
     >
-      <View style={compact ? STATIC.compactGlyph : STATIC.glyph}>
+      <View ref={markRef} collapsable={false} style={[compact ? STATIC.compactGlyph : STATIC.glyph, away ? STATIC.away : null]}>
         <Glyph
           kind={item.kind}
           color={accent}

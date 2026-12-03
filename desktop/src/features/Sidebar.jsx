@@ -1,4 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import MorphIcon from "../primitives/MorphIcon.jsx";
+import GlideFill from "../primitives/GlideFill.jsx";
+import useFlip from "../hooks/useFlip.js";
 import ConnectionSwitcher from "./ConnectionSwitcher.jsx";
 import VersionButton from "./VersionButton.jsx";
 import { ActionLink, SidebarRow, SectionLabel, ContextMenu } from "../primitives/index.js";
@@ -260,6 +263,7 @@ function Sidebar({
     filteredPinnedItems.length === 0;
 
   const navRef = useRef(null);
+  useFlip(navRef);
   const [navHeight, setNavHeight] = useState(0);
   useEffect(() => {
     const el = navRef.current;
@@ -449,6 +453,7 @@ function Sidebar({
   const renderProfileRow = (p, keyPrefix = "") => (
     <ProfileRow
       key={keyPrefix + p.name}
+      flip={keyPrefix + p.name}
       profile={p}
       active={activeProfileName === p.name}
       liveState={activeProfileName === p.name ? activeMarkState : null}
@@ -504,6 +509,7 @@ function Sidebar({
     return (
       <WorkgroupRow
         key={keyPrefix + key}
+        flip={`wg:${keyPrefix}${key}`}
         workgroup={w}
         hubAccent={hubAccentByProfile[w.hub_id ?? w.profile] ?? null}
         accentOf={profileAccentOf}
@@ -569,6 +575,7 @@ function Sidebar({
         </div>
 
         <nav ref={navRef} className={styles.nav}>
+          <GlideFill selector={'.ds-sb-row[aria-current="page"]'} />
           {showLoadingRows && (
             <Section label="Profiles">
               <SidebarLoadingRows />
@@ -757,7 +764,7 @@ function ThemeButton() {
         aria-label={`Theme: ${THEME_LABEL[theme]}`}
         onClick={() => cycleTheme()}
       >
-        <Icon name={THEME_ICON[theme]} size="sm" />
+        <MorphIcon name={THEME_ICON[theme]} size="sm" />
       </IconBtn>
     </Tip>
   );
@@ -834,7 +841,7 @@ function PinAction({ isPinned, onClick }) {
   return (
     <span className={`${styles.pinWrap} ${isPinned ? styles.pinWrapPinned : ""}`}>
       <IconBtn tip={isPinned ? "Unpin" : "Pin"} tipSide="up" onClick={onClick} aria-label={isPinned ? "Unpin" : "Pin"} className={styles.pinButton}>
-        {isPinned ? <PinOffIcon /> : <PinIcon />}
+        <MorphIcon name={isPinned ? "pin-off" : "pin"} />
       </IconBtn>
     </span>
   );
@@ -852,6 +859,7 @@ export function profileMarkState({ incomplete = false, paused = false, rowState 
 }
 
 const ProfileRow = memo(function ProfileRow({
+  flip,
   profile,
   active,
   liveState = null,
@@ -900,7 +908,7 @@ const ProfileRow = memo(function ProfileRow({
   const bio = (profile.bio || profile.public_bio || "").trim();
 
   return (
-    <div className={pinnable ? styles.rowWrap : `${styles.rowWrap} ${styles.rowWrapFixed}`}>
+    <div className={pinnable ? styles.rowWrap : `${styles.rowWrap} ${styles.rowWrapFixed}`} data-flip={flip}>
       <SidebarRow
         kind="profile"
         id={label}
@@ -1034,6 +1042,7 @@ const WorkgroupTile = memo(function WorkgroupTile({
 });
 
 const WorkgroupRow = memo(function WorkgroupRow({
+  flip,
   workgroup,
   hubAccent,
   accentOf,
@@ -1081,7 +1090,7 @@ const WorkgroupRow = memo(function WorkgroupRow({
       : null;
 
   return (
-    <div className={styles.rowWrap}>
+    <div className={styles.rowWrap} data-flip={flip}>
       <SidebarRow
         kind="workgroup"
         id={label}

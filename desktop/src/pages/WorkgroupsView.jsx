@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import useFlip from "../hooks/useFlip.js";
 import { WORKGROUP_SHAPE } from "../../../common/shapes.mjs";
 import { accentLookup, workgroupMarkAccent } from "../../../common/workgroupMarkState.mjs";
 import { WORKGROUP_FILTERS, filterCounts, groupWorkgroupRows, inFilter, noMatchLine, stateRank, workgroupRowState, workgroupStatusLabel } from "../../../common/workgroupList.mjs";
@@ -47,6 +48,7 @@ export default function WorkgroupsView({
       ...workgroupRowState({ workgroup, run: runByWorkgroup?.[key] ?? null, task: taskByWorkgroup[key], busy: Boolean(activityByWorkgroup[key]) }),
     };
   }), [activityByWorkgroup, runByWorkgroup, taskByWorkgroup, workgroups]);
+  const rowsRef = useFlip();
   const counts = useMemo(() => filterCounts(all.map(({ state }) => state.id)), [all]);
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -75,6 +77,7 @@ export default function WorkgroupsView({
     return (
       <button
         key={key}
+        data-flip={key}
         type="button"
         className={styles.row}
         onClick={() => onOpenWorkgroup?.(workgroup)}
@@ -160,11 +163,11 @@ export default function WorkgroupsView({
             </div>
           )}
 
-          <div className={styles.rows}>
+          <div ref={rowsRef} className={styles.rows}>
             {groups.map((group) => (
               <div key={group.id} role="group" aria-label={group.label ?? undefined}>
                 {group.label && (
-                  <div className={`${styles.groupHead} ${group.id === "needs" ? styles.groupNeeds : ""}`}>
+                  <div data-flip={`head:${group.id}`} className={`${styles.groupHead} ${group.id === "needs" ? styles.groupNeeds : ""}`}>
                     {group.label}
                     <span className={styles.groupCount}>{group.rows.length}</span>
                   </div>
