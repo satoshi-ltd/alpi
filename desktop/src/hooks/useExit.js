@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
-const EXIT_FALLBACK_MS = 140;
+import { SPRING_MS } from "../../../common/springs.mjs";
+
+export const EXIT_FALLBACK_MS = SPRING_MS.exit + 40;
 
 function instant() {
   return typeof window === "undefined" || typeof window.matchMedia !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;

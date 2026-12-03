@@ -183,7 +183,7 @@ describe('ChatGPT plan on the phone', () => {
     fireEvent.change(screen.getByLabelText('Address'), { target: { value: ADDRESS } });
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
 
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Signed in', message: 'a@example.com' }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Signed in', hint: 'a@example.com', kind: 'success' }));
   });
 
   it('takes from the clipboard only a sign-in address', async () => {
@@ -191,7 +191,7 @@ describe('ChatGPT plan on the phone', () => {
     h.clip = 'my bank password';
     fireEvent.click(screen.getByRole('button', { name: 'Paste address' }));
 
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Clipboard has no sign-in address' }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'No sign-in address on the clipboard', kind: 'warning' }));
     expect(screen.getByLabelText('Address').value).toBe('');
   });
 
@@ -200,7 +200,7 @@ describe('ChatGPT plan on the phone', () => {
     render(<ChatGPTPlan />);
     fireEvent.click(screen.getByRole('button', { name: 'Continue with ChatGPT' }));
 
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Sign-in failed', message: 'no browser' }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Couldn’t sign in', hint: 'no browser', kind: 'danger' }));
     expect(screen.getByRole('button', { name: 'Continue with ChatGPT' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Open browser again' })).toBeNull();
   });
@@ -214,7 +214,7 @@ describe('ChatGPT plan on the phone', () => {
     fireEvent.change(screen.getByLabelText('Address'), { target: { value: ADDRESS } });
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
 
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Sign-in failed', message: 'that address belongs to another sign-in attempt' }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Couldn’t sign in', hint: 'that address belongs to another sign-in attempt', kind: 'danger' }));
     expect(screen.getByLabelText('Address').value).toBe(ADDRESS);
   });
 
@@ -235,7 +235,7 @@ describe('ChatGPT plan on the phone', () => {
     expect(screen.getByText(/@doc is left without a model\./)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'confirm Sign out' }));
     await waitFor(() => expect(h.call).toHaveBeenCalledWith('host.providers.chatgpt_logout', { profile: 'doc', forget: true }, { timeoutMs: 120000 }));
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Signed out', message: '@doc has no model.' }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Signed out', hint: '@doc has no model.', kind: 'success' }));
   });
 
   it('never opens an address that is not OpenAI\'s sign-in', async () => {
@@ -243,7 +243,7 @@ describe('ChatGPT plan on the phone', () => {
     render(<ChatGPTPlan />);
     fireEvent.click(screen.getByRole('button', { name: 'Continue with ChatGPT' }));
 
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Sign-in failed', message: "The daemon returned an address that is not OpenAI's sign-in." }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Couldn’t sign in', hint: "The daemon returned an address that is not OpenAI's sign-in.", kind: 'danger' }));
     expect(h.openURL).not.toHaveBeenCalled();
   });
 

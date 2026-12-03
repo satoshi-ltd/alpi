@@ -51,8 +51,8 @@ export function CopyButton({ value, message }) {
     <Button
       size="sm"
       onClick={async () => {
-        if (await copyText(value)) notify({ message, variant: "success" });
-        else notify({ message: "Copy failed", variant: "error" });
+        if (await copyText(value)) notify({ title: message, kind: "success" });
+        else notify({ title: "Couldn’t copy", kind: "danger" });
       }}
     >
       Copy

@@ -7,6 +7,7 @@ import { focusRequest } from '../../hooks/useRequestQueue';
 import { useEndpoint } from '../../lib/EndpointContext';
 import { openVerb } from '../../lib/panes';
 import { usePane } from '../../nav/PaneContext';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 export function useActivityActions(refresh) {
   const router = useRouter();
@@ -30,11 +31,11 @@ export function useActivityActions(refresh) {
     inflight.current.add(key);
     try {
       await call('host.schedule.fire', { profile, id: jobId });
-      if (!quiet) toast({ message: 'Running it again', kind: 'success' });
+      if (!quiet) toast({ title: 'Running it again', kind: 'success', subject: profile });
       return { status: 'ok' };
     } catch (e) {
       if (isMissingVerb(e)) return { status: 'gone', error: e };
-      toast({ message: String(e?.message ?? e), kind: 'danger' });
+      toast(toastFailed('Couldn’t run it again', e?.message ?? e, { subject: profile }));
       return { status: 'failed', error: e };
     } finally {
       inflight.current.delete(key);
@@ -44,7 +45,7 @@ export function useActivityActions(refresh) {
   const runAgain = useCallback(async (job) => {
     const { status, error } = await fireJob(job);
     if (status === 'ok') refresh?.();
-    else if (status === 'gone') toast({ message: String(error?.message ?? error), kind: 'danger' });
+    else if (status === 'gone') toast(toastFailed('Couldn’t run it again', error?.message ?? error, { subject: job.profile }));
   }, [fireJob, toast, refresh]);
 
   return { open, runAgain, fireJob };

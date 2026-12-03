@@ -7,6 +7,7 @@ import Field from "../../../primitives/Field.jsx";
 import { useNotify } from "../../../primitives/Notification.jsx";
 import { useDismissOnOutside } from "../../../hooks/useDismissOnOutside.js";
 import styles from "../Settings.module.css";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 export function pipelineLimitLabel(limit) {
   return Number(limit) > 0 ? `${limit} workgroups` : "unlimited";
@@ -39,7 +40,7 @@ export function PipelineLimitField({ profile, onSaved }) {
       await onSaved?.();
       setOpen(false);
     } catch (e) {
-      notify({ message: `active workgroups: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t change active workgroups", e));
     } finally {
       setSaving(false);
     }
@@ -49,7 +50,7 @@ export function PipelineLimitField({ profile, onSaved }) {
     if (saving) return;
     await persist(async () => {
       await invoke("unset_config_field", { profile: profile.name, key: "alp.max_active_workgroups" });
-      notify({ message: "active workgroups: following the default profile", variant: "success", duration: 3000 });
+      notify({ title: "Active workgroups follow the default profile", kind: "success" });
     });
   }
 
@@ -57,7 +58,7 @@ export function PipelineLimitField({ profile, onSaved }) {
     if (!dirty || saving) return;
     await persist(async () => {
       await invoke("set_config_field", { profile: profile.name, key: "alp.max_active_workgroups", value: String(parsed) });
-      notify({ message: `active workgroups: ${pipelineLimitLabel(parsed)}`, variant: "success", duration: 3000 });
+      notify({ title: "Active workgroups saved", hint: pipelineLimitLabel(parsed), kind: "success" });
     });
   }
 
@@ -80,7 +81,7 @@ export function PipelineLimitField({ profile, onSaved }) {
       </Chip>
       {origin === "default" && <span className={styles.hint}>from default</span>}
       {open && (
-        <div className={styles.popover}>
+        <div className={`anim-menu ${styles.popover}`}>
           <div className={styles.field}>
             <Eyebrow as="label">Active workgroups</Eyebrow>
             <Field

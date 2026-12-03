@@ -1,7 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { DeadEnd } from '../../src/components/DeadEnd';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { Pressable } from '../../src/components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { mobile, radii, space } from '../../src/theme/tokens';
 
@@ -34,6 +35,8 @@ import { EMPTY } from '../../../common/emptyCopy.mjs';
 import { Busy } from '../../src/components/Busy';
 import { useBusyVisible } from '../../src/hooks/useBusyVisible';
 import { SubtitleSkeleton } from '../../src/components/SubtitleSkeleton';
+import { toastFailed } from '../../../common/toastSpec.mjs';
+import { PullRefresh } from '../../src/components/PullRefresh';
 
 
 function RevokeButton({ label, onPress }) {
@@ -57,6 +60,16 @@ function RevokeButton({ label, onPress }) {
     </Pressable>
   );
 }
+
+const CONNECTION_FAILED = {
+  'Connection enabled': 'Couldn’t enable the connection',
+  'Connection disabled': 'Couldn’t disable the connection',
+  Renamed: 'Couldn’t rename the connection',
+  'Role changed': 'Couldn’t change the role',
+  'Session scope changed': 'Couldn’t change the session scope',
+  'Device revoked': 'Couldn’t revoke the device',
+  'Connection deleted': 'Couldn’t delete the connection',
+};
 
 export default function ConnectionRoute() {
   return (
@@ -94,10 +107,10 @@ function ConnectionDetail() {
     try {
       const result = await call(method, { connection_id: id, ...params });
       await summary.refresh().catch(() => {});
-      toast({ title });
+      toast({ title, kind: 'success' });
       return result;
     } catch (e) {
-      toast({ title: `${title} failed`, message: String(e?.data?.detail ?? e) });
+      toast(toastFailed(CONNECTION_FAILED[title] ?? 'Couldn’t change the connection', e?.data?.detail ?? e));
       return null;
     }
   };
@@ -108,7 +121,7 @@ function ConnectionDetail() {
       const payload = await call('host.connections.add_device', { connection_id: id, provisioner });
       setPairing(payload);
     } catch (e) {
-      toast({ title: 'Add device failed', message: String(e?.data?.detail ?? e) });
+      toast(toastFailed('Couldn’t add the device', e?.data?.detail ?? e));
     }
   };
 
@@ -140,7 +153,7 @@ function ConnectionDetail() {
       <SyncBar syncing={summary.loading} />
       <ScrollView
         contentContainerStyle={contentStyle}
-        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.ink3} />}
+        refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
       >
         <SectionHeader first>Overview</SectionHeader>
         <RowGroup>

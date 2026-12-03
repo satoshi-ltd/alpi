@@ -397,7 +397,7 @@ describe('retrying failed jobs', () => {
     h.call = vi.fn(async () => { throw new Error('daemon unreachable'); });
     render(<ActivityScreen />);
     fireEvent.click(screen.getByLabelText('Retry nightly sync'));
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'danger', message: 'daemon unreachable' })));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'danger', title: 'Couldn’t run it again', hint: 'daemon unreachable' })));
     await waitFor(() => expect(screen.getByLabelText('Retry nightly sync').disabled).toBe(false));
   });
 
@@ -447,7 +447,7 @@ describe('retrying failed jobs', () => {
     h.confirm = vi.fn(async () => true);
     render(<ActivityScreen />);
     fireEvent.click(screen.getByLabelText('Retry all 3 failing jobs'));
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ message: 'Retrying 3 jobs', kind: 'success' }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Retrying 3 jobs', kind: 'success' }));
     expect(h.call.mock.calls.map(([, p]) => `${p.profile}/${p.id}`)).toEqual(['builder/b1', 'doc/j3', 'doc/j2']);
     expect(h.refresh).toHaveBeenCalled();
   });

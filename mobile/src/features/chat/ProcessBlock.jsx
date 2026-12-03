@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 
 import { Expand } from '../../components/Expand';
 import { Fold } from '../../components/Fold';

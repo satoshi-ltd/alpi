@@ -1,17 +1,21 @@
 import { sheetStyles } from './sheetStyles';
 import { useEffect, useState } from 'react';
-import { Keyboard, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Modal, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { GestureDetector } from 'react-native-gesture-handler';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radii, space, lineHeights, typography, veil } from '../theme/tokens';
 
+import { liftShadow } from '../lib/lift';
+import { useReduceMotion } from '../lib/reduceMotion';
 import { usePane } from '../nav/PaneContext';
 import { useTheme } from '../theme/ThemeContext';
 import { Button } from './Button';
 import { SheetClose } from './SheetClose';
 import { useExitSnapshot } from './useExitSnapshot';
 import { useSheetGesture } from './useSheetGesture';
+import { ToastHost } from './ToastHost';
 
 
 
@@ -33,7 +37,10 @@ export function Sheet({
   const { height } = useWindowDimensions();
   const { twoPane } = usePane();
   const dismiss = dismissible ? onClose : undefined;
-  const { gesture, sheetStyle, backdropStyle, mounted } = useSheetGesture(open, dismiss, height + 100);
+  const { gesture, sheetStyle, backdropStyle, mounted, onSheetLayout, lift } = useSheetGesture(open, dismiss, height + 100);
+  const reduceMotion = useReduceMotion();
+  const preset = twoPane ? shadow.dialog : shadow.sheet;
+  const liftStyle = useAnimatedStyle(() => liftShadow(preset, reduceMotion ? 1 : lift.value), [preset, reduceMotion]);
   const [kbHeight, setKbHeight] = useState(0);
   const [barHeight, setBarHeight] = useState(0);
   const dialog = twoPane ? sheetStyles.dialog : null;
@@ -121,75 +128,88 @@ export function Sheet({
       >
         <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={dismiss} accessible={false} />
         <Animated.View
+          onLayout={onSheetLayout}
           style={[
             {
               maxHeight: view.maxHeight,
               backgroundColor: colors.bgElev,
               borderTopLeftRadius: radii.sheet,
               borderTopRightRadius: radii.sheet,
-              overflow: 'hidden',
-              ...(twoPane ? shadow.dialog : shadow.sheet),
+              ...preset,
               ...dialog,
             },
             sheetStyle,
+            liftStyle,
           ]}
         >
-          {dismissible && !twoPane ? <GestureDetector gesture={gesture}>{header}</GestureDetector> : header}
           <View
+            testID="sheet-clip"
             style={{
               flexShrink: 1,
-              paddingBottom: view.primaryAction ? (barHeight || 20 + 48 + bottomPad) + 12 : 0,
+              overflow: 'hidden',
+              borderTopLeftRadius: radii.sheet,
+              borderTopRightRadius: radii.sheet,
+              ...(twoPane ? { borderRadius: radii.sheet } : null),
             }}
           >
-            {view.children}
-          </View>
-          {view.primaryAction ? (
+            {dismissible && !twoPane ? <GestureDetector gesture={gesture}>{header}</GestureDetector> : header}
             <View
-              pointerEvents="box-none"
-              onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
               style={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                bottom: 0,
-                gap: space.s4,
-                paddingHorizontal: space.s7,
-                paddingTop: space.s8,
-                paddingBottom: bottomPad,
-                backgroundColor: colors.bgElev,
+                flexShrink: 1,
+                paddingBottom: view.primaryAction ? (barHeight || 20 + 48 + bottomPad) + 12 : 0,
               }}
             >
-              <View style={{ flexDirection: 'row', gap: space.s4 }}>
-                {(Array.isArray(view.primaryAction) ? view.primaryAction : [view.primaryAction]).map((a, i) => (
-                  <View key={a.id ?? i} style={{ flex: 1 }}>
-                    <Button
-                      title={a.label}
-                      variant={a.variant ?? 'primary'}
-                      onPress={a.onPress}
-                      disabled={!!a.disabled}
-                      loading={!!a.loading}
-                      fullWidth
-                    />
-                  </View>
-                ))}
+              {view.children}
+            </View>
+            {view.primaryAction ? (
+              <View
+                pointerEvents="box-none"
+                onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  gap: space.s4,
+                  paddingHorizontal: space.s7,
+                  paddingTop: space.s8,
+                  paddingBottom: bottomPad,
+                  backgroundColor: colors.bgElev,
+                }}
+              >
+                <View style={{ flexDirection: 'row', gap: space.s4 }}>
+                  {(Array.isArray(view.primaryAction) ? view.primaryAction : [view.primaryAction]).map((a, i) => (
+                    <View key={a.id ?? i} style={{ flex: 1 }}>
+                      <Button
+                        title={a.label}
+                        variant={a.variant ?? 'primary'}
+                        onPress={a.onPress}
+                        disabled={!!a.disabled}
+                        loading={!!a.loading}
+                        fullWidth
+                      />
+                    </View>
+                  ))}
+                </View>
+                {view.footer ?? null}
               </View>
-              {view.footer ?? null}
-            </View>
-          ) : view.footer ? (
-            <View
-              style={{
-                paddingHorizontal: space.s7,
-                paddingTop: space.s5,
-                paddingBottom: twoPane ? 8 : Math.max(8, insets.bottom),
-              }}
-            >
-              {view.footer}
-            </View>
-          ) : (
-            <View style={{ paddingBottom: twoPane ? 0 : insets.bottom }} />
-          )}
+            ) : view.footer ? (
+              <View
+                style={{
+                  paddingHorizontal: space.s7,
+                  paddingTop: space.s5,
+                  paddingBottom: twoPane ? 8 : Math.max(8, insets.bottom),
+                }}
+              >
+                {view.footer}
+              </View>
+            ) : (
+              <View style={{ paddingBottom: twoPane ? 0 : insets.bottom }} />
+            )}
+          </View>
         </Animated.View>
       </Animated.View>
+      <ToastHost />
     </Modal>
   );
 }

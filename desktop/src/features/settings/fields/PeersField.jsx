@@ -15,6 +15,8 @@ import { ALLOW_METHODS, isValidEd25519Pubkey } from "../util.js";
 import styles from "../Settings.module.css";
 import { shortPubkey } from "../../../lib/pubkey.js";
 import { EMPTY, emptyLine } from "../../../../../common/emptyCopy.mjs";
+import { menuMotion } from "../../../lib/menuMotion.js";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 function renderPeerStatusChip(status, reason) {
   if (status === "on") {
@@ -88,7 +90,7 @@ export function PeersField({ profile, profiles, onSaved, onRefresh, onLoadingCha
       if (entered === null) return;
       id = (entered || "").trim();
       if (!id) {
-        notify({ message: "id required to pin", variant: "error" });
+        notify({ title: "Add the peer’s id to pin it", kind: "danger" });
         return;
       }
     }
@@ -98,12 +100,12 @@ export function PeersField({ profile, profiles, onSaved, onRefresh, onLoadingCha
         peerId: id,
         pubkey,
       });
-      notify({ message: `peer @${id} pinned`, variant: "success" });
+      notify({ title: `@${id} pinned`, kind: "success" });
       setPendingTick((t) => t + 1);
       await onRefresh?.();
       await onSaved?.();
     } catch (e) {
-      notify({ message: `accept: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t accept the peer", e));
     }
   }
 
@@ -113,7 +115,7 @@ export function PeersField({ profile, profiles, onSaved, onRefresh, onLoadingCha
       setPendingTick((t) => t + 1);
       await onRefresh?.();
     } catch (e) {
-      notify({ message: `discard: ${String(e)}`, variant: "error", duration: 3000 });
+      notify(toastFailed("Couldn’t discard the request", e));
     }
   }
 
@@ -166,9 +168,9 @@ export function PeersField({ profile, profiles, onSaved, onRefresh, onLoadingCha
       await invoke("peer_remove", { profile: profile.name, peerId });
       await onRefresh?.();
       await onSaved?.();
-      notify({ message: `peer @${peerId} removed`, variant: "success", duration: 2500 });
+      notify({ title: `@${peerId} removed`, kind: "success" });
     } catch (e) {
-      notify({ message: `peer remove: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t remove the peer", e));
     }
   }
 
@@ -323,6 +325,7 @@ function PeerDetailPopover({ peer, status, reason, anchorRef, onClose, onRemove 
       ref={popoverRef}
       className={`${pos.ready ? "anim-menu " : ""}${styles.popover}`}
       style={{
+        ...menuMotion(pos.direction, pos.align),
         minWidth: 320,
         maxWidth: pos.maxWidth ?? undefined,
         position: "fixed",
@@ -426,10 +429,10 @@ function AddPeerPopover({ profile, existingIds, anchorRef, onClose, onAdded }) {
         allow: allow.join(","),
       });
       await onAdded?.();
-      notify({ message: `peer @${idTrim} pinned`, variant: "success", duration: 2500 });
+      notify({ title: `@${idTrim} pinned`, kind: "success" });
       onClose?.();
     } catch (e) {
-      notify({ message: `peer add: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t add the peer", e));
     } finally {
       setSaving(false);
     }
@@ -440,6 +443,7 @@ function AddPeerPopover({ profile, existingIds, anchorRef, onClose, onAdded }) {
       ref={popoverRef}
       className={`${pos.ready ? "anim-menu " : ""}${styles.popover}`}
       style={{
+        ...menuMotion(pos.direction, pos.align),
         minWidth: 320,
         maxWidth: pos.maxWidth ?? undefined,
         position: "fixed",

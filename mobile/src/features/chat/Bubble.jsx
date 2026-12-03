@@ -1,8 +1,9 @@
 import { mixHex } from "../../../../common/color.mjs";
 import { formatCostLine } from "../../../../common/format.mjs";
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
+import { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { mobile, radii, space, typeLeading, typography } from '../../theme/tokens';
 
 import { Fold } from '../../components/Fold';
@@ -19,8 +20,6 @@ import { longPressHaptic } from './chatHaptics';
 export const LONG_PRESS_MS = 350;
 export const PULSE_FROM = 0.985;
 export const PULSE_MS = 160;
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 function useLongPressPulse(onLongPress) {
   const reduceMotion = useReduceMotion();
@@ -42,7 +41,8 @@ const ACCESSIBILITY_ACTIONS = [{ name: MESSAGE_ACTIONS_NAME, label: 'Message act
 function MessagePress({ onLongPress, style, children }) {
   const press = useLongPressPulse(onLongPress);
   return (
-    <AnimatedPressable
+    <Pressable
+      sink={false}
       onLongPress={press.onLongPress}
       delayLongPress={LONG_PRESS_MS}
       accessibilityActions={onLongPress ? ACCESSIBILITY_ACTIONS : undefined}
@@ -50,7 +50,7 @@ function MessagePress({ onLongPress, style, children }) {
       style={[style, press.pulse]}
     >
       {children}
-    </AnimatedPressable>
+    </Pressable>
   );
 }
 
@@ -133,13 +133,13 @@ export function ProfileUserMessage({ text, ts, attachments, onLongPress, profile
   );
 }
 
-export function ProfileAssistantMessage({ text, ts, attachments, onLongPress, onMore, profile, accent = null }) {
+export function ProfileAssistantMessage({ text, ts, attachments, onLongPress, onMore, profile, accent = null, live = false }) {
   const { colors, fontSizes } = useTheme();
   const body = stripProducedImageMarkdown(text, attachments);
   return (
     <MessagePress onLongPress={onLongPress} style={S.agentWrap}>
       {body ? (
-        <RichText size={fontSizes[typography.chat.size]} color={colors.ink} imageProfile={profile} accent={accent}>
+        <RichText size={fontSizes[typography.chat.size]} color={colors.ink} imageProfile={profile} accent={accent} live={live}>
           {body}
         </RichText>
       ) : null}

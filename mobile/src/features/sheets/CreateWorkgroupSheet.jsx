@@ -1,6 +1,7 @@
 import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { mobile, radii, space } from '../../theme/tokens';
 import { recess } from '../../components/well';
 
@@ -21,6 +22,7 @@ import { usePane } from '../../nav/PaneContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { code } from '../../theme/code';
 import { profileLabel } from '../../lib/profileName';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 const CHIP_H = 32;
 const CHIP_SLOP = (mobile.tap - CHIP_H) / 2;
@@ -99,11 +101,11 @@ export function CreateWorkgroupSheet({ open, onClose }) {
       const wgId = result?.wg_id ?? result?.id;
       // Refresh before navigating: /wg/<id> renders "not found" against a list that predates the create.
       await wgs.refresh?.()?.catch(() => {});
-      toast({ title: 'Workgroup created', message: `#${name.trim()}` });
+      toast({ title: `${name.trim()} created`, kind: 'success', subject: { kind: 'workgroup', name: name.trim(), profile: hub } });
       onClose?.();
       router[openVerb({ twoPane, pathname })](wgId ? `/wg/${wgId}` : '/');
     } catch (e) {
-      toast({ title: 'Create failed', message: String(e) });
+      toast(toastFailed('Couldn’t create the workgroup', e));
     } finally {
       setBusy(false);
     }

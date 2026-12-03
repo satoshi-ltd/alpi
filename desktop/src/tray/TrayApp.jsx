@@ -92,7 +92,7 @@ function RowBody({ row, mark, time }) {
 function NeedsRow({ row, onReview }) {
   return (
     <li className={styles.row} data-kind={row.kind}>
-      <span className={styles.rowMain} onClick={() => onReview(row)}>
+      <span className={styles.rowMain} data-pressable onClick={() => onReview(row)}>
         <RowBody row={row} mark="needs" />
       </span>
       <Button size="sm" variant="secondary" aria-label={`Review: ${row.title}, ${whereOf(row)}`} onClick={() => onReview(row)}>

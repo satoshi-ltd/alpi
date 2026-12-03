@@ -66,4 +66,69 @@ describe("ApprovalModal", () => {
     settle({ ok: true });
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("approval_respond", { requestId: "a1", choice: "once" }));
   });
+
+  describe("the asker's mark wears its live state", () => {
+    const profiles = [{ name: REQUEST.profile, shape: "heart", accent: "#f36a8a" }];
+    const mark = () => screen.getByRole("dialog", { hidden: true }).querySelector("[data-shape]");
+
+    it("waits in needs, as the sidebar shows it", () => {
+      render(<ApprovalModal requests={[REQUEST]} onResolved={() => {}} profiles={profiles} />);
+      expect(mark().dataset.state).toBe("needs");
+    });
+
+    it("turns done after an allow and keeps it while the dialog leaves", async () => {
+      const view = render(<ApprovalModal requests={[REQUEST]} onResolved={() => {}} profiles={profiles} />);
+      fireEvent.click(screen.getByText("Allow once"));
+      expect(mark().dataset.state).toBe("done");
+      await waitFor(() => expect(invoke).toHaveBeenCalled());
+      view.rerender(<ApprovalModal requests={[]} onResolved={() => {}} profiles={profiles} />);
+      const leaving = document.querySelector("[data-closing] [data-shape]");
+      expect(leaving.dataset.state).toBe("done");
+    });
+
+    it("rests idle after Deny", () => {
+      render(<ApprovalModal requests={[REQUEST]} onResolved={() => {}} profiles={profiles} />);
+      fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+      expect(mark().dataset.state).toBe("idle");
+    });
+
+    it("goes back to needs when the reply fails, since the request still waits", async () => {
+      invoke.mockRejectedValueOnce(new Error("socket closed"));
+      render(<ApprovalModal requests={[REQUEST]} onResolved={() => {}} profiles={profiles} />);
+      fireEvent.click(screen.getByText("Allow once"));
+      await screen.findByText("socket closed");
+      expect(mark().dataset.state).toBe("needs");
+    });
+
+    it("starts the next request in needs", async () => {
+      const view = render(<ApprovalModal requests={[REQUEST]} onResolved={() => {}} profiles={profiles} />);
+      fireEvent.click(screen.getByText("Allow once"));
+      await waitFor(() => expect(invoke).toHaveBeenCalled());
+      view.rerender(<ApprovalModal requests={[{ ...REQUEST, request_id: "a2" }]} onResolved={() => {}} profiles={profiles} />);
+      expect(mark().dataset.state).toBe("needs");
+    });
+
+    it("reopens an answered request that comes back fully usable, in needs", async () => {
+      const view = render(<ApprovalModal requests={[REQUEST]} onResolved={() => {}} profiles={profiles} />);
+      fireEvent.click(screen.getByText("Allow once"));
+      await waitFor(() => expect(invoke).toHaveBeenCalled());
+      view.rerender(<ApprovalModal requests={[]} onResolved={() => {}} profiles={profiles} />);
+      view.rerender(<ApprovalModal requests={[{ ...REQUEST }]} onResolved={() => {}} profiles={profiles} />);
+      await waitFor(() => expect(screen.getByRole("dialog", { name: "Allow this command?" }).querySelector(":scope [data-shape]")).toBeTruthy());
+      const open = [...document.querySelectorAll('[role="dialog"]')].find((d) => !d.closest("[data-closing]"));
+      const allow = [...open.querySelectorAll("button")].find((b) => b.textContent.includes("Allow once"));
+      expect(allow.disabled).toBe(false);
+      expect(open.querySelector("[data-shape]").dataset.state).toBe("needs");
+    });
+
+    it("never lends the answered request's done to the next one in the queue", async () => {
+      let settle;
+      invoke.mockImplementationOnce(() => new Promise((r) => { settle = r; }));
+      const view = render(<ApprovalModal requests={[REQUEST]} onResolved={() => {}} profiles={profiles} />);
+      fireEvent.click(screen.getByText("Allow once"));
+      view.rerender(<ApprovalModal requests={[{ ...REQUEST, request_id: "a2" }]} onResolved={() => {}} profiles={profiles} />);
+      expect(mark().dataset.state).toBe("needs");
+      settle({ ok: true });
+    });
+  });
 });

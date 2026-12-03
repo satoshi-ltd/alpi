@@ -20,7 +20,7 @@ export default function ImageLightbox({ src, caption, path, onClose }) {
 
   return createPortal(
     <OverlayScope overlay={isTop}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={shown.caption || "Image preview"} className={`${closing ? "anim-overlay-out " : ""}${styles.backdrop}`} inert={closing || undefined} onClick={onClose}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={shown.caption || "Image preview"} className={`${closing ? "anim-overlay-out" : "anim-fade"} ${styles.backdrop}`} inert={closing || undefined} onClick={onClose}>
         <div className={`${closing ? "anim-overlay-out" : "anim-fade"} ${styles.actions}`} onClick={(e) => e.stopPropagation()}>
           {shown.path && (
             <IconBtn

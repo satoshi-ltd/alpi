@@ -16,7 +16,8 @@ export function useCreateGate(sheet, onDeny) {
     onDeny();
     toast({
       title: 'Admin only',
-      message: 'Ask an admin to create profiles and workgroups on this daemon.',
+      hint: 'Ask an admin to create profiles and workgroups on this daemon',
+      kind: 'warning',
     });
   }, [denied, onDeny, toast]);
 

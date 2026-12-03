@@ -96,6 +96,25 @@ At most one agent task.
   away; with the app in the background an approval notifies at once, and on return the inbox, the notifications
   list and the open chat are current.
 
+- **MOB.MOTION-VERIFY** — The press, the springs and the lifted row menu feel right on a phone
+  `verify · mobile · creator · normal`
+  accept: on an iOS and an Android build (edge-to-edge): a long-pressed roster row lifts exactly over itself, not a
+  status bar higher or lower, on the phone, the fold and the tablet sidebar; its menu opens under it, above it in
+  the lower third, and a swipe or a tap outside sets it down; scrolling the roster does not sink rows or tick the
+  haptic, a tap sinks and springs back, sheets and dialogs enter and leave on the springs over the paper wash, the
+  screen behind a phone sheet steps back and follows a drag smoothly (no jank on a long chat behind it), and reduce
+  motion turns it all off.
+
+- **MOB.TOAST-VERIFY** — Toasts behave on a phone the way they do on desktop
+  `verify · mobile · creator · normal`
+  accept: on an iOS and an Android build: a toast shows above an open sheet, dialog and the lifted row menu (also one
+  opened while the toast is already up), and taps
+  around the pile still reach the app and the sheet (on Android with and without a sheet open, and with no sheet open the back button dismisses the
+  front toast); a tap fans the pile, a second tap opens a toast's whole text, a horizontal swipe or flick dismisses a
+  card without scrolling the screen behind, a tap on a card behind fans instead of pressing its Undo, the undo toast
+  counts deletes in place and holds its window while fanned; VoiceOver and TalkBack read each new toast once and offer
+  Dismiss; the cards lift and fade on the springs and reduce motion shows them at once.
+
 - **ALPI.PERF-MEMORY-VERIFY** — The deployed daemon's memory, measured
   `verify · alpi · creator · normal`
   depends: ALPI.PERF-MEMORY

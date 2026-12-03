@@ -3,22 +3,23 @@ import { Button, DownloadIcon, Icon, IconBtn, Popover, Tip } from "../primitives
 import { useNotify } from "../primitives/Notification.jsx";
 import { downloadMarkdown, printMessage } from "../lib/messageExport.js";
 import styles from "./ExportMenu.module.css";
+import { toastFailed } from "../../../common/toastSpec.mjs";
 
 export function useMessageExport() {
   const notify = useNotify();
   const download = async (message) => {
     try {
       const meta = await downloadMarkdown(message);
-      notify({ message: `Downloaded ${meta.name}` });
+      notify({ title: "Downloaded", hint: meta.name, kind: "success" });
     } catch (e) {
-      notify({ message: `Download failed: ${e}`, variant: "error" });
+      notify(toastFailed("Couldn’t download", e));
     }
   };
   const print = async (message, accent) => {
     try {
       await printMessage(message, accent);
     } catch (e) {
-      notify({ message: `Export failed: ${e}`, variant: "error" });
+      notify(toastFailed("Couldn’t export", e));
     }
   };
   return { download, print };

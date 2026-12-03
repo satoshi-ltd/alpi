@@ -27,6 +27,7 @@ import { withActivity } from '../../lib/roster';
 import { NEW_PROFILE, NEW_WORKGROUP, useCreateGate } from './useCreateGate';
 import { PaneContext } from '../../nav/PaneContext';
 import { useTheme } from '../../theme/ThemeContext';
+import { useRosterToastSubjects } from '../../lib/toastSubjects';
 
 const LIST_PANE = { twoPane: true, side: 'list' };
 const SIDEBAR_EVENTS = [
@@ -54,6 +55,7 @@ export function SidebarPane({ onCollapse }) {
   const canAdmin = useCanAdminEarly();
   const { endpoint, probeState } = useEndpoint();
   const { items, loading, refresh, error: inboxError } = useInbox();
+  useRosterToastSubjects(items);
   const pins = usePins(endpoint?.id);
   const { rows: unreadOutputs } = useUnifiedOutputs({ status: 'unread' });
   const unreadCount = unreadOutputs.length;
@@ -130,7 +132,7 @@ export function SidebarPane({ onCollapse }) {
     [pins],
   );
 
-  const handleLongPress = useCallback((item) => setCtxTarget(item), []);
+  const handleLongPress = useCallback((item, lift) => setCtxTarget(lift ? { ...item, lift } : item), []);
 
   const openSettings = useCallback(() => {
     setSheet(null);

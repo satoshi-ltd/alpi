@@ -1,146 +1,369 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Keyboard, Modal, Pressable, Text, View } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated as Beat, BackHandler, Keyboard, Platform, Text, View } from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { lineHeights, mobile, motion, radii, space } from '../theme/tokens';
+import { FullWindowOverlay } from 'react-native-screens';
+import { scheduleOnRN } from 'react-native-worklets';
 
+import { WORKGROUP_SHAPE } from '../../../common/shapes.mjs';
+import { TOAST, TOAST_MS, addToast, leadState, pileHeight, pileLayout, pileOrder, toastLabel, toastSpec } from '../../../common/toastSpec.mjs';
+import { liftShadow, liftWithFade } from '../lib/lift';
 import { pulseSteps } from '../lib/pulse';
 import { useReduceMotion } from '../lib/reduceMotion';
-import { dotShape } from './dotShape';
-import { Icon } from './Icon';
+import { EXIT_SPRING, SPRING_MS, SURFACE_SPRING, UNMOUNT_BUFFER } from '../lib/springs';
+import { mobile, radii, space, typeLeading } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
-import { plainError } from '../../../common/plainError.mjs';
+import { dotShape } from './dotShape';
+import { Fold } from './Fold';
+import { Icon } from './Icon';
+import { Pressable } from './Pressable';
+import { ToastSubjectsContext } from './ToastSubjects';
+import { PileContext, useHosts } from './ToastHost';
 
-const enterEasing = () => Easing.bezier(...motion.easeEnter);
-const exitEasing = () => Easing.bezier(...motion.easeExit);
+export { useToastSubjects } from './ToastSubjects';
+export { ToastHost, _resetToastHostsForTests } from './ToastHost';
 
-export const TOAST_MS = { info: 2800, undo: 5000, error: 6000 };
 export const TOAST_CLEARANCE = 72;
-const OFFSCREEN = 140;
-export const BUTTON_LINE = mobile.tap - 2 * space.s4;
-export const firstLineHeight = (fontSize, hasButton) => (hasButton ? BUTTON_LINE : Math.round(fontSize * lineHeights.cozy));
+export const TOAST_RISE = 24;
+export const SWIPE_DISMISS = 80;
+export const SWIPE_VELOCITY = 800;
+export const FAN_IDLE_MS = TOAST_MS.action;
+export const REMOVE_AFTER_MS = SPRING_MS.exit + UNMOUNT_BUFFER;
+const DISMISS_ACTION = 'dismiss';
 
 const ToastContext = createContext(null);
-
-export const isErrorToast = (toast) => (toast?.kind ?? inferKind(toast?.title)) === 'danger';
-
-function dotColorFor(kind, colors) {
-  if (kind === 'success') return colors.success;
-  if (kind === 'warning') return colors.warning;
-  if (kind === 'danger') return colors.danger;
-  return colors.ink3;
-}
-
-const SUCCESS_RE = /\b(saved|removed|deleted|created|added|paired|kicked|revoked|enabled|disabled|signed out|copied|sent|joined|left)\b/;
-const DANGER_RE = /\b(failed|error|invalid|denied)\b/;
-function inferKind(title) {
-  if (typeof title !== 'string' || !title) return 'info';
-  const t = title.toLowerCase();
-  if (DANGER_RE.test(t)) return 'danger';
-  if (SUCCESS_RE.test(t)) return 'success';
-  return 'info';
-}
-
 export function ToastProvider({ children }) {
-  const [toast, setToast] = useState(null);
-  const slide = useRef(new Animated.Value(OFFSCREEN)).current;
-  const fade = useRef(new Animated.Value(0)).current;
-  const timer = useRef(null);
-  const reduceMotion = useReduceMotion();
-  const reduceMotionRef = useRef(reduceMotion);
-  reduceMotionRef.current = reduceMotion;
-
-  const hide = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    if (reduceMotionRef.current) {
-      setToast(null);
-      return;
-    }
-    Animated.parallel([
-      Animated.timing(slide, { toValue: OFFSCREEN, duration: motion.exit, easing: exitEasing(), useNativeDriver: true }),
-      Animated.timing(fade, { toValue: 0, duration: motion.exit, easing: exitEasing(), useNativeDriver: true }),
-    ]).start(({ finished }) => { if (finished) setToast(null); });
-  }, [slide, fade]);
-
-  const show = useCallback(
-    (next) => {
-      if (timer.current) clearTimeout(timer.current);
-      const shown = isErrorToast(next) && typeof next.message === 'string' ? { ...next, message: plainError(next.message) } : next;
-      setToast(shown);
-      const spoken = [shown?.title, shown?.message].filter((part) => typeof part === 'string' && part).join('. ');
-      if (spoken) AccessibilityInfo.announceForAccessibility?.(spoken);
-      if (reduceMotionRef.current) {
-        slide.setValue(0);
-        fade.setValue(1);
-      } else {
-        Animated.parallel([
-          Animated.timing(slide, { toValue: 0, duration: motion.enter, easing: enterEasing(), useNativeDriver: true }),
-          Animated.timing(fade, { toValue: 1, duration: motion.enter, easing: enterEasing(), useNativeDriver: true }),
-        ]).start();
+  const [items, setItems] = useState([]);
+  const itemsRef = useRef(items);
+  const seq = useRef(0);
+  const resolvers = useRef([]);
+  const resolver = useMemo(() => ({
+    add(fn) {
+      resolvers.current = [...resolvers.current, fn];
+      return () => { resolvers.current = resolvers.current.filter((f) => f !== fn); };
+    },
+    resolve(subject) {
+      for (let i = resolvers.current.length - 1; i >= 0; i -= 1) {
+        const found = resolvers.current[i]?.(subject);
+        if (found) return found;
       }
-      const undoable = !!(next?.action && next?.onAction);
-      const error = isErrorToast(next);
-      const sticky = error && typeof next.onRetry === 'function';
-      const lasts = undoable ? (next.duration ?? TOAST_MS.undo) : error ? TOAST_MS.error : TOAST_MS.info;
-      timer.current = sticky ? null : setTimeout(hide, lasts);
+      return null;
     },
-    [slide, fade, hide],
-  );
+  }), []);
+  const removals = useRef(new Map());
+  const entered = useRef(new Map());
 
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
+  const commit = useCallback((next) => {
+    itemsRef.current = next;
+    setItems(next);
+  }, []);
+
+  const remove = useCallback((key) => {
+    clearTimeout(removals.current.get(key));
+    removals.current.delete(key);
+    if (!itemsRef.current.some((x) => x.key === key && x.leaving)) return;
+    entered.current.delete(key);
+    commit(itemsRef.current.filter((x) => x.key !== key));
+  }, [commit]);
+
+  const leave = useCallback((key) => {
+    if (!itemsRef.current.some((x) => x.key === key)) return;
+    commit(itemsRef.current.map((x) => (x.key === key ? { ...x, leaving: true } : x)));
+    clearTimeout(removals.current.get(key));
+    removals.current.set(key, setTimeout(() => remove(key), REMOVE_AFTER_MS));
+  }, [commit, remove]);
+
+  const show = useCallback((input) => {
+    const spec = toastSpec(input);
+    if (!spec.title) return null;
+    seq.current += 1;
+    const { items: next, key, announce } = addToast(itemsRef.current, spec, { now: Date.now(), seq: seq.current });
+    clearTimeout(removals.current.get(key));
+    removals.current.delete(key);
+    commit(next);
+    for (const k of entered.current.keys()) if (!next.some((x) => x.key === k)) entered.current.delete(k);
+    if (announce) AccessibilityInfo.announceForAccessibility?.(toastLabel({ ...spec, count: 1 }));
+    return key;
+  }, [commit]);
+
+  useEffect(() => () => {
+    for (const t of removals.current.values()) clearTimeout(t);
+  }, []);
+
+  const pile = useMemo(
+    () => (items.length ? <ToastPile items={items} resolver={resolver} entered={entered.current} onLeave={leave} onRemove={remove} /> : null),
+    [items, resolver, leave, remove],
   );
 
   return (
-    <ToastContext.Provider value={show}>
-      {children}
-      {toast ? <ToastView toast={toast} slide={slide} fade={fade} onDismiss={hide} /> : null}
-    </ToastContext.Provider>
+    <ToastSubjectsContext.Provider value={resolver}>
+      <ToastContext.Provider value={show}>
+        <PileContext.Provider value={Platform.OS === 'android' ? pile : null}>
+          {children}
+          {pile ? <ToastLayer>{pile}</ToastLayer> : null}
+        </PileContext.Provider>
+      </ToastContext.Provider>
+    </ToastSubjectsContext.Provider>
   );
 }
 
-function ToastView({ toast, slide, fade, onDismiss }) {
-  const { colors, fonts, fontSizes, shadow } = useTheme();
-  const kind = toast.kind ?? inferKind(toast.title);
-  const dotColor = dotColorFor(kind, colors);
-  const pulse = useRef(new Animated.Value(1)).current;
+export function useToast() {
+  return useContext(ToastContext) ?? (() => null);
+}
+
+const nominal = (item) => (item.hint ? TOAST.hintH : TOAST.lineH);
+
+function ToastPile({ items, resolver, entered, onLeave, onRemove }) {
   const reduceMotion = useReduceMotion();
-  useEffect(() => {
-    if (kind === 'info' || reduceMotion) return undefined;
-    const loop = Animated.loop(Animated.sequence(pulseSteps(pulse)));
-    loop.start();
-    return () => loop.stop();
-  }, [kind, pulse, reduceMotion]);
-  const error = kind === 'danger';
-  const actionable = !!(toast.action && toast.onAction);
-  const retryable = error && typeof toast.onRetry === 'function';
-  const [kbHeight, setKbHeight] = useState(0);
+  const order = pileOrder(items);
+  const [fanned, setFanned] = useState(false);
+  const [openKey, setOpenKey] = useState(null);
+  const [heights, setHeights] = useState({});
+  const [kbHeight, setKbHeight] = useState(() => Keyboard.metrics?.()?.height ?? 0);
+  const spread = fanned && order.length > 0;
+
   useEffect(() => {
     const showSub = Keyboard.addListener('keyboardDidShow', (e) => setKbHeight(e.endCoordinates.height));
     const hideSub = Keyboard.addListener('keyboardDidHide', () => setKbHeight(0));
     return () => { showSub.remove(); hideSub.remove(); };
   }, []);
-  const onAction = () => {
-    onDismiss();
-    toast.onAction();
-  };
-  const onRetry = () => {
-    onDismiss();
-    toast.onRetry();
-  };
-  const firstLine = firstLineHeight(fontSizes.md, actionable || error);
-  const textButton = (label, onPress) => (
+
+  useEffect(() => {
+    if (!spread) return undefined;
+    const t = setTimeout(() => {
+      setFanned(false);
+      setOpenKey(null);
+    }, FAN_IDLE_MS);
+    return () => clearTimeout(t);
+  }, [spread, openKey, order.length]);
+
+  const measure = useCallback((key, height) => {
+    setHeights((prev) => (prev[key] === height ? prev : { ...prev, [key]: height }));
+  }, []);
+
+  const tap = useCallback((key) => {
+    if (!spread && order.length > 1) {
+      setFanned(true);
+      return;
+    }
+    if (openKey === key) {
+      setOpenKey(null);
+      setFanned(false);
+      return;
+    }
+    setFanned(true);
+    setOpenKey(key);
+  }, [spread, order.length, openKey]);
+
+  const sizes = order.map((item) => heights[item.key] ?? nominal(item));
+  const layout = pileLayout(sizes, spread);
+  const front = order.find((item) => !item.leaving);
+  const frontKey = front?.key ?? null;
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !frontKey) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onLeave(frontKey);
+      return true;
+    });
+    return () => sub.remove();
+  }, [frontKey, onLeave]);
+
+  return (
+      <View pointerEvents="box-none" style={FILL}>
+        <SafeAreaView
+          pointerEvents="box-none"
+          edges={['bottom']}
+          style={{ position: 'absolute', left: 0, right: 0, bottom: kbHeight, alignItems: 'center', paddingHorizontal: space.s7 }}
+        >
+          <View
+            testID="toast-pile"
+            pointerEvents="box-none"
+            style={{
+              width: '100%',
+              maxWidth: TOAST.phoneMax,
+              height: pileHeight(sizes, spread),
+              marginBottom: kbHeight > 0 ? space.s7 : TOAST_CLEARANCE,
+            }}
+          >
+            {order.map((item, depth) => (
+              <ToastCard
+                key={item.key}
+                item={item}
+                depth={depth}
+                total={order.length}
+                layout={layout[depth]}
+                paused={spread}
+                open={spread && openKey === item.key}
+                reduceMotion={reduceMotion}
+                entered={entered}
+                resolver={resolver}
+                onTap={tap}
+                onMeasure={measure}
+                onLeave={onLeave}
+                onRemove={onRemove}
+              />
+            ))}
+          </View>
+        </SafeAreaView>
+      </View>
+  );
+}
+
+const FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 };
+
+function ToastLayer({ children }) {
+  const list = useHosts();
+  const [raise, setRaise] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || !list.length) return undefined;
+    const frame = requestAnimationFrame(() => setRaise((n) => n + 1));
+    return () => cancelAnimationFrame(frame);
+  }, [list.length]);
+  if (Platform.OS === 'ios') {
+    return (
+      // FullWindowOverlay adds its view to the window once, on mount: remounting after a Modal presents puts it back on top.
+      <FullWindowOverlay key={raise}>
+        <GestureHandlerRootView testID="toast-layer" pointerEvents="box-none" style={{ flex: 1 }}>{children}</GestureHandlerRootView>
+      </FullWindowOverlay>
+    );
+  }
+  if (list.length) return null;
+  return <View testID="toast-inline" pointerEvents="box-none" style={FILL}>{children}</View>;
+}
+
+function Lead({ item, resolver }) {
+  const { colors } = useTheme();
+  const reduceMotion = useReduceMotion();
+  const pulse = useRef(new Beat.Value(1)).current;
+  const pulsing = !item.subject && item.kind !== 'info' && !reduceMotion;
+  useEffect(() => {
+    if (!pulsing) return undefined;
+    const loop = Beat.loop(Beat.sequence(pulseSteps(pulse)));
+    loop.start();
+    return () => loop.stop();
+  }, [pulsing, pulse]);
+
+  if (item.subject) {
+    const subject = item.subject;
+    const found = !subject.shape || !subject.accent ? resolver.resolve(subject) : null;
+    const shape = subject.kind === 'workgroup' ? WORKGROUP_SHAPE : subject.shape ?? found?.shape;
+    const accent = subject.accent ?? found?.accent ?? colors.ink3;
+    return (
+      <View testID="toast-lead-mark" style={{ width: TOAST.lead, height: TOAST.lead, alignItems: 'center', justifyContent: 'center' }}>
+        <Fold shape={shape} color={accent} size={TOAST.lead} state={leadState(item.kind)} seed={subject.name} still />
+      </View>
+    );
+  }
+  const tint = { success: colors.success, warning: colors.warning, danger: colors.danger }[item.kind] ?? colors.ink3;
+  return (
+    <View testID="toast-lead-dot" style={{ width: TOAST.lead, height: TOAST.lead, alignItems: 'center', justifyContent: 'center' }}>
+      <Beat.View style={{ ...dotShape('md'), backgroundColor: tint, opacity: pulse }} />
+    </View>
+  );
+}
+
+function ToastCard({ item, depth, total, layout, paused, open, reduceMotion, entered, resolver, onTap, onMeasure, onLeave, onRemove }) {
+  const { colors, fonts, fontSizes, shadow } = useTheme();
+  const shown = entered.get(item.key);
+  const enter = useSharedValue(reduceMotion || shown ? 1 : 0);
+  const resumeIn = useRef(shown && shown.rev === item.rev ? Math.max(1000, item.duration - (Date.now() - shown.at)) : null);
+  const y = useSharedValue(layout.y);
+  const s = useSharedValue(layout.scale);
+  const dx = useSharedValue(0);
+  const latest = useRef(item);
+  latest.current = item;
+  const held = useRef(false);
+
+  useEffect(() => {
+    if (!shown || shown.rev !== item.rev) entered.set(item.key, { at: Date.now(), rev: item.rev });
+    if (!reduceMotion && enter.value < 1) enter.value = withSpring(1, SURFACE_SPRING);
+  }, []);
+
+  useEffect(() => {
+    if (!item.leaving) {
+      if (enter.value < 1) enter.value = reduceMotion ? 1 : withSpring(1, SURFACE_SPRING);
+      return;
+    }
+    if (reduceMotion) {
+      onRemove(item.key);
+      return;
+    }
+    enter.value = withSpring(0, EXIT_SPRING, (finished) => {
+      if (finished) scheduleOnRN(onRemove, item.key);
+    });
+  }, [item.leaving]);
+
+  useEffect(() => {
+    y.value = reduceMotion ? layout.y : withSpring(layout.y, SURFACE_SPRING);
+    s.value = reduceMotion ? layout.scale : withSpring(layout.scale, SURFACE_SPRING);
+  }, [layout.y, layout.scale, reduceMotion]);
+
+  useEffect(() => {
+    if (item.leaving || item.persistent || paused) return undefined;
+    const wait = resumeIn.current ?? item.duration;
+    resumeIn.current = null;
+    entered.set(item.key, { at: Date.now() - (item.duration - wait), rev: item.rev });
+    const t = setTimeout(() => onLeave(item.key), wait);
+    return () => clearTimeout(t);
+  }, [item.leaving, item.persistent, item.duration, item.key, item.rev, paused, onLeave]);
+
+  useEffect(() => {
+    if (paused && !held.current) {
+      held.current = true;
+      latest.current.onPause?.();
+    } else if (!paused && held.current) {
+      held.current = false;
+      latest.current.onResume?.();
+    }
+  }, [paused]);
+
+  useEffect(() => {
+    if (item.rev > 0 && held.current) latest.current.onPause?.();
+  }, [item.rev]);
+
+  useEffect(() => () => {
+    if (held.current) latest.current.onResume?.();
+  }, []);
+
+  const dismiss = useCallback(() => onLeave(item.key), [onLeave, item.key]);
+  const entering = !item.leaving;
+  const float = shadow.toast;
+  const moving = useAnimatedStyle(() => ({
+    opacity: enter.value,
+    transform: [
+      { translateY: y.value + (1 - enter.value) * TOAST_RISE },
+      { translateX: dx.value },
+      { scale: s.value },
+    ],
+    ...liftShadow(float, reduceMotion ? 1 : liftWithFade(enter.value, entering)),
+  }), [float, reduceMotion, entering]);
+
+  const swipe = Gesture.Pan()
+    .activeOffsetX([-12, 12])
+    .failOffsetY([-12, 12])
+    .onUpdate((e) => {
+      dx.value = e.translationX;
+    })
+    .onEnd((e) => {
+      if (Math.abs(e.translationX) > SWIPE_DISMISS || Math.abs(e.velocityX) > SWIPE_VELOCITY) {
+        dx.value = withSpring(Math.sign(e.translationX || e.velocityX) * 480, { ...EXIT_SPRING, velocity: e.velocityX });
+        scheduleOnRN(dismiss);
+      } else {
+        dx.value = withSpring(0, { ...SURFACE_SPRING, velocity: e.velocityX });
+      }
+    });
+
+  const label = toastLabel({ ...item, count: 1 });
+  const textButton = (title, onPress) => (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={title}
       style={({ pressed }) => ({
         minHeight: mobile.tap,
         minWidth: mobile.tap,
-        marginVertical: -space.s4,
         paddingHorizontal: space.s4,
         alignItems: 'center',
         justifyContent: 'center',
@@ -148,80 +371,85 @@ function ToastView({ toast, slide, fade, onDismiss }) {
         backgroundColor: pressed ? colors.pressed : 'transparent',
       })}
     >
-      <Text style={{ fontFamily: fonts.sans.semibold, fontSize: fontSizes.md, color: colors.ink }}>{label}</Text>
+      <Text style={{ fontFamily: fonts.sans.medium, fontSize: fontSizes.sm, color: colors.ink }}>{title}</Text>
     </Pressable>
   );
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}
-      onRequestClose={onDismiss}
-    >
-      <View pointerEvents="box-none" style={{ flex: 1 }}>
-        <SafeAreaView
-          pointerEvents="box-none"
-          edges={['bottom']}
-          style={{ position: 'absolute', left: 0, right: 0, bottom: kbHeight, alignItems: 'center', paddingHorizontal: space.s7 }}
-        >
-          <Animated.View
-            pointerEvents={actionable || error ? 'box-none' : 'none'}
-            accessibilityRole={error ? 'alert' : undefined}
-            accessibilityLiveRegion={error ? 'assertive' : 'polite'}
+    <GestureDetector gesture={swipe}>
+      <Animated.View
+        testID="toast-card"
+        pointerEvents={item.leaving ? 'none' : 'box-none'}
+        accessibilityRole={item.kind === 'danger' ? 'alert' : undefined}
+        style={[
+          {
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: total - depth,
+            transformOrigin: 'top',
+            backgroundColor: colors.bgElev,
+            borderRadius: radii.surface,
+            ...shadow.toast,
+          },
+          moving,
+        ]}
+      >
+        <View pointerEvents={layout.clip ? 'none' : 'auto'} style={layout.clip ? { height: layout.clip, overflow: 'hidden' } : null}>
+          <View
+            testID="toast-row"
+            onLayout={(e) => onMeasure(item.key, Math.round(e.nativeEvent.layout.height))}
             style={{
-              marginBottom: kbHeight > 0 ? space.s7 : TOAST_CLEARANCE,
-              width: '100%',
-              maxWidth: 560,
-              padding: space.s6,
-              backgroundColor: colors.bgElev,
-              borderRadius: radii.surface,
-              ...shadow.toast,
-              transform: [{ translateY: slide }],
-              opacity: fade,
+              minHeight: item.hint ? TOAST.hintH : TOAST.lineH,
               flexDirection: 'row',
-              alignItems: 'flex-start',
-              gap: space.s4,
+              alignItems: 'center',
+              gap: space.s3,
+              paddingLeft: space.s5,
+              paddingRight: space.s2,
+              paddingVertical: space.s2,
             }}
           >
-            <View style={{ height: firstLine, justifyContent: 'center' }}>
-              <Animated.View style={{ ...dotShape('md'), backgroundColor: dotColor, opacity: pulse }} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              {toast.title ? (
-                <Text numberOfLines={1} style={{ fontFamily: fonts.sans.semibold, fontSize: fontSizes.md, lineHeight: firstLine, color: colors.ink }}>
-                  {toast.title}
-                </Text>
-              ) : null}
-              {toast.message ? (
+            <Pressable
+              sink={false}
+              onPress={() => onTap(item.key)}
+              accessibilityLabel={label}
+              accessibilityHint="Shows the whole toast"
+              accessibilityActions={[{ name: 'activate' }, { name: DISMISS_ACTION, label: 'Dismiss' }]}
+              onAccessibilityAction={(e) => {
+                if (e.nativeEvent.actionName === DISMISS_ACTION) dismiss();
+                else onTap(item.key);
+              }}
+              style={{ flex: 1, minHeight: mobile.tap, flexDirection: 'row', alignItems: 'center', gap: space.s3 }}
+            >
+              <Lead item={item} resolver={resolver} />
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text
-                  numberOfLines={2}
-                  style={{
-                    fontFamily: fonts.sans.regular,
-                    fontSize: fontSizes.md,
-                    lineHeight: toast.title ? Math.round(fontSizes.md * lineHeights.cozy) : firstLine,
-                    color: colors.ink2,
-                    marginTop: toast.title ? space.s1 : 0,
-                  }}
+                  numberOfLines={open ? undefined : 1}
+                  style={{ fontFamily: item.hint ? fonts.sans.semibold : fonts.sans.regular, fontSize: fontSizes.md, lineHeight: Math.round(fontSizes.md * typeLeading.ui), color: colors.ink }}
                 >
-                  {toast.message}
+                  {item.title}
+                  {item.count > 1 ? <Text style={{ fontFamily: fonts.sans.regular, color: colors.ink3 }}>{` ×${item.count}`}</Text> : null}
                 </Text>
-              ) : null}
-            </View>
-            {actionable ? textButton(toast.action, onAction) : null}
-            {retryable ? textButton('Retry', onRetry) : null}
-            {error ? (
+                {item.hint ? (
+                  <Text numberOfLines={open ? undefined : 1} style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.sm, lineHeight: Math.round(fontSizes.sm * typeLeading.small), color: colors.ink3 }}>
+                    {item.hint}
+                  </Text>
+                ) : null}
+              </View>
+            </Pressable>
+            {item.action ? textButton(item.action, () => {
+              item.onAction?.();
+              dismiss();
+            }) : null}
+            {item.persistent ? (
               <Pressable
-                onPress={onDismiss}
+                onPress={dismiss}
                 accessibilityRole="button"
                 accessibilityLabel="Dismiss"
                 style={({ pressed }) => ({
                   width: mobile.tap,
                   height: mobile.tap,
-                  marginVertical: -space.s4,
-                  marginRight: -space.s4,
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderRadius: radii.pill,
@@ -231,13 +459,18 @@ function ToastView({ toast, slide, fade, onDismiss }) {
                 <Icon name="x" size="md" color={colors.ink2} />
               </Pressable>
             ) : null}
-          </Animated.View>
-        </SafeAreaView>
-      </View>
-    </Modal>
+          </View>
+        </View>
+        {layout.clip ? (
+          <Pressable
+            testID="toast-behind"
+            sink={false}
+            accessible={false}
+            onPress={() => onTap(item.key)}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          />
+        ) : null}
+      </Animated.View>
+    </GestureDetector>
   );
-}
-
-export function useToast() {
-  return useContext(ToastContext) ?? (() => {});
 }

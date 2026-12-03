@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { AccessibilityInfo, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { AccessibilityInfo, Linking, ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../../../src/components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '../../../../src/components/Button';
@@ -23,6 +24,7 @@ import { runsOnPlan } from '../../../../src/lib/modelLabel';
 import { useTheme } from '../../../../src/theme/ThemeContext';
 import { space } from '../../../../src/theme/tokens';
 import { profileLabel } from '../../../../src/lib/profileName';
+import { toastFailed } from '../../../../../common/toastSpec.mjs';
 
 export default function ChatGPTPlan() {
   const { id } = useLocalSearchParams();
@@ -72,7 +74,7 @@ export default function ChatGPTPlan() {
       // Only once the browser did open: until then the first button stays the way in.
       setOpened(true);
     } catch (e) {
-      toast({ title: 'Sign-in failed', message: failureMessage(e) });
+      toast(toastFailed('Couldn’t sign in', failureMessage(e)));
     } finally {
       setBusy('');
     }
@@ -81,7 +83,7 @@ export default function ChatGPTPlan() {
   const paste = async () => {
     const clip = String(await Clipboard.getStringAsync().catch(() => '') || '').trim();
     if (looksLikeCallback(clip)) setAnswer(clip);
-    else toast({ title: 'Clipboard has no sign-in address' });
+    else toast({ title: 'No sign-in address on the clipboard', kind: 'warning' });
   };
 
   const finish = async () => {
@@ -94,10 +96,10 @@ export default function ChatGPTPlan() {
       if (result.signed_in && result.first_sign_in) {
         setWelcome(true);
         const said = signedInMessage(result);
-        AccessibilityInfo.announceForAccessibility?.(`${said.title}. ${said.message}`);
-      } else toast(result.signed_in ? signedInMessage(result) : { title: 'Plan use declined', message: 'Sign in again to allow it.' });
+        AccessibilityInfo.announceForAccessibility?.(`${said.title}. ${said.hint}`);
+      } else toast(result.signed_in ? signedInMessage(result) : { title: 'Plan use declined', hint: 'Sign in again to allow it', kind: 'warning' });
     } catch (e) {
-      toast({ title: 'Sign-in failed', message: failureMessage(e) });
+      toast(toastFailed('Couldn’t sign in', failureMessage(e)));
     } finally {
       setBusy('');
     }
@@ -112,7 +114,7 @@ export default function ChatGPTPlan() {
       setWelcome(false);
       toast(signedOutMessage(out, id));
     } catch (e) {
-      toast({ title: 'Sign out failed', message: failureMessage(e) });
+      toast(toastFailed('Couldn’t sign out', failureMessage(e)));
     } finally {
       setBusy('');
     }

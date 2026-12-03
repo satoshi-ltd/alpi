@@ -459,9 +459,13 @@ def test_a_click_in_one_tab_does_not_let_another_tab_save_its_own_download(site)
     browser._on_browser_thread(lambda: browser._state["context"].new_page().goto(orders_url))
     orders = ok(site(action="tab", index=2))
     ok(site(action="click", ref=refs(orders, 'button "Save')[0]))
-    time.sleep(1.8)
+    refused = 'download "invoice.pdf" not saved: the page started it on its own'
+    deadline = time.monotonic() + 8
     after = ok(site(action="snapshot"))
-    assert 'download "invoice.pdf" not saved: the page started it on its own' in after
+    while refused not in after and time.monotonic() < deadline:
+        time.sleep(0.3)
+        after = ok(site(action="snapshot"))
+    assert refused in after
     assert not (site.workspace / ".browser-downloads").exists()
 
 

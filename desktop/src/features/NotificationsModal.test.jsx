@@ -729,7 +729,7 @@ describe("NotificationsModal triage", () => {
     const undos = h.notify.mock.calls.filter(([arg]) => arg.action === "Undo");
     expect(undos).toHaveLength(2);
     expect(undos.every(([arg]) => arg.id === undos[0][0].id)).toBe(true);
-    expect(undos.map(([arg]) => arg.message)).toEqual(["Deleted “Backup failed”", "Deleted 2 notifications"]);
+    expect(undos.map(([arg]) => arg.title)).toEqual(["Deleted “Backup failed”", "Deleted 2 notifications"]);
     expect(h.scheduleDelete).toHaveBeenCalledTimes(2);
   });
 
@@ -757,7 +757,7 @@ describe("NotificationsModal triage", () => {
       onFailed("forbidden");
     });
     expect(titles()).toHaveLength(4);
-    expect(h.notify).toHaveBeenLastCalledWith({ message: "Delete failed: forbidden", variant: "error" });
+    expect(h.notify).toHaveBeenLastCalledWith({ title: "Couldn’t delete", hint: "This device is not allowed to do that.", kind: "danger" });
   });
 
   it("hands the toast's hover the batch window so a paused Undo stays honest", () => {
@@ -792,7 +792,7 @@ describe("NotificationsModal triage", () => {
     const [[{ onAction }]] = h.notify.mock.calls.filter(([arg]) => arg.action === "Undo");
     act(() => { onAction(); });
     expect(titles()).toHaveLength(3);
-    expect(h.notify).toHaveBeenLastCalledWith({ message: "Already deleted" });
+    expect(h.notify).toHaveBeenLastCalledWith("Already deleted");
   });
 
   it("ignores Backspace pressed on another row's delete button", () => {

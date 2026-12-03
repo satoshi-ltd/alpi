@@ -32,6 +32,7 @@ import { chainChips, hasPhaseOwners, orderedPipelines, ownedPhases, pipelineTrig
 import { accentLookup, pipelineRunMark, workgroupMarkAccent, workgroupStatusLine } from "../../../../common/workgroupMarkState.mjs";
 import { WorkgroupDetails } from "../../primitives/HeaderDetails.jsx";
 import { settingsMatch, useSectionTitleHit, useSettingsQuery } from "./SettingsNav.jsx";
+import { toastFailed } from "../../../../common/toastSpec.mjs";
 
 function renderMemberRow(m, profiles, workgroup, hub, { onRemove, onOpen, notify } = {}) {
   const local = profiles.find((p) => p.pubkey_b64 === m.pubkey);
@@ -55,8 +56,8 @@ function renderMemberRow(m, profiles, workgroup, hub, { onRemove, onOpen, notify
       copyLabel={local ? "Copy profile id" : "Copy public key"}
       onCopyId={notify ? async () => {
         const value = local?.name ?? m.pubkey;
-        if (await copyText(value)) notify({ message: local ? "Profile id copied" : "Public key copied", variant: "success" });
-        else notify({ message: "Copy failed", variant: "error" });
+        if (await copyText(value)) notify({ title: local ? "Profile id copied" : "Public key copied", kind: "success" });
+        else notify({ title: "Couldn’t copy", kind: "danger" });
       } : undefined}
     />
   );
@@ -122,6 +123,21 @@ export function _clearWorkgroupMembersCache() {
   _tasksCache.clear();
 }
 
+const WORKGROUP_DONE = {
+  pause: "Workgroup paused",
+  resume: "Workgroup resumed",
+  leave: "Left the workgroup",
+  kick: "Member removed",
+  remove: "Workgroup removed",
+};
+const WORKGROUP_VERB = {
+  pause: "pause the workgroup",
+  resume: "resume the workgroup",
+  leave: "leave the workgroup",
+  kick: "remove the member",
+  remove: "remove the workgroup",
+};
+
 export default function WorkgroupDetail({
   workgroup,
   profiles,
@@ -133,6 +149,7 @@ export default function WorkgroupDetail({
   onNavigate,
 }) {
   const membersKey = membersCacheKey(connectionId, workgroup.profile, workgroup.id);
+  const wgSubject = { kind: "workgroup", name: workgroup.id, profile: workgroup.profile };
   const {
     data: membersData,
     error: membersError,
@@ -206,11 +223,7 @@ export default function WorkgroupDetail({
       });
       await onSaved?.();
     } catch (e) {
-      notify({
-        message: `briefing: ${String(e)}`,
-        variant: "error",
-        duration: 4000,
-      });
+      notify(toastFailed("Couldn’t save the briefing", e, { subject: wgSubject }));
     }
   }
 
@@ -228,7 +241,7 @@ export default function WorkgroupDetail({
       });
       await onSaved?.();
     } catch (e) {
-      notify({ message: `auto-read: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t change auto-read", e, { subject: wgSubject }));
     } finally {
       setAutoReadBusy(false);
     }
@@ -247,15 +260,11 @@ export default function WorkgroupDetail({
         member: memberArg,
         ...(connectionId ? { connectionId } : {}),
       });
-      notify({ message: `Added ${label} · group rekeyed`, variant: "success" });
+      notify({ title: `${label} added`, hint: "The group was rekeyed", kind: "success", subject: wgSubject });
       await reloadMembers();
       await onSaved?.();
     } catch (e) {
-      notify({
-        message: `add member failed: ${String(e)}`,
-        variant: "error",
-        duration: 4000,
-      });
+      notify(toastFailed("Couldn’t add the member", e, { subject: wgSubject }));
     } finally {
       setBusyAction(null);
     }
@@ -272,25 +281,15 @@ export default function WorkgroupDetail({
         ...(connectionId ? { connectionId } : {}),
       });
       notify({
-        message:
-          {
-            pause: "Workgroup paused",
-            resume: "Workgroup resumed",
-            leave: "Left workgroup",
-            kick: "Member kicked",
-            remove: "Workgroup removed",
-          }[action] ?? `${action} done`,
-        variant: "success",
+        title: WORKGROUP_DONE[action] ?? `${action} done`,
+        kind: "success",
+        subject: wgSubject,
       });
       if (action === "kick") await reloadMembers();
       await onSaved?.();
       if (action === "remove" || action === "leave") onGone?.();
     } catch (e) {
-      notify({
-        message: `${action} failed: ${String(e)}`,
-        variant: "error",
-        duration: 4000,
-      });
+      notify(toastFailed(`Couldn’t ${WORKGROUP_VERB[action] ?? action}`, e, { subject: wgSubject }));
     } finally {
       setBusyAction(null);
     }
@@ -333,7 +332,7 @@ export default function WorkgroupDetail({
             });
             await onSaved?.();
           } catch (e) {
-            notify({ message: String(e), variant: "error", duration: 4000 });
+            notify(toastFailed(workgroup.paused ? "Couldn’t resume the workgroup" : "Couldn’t pause the workgroup", e, { subject: wgSubject }));
           }
         }}
         onOpenChat={onOpenChat ? () => onOpenChat(workgroup) : undefined}
@@ -458,11 +457,7 @@ export default function WorkgroupDetail({
                           });
                           await onSaved?.();
                         } catch (e) {
-                          notify({
-                            message: `budget: ${String(e)}`,
-                            variant: "error",
-                            duration: 4000,
-                          });
+                          notify(toastFailed("Couldn’t save the budget", e, { subject: wgSubject }));
                           throw e;
                         }
                       }}

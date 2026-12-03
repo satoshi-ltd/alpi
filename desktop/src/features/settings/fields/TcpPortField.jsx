@@ -8,6 +8,7 @@ import { useNotify } from "../../../primitives/Notification.jsx";
 import { useDismissOnOutside } from "../../../hooks/useDismissOnOutside.js";
 import { formatTcpLabel } from "../util.js";
 import styles from "../Settings.module.css";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 const DEFAULT_ALP_PORT = 7423;
 
@@ -53,10 +54,10 @@ export function TcpPortField({ profile, onSaved }) {
       }
       // The daemon rebinds the ALP listener on its next config rescan (≤5s) — host plane stays up.
       await onSaved?.();
-      notify({ message: `ALP TCP port ${portNum} · applying`, variant: "success", duration: 3000 });
+      notify({ title: `ALP TCP port ${portNum}`, hint: "Applying", kind: "success" });
       setOpen(false);
     } catch (e) {
-      notify({ message: `tcp: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t change the TCP port", e));
     } finally {
       setSaving(false);
     }
@@ -77,7 +78,7 @@ export function TcpPortField({ profile, onSaved }) {
         {endpoint}
       </Chip>
       {open && (
-        <div className={styles.popover}>
+        <div className={`anim-menu ${styles.popover}`}>
           <div className={styles.field}>
             <Eyebrow as="label">TCP port</Eyebrow>
             <Field

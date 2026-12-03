@@ -29,6 +29,7 @@ import { ShellFooter } from '../src/features/shell/ShellFooter';
 import { useLaunchRestore } from '../src/features/shell/launchRestore';
 import { NEW_PROFILE, NEW_WORKGROUP, useCreateGate } from '../src/features/shell/useCreateGate';
 import { usePane } from '../src/nav/PaneContext';
+import { useRosterToastSubjects } from '../src/lib/toastSubjects';
 
 function InboxScreen({ items, loading, refresh, invalidate = null, error = null }) {
   const { colors } = useTheme();
@@ -103,7 +104,7 @@ function InboxScreen({ items, loading, refresh, invalidate = null, error = null 
   );
 
   // Stable refs — InboxRow is memo()d, fresh arrows per row would defeat it.
-  const handleLongPress = useCallback((item) => setCtxTarget(item), []);
+  const handleLongPress = useCallback((item, lift) => setCtxTarget(lift ? { ...item, lift } : item), []);
 
   const openSettings = useCallback(() => {
     setSheet(null);
@@ -198,6 +199,7 @@ function InboxScreen({ items, loading, refresh, invalidate = null, error = null 
 export default function Index() {
   const { twoPane } = usePane();
   const { items, loading, refresh, invalidate, error } = useInbox();
+  useRosterToastSubjects(items);
   const { endpoint, probeState } = useEndpoint();
   const initialLoading = useSettledOnce(loading, endpoint?.id);
   useLaunchRestore({ items, twoPane });

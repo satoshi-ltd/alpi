@@ -2,7 +2,7 @@ import { render, screen, fireEvent, waitFor, act, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invokeMock = vi.fn();
-const h = vi.hoisted(() => ({ activity: { running: [] }, refresh: vi.fn(), listeners: [] }));
+const h = vi.hoisted(() => ({ activity: { running: [] }, refresh: vi.fn(), listeners: [], notify: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...a) => invokeMock(...a) }));
 vi.mock("../lib/daemon-bus.js", () => ({ subscribeDaemonEvent: (fn) => {
   h.listeners.push(fn);
@@ -11,7 +11,7 @@ vi.mock("../lib/daemon-bus.js", () => ({ subscribeDaemonEvent: (fn) => {
 vi.mock("../hooks/useActivity.js", async (load) => ({
   ...await load(), useActivity: () => ({ activity: h.activity, refresh: h.refresh }),
 }));
-vi.mock("../primitives/Notification.jsx", () => ({ useNotify: () => () => {} }));
+vi.mock("../primitives/Notification.jsx", () => ({ useNotify: () => h.notify }));
 
 import ScheduleModal from "./ScheduleModal.jsx";
 import { lastRunShort } from "../lib/time.js";
@@ -27,6 +27,7 @@ beforeEach(() => {
   h.activity = { running: [] };
   h.listeners = [];
   h.refresh.mockReset();
+  h.notify.mockReset();
   invokeMock.mockReset();
   invokeMock.mockResolvedValue(JOBS);
 });
@@ -116,6 +117,61 @@ describe("ScheduleModal", () => {
     });
     await screen.findByRole("button", { name: "Run now" });
     expect(screen.getByRole("button", { name: "Run now" })).not.toBeDisabled();
+  });
+
+  it("says a job run from the panel finished, offers its output, and stays quiet for jobs it did not run", async () => {
+    const onOpenOutput = vi.fn();
+    invokeMock.mockImplementation((method) => Promise.resolve(method === "schedule_fire" ? { ok: true } : JOBS));
+    render(<ScheduleModal open onClose={vi.fn()} profile="lens" connectionId="mirai" onOpenOutput={onOpenOutput} />);
+    await screen.findByText("Run the whoop skill");
+    await act(async () => {
+      for (const fn of [...h.listeners]) fn({ payload: { event: "schedule.done", data: { profile: "lens", job_id: JOBS[1].id, output_id: "o-0" } } });
+    });
+    expect(h.notify.mock.calls.filter(([spec]) => /finished/.test(spec?.title || ""))).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+    await screen.findByRole("button", { name: /^Running/ });
+    await act(async () => {
+      for (const fn of [...h.listeners]) fn({ payload: { event: "schedule.done", data: { profile: "lens", job_id: JOBS[0].id, output_id: "o-1" } } });
+    });
+    const done = h.notify.mock.calls.map(([spec]) => spec).find((spec) => spec?.title === "WHOOP sync finished");
+    expect(done).toMatchObject({ kind: "success", subject: "lens", action: "View" });
+    done.onAction();
+    expect(onOpenOutput).toHaveBeenCalledWith({ profile: "lens", id: "o-1", connectionId: "mirai" });
+  });
+
+  it("still says finished when activity reported the run before it ended", async () => {
+    invokeMock.mockImplementation((method) => Promise.resolve(method === "schedule_fire" ? { ok: true } : JOBS));
+    const { rerender } = render(<ScheduleModal open onClose={vi.fn()} profile="lens" connectionId={null} onOpenOutput={vi.fn()} />);
+    await screen.findByText("Run the whoop skill");
+    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+    await screen.findByRole("button", { name: /^Running/ });
+    h.activity = { running: [{ profile: "lens", job_id: JOBS[0].id, started_at: Date.now() / 1000 }] };
+    rerender(<ScheduleModal open onClose={vi.fn()} profile="lens" connectionId={null} onOpenOutput={vi.fn()} />);
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    h.activity = { running: [] };
+    rerender(<ScheduleModal open onClose={vi.fn()} profile="lens" connectionId={null} onOpenOutput={vi.fn()} />);
+    await act(async () => {
+      for (const fn of [...h.listeners]) fn({ payload: { event: "schedule.done", data: { profile: "lens", job_id: JOBS[0].id, output_id: "o-2" } } });
+    });
+    expect(h.notify).toHaveBeenCalledWith(expect.objectContaining({ title: "WHOOP sync finished", kind: "success" }));
+    await act(async () => {
+      for (const fn of [...h.listeners]) fn({ payload: { event: "schedule.done", data: { profile: "lens", job_id: JOBS[0].id, output_id: "o-3" } } });
+    });
+    expect(h.notify.mock.calls.filter(([spec]) => spec?.title === "WHOOP sync finished")).toHaveLength(1);
+  });
+
+  it("forgets a fire the daemon never ran, so a later scheduled run does not claim it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    invokeMock.mockImplementation((method) => Promise.resolve(method === "schedule_fire" ? { ok: true } : JOBS));
+    open();
+    await screen.findByText("Run the whoop skill");
+    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+    await screen.findByRole("button", { name: /^Running/ });
+    await act(async () => { vi.advanceTimersByTime(11000); });
+    await act(async () => {
+      for (const fn of [...h.listeners]) fn({ payload: { event: "schedule.done", data: { profile: "lens", job_id: JOBS[0].id, output_id: "o-9" } } });
+    });
+    expect(h.notify.mock.calls.filter(([spec]) => /finished/.test(spec?.title || ""))).toEqual([]);
   });
 
   it("does not show another profile's running job", async () => {
@@ -216,6 +272,14 @@ describe("ScheduleModal", () => {
     invokeMock.mockResolvedValue({ ok: true });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Pause" })); });
     expect(invokeMock).toHaveBeenCalledWith("schedule_set_paused", { profile: "lens", id: "45188eab", paused: true });
+  });
+
+  it("names the action that failed, as the phone does", async () => {
+    open();
+    await screen.findByText("Run the whoop skill");
+    invokeMock.mockRejectedValue(new Error("daemon unreachable"));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Pause" })); });
+    await waitFor(() => expect(h.notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn’t pause the job", kind: "danger" })));
   });
 });
 

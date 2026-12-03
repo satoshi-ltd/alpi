@@ -44,7 +44,7 @@ describe('pull to refresh on a screen that already shows data', () => {
 
     await act(async () => { screen.getByRole('button').click(); });
 
-    expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Refresh failed', message: 'offline' }));
+    expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Couldn’t refresh', hint: 'offline', kind: 'danger' }));
     expect(screen.getByRole('button').textContent).toBe('doc');
   });
 

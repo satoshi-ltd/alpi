@@ -1,7 +1,7 @@
 import os
 import re
 
-from gen import app_version, FOCUS_OUT, R_CHIP, R_CONTROL, R_SURFACE, R_SHEET, R_XS, NEST, DANGER, DOC_ACCENT, FLOAT_EDGE, SHEET_EDGE, di, ic, m_row_below, m_segmented, mi, m_banner, m_button, m_conn_header, m_confirm_dialog, m_bell_dot, m_count_badge, m_empty_state, m_group, m_roster_row, m_row, m_row_state, m_shell_footer, m_toast, meter, page, pill, switch
+from gen import app_version, FOCUS_OUT, R_CHIP, R_CONTROL, R_SURFACE, R_SHEET, R_XS, NEST, DANGER, DOC_ACCENT, FLOAT_EDGE, SHEET_EDGE, di, ic, m_row_below, m_segmented, mi, m_banner, m_button, m_conn_header, m_confirm_dialog, m_bell_dot, m_count_badge, m_empty_state, m_group, m_roster_row, m_row, m_row_state, m_shell_footer, m_toast, meter, page, pill, switch, toast_pile
 from panel_kit import alert_banner
 from desktop_boards import (ELEV, SM_FLOAT, banner_bar, mono12, row as settings_row, HOVER, INK, INK2, INK3, INK4, LINE, LINE2, MONO, PANE, SIDE, alink, badged, button, chip, code_chip, field_input, iconbtn, kbd, key_hint,
                             meterchip, phase_count, seg, selectish, settings_rail, sidebar_footer, state_chip, textarea, wg_mark)
@@ -17,9 +17,9 @@ MOBILE_TOKENS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "
 def shared_tokens():
     import json
     import subprocess
-    script = ("import * as t from './common/tokens.mjs'; import { MARK_SIZES } from './common/agentMarks.mjs';"
+    script = ("import * as t from './common/tokens.mjs'; import { MARK_SIZES } from './common/agentMarks.mjs'; import { SPRING_MS } from './common/springs.mjs';"
               "process.stdout.write(JSON.stringify({type: t.typeLadder, lead: t.typeLeading, mono: t.monoScale, space: t.spaceScale, radii: t.radii, role: t.radiusRole, heights: t.controlRole, icons: t.iconSizes,"
-              " stroke: t.iconStrokeRendered, fills: t.stateFills, motion: t.motionTokens, focus: t.focusRing, field: t.fieldFocus, float: t.floatShadow, veils: t.veils, shell: t.shell, palettes: t.palettes, marks: MARK_SIZES}));")
+              " stroke: t.iconStrokeRendered, fills: t.stateFills, motion: t.motionTokens, focus: t.focusRing, field: t.fieldFocus, float: t.floatShadow, veils: t.veils, shell: t.shell, palettes: t.palettes, marks: MARK_SIZES, springMs: SPRING_MS}));")
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     return json.loads(subprocess.run(["node", "--input-type=module", "-e", script], cwd=root, capture_output=True, text=True, check=True).stdout)
 
@@ -171,7 +171,7 @@ def tokens_board():
     floating = (f'<div style="display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap">'
                 f'<div style="width: 240px; padding: 8px; box-sizing: border-box; border-radius: {R_SURFACE}px; background: #ffffff; box-shadow: {T["float"]["light"]}">{menu_item("plus", "New session", hint="⌘N")}{menu_item("gear", "Open settings", hint="⌘,", highlight=True)}{menu_sep()}{menu_item("trash", "Delete profile…", danger=True)}</div>'
                 f'<span style="display: inline-flex; padding: 6px 10px; border-radius: 8px; background: {INK}; color: {PANE}; font-size: 12px; font-weight: 500">Copy · ⌘C</span>'
-                f'{toast_box("Reasoning effort saved", "#3fb37a", "Undo")}'
+                f'{toast_box("Reasoning effort saved", kind="success", action="Undo")}'
                 f'<div style="width: 360px">{banner_bar("warning", "casa is updating; replies resume in a minute.", pad="16px")}</div></div>')
     shell = T["shell"]
     body = f"""<div style="padding: 40px 48px; display: flex; flex-direction: column; gap: 28px; box-sizing: border-box">
@@ -181,7 +181,7 @@ def tokens_board():
 {families}
 {h2("Surfaces · the same on both clients", 2)}
 <div style="display: flex; gap: 16px; flex-wrap: wrap">{surfaces}</div>
-{small("A floating surface is raised with a soft float shadow in light and a 1 px hairline edge in dark; the veil dims what it covers. No hairline parts rows, headers or the composer: space does, and the stream fades under the header and into the composer.")}
+{small("A floating surface is raised with a soft float shadow in light and a 1 px hairline edge in dark; the veil is tracing paper, the pane’s own tone at 72 %, washing what it covers toward the page with no blur (the image preview keeps its dark backdrop). No hairline parts rows, headers or the composer: space does, and the stream fades under the header and into the composer.")}
 {h2("Colour · light", 3)}
 <div style="display: flex; flex-wrap: wrap; gap: 14px">{light}</div>
 {h2("Colour · dark", 4)}
@@ -314,7 +314,7 @@ def desktop_components_board():
 {specimen("Sidebar footer · round 32 px icon buttons for Settings, Notifications, Activity and the theme, the version at the right", f'<div style="width: 248px; background: {SIDE}">{sidebar_footer(app_version("desktop"))}</div>', 280, SIDE)}
 <div style="display: flex; gap: 22px; align-items: flex-start">{specimen("Context menu · surface 14 with a 4 px inset, 32 px items at control 10, groups parted by 8 px of space, the highlighted item on --selected with the ring inside, danger variant, 1 px edge ring", menu, 260)}{specimen("Dropdown menu · surface 14, inset 4, exactly 32 px rows at control 10 even with a caption, menuitemradio rows, 16 px check slot, caption inline, 1 px edge ring (a searchable one takes the large ring)", dropdown, 300)}{specimen("Banners · one flat square tint of the kind’s hue over the pane (10 % light, 14 % dark; info a 5 % / 6 % ink), no rule, ring or shadow, text at 14 px; a 16 px lead lane with the alert glyph in the kind’s text colour for danger and warning, the ink-3 dot for info, the success dot for success; the action plain text in the kind’s text colour · AlertBanner below: the danger tint, lead ink, detail ink-2, action as text", banner, 560)}</div>
 <div style="display: flex; gap: 22px; align-items: flex-start">{specimen("Modal 520 · sheet 20 · title 18 · 24 px padding · content scrolls · DialogFooter on the dialog's own surface, no seam (ghost Cancel, primary) · large ring", modal_spec, 552, SIDE)}{specimen("ConfirmDelete · typed only for irreversible deletes · waits for the delete", confirm_spec, 492, SIDE)}</div>
-{specimen("Toast · raised with the float shadow, radius 20, 15 px text, 8 px dot, errors persist with a Dismiss and Retry, two lines · information fades", toast_box("Could not forget the connection: the daemon refused the request for this device", "#c14545", "Retry", True) + toast_box("Reasoning effort saved", "#3fb37a"))}
+{specimen("Toast · one 380 px card: a 24 px lead (the profile’s mark in done, failed or needs, else an 8 px status dot), a one-line title, an optional one-line hint (64 px, else 48), at most one action, a close only when it stays; 2.8 s for a line, 4 s with a hint, 6 s with an action or any error; an error with an action stays; a repeat within 2 s counts up", '<div style="display: flex; flex-direction: column; gap: 10px">' + toast_box("Workspace saved", kind="success") + toast_box("doc paused", action="Undo", subject="doc", colour=DOC_ACCENT) + toast_box("Reconnected", "The running turn was recovered") + toast_box("Couldn’t reach mirai", "The daemon took too long to answer.", "danger", "Retry", True) + toast_box("Copied ×3", kind="success") + '</div>')}
 {specimen("NotificationBody · a digest as entries (name, address in mono, text) · a failed run as a flat card: red on the mark and the word failed, facts, trace folded under Details, Run again and Open job", notification_reader(420))}
 {specimen("Waiting · Busy for a page or a section, SpinnerIcon inside controls, skeleton bones that breathe for lists, readers and the usage widget", waiting())}
 <div style="display: flex; gap: 22px; align-items: flex-start">{specimen("LoadFailed · card and inline (role alert)", load_failed, 420)}{specimen("EmptyState · glyph, display heading, subtitle, one primary action with a plus icon (the empty roster and workgroups)", empty, 620)}</div>
@@ -336,8 +336,9 @@ def mobile_components_board():
                f'<div style="width: 360px">{m_confirm_dialog("Restart the daemon", "Every connected client briefly loses its socket.", "Restart", tone="neutral")}</div>'
                f'<div style="width: 360px">{m_confirm_dialog("Changed elsewhere", "This file changed since you opened it. Overwrite it with your edits, or reload it and discard them?", "Overwrite", alternate="Reload (discard)", cancel="Keep editing")}</div>'
                f'<div style="width: 360px">{m_confirm_dialog("Pair with this daemon?", "This link was opened from outside the app. Pair only if you created it: casa · wss://casa.example.net", "Pair", tone="neutral")}</div>')
-    toast = (f'<div style="position: relative; width: 360px; height: 84px">{m_toast("Deleted 3 notifications", action="Undo", bottom=0)}</div>'
-             f'<div style="position: relative; width: 360px; height: 112px">{m_toast("The daemon refused the request for this device.", kind="danger", title="Save failed", retry=True, dismiss=True, bottom=0)}</div>')
+    toast = (f'<div style="position: relative; width: 360px; height: 64px">{m_toast("Deleted 3 notifications", action="Undo", bottom=0)}</div>'
+             f'<div style="position: relative; width: 360px; height: 84px">{m_toast("Couldn’t save settings", "The daemon refused the request for this device.", kind="danger", action="Retry", dismiss=True, bottom=0)}</div>'
+             f'<div style="position: relative; width: 360px; height: 96px"><div style="position: absolute; left: 16px; right: 16px; bottom: 0">{toast_pile(({"title": "Couldn’t save settings", "hint": "The daemon refused the request.", "kind": "danger", "action": "Retry", "dismiss": True, "phone": True}, {"title": "doc paused", "subject": "doc", "colour": DOC_ACCENT, "action": "Undo", "phone": True}, {"title": "Copied", "kind": "success", "phone": True}), width=328)}</div></div>')
     banners = (f'<div style="width: 360px">{m_banner("Daemon unreachable. Reconnecting…", "Retry", "danger", secondary="Manage")}</div>'
                f'<div style="width: 360px">{m_banner("This profile is paused. You can read the history.", "Resume", "warning")}</div>')
     empty = f'<div style="width: 360px; display: flex; flex-direction: column">{m_empty_state("Nothing running", "Running turns, workgroup phases and anything waiting on you show up here.")}</div><div style="width: 360px; display: flex; flex-direction: column">{m_empty_state("Couldn’t load schedule", "Cannot reach the daemon.", "Retry")}</div>'
@@ -370,7 +371,7 @@ def mobile_components_board():
 {specimen("Buttons · pills · lg 48 · md 48 · sm 44 · hero 56 · haptic on press · labels 500 · disabled fades to 45 % · loading keeps the label beside the spinner", buttons)}
 <div style="display: flex; gap: 22px; align-items: flex-start">{specimen("RowState · needs you · failed · working · phases in mono", row_states, 560)}{specimen("Model chip and mention chip · pills, one height (36) · the model gives way before the effort · @ mention is a chip too", m_mention_chip() + m_model_chip("deepseek-v4.1-flash · medium"), 600)}</div>
 {specimen("Roster rows · Fold compact 44 with a 24 pt mark and phone 64 with a 40 pt mark and a preview · selected: the neutral 8 % fill only · paused: faded with a label", roster)}
-{specimen("ConnHeader (44 pt or more, the status dot sits on the corner of the connection icon with a 1.5 pt ring, and trouble is said in words: offline · retrying…, connecting…, sign-in failed, disabled) and ShellFooter (destinations only, sharing the full width on the phone, with no version: Settings shows it; on the Fold sidebar 44 pt icons and the version as plain mono ink3 text at the right; Settings, Notifications with a danger dot (owners), Activity with a danger dot; the theme lives in Settings → Appearance; the last specimen is the icon-only form: always on the Fold sidebar, and on the phone only when a slot is narrower than the widest label at the current text size, labels kept as accessibility labels)", shell)}
+{specimen("ConnHeader (one 52 pt bar: the connection name as the title, 20 pt on the phone and 16 pt in the Fold sidebar, an 8 pt status dot after it and a chevron, all one 44 pt button that opens the connection sheet; the host is in its label only; trouble is said in words beside the dot: offline · retrying…, connecting…, sign-in failed, disabled) and ShellFooter (destinations only, sharing the full width on the phone, with no version: Settings shows it; on the Fold sidebar 44 pt icons and the version as plain mono ink3 text at the right; Settings, Notifications with a danger dot (owners), Activity with a danger dot; the theme lives in Settings → Appearance; the last specimen is the icon-only form: always on the Fold sidebar, and on the phone only when a slot is narrower than the widest label at the current text size, labels kept as accessibility labels)", shell)}
 <div style="display: flex; gap: 22px; align-items: flex-start">{specimen("ToolCallRow · 44 pt, family icon, tap opens the sheet", tools, 422)}{specimen("CountBadge · 18 pt pill, no ring, overlapping the glyph", badges, 400)}</div>
 <div style="display: flex; gap: 22px; align-items: flex-start">{specimen("Row · phone (15 label, 14 sans description, one trailing lane for the chevron, danger) inside one fill group at radius 20, no rule between rows", rows, 422)}{specimen("Fold and tablet settings · the same RowGroup cards in a column of at most 560, left aligned", wide, 592)}</div>
 {specimen("Chart · the same blocks at phone width; ticks that would crowd thin out, labels are never cut", phone_charts())}
@@ -378,7 +379,7 @@ def mobile_components_board():
 {specimen("Field · 48 high on the fill at radius 12, no edge · a 1.5 pt inset ink3 line when focused · a 1.5 pt danger line when invalid · disabled fades to 45 % · helper and error 14 pt sans (error in dangerText)", fields)}
 <div style="display: flex; gap: 22px; align-items: flex-start">{specimen("PickerRow · 56 pt rows at radius 12, label and description, the chosen one on the neutral fill with a check", picker, 392)}{specimen("ActionSheet items · 52 pt rows, 24 pt icon slot, sans detail, danger · a switch row keeps the sheet open", actions, 392)}</div>
 <div style="display: flex; gap: 22px; align-items: flex-start">{specimen("Sheet · raised at radius 28 on top with the float shadow, a grabber, a 20 pt title, a sans subtitle, X · on the fold: a centred dialog at radius 28, no grabber · primaryAction [secondary, primary] · dismissible=false for decisions", sheet_spec, 422, SIDE)}{specimen("ConfirmDialog · raised at radius 28 with the float shadow, 20 pt title · danger + typed field for deletes · neutral without it for reversible actions · an optional secondary third action between confirm and cancel", confirm, 400, SIDE)}</div>
-<div style="display: flex; gap: 22px; align-items: flex-start">{specimen("Toast · raised with the float shadow at radius 20, 15 pt text, bottom, above the edge · wraps to two lines · errors last 6 s with a 44 pt Dismiss, and stay while Retry is offered", toast, 392)}{specimen("Banner · one flat square tint of the kind’s hue, no rule or radius; the alert glyph in the kind’s text colour, the action text in that colour on a 44 pt target, alert role · daemon states and paused", banners, 392)}{specimen("JumpToLatest · raised with the float shadow", jump, 200)}</div>
+<div style="display: flex; gap: 22px; align-items: flex-start">{specimen("Toast · the same card at the full width up to 560 pt above the footer, 44 pt targets, heights growing with the text size · toasts pile (errors in front, two peeking 10 pt above, 5 % narrower); a tap fans the pile, a tap on a fanned toast shows its whole text, a swipe dismisses one, screen readers get Dismiss", toast, 392)}{specimen("Banner · one flat square tint of the kind’s hue, no rule or radius; the alert glyph in the kind’s text colour, the action text in that colour on a 44 pt target, alert role · daemon states and paused", banners, 392)}{specimen("JumpToLatest · raised with the float shadow", jump, 200)}</div>
 <div style="display: flex; gap: 22px; align-items: flex-start">{specimen("Segmented · theme (System, Light, Dark) and text size (Small, Default, Large, Largest) as rows with the control below, a pill track with the chosen cell raised", seg, 392)}{specimen("ActionSheet on the fold · a 280 pt popover under its trigger at radius 20, right edges aligned, no veil, no title, raised with the float shadow", popover, 392)}</div>
 {specimen("Waiting · Busy for a page or a section, the Spinner arc inside controls, breathing skeleton bones inside the cards they will fill, the usage widget as its own silhouette · no ActivityIndicator", waiting(mobile=True))}
 <div style="display: flex; gap: 22px; align-items: flex-start">{specimen("EmptyState · title 18, one sentence in the secondary ink, an optional secondary button, centred · Activity, notifications, schedule, roster, LoadFailed card", empty, 780)}{specimen("LoadFailed · inline row (alert role)", load_failed, 392)}</div>
@@ -391,16 +392,22 @@ TOKENS_H = 3760
 DESKTOP_COMPONENTS_H = 4110
 MOBILE_COMPONENTS_H = 6180
 
+SPRING = T["springMs"]
+SPRINGS = T["motion"]["springs"]
+SURF, POP, EXIT = SPRING["surface"], SPRING["pop"], SPRING["exit"]
+
 DESKTOP_MOTION = [
-    ("Hover, press, tooltip", "--dur-1 · 120 ms", "colour and opacity only"),
+    ("Hover, tooltip", "--dur-1 · 120 ms", "colour and opacity only"),
+    ("Press", f"--dur-press · {T['motion']['press']['ms']} ms · pop {POP} ms", f"every pressable sinks to {T['motion']['press']['scale']:g} while held and springs back on the pop spring, through one installer (lib/press.js, Web Animations, so no control's own transitions are touched); a pinned tile also squashes its mark onto its base; motionless under reduced motion"),
     ("New turn", "--dur-2 · 200 ms", "rises 8 px and fades in; only turns appended after the thread is on screen"),
     ("Streaming text", "150 ms", "only the newest chunk fades; nothing already shown re-animates"),
     ("Steps and reasoning open", "--dur-2 · 200 ms", "grid-rows reveal; reasoning folds itself when the answer lands"),
-    ("Dialog and window in", "--dur-enter · 180 ms", "dialogs, the palette, Activity, notifications, shortcuts, the sessions manager and the image preview: the veil fades; the panel rises 8 px and settles from 0.98 on the enter curve"),
-    ("Menu, popover, dropdown in", "--dur-fast · 120 ms", "drifts 4 px out of its anchor and settles from 0.98, from the anchor corner"),
-    ("Toast in", "--dur-enter · 180 ms", "rises 8 px from its screen edge, no scale"),
-    ("Every exit", "--dur-exit · 130 ms", "half the entrance travel on the exit curve: a dialog and a toast sink 4 px, a menu only settles to 0.98; inert while it leaves, and a timer closes it if the animation never ends"),
-    ("Easing", "enter (.2, .7, .2, 1) · exit (.8, 0, .8, .3)", "one pair of curves for everything that enters or leaves"),
+    ("Dialog and window in", f"--spring-surface · {SURF} ms", "dialogs, the palette, Activity, notifications, shortcuts, the sessions manager and the image preview: the veil fades; the panel rises 14 px and settles from 0.94 on the surface spring"),
+    ("Lift", "--lift · with the surface", "every raised float (menus, popovers, dialogs, the palette, toasts, the search bar) lifts off the page: its float shadow’s offset grows from 2 px to rest as it enters and lies back down before the fade as it leaves, in its own animation beside the composited rise; the tint, the blur and the dark edge stay fixed"),
+    ("Menu, popover, dropdown in", f"--spring-surface · {SURF} ms", "drifts 4 px out of its anchor and unfolds from 0.90 at the anchor corner; menu rows follow 18 ms apart, capped at 90 ms"),
+    ("Toast in", f"--spring-surface · {SURF} ms", "rises 8 px from its screen edge, no scale"),
+    ("Every exit", f"--spring-exit · {EXIT} ms", "half the entrance travel: a dialog and a toast sink 4 px, a menu only settles to 0.98; inert while it leaves, and a timer one exit long closes it if the animation never ends"),
+    ("Springs", f"surface ζ {SPRINGS['surface']['dampingRatio']:g} · pop ζ {SPRINGS['pop']['dampingRatio']:g} · exit ζ {SPRINGS['exit']['dampingRatio']:g}", f"one set in common/springs.mjs, played by CSS linear(): surface and exit never overshoot, pop ({POP} ms) does a little for small things; where linear() is missing (macOS 11 to 14) the old curves stand in; hover keeps the enter and exit curves"),
     ("Working pulse, dots", "--dur-loop · 1.4 s", "a phase or a profile at work; the only loop that carries a profile colour"),
     ("Busy mark", f"{BUSY_TURN_S} s turn", "Twin busy for a page or section wait: after 300 ms, at least 400 ms on screen; still below 20 px and under reduced motion"),
     ("Spinner", f"--dur-spin · {DUR_SPIN} s", "SpinnerIcon, a dashed circle inside Button, Chip, the stopping Send, attachments and read aloud"),
@@ -410,13 +417,16 @@ DESKTOP_MOTION = [
 MOBILE_MOTION = [
     ("New message", "enter · 180 ms", "only rows that arrive after the first page fade in; recycled rows never fade again"),
     ("Pane replace", "120 ms crossfade", "Fold and tablet two-pane navigation"),
-    ("Sidebar open and close", "enter 180 · exit 130 ms", "the Fold and tablet roster slides and narrows instead of snapping"),
-    ("Thought, group, step", "enter · 180 ms", "opening and closing measure the height and fade the content"),
-    ("Latest button", "enter 180 · exit 130 ms", "fades in with an 8 pt rise when the reader scrolls away"),
-    ("Sheet in and out", "enter 180 · exit 130 ms", "drag to dismiss on the header when the sheet is dismissible"),
-    ("Dialog and toast", "enter 180 · exit 130 ms", "the dialog fades and scales from 0.96; the toast slides and fades"),
-    ("Easing", "enter (.2, .7, .2, 1) · exit (.8, 0, .8, .3)", "one pair of curves for everything that enters or leaves"),
+    ("Sidebar open and close", "surface · exit spring", "the Fold and tablet roster slides and narrows instead of snapping"),
+    ("Thought, group, step", "surface · exit spring", "opening and closing measure the height and fade the content"),
+    ("Latest button", "surface · exit spring", "fades in with an 8 pt rise when the reader scrolls away"),
+    ("Sheet in and out", f"surface {SURF} · exit {EXIT} ms", "drag to dismiss on the header when the sheet is dismissible; a released drag hands the finger's speed to the spring, and the sheet unmounts when the spring settles; on the phone the screen behind steps back to 93 %, 14 pt down with the sheet radius, following the sheet and its drag (not on the fold or under reduce motion)"),
+    ("Dialog and toast", "surface · exit spring", "the dialog fades and scales from 0.94; the toast slides and fades"),
+    ("Springs", "withSpring · Animated.spring", "the same three presets from common/springs.mjs as stiffness and damping at mass 1"),
+    ("Press", f"{T['motion']['press']['ms']} ms · pop {POP} ms", f"every control sinks to {T['motion']['press']['scale']:g} through the shared Pressable after a 60 ms beat and springs back; a pinned tile squashes its mark and a selection haptic confirms its tap; motionless under reduce motion"),
+    ("Lift", "shadow follows the surface", "sheets, dialogs, the action popover, the prompt, the lifted row and its menu, and toasts lift their float shadow from 2 pt to rest under its full tint as they rise (the iOS offset, the Android elevation in the same share) and lay it down before they fade; a sheet's shadow follows its drag"),
     ("Keyboard", "frame by frame", "the composer rides the keyboard with useAnimatedKeyboard; swipe down dismisses"),
+    ("Row long press", "surface · exit spring", "the pressed roster row lifts in place (raised, 102 %) over a list dimmed toward the page, and its menu unfolds from 0.90 under it, above it in the lower third, rows 18 ms apart; reduce motion shows the menu without the lift"),
     ("Long press", "350 ms · pulse 160 ms", "nothing moves on a tap or a scroll; only a recognised long press pulses once with the haptic as the menu opens"),
     ("Working pulse", "pulse · 1600 ms", "roster state dot and thinking dots dip to 0.4 opacity and back; static under reduce motion"),
     ("Busy mark", f"{BUSY_TURN_S} s turn", "Twin busy for a page or section wait: after 300 ms, at least 400 ms on screen; still under reduce motion"),
@@ -426,7 +436,7 @@ MOBILE_MOTION = [
 ]
 HAPTICS = [
     ("tap", "light impact", "send, stop"),
-    ("selection", "selection tick", "long press, pull to refresh, action sheet open, toggles, roster create buttons"),
+    ("selection", "selection tick", "long press, a lifted row, pull to refresh, action sheet open, toggles, roster create buttons, a pinned tile tapped"),
     ("warning", "warning notification", "an approval or a question sheet opens; a destructive typed confirm"),
     ("success", "success notification", "available for confirmations; unused today"),
 ]
@@ -446,7 +456,7 @@ def motion_board():
 </div>
 <div style="display: flex; flex-direction: column">{label("Haptics · src/lib/haptics.js")}<div style="height: 8px"></div>{table(HAPTICS, "120px 180px 1fr")}</div>
 </div>"""
-    return page("System · motion and feel", 1280, 1340, body)
+    return page("System · motion and feel", 1280, 1820, body)
 
 
 SYSTEM = {"tokens": tokens_board, "motion": motion_board, "desktop": desktop_components_board, "mobile": mobile_components_board}

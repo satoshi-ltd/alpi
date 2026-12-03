@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 
 import { NOTIFICATION_FILTERS } from '../../../../common/notificationTriage.mjs';
 import { useTheme } from '../../theme/ThemeContext';

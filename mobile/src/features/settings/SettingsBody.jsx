@@ -77,7 +77,7 @@ export function SettingsBody({ active = true, onDismiss }) {
     if (notifPerm === 'granted') {
       toast?.({
         title: 'Already granted',
-        message: 'Revoke in iOS / Android system settings.',
+        hint: 'Revoke it in the iOS or Android system settings',
       });
       return;
     }
@@ -95,17 +95,17 @@ export function SettingsBody({ active = true, onDismiss }) {
     onDismiss?.();
     await signOut();
     try { await unpair?.(); } catch {}
-    toast({ title: 'Signed out', message: 'All local data cleared' });
+    toast({ title: 'Signed out', hint: 'All local data cleared', kind: 'success' });
     router.replace('/onboarding');
   };
 
   const toggleBiometric = async (next) => {
     if (!bioCaps.hasHardware) {
-      toast({ title: 'Not available', message: 'This device has no biometric hardware.' });
+      toast({ title: 'Not available', hint: 'This device has no biometric hardware', kind: 'warning' });
       return false;
     }
     if (!bioCaps.enrolled) {
-      toast({ title: 'Not enrolled', message: `Set up ${bioCaps.label} in your OS settings first.` });
+      toast({ title: 'Not set up', hint: `Set up ${bioCaps.label} in your OS settings first`, kind: 'warning' });
       return false;
     }
     if (next) {
@@ -113,7 +113,7 @@ export function SettingsBody({ active = true, onDismiss }) {
       if (!ok) return false;
       await setBiometricPref(true);
       setBioOn(true);
-      toast({ title: `${bioCaps.label} on` });
+      toast({ title: `${bioCaps.label} on`, kind: 'success' });
       return true;
     }
     await setBiometricPref(false);

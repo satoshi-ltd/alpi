@@ -11,6 +11,14 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.32 — 2026-12-03 — toasts that say what happened, and an app that moves on springs
+
+- Toasts are one system shared with the phone: a one-line title that says what happened, an optional hint, at most one action, a repeat counts up instead of stacking, and up to three pile in the corner and fan out on hover or keyboard focus. Screen readers hear each new one.
+- A run fired from the schedule window says "<job> finished" with View when it ends, a failed job action names what failed, and a failed scheduled job replayed after a reconnect still raises the system notification.
+- Everything you can press sinks while held and springs back; menus unfold from their control, and windows, menus, popovers and toasts rise and settle on one shared set of springs, with shadows that grow as they lift. Nothing moves under reduced motion.
+- The approval dialog shows the asking profile's mark waiting in needs, turning done as the dialog leaves after an allow; the question dialog now names who asks, with its mark.
+- Needs alpi ≥ 0.19.47; the live trace of a running turn needs ≥ 0.19.57, and mentions route from the start of the message only from 0.19.60.
+
 ## v0.10.31 — 2026-12-02 — About points at alpi-agent.com
 
 - The About window names `alpi-agent.com`, and the package's homepage is `https://alpi-agent.com`.

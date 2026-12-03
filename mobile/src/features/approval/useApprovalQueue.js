@@ -28,7 +28,7 @@ export function useApprovalQueue() {
 
   const respond = useCallback(async (choice) => {
     const current = queue[0];
-    if (!current || busy) return;
+    if (!current || busy) return false;
     setBusy(true);
     setError(null);
     try {
@@ -39,8 +39,10 @@ export function useApprovalQueue() {
       if (res && res.ok === false) setError(res.reason || 'request no longer pending');
       setQueue((q) => q.filter((r) => r.request_id !== current.request_id));
       dismissRequestNotifications(current.request_id);
+      return true;
     } catch (e) {
       setError(describeError(e));
+      return false;
     } finally {
       setBusy(false);
     }

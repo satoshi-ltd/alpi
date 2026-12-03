@@ -5,6 +5,7 @@ import { useNotify } from "../../../primitives/Notification.jsx";
 import ConfirmDelete from "../../../primitives/ConfirmDelete.jsx";
 import { Button } from "../../../primitives/index.js";
 import { updateHint } from "../../../../../common/updateHint.mjs";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 export function DaemonField({ connectionId, selfUpdate = true }) {
   const notify = useNotify();
@@ -16,9 +17,9 @@ export function DaemonField({ connectionId, selfUpdate = true }) {
     setBusy("restart");
     try {
       await invoke("daemon_restart", { connectionId });
-      notify({ message: "Daemon restarting…", variant: "info", duration: 3000 });
+      notify("Daemon restarting…");
     } catch (e) {
-      notify({ message: `restart: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t restart the daemon", e));
     } finally {
       setBusy(null);
     }
@@ -30,20 +31,21 @@ export function DaemonField({ connectionId, selfUpdate = true }) {
     try {
       const res = await invoke("daemon_update", { connectionId });
       if (res?.updated) {
-        notify({ message: `Updating to v${res.latest} — daemon restarting…`, variant: "info", duration: 3000 });
+        notify({ title: `Updating to v${res.latest}`, hint: "The daemon is restarting" });
       } else if (res?.reason === "up-to-date") {
-        notify({ message: `Already on the latest (v${res.current})`, variant: "info", duration: 2500 });
+        notify({ title: "Already on the latest version", hint: `v${res.current}` });
       } else if (res?.reason === "manual") {
         notify({
-          message: `Can't self-update this installation. ${updateHint(res.installer, res.latest)}`,
-          variant: "error",
-          duration: 8000,
+          title: "Can’t update this installation itself",
+          hint: updateHint(res.installer, res.latest),
+          kind: "warning",
+          persistent: true,
         });
       } else {
-        notify({ message: `Update failed: ${res?.reason || "unknown"}`, variant: "error", duration: 5000 });
+        notify(toastFailed("Couldn’t update the daemon", res?.reason || "unknown reason"));
       }
     } catch (e) {
-      notify({ message: `update: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t update the daemon", e));
     } finally {
       setBusy(null);
     }

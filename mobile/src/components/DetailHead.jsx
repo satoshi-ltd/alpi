@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { mobile, space } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
 import { code } from '../theme/code';
@@ -26,7 +27,7 @@ export function DetailHead({ title, state = null, stateTone = null, id = null, r
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Copy ${id}`}
-              onPress={async () => { if (await copyText(id)) toast({ message: 'Copied', kind: 'success' }); }}
+              onPress={async () => { if (await copyText(id)) toast({ title: 'Copied', kind: 'success' }); }}
               style={{ width: mobile.tap, height: mobile.tap, alignItems: 'center', justifyContent: 'center' }}
             >
               <Icon name="copy" size="xs" color={colors.ink3} />

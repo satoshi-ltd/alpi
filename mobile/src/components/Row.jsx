@@ -1,5 +1,6 @@
 import { Children, Fragment, isValidElement, useState } from 'react';
-import { Pressable, Text, View, Platform } from 'react-native';
+import { Text, View, Platform } from 'react-native';
+import { Pressable } from './Pressable';
 import { iconSizes, radii, space, typeLeading } from '../theme/tokens';
 
 import { Eyebrow } from './Eyebrow';

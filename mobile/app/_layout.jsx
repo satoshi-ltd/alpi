@@ -19,6 +19,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ConfirmProvider } from '../src/components/ConfirmProvider';
+import { StepBackProvider, StepBackSurface } from '../src/components/StepBack';
 import { ToastProvider, useToast } from '../src/components/Toast';
 import { ApprovalSheet } from '../src/features/approval/ApprovalSheet';
 import { ClarificationSheet } from '../src/features/clarification/ClarificationSheet';
@@ -66,7 +67,8 @@ function AuthFailedBridge() {
         markStatus?.(failedId, 'disabled');
         toast({
           title: 'Connection disabled',
-          message: 'Ask an admin to enable it in Settings → Connections',
+          hint: 'Ask an admin to enable it in Settings → Connections',
+          kind: 'warning',
         });
         return;
       }
@@ -74,10 +76,11 @@ function AuthFailedBridge() {
       const wasActive = active === failedId;
       const remaining = (list ?? []).filter((c) => c.id !== failedId);
       toast({
-        title: wasActive ? 'Daemon revoked this phone' : `Forgot ${endpoint?.name ?? 'stale daemon'}`,
-        message: wasActive
+        title: wasActive ? 'This phone’s pairing was revoked' : `Forgot ${endpoint?.name ?? 'a stale daemon'}`,
+        hint: wasActive
           ? (remaining.length ? 'Switched to another paired daemon' : 'Pair again to keep going')
-          : 'Auth token rejected — removed from list',
+          : 'Its token was refused, so it left the list',
+        kind: wasActive ? 'danger' : 'warning',
       });
       if (wasActive && remaining.length === 0) {
         router.replace('/pair');
@@ -118,15 +121,17 @@ function Routes() {
     <>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <AuthFailedBridge />
-      <AppBootstrap>
-        <PaneShell>
-          <NotificationBridge />
-          <SystemBack twoPane={twoPane} />
-          <Stack screenOptions={screenOptions} />
-          <ApprovalSheet />
-          <ClarificationSheet />
-        </PaneShell>
-      </AppBootstrap>
+      <StepBackSurface>
+        <AppBootstrap>
+          <PaneShell>
+            <NotificationBridge />
+            <SystemBack twoPane={twoPane} />
+            <Stack screenOptions={screenOptions} />
+            <ApprovalSheet />
+            <ClarificationSheet />
+          </PaneShell>
+        </AppBootstrap>
+      </StepBackSurface>
     </>
   );
 }
@@ -164,7 +169,9 @@ export default function RootLayout() {
         <ThemeProvider>
           <EndpointProvider>
             <EventsProvider>
-              <ToastProvider><ConfirmProvider>{fontsReady ? <Routes /> : <Boot />}</ConfirmProvider></ToastProvider>
+              <StepBackProvider>
+                <ToastProvider><ConfirmProvider>{fontsReady ? <Routes /> : <Boot />}</ConfirmProvider></ToastProvider>
+              </StepBackProvider>
             </EventsProvider>
           </EndpointProvider>
         </ThemeProvider>

@@ -7,6 +7,7 @@ import { CaretIcon } from "./icons.jsx";
 import Eyebrow from "./Eyebrow.jsx";
 import { MenuCheck, menuRowClass } from "./Menu.jsx";
 import styles from "./Dropdown.module.css";
+import { restingRect } from "../lib/press.js";
 
 export default function Dropdown({
   trigger,
@@ -65,7 +66,7 @@ export default function Dropdown({
 
   useLayoutEffect(() => {
     if (!open || !triggerRef.current || !menuRef.current) return;
-    const t = triggerRef.current.getBoundingClientRect();
+    const t = restingRect(triggerRef.current);
     const m = { width: menuRef.current.offsetWidth, height: menuRef.current.offsetHeight };
     const vh = window.innerHeight;
     const vw = window.innerWidth;

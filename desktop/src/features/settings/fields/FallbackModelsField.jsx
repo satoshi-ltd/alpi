@@ -16,6 +16,7 @@ import {
 } from "../../../../../common/fallbackModels.mjs";
 import { FieldLine } from "../primitives.jsx";
 import styles from "../Settings.module.css";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 export function FallbackModelsField({ profile, onSaved }) {
   const notify = useNotify();
@@ -23,7 +24,7 @@ export function FallbackModelsField({ profile, onSaved }) {
   const list = fallbackList(profile);
   const main = profile.model ?? "";
   const fail = (e) =>
-    notify({ message: `fallback models: ${String(e)}`, variant: "error", duration: 4000 });
+    notify(toastFailed("Couldn’t save the fallback models", e));
   const persist = (next) => {
     if (busy || next === list) return;
     setBusy(true);

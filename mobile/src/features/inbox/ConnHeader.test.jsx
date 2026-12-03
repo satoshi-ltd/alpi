@@ -9,7 +9,8 @@ afterEach(cleanup);
 vi.mock('react-native', () => {
   const View = ({ children, style, ...p }) =>
     React.createElement('div', { ...p, 'data-style': JSON.stringify(style ?? {}) }, children);
-  const Text = ({ children, style, numberOfLines, ...p }) => React.createElement('span', p, children);
+  const Text = ({ children, style, numberOfLines, ...p }) =>
+    React.createElement('span', { ...p, 'data-style': JSON.stringify(style ?? {}) }, children);
   const Pressable = ({ children, onPress, style, accessibilityLabel, hitSlop, ...p }) =>
     React.createElement(
       'button',
@@ -38,12 +39,13 @@ vi.mock('../../theme/ThemeContext', () => ({
       line: '#e6e6e6',
       line2: '#dcdcdc',
       selected: '#eee',
+      pressed: '#ddd',
       success: '#0f0',
       warning: '#ff0',
       danger: '#f00',
     },
     fonts: { sans: { semibold: 'Geist_600SemiBold', medium: 'Geist_500Medium' }, mono: 'GeistMono_400Regular' },
-    fontSizes: { xxs: 9, xs: 11, base: 13 },
+    fontSizes: { xxs: 9, xs: 11, sm: 14, base: 13, lg: 16, xl: 20 },
     mobile: { tap: 44 },
   }),
 }));
@@ -56,21 +58,57 @@ import { iconSizes, space } from '../../theme/tokens';
 import { ConnHeader } from './ConnHeader';
 
 const rootStyleOf = (container) => JSON.parse(container.querySelector('[data-style]').getAttribute('data-style'));
+const styleOf = (node) => JSON.parse(node.getAttribute('data-style') || '{}');
 
 const inSidebar = (ui) =>
   render(<PaneContext.Provider value={{ twoPane: true, side: 'list' }}>{ui}</PaneContext.Provider>);
 
-describe('ConnHeader seam', () => {
+describe('ConnHeader bar', () => {
+  it('is one 52 pt row on the phone and in the sidebar', () => {
+    for (const mount of [render, inSidebar]) {
+      const { container } = mount(<ConnHeader name="casa" host="h" onConnPress={() => {}} />);
+      const root = rootStyleOf(container);
+      expect(root.flexDirection).toBe('row');
+      expect(root.minHeight).toBe(52);
+      cleanup();
+    }
+  });
+
   it('closes the header with space, never a hairline', () => {
     const { container } = render(<ConnHeader name="Local" host="host.sock" />);
     expect(rootStyleOf(container).borderBottomWidth).toBeUndefined();
     expect(rootStyleOf(container).borderBottomColor).toBeUndefined();
   });
 
-  it('still renders the endpoint identity', () => {
-    render(<ConnHeader name="casa" host="100.99.29.84" />);
-    expect(screen.getByText('casa')).toBeTruthy();
-    expect(screen.getByText('100.99.29.84')).toBeTruthy();
+  it('drops the Connection eyebrow, the cpu icon and the host line from the screen', () => {
+    for (const mount of [render, inSidebar]) {
+      mount(<ConnHeader name="casa" host="100.99.29.84" onConnPress={() => {}} />);
+      expect(screen.queryByText('Connection')).toBeNull();
+      expect(screen.queryByText('cpu')).toBeNull();
+      expect(screen.queryByText('100.99.29.84')).toBeNull();
+      expect(screen.getByText('casa')).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it('keeps the host in the trigger label for a screen reader', () => {
+    render(<ConnHeader name="casa" host="100.99.29.84" onConnPress={() => {}} />);
+    expect(screen.getByLabelText('Connection casa, 100.99.29.84, online')).toBeTruthy();
+  });
+
+  it('titles the phone at 20 pt and the sidebar at 16 pt, both on the type ladder', () => {
+    render(<ConnHeader name="casa" host="h" onConnPress={() => {}} />);
+    expect(styleOf(screen.getByText('casa')).fontSize).toBe(20);
+    cleanup();
+    inSidebar(<ConnHeader name="casa" host="h" onConnPress={() => {}} />);
+    expect(styleOf(screen.getByText('casa')).fontSize).toBe(16);
+  });
+
+  it('opens the connection sheet from the title', () => {
+    const onConnPress = vi.fn();
+    render(<ConnHeader name="casa" host="h" onConnPress={onConnPress} />);
+    screen.getByLabelText(/^Connection casa/).click();
+    expect(onConnPress).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -82,69 +120,38 @@ describe('ConnHeader in the sidebar', () => {
     expect(style.backgroundColor).not.toBe('#fff');
   });
 
-  it('draws the same trigger shape on the phone as in the sidebar', () => {
-    const shapeOf = (container) =>
-      [...container.querySelectorAll('button')]
-        .map((n) => Object.assign({}, ...[JSON.parse(n.getAttribute('data-style') || '{}')].flat(Infinity)))
-        .find((st) => st.borderRadius !== undefined && st.backgroundColor);
-    const phone = shapeOf(render(<ConnHeader name="Local" host="host.sock" onConnPress={() => {}} />).container);
+  it('draws the same title button on the phone as in the sidebar', () => {
+    const shapeOf = () => styleOf(screen.getByLabelText(/^Connection /));
+    render(<ConnHeader name="Local" host="host.sock" onConnPress={() => {}} />);
+    const phone = shapeOf();
     cleanup();
-    const tablet = shapeOf(inSidebar(<ConnHeader name="Local" host="host.sock" onConnPress={() => {}} />).container);
-    for (const key of ['borderRadius', 'backgroundColor', 'borderColor', 'paddingHorizontal', 'gap']) {
+    inSidebar(<ConnHeader name="Local" host="host.sock" onConnPress={() => {}} />);
+    const tablet = shapeOf();
+    for (const key of ['borderRadius', 'backgroundColor', 'paddingHorizontal', 'gap', 'minHeight']) {
       expect(phone[key]).toBe(tablet[key]);
     }
   });
 
-  it('fills the trigger like desktop instead of letting the sidebar show through', () => {
-    const { container } = inSidebar(<ConnHeader name="Local" host="host.sock" onConnPress={() => {}} />);
-    const fills = [...container.querySelectorAll('button')]
-      .map((node) => JSON.parse(node.getAttribute('data-style') || '{}').backgroundColor)
-      .filter(Boolean);
-    expect(fills).toContain('#ffffff');
-    expect(fills).not.toContain('transparent');
-  });
-
-  it('labels the block and keeps the identity', () => {
-    inSidebar(<ConnHeader name="Local" host="host.sock" />);
-    expect(screen.getByText('Connection')).toBeTruthy();
-    expect(screen.getByText('Local')).toBeTruthy();
-    expect(screen.getByText('host.sock')).toBeTruthy();
-  });
-
-  it('labels the block on the phone too, so the identity is not a bare pill', () => {
-    render(<ConnHeader name="Local" host="host.sock" />);
-    expect(screen.getByText('Connection')).toBeTruthy();
-    expect(screen.getByText('Local')).toBeTruthy();
-  });
-
-  it('gives the trigger the full width on both surfaces instead of capping the phone', () => {
-    const capped = (container) =>
-      [...container.querySelectorAll('button')]
-        .map((n) => Object.assign({}, ...[JSON.parse(n.getAttribute('data-style') || '{}')].flat(Infinity)))
-        .some((st) => st.maxWidth !== undefined);
-    expect(capped(render(<ConnHeader name="Local" host="host.sock" onConnPress={() => {}} />).container)).toBe(false);
-    cleanup();
-    expect(capped(inSidebar(<ConnHeader name="Local" host="host.sock" onConnPress={() => {}} />).container)).toBe(false);
-  });
-
   it('draws the search toggle as a 44 pt round button, the touch target itself', () => {
-    const { container } = inSidebar(
-      <ConnHeader name="Local" host="host.sock" onToggleSearch={() => {}} />,
-    );
-    const toggle = screen.getByLabelText('Filter profiles and workgroups');
-    const style = JSON.parse(toggle.getAttribute('data-style') || '{}');
+    inSidebar(<ConnHeader name="Local" host="host.sock" onToggleSearch={() => {}} />);
+    const style = styleOf(screen.getByLabelText('Filter profiles and workgroups'));
     expect(style.height).toBe(CHROME_BTN);
     expect(style.height).toBe(44);
     expect(style.borderRadius).toBe(999);
     expect(style.height + tapSlop(CHROME_BTN) * 2).toBe(44);
-    const rows = [...container.querySelectorAll('[data-style]')]
-      .map((n) => JSON.parse(n.getAttribute('data-style') || '{}'));
-    expect(rows.every((st) => st.minHeight === undefined || st.minHeight === 44)).toBe(true);
   });
 
-  it('opens the eyebrow row on the trimmed top padding the chat header uses', () => {
-    const { container } = inSidebar(<ConnHeader name="Local" host="host.sock" onToggleSearch={() => {}} />);
-    expect(rootStyleOf(container).paddingTop).toBe(space.s2);
+  it('presses its trailing button with the pressed fill and marks an open filter with the selected fill', () => {
+    const text = readFileSync(join(import.meta.dirname, 'ConnHeader.jsx'), 'utf8');
+    expect(text).toMatch(/backgroundColor: pressed \? colors\.pressed : on \? colors\.selected : 'transparent'/);
+    render(<ConnHeader name="Local" host="host.sock" searchOpen onToggleSearch={() => {}} />);
+    expect(styleOf(screen.getByLabelText('Close filter')).backgroundColor).toBe('#eee');
+  });
+
+  it('shows hide-sidebar instead of search when the sidebar can collapse', () => {
+    inSidebar(<ConnHeader name="Local" host="host.sock" onCollapse={() => {}} onToggleSearch={() => {}} />);
+    expect(screen.getByLabelText('Hide sidebar')).toBeTruthy();
+    expect(screen.queryByLabelText('Filter profiles and workgroups')).toBeNull();
   });
 });
 
@@ -163,9 +170,7 @@ describe('ConnHeader job', () => {
     const text = readFileSync(join(import.meta.dirname, 'ConnHeader.jsx'), 'utf8');
     expect(text).not.toMatch(/onBellPress|onGearPress|unread/);
   });
-});
 
-describe('ConnHeader activity entry', () => {
   it('draws no activity entry — the footer beside the bell owns it, on phone and fold alike', () => {
     for (const mount of [render, inSidebar]) {
       mount(<ConnHeader name="Local" host="host.sock" onActivityPress={() => {}} needsYou={2} />);
@@ -175,11 +180,10 @@ describe('ConnHeader activity entry', () => {
     const text = readFileSync(join(import.meta.dirname, 'ConnHeader.jsx'), 'utf8');
     expect(text).not.toMatch(/onActivityPress|needsYou/);
   });
+});
 
-  it('names the connection trigger for a screen reader', () => {
-    render(<ConnHeader name="casa" host="100.99.29.84" onConnPress={() => {}} />);
-    expect(screen.getByLabelText('Connection casa, 100.99.29.84, online')).toBeTruthy();
-  });
+describe('ConnHeader status', () => {
+  const dotOf = (container) => container.querySelector('[testID="conn-status-dot"]');
 
   it('draws no word for online, the dot says it, and still speaks it', () => {
     render(<ConnHeader name="casa" host="h" status="online" onConnPress={() => {}} />);
@@ -187,72 +191,61 @@ describe('ConnHeader activity entry', () => {
     expect(screen.getByLabelText('Connection casa, h, online')).toBeTruthy();
   });
 
-  it('says the state in words, in the label too', () => {
+  it('says the state in words beside the dot, in the label too', () => {
     const { rerender } = render(<ConnHeader name="casa" host="h" status="offline" onConnPress={() => {}} />);
     expect(screen.getByText('offline · retrying…')).toBeTruthy();
     expect(screen.getByLabelText('Connection casa, h, offline · retrying…')).toBeTruthy();
+    rerender(<ConnHeader name="casa" host="h" status="auth-failed" onConnPress={() => {}} />);
+    expect(screen.getByText('sign-in failed')).toBeTruthy();
     rerender(<ConnHeader name="casa" host="h" status="disabled" onConnPress={() => {}} />);
     expect(screen.getByText('disabled')).toBeTruthy();
     rerender(<ConnHeader name="casa" host="h" status="unknown" onConnPress={() => {}} />);
     expect(screen.getByText('connecting…')).toBeTruthy();
   });
 
-  it('keeps the switcher at the 44 pt touch floor', () => {
-    render(<ConnHeader name="casa" host="h" onConnPress={() => {}} />);
-    const trigger = JSON.parse(screen.getByLabelText(/^Connection casa/).getAttribute('data-style'));
-    expect(trigger.minHeight).toBe(44);
-  });
-});
-
-describe('ConnHeader status dot', () => {
-  const dotOf = (container) => container.querySelector('[testID="conn-status-dot"]');
-  const styleOf = (node) => JSON.parse(node.getAttribute('data-style'));
-
-  it('sits on the connection icon corner like the desktop pill, never beside the chevron', () => {
+  it('puts the dot right after the name inside the title button, from the dot scale', () => {
     const { container } = render(<ConnHeader name="casa" host="h" onConnPress={() => {}} />);
     const dot = dotOf(container);
     expect(dot).not.toBeNull();
-    const style = styleOf(dot);
-    expect(style).toMatchObject({ position: 'absolute', bottom: -2, right: -2, width: 8, height: 8, borderRadius: 4 });
-    expect(dot.parentElement.querySelector('span').textContent).toBe('cpu');
-  });
-
-  it('takes its size from the dot scale and carries a ring in the surface colour', () => {
+    expect(dot.closest('button')).toBe(screen.getByLabelText(/^Connection casa/));
+    expect(dot.previousElementSibling.textContent).toBe('casa');
+    expect(styleOf(dot)).toMatchObject({ width: 8, height: 8, borderRadius: 4 });
     const text = readFileSync(join(import.meta.dirname, 'ConnHeader.jsx'), 'utf8');
-    expect(text).toMatch(/\.\.\.dotShape\('md'\),\s*position: 'absolute'/);
-    expect(text).not.toMatch(/width: 8,/);
-    const { container } = render(<ConnHeader name="casa" host="h" onConnPress={() => {}} />);
-    expect(styleOf(dotOf(container)).borderColor).toBe('#ffffff');
+    expect(text).toMatch(/\.\.\.dotShape\('md'\), backgroundColor: statusColor/);
   });
 
-  it('colours the dot by state and keeps the word only when not online', () => {
+  it('colours the dot by state', () => {
     const { container, rerender } = render(<ConnHeader name="casa" host="h" status="online" onConnPress={() => {}} />);
     expect(styleOf(dotOf(container)).backgroundColor).toBe('#0f0');
-    expect(screen.queryByText('online')).toBeNull();
     rerender(<ConnHeader name="casa" host="h" status="offline" onConnPress={() => {}} />);
     expect(styleOf(dotOf(container)).backgroundColor).toBe('#f00');
-    expect(screen.getByText('offline · retrying…')).toBeTruthy();
+    rerender(<ConnHeader name="casa" host="h" status="unknown" onConnPress={() => {}} />);
+    expect(styleOf(dotOf(container)).backgroundColor).toBe('#ff0');
+  });
+
+  it('keeps the title button at the 44 pt touch floor and lets a long name or word truncate', () => {
+    render(<ConnHeader name="a-very-long-connection-name" host="h" status="offline" onConnPress={() => {}} />);
+    const trigger = styleOf(screen.getByLabelText(/^Connection a-very/));
+    expect(trigger.minHeight).toBe(44);
+    expect(trigger.flexShrink).toBe(1);
   });
 });
 
 describe('ConnHeader right edge', () => {
-  it('puts the icon button ink and the trigger chevron on one edge, 24.5 pt from the screen', () => {
+  it('puts the trailing icon ink 24.5 pt from the screen edge', () => {
     const { container } = render(<ConnHeader name="Local" host="host.sock" onToggleSearch={() => {}} onConnPress={() => {}} />);
     const header = rootStyleOf(container);
-    const row = JSON.parse(screen.getByLabelText('Filter profiles and workgroups').parentElement.getAttribute('data-style'));
-    const trigger = JSON.parse(screen.getByLabelText(/^Connection /).getAttribute('data-style'));
-    const iconInk = header.paddingHorizontal + row.paddingRight + (CHROME_BTN - iconSizes.md) / 2;
-    const chevronInk = header.paddingHorizontal + 0.5 + trigger.paddingHorizontal;
-    expect(header.paddingHorizontal).toBe(space.s5);
-    expect(trigger.paddingHorizontal).toBe(space.s5);
+    const wrap = styleOf(screen.getByLabelText('Filter profiles and workgroups').parentElement);
+    const iconInk = header.paddingRight + wrap.paddingRight + (CHROME_BTN - iconSizes.md) / 2;
+    expect(header.paddingRight).toBe(space.s5);
+    expect(wrap.paddingRight).toBe(CONN_EDGE_NUDGE);
     expect(iconInk).toBe(24.5);
-    expect(chevronInk).toBe(24.5);
   });
 
   it('moves the hide-sidebar button with the same edge and keeps the 44 pt targets', () => {
     render(<ConnHeader name="Local" host="host.sock" onCollapse={() => {}} />);
     const hide = screen.getByLabelText('Hide sidebar');
-    expect(JSON.parse(hide.parentElement.getAttribute('data-style')).paddingRight).toBe(CONN_EDGE_NUDGE);
+    expect(styleOf(hide.parentElement).paddingRight).toBe(CONN_EDGE_NUDGE);
     expect(Number(hide.getAttribute('data-hitslop'))).toBe(tapSlop(CHROME_BTN));
   });
 });

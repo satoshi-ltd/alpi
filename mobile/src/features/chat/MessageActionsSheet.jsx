@@ -11,6 +11,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { buildMessageActions } from './messageActions';
 import { SelectTextSheet } from './SelectTextSheet';
 import { useModalHandoff } from './useModalHandoff';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 const ICONS = {
   copy: 'copy',
@@ -45,11 +46,11 @@ export function MessageActionsSheet({ target, onClose, onRetry, onEdit }) {
     try {
       await share(exportOf(t), t.exportAccent);
     } catch (e) {
-      toast({ message: `${failure}: ${String(e?.message ?? e)}`, kind: 'danger' });
+      toast(toastFailed(failure, e?.message ?? e));
     }
   });
-  const onDownload = exportWith((message) => shareMarkdown(message), 'Download failed');
-  const onExportPdf = exportWith(sharePdf, 'Export failed');
+  const onDownload = exportWith((message) => shareMarkdown(message), 'Couldn’t download');
+  const onExportPdf = exportWith(sharePdf, 'Couldn’t export');
 
   const onCopy = async (t) => {
     if (!t?.text) return;

@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../src/components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Row, RowGroup, RowSeparator, SectionHeader } from '../../src/components/Row';
@@ -37,20 +38,20 @@ function AlnTestScreenInner() {
     if (perm !== 'granted') {
       toast?.({
         title: 'Permission needed',
-        message: 'Grant notification permission in Settings first.',
+        hint: 'Grant notification permission in Settings first',
+        kind: 'warning',
       });
       return;
     }
     if (!conn) {
-      toast?.({ title: 'No paired daemon', message: 'Pair one first.' });
+      toast?.({ title: 'No paired daemon', hint: 'Pair one first', kind: 'warning' });
       return;
     }
     const ev = sampleEvent(kind, { seqOffset: Math.floor(Math.random() * 1000) });
     const fired = await fireForEvent(ev, conn, { force: true });
-    toast?.({
-      title: fired ? `Sent ${kind}` : 'Could not send',
-      message: fired ? 'Tap the notification to test the deep link.' : 'Native scheduler rejected the dispatch.',
-    });
+    toast?.(fired
+      ? { title: `Sent ${kind}`, hint: 'Tap the notification to test the deep link', kind: 'success' }
+      : { title: 'Couldn’t send', hint: 'The native scheduler refused the dispatch', kind: 'danger' });
   };
 
   return (

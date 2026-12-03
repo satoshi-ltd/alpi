@@ -24,6 +24,7 @@ import {
   releaseLanded,
   useProfileEdits,
 } from "../lib/optimisticProfiles.js";
+import { toastFailed } from "../../../common/toastSpec.mjs";
 
 const PROFILES_CACHE_PREFIX = "alf:profiles:v1:";
 const WORKGROUPS_CACHE_PREFIX = "alf:workgroups:v1:";
@@ -487,13 +488,9 @@ export function useHostConnections({
             loadFromCache(previousState.active_id);
             setView((v) => (v.kind === "settings" ? v : LANDING_VIEW));
             setConnectionSyncing(false);
-            notify?.({
-              message: String(e).includes("revoked")
-                ? "This device's pairing was revoked — re-pair to reconnect."
-                : "Could not switch connection.",
-              variant: "error",
-              duration: 5000,
-            });
+            notify?.(String(e).includes("revoked")
+        ? { title: "This device’s pairing was revoked", hint: "Pair it again to reconnect", kind: "danger" }
+        : toastFailed("Couldn’t switch the connection", e));
           }
           reloadConnections();
         });

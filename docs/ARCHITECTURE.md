@@ -1300,15 +1300,13 @@ Verb namespaces in current shape:
   + `deep_link: /outputs/<profile>/<id>` whenever an output was
   filed so clients can deep-link straight to the row.
   Deleting is client-side until it lands: both clients hide the row
-  at once and hold every delete of one run in a single 5 s window
-  (`common/undoBatch.mjs`), so a run of deletes raises one toast that
-  counts them and one Undo that brings all of them back. Each delete
-  restarts that one window, and on desktop hovering the toast pauses
-  it, so `host.outputs.delete` is sent only for the rows the window
-  outlived. Desktop shows at most three toasts; a fourth retires the
-  oldest. Errors carry a Dismiss button, an optional Retry and the alert role: one that
-  offers Retry persists until dismissed and any other lasts 6 s (or its own duration),
-  on both clients; a persistent toast is evicted last when the stack is full.
+  at once and hold every delete of one run in a single window as long
+  as an action toast lives (`common/undoBatch.mjs`, 6 s), so a run of
+  deletes raises one id-pinned toast that counts them and one Undo that
+  brings all of them back. Each delete restarts that one window, and
+  fanning the toast pile (hover or focus on desktop, a tap on the phone)
+  pauses it on both clients, so `host.outputs.delete` is sent only for
+  the rows the window outlived.
 
 **Contract.** ``host.events.*`` is transport, not durable history.
 The replay window (``HISTORY_MAX = 500``) is sized for reconnect
@@ -1697,7 +1695,10 @@ hand, `design/drift.py` fails when they drift). Both clients, the site and the i
   sent prompt still waits for output, done for an unread reply, otherwise idle. Unread is a profile's state only: besides
   the done mark its name is semibold (bold on the phone list) and the time beside it keeps its resting weight; a workgroup
   row has no unread state, its place in the list and its time say what moved last. `busy` is never a row state: it is only the loading
-  indicator (`BusyMark` on desktop, `Busy` on the phone, Twin waiting). In the sidebar and the roster only the active row (the
+  indicator (`BusyMark` on desktop, `Busy` on the phone, Twin waiting). The approval dialog (desktop `ApprovalModal`, phone
+  `ApprovalSheet`) and the question dialog (`ClarificationModal`, `ClarificationSheet`) lead with the asking profile's
+  24 px mark and name in needs; after an allow the approval mark turns done (with the success haptic on the phone) and keeps
+  it as the dialog leaves, after Deny it rests idle, and a reply that never reaches the daemon returns it to needs. In the sidebar and the roster only the active row (the
   selected profile or workgroup) animates; every other row draws the still pose and expression of its state (`TURN.still`,
   `STILL`) with no animation loop, and still updates live. The chat header mark is animated and follows the open session:
   working from send until the turn ends (thinking, streaming or tools), needs while an `ask_user` question or a permission
@@ -1726,7 +1727,8 @@ hand, `design/drift.py` fails when they drift). Both clients, the site and the i
 - **The turn**: a mark turns in 3D (CSS perspective with rotateY/X/Z, `TURN_CSS`, `TURN` per state) with the eyes sliding for
   parallax; at rest it holds a pose (`TURN.still`), smaller at row size (`TURN.smallTurn`); reduce motion keeps the still pose.
 - **Sizes**: `MARK_SIZES` inline 16 (in text), row 24 (sidebar rows, menus, the palette), header 28 (beside a title), list 40
-  (phone rows, the inbox, pickers), tile 48 (pinned profiles in the sidebar and the roster), hero 72 (empty and first-run pages).
+  (phone rows, the inbox, pickers), tile 48 (pinned profiles in the sidebar and the roster), hero 72 (empty and first-run pages, always
+  in full ink: the fold's nothing-selected pane draws Twin at hero size idling, never dimmed).
 - **Workgroups** wear the soft honeycomb (`WG_CELLS`, three cells in `WG_ORDER` left, top, right) that turns like the profile
   marks. A workgroup is neutral and lights up only when something happens, in the accent of the profile that owns the live phase
   (else its hub's): idle, done and queued are
@@ -2353,9 +2355,30 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   container's edge is square there (panes, the sidebar, headers, banners, the bottom of a phone sheet). **States**: one
   neutral ladder per mode (`stateFills`): hover ink 4 % / 5 %, selected 8 % / 9 %, pressed 12 % / 13 %; hover is colour
   only, fading in over `fast` (120 ms, enter curve) and out over `exit` (130 ms, exit curve) (`stateMotion`,
-  `--state-in` / `--state-out`), pressed is instant and reduced motion drops the transition; there is one selection look,
+  `--state-in` / `--state-out`), the pressed fill is instant and reduced motion drops the transition; every pressable
+  also sinks the same way (`motionTokens.press`): to 0.96 in 100 ms while held and back on the pop spring when released,
+  on desktop through one installer (`lib/press.js` marks the innermost button, link, menu item, option, tab, other
+  pressable role, label of a checkbox or radio, or `data-pressable` area under the pointer, or under Space and Enter, with
+  `data-press`, and animates its `scale` property with the Web Animations API from the press tokens on the element, so no
+  control's own transform or transitions are touched; a checkbox or radio drawn inside a row or label sinks the whole row;
+  `data-no-press` opts a region out; anchored menus measure their trigger at rest with `restingRect`) and on the phone
+  through the shared `components/Pressable` that every screen imports instead of React Native's (it sinks only a real
+  control, one with `onPress` that is not hidden from accessibility, after a 60 ms press delay so a scroll start does not
+  sink the row under the finger; `sink={false}` opts out); a pinned tile also squashes its mark onto its base
+  (1.04 × 0.90; on the phone a selection haptic confirms the tap), and under reduced motion nothing scales; there is one selection look,
   the neutral fill at `control` (never an outline, stripe, accent or ink chip on a row), and a highlighted menu or palette
-  item takes the fill without a ring; disabled is `alpha.disabled` 0.45 everywhere. **Work line** (desktop `features/ToolSteps.jsx` and mobile `features/chat/ProcessBlock.jsx`, words in `common/workLine.mjs`): a turn's reasoning and tool calls are one closed line above the answer, the clients' counterpart of the console's steps row: the profile's mark at `MARK_SIZES.row` (24, working while the turn runs, idle once done), then `Working` with the newest step in plain words (`stepPhrase`: Reading deploy.log, Running npm test, Thinking) and a clock, or `Worked for 34s · 6 steps · 1 failed` (the wall span of the tools plus any thinking before the first or after the last; steps count tools and thoughts); it stays Working until the turn closes, between rounds too (Writing while text streams before the next step), the clock restarts with each new turn, and the step is announced to screen readers; it opens into every step in order, indented under the mark with no rule, each step keeping its own open state (on the phone a step still opens its sheet); 32 px high on desktop, 36 pt with a 44 pt target on the phone. **Unsaved drafts**: desktop Settings never drops a dirty field (`lib/settingsDirty.js`): App's `setView`, `setSettingsTarget` and the connection switch refuse to leave Settings while a field is dirty and say "Save or discard your settings changes first", so ⌘,, the menu's Settings… (which also closes Settings), the tray, Back to chat, ⌘1–9 and every other route behave alike; on the phone every form asks before back drops what was typed (`useDirtyBack`, whose `.leave()` exits after a save). An open workgroup that leaves the roster falls back to the workgroups list with a notice, like a removed profile falls back to the landing. **Settings rows** (desktop, `primitives/SettingsLayout`): a sentence-case label on the left and a 340 px control column on the right whose content ends on one edge: a wrapper that is the control's only child is right-justified, and the ghost button that really ends the row (or each line; popovers and confirms beside it do not count) is marked `data-trailing` by `Field` and lends its padding to the gutter (12 px at sm, 16 at md) so its label meets the edge chips reach; a top-aligned row keeps its content left; a row with two lines is `stacked` (`FieldLine` per line, right-aligned, the label on the first line), and a note about the row is its helper under the label. **Surface motion** (desktop, `design-system.css`, on the shipped `motionTokens` and nothing new): a dialog rises 8 px and settles from 0.98 over `enter` (the veil only fades), a menu, popover or dropdown drifts 4 px out of its anchor and settles from 0.98 over `fast` from the anchor corner (`.anim-menu`, `--menu-dy`, `transform-origin` from the placement), a toast rises 8 px; every exit runs over `exit` on the exit curve at half the entrance travel (a dialog and a toast sink 4 px, a menu only settles to 0.98), and a leaving menu is `inert` and out of the overlay stack so focus returns at once (`useExit` keeps it mounted for the exit and drops it at once under reduced motion); the same applies to every window that opens over the app: the launcher panels (palette, Activity, shortcuts, connections) rise in under a fading scrim, and the browse windows (notifications, skills, memory, tools, schedule), the sessions manager and the image preview do too, each kept mounted by `useExit` for its exit; the settings detail popovers of a device or a peer enter the same way but are removed by their owner without an exit, and only the usage tooltip keeps the plain fade. **Focus**: a pressable shows a 2 px
+  item takes the fill without a ring; disabled is `alpha.disabled` 0.45 everywhere. **Work line** (desktop `features/ToolSteps.jsx` and mobile `features/chat/ProcessBlock.jsx`, words in `common/workLine.mjs`): a turn's reasoning and tool calls are one closed line above the answer, the clients' counterpart of the console's steps row: the profile's mark at `MARK_SIZES.row` (24, working while the turn runs, idle once done), then `Working` with the newest step in plain words (`stepPhrase`: Reading deploy.log, Running npm test, Thinking) and a clock, or `Worked for 34s · 6 steps · 1 failed` (the wall span of the tools plus any thinking before the first or after the last; steps count tools and thoughts); it stays Working until the turn closes, between rounds too (Writing while text streams before the next step), the clock restarts with each new turn, and the step is announced to screen readers; it opens into every step in order, indented under the mark with no rule, each step keeping its own open state (on the phone a step still opens its sheet); 32 px high on desktop, 36 pt with a 44 pt target on the phone. **Streaming text** settles in on both clients over 150 ms
+  from transparent to full ink: desktop fades each new run of text (`features/StreamingMarkdown.jsx`), the phone each newly
+  started block, list item included, while the turn is pending (`components/StreamFade.jsx` through `RichText live`;
+  React Native cannot fade a run inside a paragraph without laying it out again each frame), appending inside a block at
+  full ink (a block the markdown re-reads as another kind mid-stream keeps its ink); no layout shift, settled and history messages never fade, and reduce motion shows text at once. **Pull to refresh** on the phone goes
+  through one component, `components/PullRefresh.jsx` (a test fails any bare `RefreshControl`): on iOS it keeps the system
+  `RefreshControl` as the trigger and VoiceOver action with a transparent wheel and draws Twin in the theme's ink at
+  `MARK_SIZES.header` in the 60 pt gap above the content, revealed by the pull, stretching to 112 % on the pop spring when
+  the pull triggers with a selection haptic (every surface, the workgroups list included), `working` while refreshing and `done` for 600 ms once the data
+  lands, the list held open for that beat; Twin hangs from a zero-height box at the top of the scroll view, so it never
+  adds to the content's bounds (a direct child above 0 would shift every list up by the gap); Android keeps the platform spinner in ink; reduce motion shows the still
+  working pose. **Unsaved drafts**: desktop Settings never drops a dirty field (`lib/settingsDirty.js`): App's `setView`, `setSettingsTarget` and the connection switch refuse to leave Settings while a field is dirty and say "Save or discard your settings changes first", so ⌘,, the menu's Settings… (which also closes Settings), the tray, Back to chat, ⌘1–9 and every other route behave alike; on the phone every form asks before back drops what was typed (`useDirtyBack`, whose `.leave()` exits after a save). An open workgroup that leaves the roster falls back to the workgroups list with a notice, like a removed profile falls back to the landing. **Settings rows** (desktop, `primitives/SettingsLayout`): a sentence-case label on the left and a 340 px control column on the right whose content ends on one edge: a wrapper that is the control's only child is right-justified, and the ghost button that really ends the row (or each line; popovers and confirms beside it do not count) is marked `data-trailing` by `Field` and lends its padding to the gutter (12 px at sm, 16 at md) so its label meets the edge chips reach; a top-aligned row keeps its content left; a row with two lines is `stacked` (`FieldLine` per line, right-aligned, the label on the first line), and a note about the row is its helper under the label. **Surface motion** rides three springs defined once in `motionTokens.springs` (`common/tokens.mjs`): surface and exit are critically damped (no overshoot), pop overshoots a little for small things, and `common/springs.mjs` derives their settle times (`SPRING_MS`), their CSS `linear()` samples and their Reanimated stiffness and damping at mass 1. On desktop (`design-system.css`, `--spring-surface`, `--spring-exit`, `--spring-pop` with `--dur-surface`, `--dur-spring-exit`, `--dur-pop` behind `@supports (animation-timing-function: linear(0, 1))`, falling back to the enter and exit curves on WebKit without `linear()`; `springTokens.test.js` keeps `tokens.css` equal to the shared presets): a dialog rises 14 px and settles from 0.94 on the surface spring (the veil only fades), a menu, popover or dropdown drifts 4 px out of its anchor and unfolds from 0.90 on the surface spring from the anchor corner, its rows (the `menuitem` and `option` roles) following 18 ms apart up to 90 ms (`.anim-menu`, `--menu-dy`, `transform-origin` from the placement), a toast rises 8 px; every exit runs on the exit spring at half the entrance travel (a dialog and a toast sink 4 px, a menu only settles to 0.98), and a leaving menu is `inert` and out of the overlay stack so focus returns at once (`useExit` keeps it mounted for one exit spring, `EXIT_FALLBACK_MS`, and drops it at once under reduced motion); hover states keep the enter and exit curves, and the press releases on the pop spring. Every raised surface (menus, popovers, dialogs, the palette, toasts, sheets) lifts off the page as it moves; the latest-message pill is a button and keeps its own rise: desktop recomposes `--shadow-float` per element from its parts (`--float-edge`, `--float-y`, `--float-blur`, `--float-tint` in `tokens.css`, which rebuild the token exactly at rest, the dark edge above the drop) with the registered `--lift` (`@property`, 0 to 1) on `.anim-pop`, `.anim-dialog`, `.anim-menu`, their exits and `.lift` (the closing modal and toasts); `--lift` runs in its own keyframes beside each rise and fade (`ds-lift-in` from 0 to 1, `ds-lift-out` down by half way, before the fade; the modal's own `liftOut`), so the rise and fade stay on the compositor and only the shadow animates on the main thread; the offset grows from 2 px to rest while the tint, the blur and the dark edge never move; no float declares an animation of its own (a stylesheet test fails any rule on a float's class that does), so the search bar and the settings popovers unfold through `.anim-menu` from their corner like any menu (the auto-positioned ones from the corner their placement picked, through `lib/menuMotion.js` as Dropdown and Popover do), and only the usage tooltip keeps the plain fade (lifting too). The phone does the same through `lib/lift.js` (`liftShadow` moves a `shadow.*` preset's offset from 2 pt to rest under its full tint and its Android elevation in the same share; `liftWithFade` rises with a fade on the way in and lies down by half of it on the way out): sheets and the phone action sheet follow their own position and drag; dialogs, the text prompt, the action popover and the lifted row menu follow their fade, and the toast lifts its card with its rise and fade on the UI thread (Reanimated); the confirm dialog and the text prompt follow the app's reduce-motion setting like the sheets, a leaving prompt puts the keyboard away and takes no submit, and reduce motion shows the full float at once. On the phone, sheets and the action sheet (`useSheetGesture`), the confirm dialog and the text prompt (rising from 0.94), `usePresence` (the latest button, panes, expansions) and the toast (Reanimated `withSpring`) enter on the surface spring and leave on the exit spring; a long-pressed roster row lifts in place (`RowContextSheet` through `components/LiftedMenu`, from the window box `InboxRow` measures with its press sink undone): a copy of the row raised on the float shadow at 1.02 over the list dimmed toward the page tone, and its menu (`menu` and `menuitem` roles, Delete last behind a gap) unfolding from 0.90 under the row, or above it in the lower third, from the matching corner, rows 18 ms apart up to 90 ms, with a selection haptic; a tap outside, a swipe, back, the escape gesture or a rotation sets it down, reduce motion shows the menu with no lift, scale or cascade, and a row that could not be measured opens the action sheet instead; a released sheet drag hands the finger's velocity to the spring (the sheet is drawn no higher than its rest, so an upward flick never lifts it), and each surface unmounts when its exit spring settles rather than on a timer, a late completion never unmounting one that was reopened; the Reanimated exit preset carries an `energyThreshold` taken from the shared settle point (`springEnergyAtSettle`) so it finishes at `SPRING_MS.exit` instead of a long tail (entrances keep their full smooth tail), which keeps the next sheet's handoff (`SHEET_EXIT_MS` plus a buffer) after the last one has gone; the same applies to every window that opens over the app: the launcher panels (palette, Activity, shortcuts, connections) rise in under a fading scrim, and the browse windows (notifications, skills, memory, tools, schedule), the sessions manager and the image preview do too, each kept mounted by `useExit` for its exit; the settings detail popovers of a device or a peer and the port, pipeline limit, network address and pairing name popovers enter the same way but are removed by their owner without an exit, and only the usage tooltip keeps the plain fade (it lifts like every float). **Focus**: a pressable shows a 2 px
   ring of ink at 60 % offset 2 only on keyboard focus (`focusRing`; desktop `:focus-visible`, hidden while the last input was a
   press: `lib/inputModality.js` marks the root `data-modality="pointer"` on a press and `keyboard` on a navigation key or
   shortcut, so a menu or picker that focuses its trigger by script after a mouse pick shows no ring; fields keep theirs; the phone through
@@ -2409,7 +2432,11 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   one stop per level of `reasoning_efforts`, the track filled in the profile's accent, Use default to clear it, applied on
   release; the label is truncated before its effort; settings' Reasoning, Fast reasoning and Deep reasoning rows use the same
   `EffortSlider`, flush in the row) and a round send whose tooltip names ⌘↵; there is no hint row, and a composer error or
-  paused reason shows on its status line. **Shell (phone)**: the roster leads with the default profile and pinned profiles
+  paused reason shows on its status line. **Shell (phone)**: the home screen and the fold's sidebar open on one 52 pt bar
+  (`features/inbox/ConnHeader.jsx`): the connection's name is the title (20 pt, 16 in the sidebar), an 8 pt status dot follows it
+  with the state in words when it is not online, and a chevron; all three are one 44 pt button that opens the connection sheet,
+  whose rows show the host (it is in the button's label too), with search on the phone or hide-sidebar on the fold at the right
+  and no eyebrow, icon or rule. The roster leads with the default profile and pinned profiles
   as 48 px tiles with names under them (three equal columns, as on desktop), then 64 px rows with 40 px marks, a 15 px name and a 14 px preview; a
   workgroup's preview is its status line from `common/workgroupList.mjs` ("Working · build · @pixel", "Queued · #2", "Needs you"
   in the warning ink, "Needs attention" in the danger ink), an idle one's its pipeline note, else its last post or briefing; a
@@ -2430,13 +2457,54 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   popovers and toasts sit on `raised` at `surface` with an 8 px inset, 40 px rows, 20 px icons and 15 px items, groups
   parted by 8 px of space; one menu primitive serves every desktop menu (Dropdown, header menu, context menu: check slot,
   danger variant, roles `menu`, `menuitemradio`, `menuitemcheckbox`); dialogs, the palette and phone sheets are `sheet`
-  with 20 px titles over a dim veil (`veils`: ink 22 % in light, black 55 % in dark), sheets square at the bottom edge;
+  with 20 px titles over a tracing-paper veil (`veils`, desktop `--veil`, the phone's `veil()`: the pane's own tone at
+  72 % in both modes, so what sits behind washes toward the page with no blur, while the image previews keep their dark
+  backdrop), sheets square at the bottom edge; on the phone the screen behind a sheet steps back (`components/StepBack`:
+  the app's root scales to 0.93 from its top edge, 14 pt down with the sheet radius, over the side tone), driven by the
+  sheet's own spring and drag through `useSheetGesture` and its measured height, the deepest open sheet winning, its
+  corners rounded only while it is stepped back, and a sheet whose owner leaves while open springs the screen forward
+  on the exit spring; not on the fold or tablet, where a sheet is a centred dialog under the same wash, and not under
+  reduce motion; a light phone sheet casts its float shadow upward (`shadows.light.sheet`) so its top edge parts from the
+  wash, and sheets clip their content on an inner view so no shadow is clipped;
   the palette has a 56 px search at 16 px and 48 px rows; the tooltip is an ink fill at `xs`, 12 px medium, no tracking. Count
   badges are sans 600 (`common/countBadge.mjs`). One confirm dialog
-  (optional typed field) replaces every destructive native alert on the phone. Toasts stack at the bottom right on desktop
-  and are for failures and undo windows: info lasts 2.8 s; an error has Dismiss and an optional Retry and persists only
-  when it offers Retry (6 s otherwise); a copy confirms in place (the desktop button label flips for about 1.5 s, the
-  phone toasts). **Banners**: every status banner (`Banner`) and alert banner (`AlertBanner`) on both clients is one flat,
+  (optional typed field) replaces every destructive native alert on the phone. **Toasts** follow one spec in
+  `common/toastSpec.mjs` on both clients (desktop `primitives/Notification.jsx` through `notify`, the phone's
+  `components/Toast.jsx` through `toast`): a call passes a title (what happened, in sentence case; a toast about a profile
+  leads with its name), an optional hint (the reason or the next step), a kind, an optional subject profile or workgroup,
+  at most one action, persistent and an id that pins it in place; `toastFailed(title, error)` turns an error into a plain
+  hint through `plainError` (no code prefix, no `Error:`), `textToast` splits a daemon-written sentence, and a test that
+  scans every call site of both clients (`desktop/src/lib/toastCallSites.test.js`) fails any call that uses the old
+  `message`, `variant` or `onRetry`, glues a prefix to a raw error or shows a bare error as the title. Wording that both
+  clients raise lives in `common/` (`scheduleToast.mjs` with `jobActionFailed`, `chatgptToast.mjs`, `undoBatch.mjs`). A card leads
+  with the subject's mark in done, failed or needs (resolved from the roster, a workgroup in its hub's accent) or an 8 px
+  status dot, then a one-line title and an optional one-line hint ending in an ellipsis, the whole text in the label and
+  the tooltip; it is at least 48 high, 64 with a hint (growing with the text size on the phone), 380 px wide on desktop
+  and the full width up to 560 pt above the footer on the phone, with 44 pt targets there. A toast lasts 2.8 s for a line,
+  4 s with a hint and 6 s with an action or for any error (never shorter); an error with an action stays until dismissed
+  and carries a close; a repeat within 2 s counts up (×2) instead of stacking; screen readers hear each toast once. Toasts
+  pile: up to three, errors and persistent toasts in front, then the newest, the cap evicting transient toasts first and
+  never a pinned one; the two behind peek 10 px above the front, 5 % narrower each and cut to its height
+  (`pileLayout`). Desktop fans the pile on hover and keyboard focus (each toast takes focus), shows the full text of the
+  toast under the pointer or the keyboard and holds every timer while fanned; the phone fans it on a tap, opens a fanned
+  toast's whole text on a second tap, settles on the next tap or after 6 s untouched, dismisses a card on a horizontal
+  swipe past 80 pt or a flick, offers Dismiss to screen readers, and lets Android's back button dismiss the front one
+  (inside an open sheet or dialog back closes that instead). Desktop
+  fans on focus only when it came from the keyboard (a pointer click never holds the pile open) and settles when focus
+  leaves; it announces through two hidden live regions, assertive for an error and polite otherwise (the text node is
+  replaced each time, so the same words after the repeat window are heard again), and the phone through
+  `announceForAccessibility`, each only for a new toast or a pinned one whose words changed. The phone draws the pile
+  above the app and its sheets: on iOS in a `FullWindowOverlay`, remounted after each sheet or dialog presents so it
+  stays on top; on Android, where every RN `Modal` is its own window,
+  inline under a box-none layer, or inside the topmost presented Modal through the `ToastHost` each Modal renders
+  (`components/ToastHost.jsx`), never in a Modal of its own, so touches outside the cards always reach the app or the
+  sheet; a card that moves between windows keeps its place and its remaining time and does not rise again (a fanned
+  pile settles), and a pile that appears over a raised keyboard sits above it. A scheduled job that fails raises the same toast on both clients
+  (`common/scheduleToast.mjs`, live events only; desktop skips the native banner only for a live failure while its window
+  is focused, so a failure replayed after a reconnect still raises one), and a run you watch from the schedule says
+  `<job> finished` with View when it ends (desktop: a run fired from the schedule window; the phone: any run that ends
+  while the job is open). A copy
+  confirms in place on desktop (the button label flips for about 1.5 s) and with a toast on the phone. **Banners**: every status banner (`Banner`) and alert banner (`AlertBanner`) on both clients is one flat,
   square tint of its kind's hue mixed into the pane (warning, danger and success 10 % light / 14 % dark, `--banner-tint`;
   info a neutral ink at 5 % / 6 %, `--banner-tint-quiet`; on the phone `components/bannerTones.js`) with no rule, ring,
   radius or shadow and 14 px text: warning and danger lead with the alert glyph in their text colour, info with the `ink3`

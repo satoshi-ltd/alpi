@@ -37,7 +37,7 @@ export default function SearchBar({
   const counter = !query ? "" : noHits ? "no hits" : `${currentIndex + 1}/${total}`;
 
   return (
-    <div data-search-skip="1" role="search" className={styles.bar}>
+    <div data-search-skip="1" role="search" className={`anim-menu ${styles.bar}`}>
       <I.Search className={styles.leadIcon} />
       <input
         ref={inputRef}

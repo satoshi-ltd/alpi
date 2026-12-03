@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EXIT_FALLBACK_MS } from "../hooks/useExit.js";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 
@@ -35,7 +36,7 @@ describe("useExit", () => {
     const { rerender } = render(<Probe open />);
     rerender(<Probe open={false} />);
     expect(screen.getByTestId("probe")).toHaveTextContent("closing");
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS));
     expect(screen.getByTestId("probe")).toHaveTextContent("gone");
   });
 
@@ -44,7 +45,7 @@ describe("useExit", () => {
     const { rerender } = render(<Probe open />);
     rerender(<Probe open={false} />);
     rerender(<Probe open />);
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS));
     expect(screen.getByTestId("probe")).toHaveTextContent("open");
   });
 
@@ -72,7 +73,7 @@ describe("menus leave with an exit", () => {
     fireEvent.click(screen.getByText("pick"));
     expect(screen.getByRole("menu", { hidden: true })).toHaveClass("anim-menu-out");
     expect(screen.getByRole("menu", { hidden: true })).toHaveAttribute("inert");
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS));
     expect(screen.queryByRole("menu", { hidden: true })).toBeNull();
   });
 
@@ -97,7 +98,7 @@ describe("menus leave with an exit", () => {
     const panel = screen.getByText("panel").closest("[role=menu]");
     expect(panel).toHaveClass("anim-menu-out");
     expect(panel).toHaveAttribute("inert");
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS));
     expect(screen.queryByText("panel")).toBeNull();
   });
 
@@ -109,7 +110,7 @@ describe("menus leave with an exit", () => {
     act(() => window.closeContextMenu());
     expect(screen.getByRole("menu", { hidden: true })).toHaveClass("anim-menu-out");
     expect(screen.getByText("Pin")).toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS));
     expect(screen.queryByRole("menu", { hidden: true })).toBeNull();
   });
 
@@ -149,6 +150,27 @@ describe("menus leave with an exit", () => {
     expect(menu.style.left).toBe("300px");
   });
 
+  it("a dropdown opened by a press measures its trigger at rest, not mid-sink", () => {
+    motion(false);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(200);
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((el) => {
+      const style = real(el);
+      return el.getAttribute?.("aria-haspopup") === "menu" ? new Proxy(style, { get: (t, k) => (k === "scale" ? "0.96" : typeof t[k] === "function" ? t[k].bind(t) : t[k]) }) : style;
+    });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function rect() {
+      return this.getAttribute("role") === "menu"
+        ? { top: 0, bottom: 0, left: 0, right: 0, width: 196, height: 294 }
+        : { top: 500.8, bottom: 539.2, left: 304, right: 496, width: 192, height: 38.4 };
+    });
+    render(<Dropdown direction="up" align="left" portal trigger={{ label: "pick" }}><button>one</button></Dropdown>);
+    fireEvent.click(screen.getByText("pick"));
+    const menu = screen.getByRole("menu");
+    expect(Number.parseFloat(menu.style.top)).toBeCloseTo(194, 5);
+    expect(Number.parseFloat(menu.style.left)).toBeCloseTo(300, 5);
+  });
+
   it("a confirm popover keeps its typed body until it has left", () => {
     motion(false);
     function Harness() {
@@ -159,7 +181,7 @@ describe("menus leave with an exit", () => {
     const before = screen.getByText("Remove?");
     fireEvent.click(screen.getByText("shut"));
     expect(screen.getByText("Remove?")).toBe(before);
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS));
     expect(screen.queryByText("Remove?")).toBeNull();
   });
 });
@@ -177,7 +199,7 @@ describe("windows leave with an exit and arrive with a rise", () => {
     expect(dialog("Keyboard shortcuts")).toHaveClass("anim-dialog-out");
     expect(scrim).toHaveClass("anim-overlay-out");
     expect(scrim).toHaveAttribute("inert");
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS));
     expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
   });
 
@@ -187,7 +209,7 @@ describe("windows leave with an exit and arrive with a rise", () => {
     expect(dialog("Command palette")).toHaveClass("anim-dialog");
     rerender(<Palette open={false} onClose={() => {}} groups={[]} />);
     expect(dialog("Command palette")).toHaveClass("anim-dialog-out");
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS));
     expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
   });
 
@@ -200,7 +222,7 @@ describe("windows leave with an exit and arrive with a rise", () => {
     expect(dialog("Skills")).toHaveClass("anim-dialog-out");
     expect(dialog("Skills").parentElement).toHaveClass("anim-overlay-out");
     expect(dialog("Skills").parentElement).toHaveAttribute("inert");
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS));
     expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
   });
 
@@ -211,7 +233,7 @@ describe("windows leave with an exit and arrive with a rise", () => {
     rerender(<ImageLightbox src={null} onClose={() => {}} />);
     expect(screen.getByRole("img", { hidden: true })).toHaveAttribute("src", "a.png");
     expect(screen.getByRole("figure", { hidden: true })).toHaveClass("anim-dialog-out");
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS));
     expect(screen.queryByRole("img", { hidden: true })).toBeNull();
   });
 

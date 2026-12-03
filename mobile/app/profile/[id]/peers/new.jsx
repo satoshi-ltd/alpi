@@ -18,6 +18,7 @@ import { useEndpoint } from '../../../../src/lib/EndpointContext';
 import { useTheme } from '../../../../src/theme/ThemeContext';
 import { ScopeToggles } from '../../../../src/features/peers/ScopeToggles';
 import { profileLabel } from '../../../../src/lib/profileName';
+import { toastFailed } from '../../../../../common/toastSpec.mjs';
 
 export default function AddPeer() {
   const { id } = useLocalSearchParams();
@@ -54,10 +55,10 @@ export default function AddPeer() {
         address: address.trim() || undefined,
         allow: Array.from(scopes),
       });
-      toast({ title: 'Peer added', message: handle });
+      toast({ title: `@${handle} added`, kind: 'success' });
       askBack.leave();
     } catch (e) {
-      toast({ title: 'Add failed', message: String(e) });
+      toast(toastFailed('Couldn’t add the peer', e));
     } finally {
       setBusy(false);
     }

@@ -15,6 +15,7 @@ import { IMAP_FIELDS, buildAddPayload, isAddReady } from '../../../../src/lib/em
 import { space } from '../../../../src/theme/tokens';
 import { useTheme } from '../../../../src/theme/ThemeContext';
 import { profileLabel } from '../../../../src/lib/profileName';
+import { toastFailed } from '../../../../../common/toastSpec.mjs';
 
 export default function NewEmail() {
   const { id } = useLocalSearchParams();
@@ -34,10 +35,10 @@ export default function NewEmail() {
     setBusy(true);
     try {
       await call('host.email.add', buildAddPayload(id, draft));
-      toast({ title: 'Email added', message: (draft.address || '').trim() });
+      toast({ title: 'Account added', hint: (draft.address || '').trim(), kind: 'success' });
       askBack.leave();
     } catch (e) {
-      toast({ title: 'Add failed', message: String(e) });
+      toast(toastFailed('Couldn’t add the account', e));
     } finally {
       setBusy(false);
     }

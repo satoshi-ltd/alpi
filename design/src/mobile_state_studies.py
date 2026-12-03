@@ -12,6 +12,7 @@ TITLES = {
     "composer": "Composer · offline and paused",
     "undo": "Notifications · deleted, Undo",
     "error": "Toast · error, Retry and Dismiss",
+    "pull": "Pull to refresh · Twin, iOS",
 }
 
 
@@ -57,18 +58,35 @@ def composer_states():
 
 
 def undo_toast():
-    return frame(f'<div style="position: relative; flex: 1"><span style="position: absolute; left: 20px; right: 20px; top: 16px; font-family: {MONO}; font-size: 12px; color: {INK3}">One toast for the batch, anchored above the bottom edge; Undo restores every pending row for 5 s.</span>'
+    return frame(f'<div style="position: relative; flex: 1"><span style="position: absolute; left: 20px; right: 20px; top: 16px; font-family: {MONO}; font-size: 12px; color: {INK3}">One toast for the batch, above the bottom edge; Undo restores every pending row for 6 s, and a tap that fans the pile holds the window.</span>'
                  f'{m_toast("Deleted 3 notifications", action="Undo", bottom=40)}</div>')
 
 
 def error_toast():
-    return frame(f'<div style="position: relative; flex: 1"><span style="position: absolute; left: 20px; right: 20px; top: 16px; font-family: {MONO}; font-size: 12px; color: {INK3}">An error lasts 6 s; with Retry it stays until dismissed. The message wraps to two lines and Dismiss is a 44 pt target.</span>'
-                 f'{m_toast("Couldn’t save: the daemon refused the request for this device.", kind="danger", retry=True, dismiss=True, bottom=40)}</div>', 300)
+    return frame(f'<div style="position: relative; flex: 1"><span style="position: absolute; left: 20px; right: 20px; top: 16px; font-family: {MONO}; font-size: 12px; color: {INK3}">An error says what failed and why in two lines; with Retry it stays until dismissed or swiped away.</span>'
+                 f'{m_toast("Couldn’t save settings", "The daemon refused the request for this device.", kind="danger", action="Retry", dismiss=True, bottom=40)}</div>', 300)
+
+
+def pull_step(state, sy, gap, label):
+    import marks
+    from gen import DOC_ACCENT
+    cast = (("abby", "#df4b9d"), ("doc", DOC_ACCENT), ("lingo", "#9b5ad9"))
+    rows = "".join(f'<div style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 8px">{marks.profile(n, c, 20, "idle")}<span style="font-size: 12px; color: #141414">{n}</span></div>' for n, c in cast)
+    mark = f'<span style="display: inline-flex; transform: scaleY({sy}); transform-origin: 50% 100%">{marks.twin(28, state, seed=f"pull{state}{sy}")}</span>'
+    return (f'<div style="display: flex; flex-direction: column; gap: 6px; align-items: center"><div style="position: relative; width: 84px; height: 170px; border-radius: 12px; border: 0.5px solid {LINE2}; overflow: hidden; background: #ffffff">'
+            f'<div style="position: absolute; left: 0; right: 0; top: 0; height: {gap}px; display: flex; align-items: center; justify-content: center">{mark}</div>'
+            f'<div style="position: absolute; left: 0; right: 0; top: {gap}px">{rows}</div></div><span style="font-family: {MONO}; font-size: 12px; color: {INK3}">{label}</span></div>')
+
+
+def pull_refresh():
+    steps = "".join(pull_step(*a) for a in (("idle", 1.0, 30, "pull"), ("working", 1.12, 60, "threshold"), ("working", 1.0, 60, "refreshing"), ("done", 1.0, 60, "fresh")))
+    return frame(f'<div style="display: flex; gap: 8px; justify-content: center; padding: 16px 12px 8px">{steps}</div>'
+                 f'<span style="padding: 4px 20px 0; font-family: {MONO}; font-size: 12px; color: {INK3}">Twin in the gap, in ink: it stretches with a haptic as the pull triggers, works while the list refreshes and smiles 600 ms when rows land. Android keeps its spinner, in ink.</span>', 300)
 
 
 STATES = (("activity", activity_empty), ("notifications", notifications_empty), ("schedule_empty", schedule_empty), ("schedule_error", schedule_error),
-          ("roster", roster_down), ("roster_rows", roster_rows_down), ("composer", composer_states), ("undo", undo_toast), ("error", error_toast))
-STATES_H = 1460
+          ("roster", roster_down), ("roster_rows", roster_rows_down), ("composer", composer_states), ("undo", undo_toast), ("error", error_toast), ("pull", pull_refresh))
+STATES_H = 1800
 
 
 def phone_states():

@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 
+import { restingRect } from "../lib/press.js";
+
 // Viewport-fixed positioning for anchored popovers.
 export default function useAutoPosition({
   open,
@@ -22,8 +24,8 @@ export default function useAutoPosition({
   // Recompute while open so the popover tracks scroll and resize.
   const compute = () => {
     if (!anchorRef.current || !popoverRef.current) return;
-    const a = anchorRef.current.getBoundingClientRect();
-    const p = popoverRef.current.getBoundingClientRect();
+    const a = restingRect(anchorRef.current);
+    const p = { width: popoverRef.current.offsetWidth, height: popoverRef.current.offsetHeight };
     const vw = window.innerWidth;
     const vh = window.innerHeight;
 

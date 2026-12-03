@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { space } from '../../theme/tokens';
 
 import { useAttention } from '../../hooks/useAttention';
@@ -17,6 +17,7 @@ import { ListSkeleton } from '../../components/ListSkeleton';
 import { useSkeleton } from '../../hooks/useSkeleton';
 import { useReveal } from '../../hooks/useReveal';
 import { FadeIn } from '../../components/FadeIn';
+import { PullRefresh } from '../../components/PullRefresh';
 
 export function MemoryList({ profile: id, selectedFile = null, refreshKey = 0, onOpen }) {
   const { colors } = useTheme();
@@ -39,7 +40,7 @@ export function MemoryList({ profile: id, selectedFile = null, refreshKey = 0, o
   }, [refresh]));
 
   return (
-    <ScrollView refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.ink3} />} contentContainerStyle={{ paddingBottom: space.s9 }}>
+    <ScrollView refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} />} contentContainerStyle={{ paddingBottom: space.s9 }}>
       {bones ? (
         <ListSkeleton rows={4} helper="sm" label="Loading memories" style={{ marginTop: space.s5 }} />
       ) : pending ? null : <FadeIn animate={revealed}>{mem.error && !mem.data ? (

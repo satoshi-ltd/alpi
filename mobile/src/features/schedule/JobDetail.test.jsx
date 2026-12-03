@@ -145,7 +145,7 @@ describe('running', () => {
     await screen.findByText('Running · 0:00');
     emit('schedule.done', { job_id: JOB.id, output_id: 'o9' });
     await screen.findByText('Run now');
-    expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Daily review digest finished', kind: 'success', action: 'View' }));
+    expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Daily review digest finished', kind: 'success', action: 'View', subject: 'scout' }));
     h.toast.mock.calls[0][0].onAction();
     expect(h.push).toHaveBeenCalledWith('/outputs/scout/o9');
   });
@@ -179,8 +179,15 @@ describe('running', () => {
     h.call = vi.fn(async () => { throw new Error('daemon unreachable'); });
     mount();
     fireEvent.click(screen.getByText('Run now'));
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'danger' })));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Couldn’t run the job', kind: 'danger' })));
     expect(screen.getByText('Run now').disabled).toBe(false);
+  });
+
+  it('names the action that failed, as the desktop does', async () => {
+    h.call = vi.fn(async () => { throw new Error('daemon unreachable'); });
+    mount();
+    fireEvent.click(screen.getByText('Pause'));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Couldn’t pause the job', kind: 'danger', subject: 'scout' })));
   });
 });
 
@@ -230,7 +237,7 @@ describe('more', () => {
     fireEvent.click(screen.getByLabelText('More'));
     fireEvent.click(screen.getByLabelText('Copy job id|7be40d19'));
     await waitFor(() => expect(h.copied).toEqual([JOB.id]));
-    expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Copied' }));
+    expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Job id copied' }));
   });
 
   it('deletes only after the typed confirm, naming the title to type', async () => {

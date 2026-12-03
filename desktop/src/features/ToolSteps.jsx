@@ -49,7 +49,7 @@ function CopyButton({ text, label }) {
       setCopied(true);
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), COPIED_MS);
-    } else notify({ message: "Copy failed", variant: "error" });
+    } else notify({ title: "Couldn’t copy", kind: "danger" });
   };
   const shown = copied ? "Copied" : label;
   return (

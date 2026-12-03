@@ -158,8 +158,9 @@ describe("CreateWorkgroupModal", () => {
     });
     expect(onCreated).toHaveBeenCalledWith("wg-saved", "mira");
     expect(notifyMock).toHaveBeenCalledWith({
-      message: "Queued from recipe hotel · position 3",
-      variant: "success",
+      title: "Workgroup queued",
+      hint: "From recipe hotel · position 3",
+      kind: "success",
     });
   });
 
@@ -448,7 +449,8 @@ describe("CreateWorkgroupModal", () => {
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith("wg-idle", "mira"));
     expect(notifyMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringContaining("Created idle from recipe idle"),
+        title: "Workgroup created",
+        hint: expect.stringContaining("From recipe idle · trigger a pipeline"),
       }),
     );
   });
@@ -492,7 +494,8 @@ describe("CreateWorkgroupModal", () => {
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith("wg-chat", "mira"));
     expect(notifyMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringContaining("Launched from recipe chat"),
+        title: "Workgroup launched",
+        hint: expect.stringContaining("From recipe chat"),
       }),
     );
   });

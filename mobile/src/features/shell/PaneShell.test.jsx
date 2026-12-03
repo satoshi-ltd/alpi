@@ -1,5 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EXIT_SPRING, SURFACE_SPRING } from '../../lib/springs';
 import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 
 afterEach(cleanup);
@@ -264,7 +265,7 @@ describe('InboxRow selection', () => {
     expect(screen.getByRole('button').getAttribute('data-bg')).toBe('transparent');
   });
 
-  it('slides the roster open over 180 ms and shut over 130 ms instead of snapping', async () => {
+  it('slides the roster open on the surface spring and shut on the exit spring instead of snapping', async () => {
     const { state } = await import('../../../tests/mocks/reanimated.js');
     const { motion } = await import('../../theme/tokens');
     h.window = { width: 690, height: 829 };
@@ -276,9 +277,9 @@ describe('InboxRow selection', () => {
     state.timings.length = 0;
     fireEvent.click(probe());
     expect(screen.getByTestId('sidebar')).toBeTruthy();
-    expect(state.timings.at(-1)).toEqual({ to: 1, duration: motion.enter });
+    expect(state.timings.at(-1)).toEqual({ to: 1, spring: SURFACE_SPRING });
     fireEvent.click(probe());
-    expect(state.timings.at(-1)).toEqual({ to: 0, duration: motion.exit });
+    expect(state.timings.at(-1)).toEqual({ to: 0, spring: EXIT_SPRING });
     expect(screen.queryByTestId('sidebar')).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { radii, space, alpha } from '../../theme/tokens';
 
 import { Icon } from '../../components/Icon';
@@ -12,6 +13,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { FALLBACK_HINT, MAX_FALLBACKS, moveFallback, removeFallback } from '../../../../common/fallbackModels.mjs';
 import { code } from '../../theme/code';
 import { profileLabel } from '../../lib/profileName';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 const TARGET = 44;
 
@@ -49,7 +51,7 @@ export function FallbacksSheet({ open, onClose, profileName, list, onSave, onAdd
     try {
       await onSave?.(next);
     } catch (e) {
-      toast({ title: 'Save failed', message: String(e) });
+      toast(toastFailed('Couldn’t save the fallback models', e));
     } finally {
       setSaving(false);
     }

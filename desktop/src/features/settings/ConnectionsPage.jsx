@@ -38,6 +38,7 @@ import { ALL_PROFILES, accessSpoken, connectionAccess } from "../../../../common
 import useExit from "../../hooks/useExit.js";
 import styles from "./ConnectionsPage.module.css";
 import { EMPTY } from "../../../../common/emptyCopy.mjs";
+import { toastFailed } from "../../../../common/toastSpec.mjs";
 
 
 export function deviceCount(row) {
@@ -126,7 +127,7 @@ export default function ConnectionsPage({
     } catch (error) {
       if (seq !== reloadSeqRef.current) return;
       setLoadError(String(error));
-      if (dataRef.current) notifyRef.current({ message: `connections: ${String(error)}`, variant: "error" });
+      if (dataRef.current) notifyRef.current(toastFailed("Couldn’t refresh the connections", error));
     }
   }, [activeConnection?.id]);
 
@@ -175,7 +176,7 @@ export default function ConnectionsPage({
       });
       await reload();
     } catch (error) {
-      notify({ message: String(error), variant: "error" });
+      notify(toastFailed("Couldn’t change the connection", error));
     }
   }
 
@@ -187,7 +188,7 @@ export default function ConnectionsPage({
       setOpenId(null);
       await reload();
     } catch (error) {
-      notify({ message: String(error), variant: "error" });
+      notify(toastFailed("Couldn’t delete the connection", error));
     }
   }
 
@@ -514,7 +515,7 @@ function AuditActivity({ sourceConnectionId, connections }) {
       setEntries((current) => append ? [...current, ...nextEntries] : nextEntries);
       setCursor(data?.next_cursor || "");
     } catch (error) {
-      notify({ message: `activity: ${String(error)}`, variant: "error" });
+      notify(toastFailed("Couldn’t load the activity", error));
     } finally {
       setLoading(false);
     }
@@ -643,7 +644,7 @@ function ConnectionDetail({
       setProvisioner(false);
       onPair(payload);
     } catch (error) {
-      notify({ message: String(error), variant: "error" });
+      notify(toastFailed("Couldn’t create the pairing link", error));
     }
   }
 
@@ -656,7 +657,7 @@ function ConnectionDetail({
       });
       onChanged();
     } catch (error) {
-      notify({ message: String(error), variant: "error" });
+      notify(toastFailed("Couldn’t revoke the device", error));
     }
   }
 
@@ -724,10 +725,10 @@ function EditConnectionModal({ row, profiles, connectionArg, onClose, onSaved })
         sessionScope,
         ...connectionArg,
       });
-      notify({ message: "Connection updated", variant: "success" });
+      notify({ title: "Connection updated", kind: "success" });
       onSaved();
     } catch (error) {
-      notify({ message: String(error), variant: "error" });
+      notify(toastFailed("Couldn’t update the connection", error));
     } finally {
       setBusy(false);
     }
@@ -854,7 +855,7 @@ function PairingModal({ payload, connectionArg, onClose }) {
 
   async function copy() {
     const ok = await copyText(link);
-    notify({ message: ok ? "Pairing link copied" : "Copy failed", variant: ok ? "success" : "error" });
+    notify(ok ? { title: "Pairing link copied", kind: "success" } : { title: "Couldn’t copy", kind: "danger" });
   }
 
   return (

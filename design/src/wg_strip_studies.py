@@ -192,7 +192,7 @@ def m_sheet(key="sh"):
     who = flex(obj("lens", 16), mono("@lens", 13, P["ink"], 600), wrap("declared owner", 12, P["ink3"]), gap=8)
     rows = stack(wrap(TASK["qa"], 13.5, P["ink"], lh=1.45), mono(f"{usd} · {tokens} tokens", 11.5, P["ink2"]), mono("opened at post #231", 11.5, P["ink2"]), gap=10)
     body = stack(grab, head, who, rows, flex(sheet_button("Jump to #qa", True)), gap=14)
-    scrim = "rgba(20,20,20,0.32)"
+    scrim = f"color-mix(in srgb, {P['pane']} 72%, transparent)"
     return (f'<div style="flex: 1; position: relative; display: flex; flex-direction: column; justify-content: flex-end; background: {P["bg"]}">'
             f'<div style="position: absolute; inset: 0; background: {scrim}"></div>'
             f'<div style="position: relative; padding: 10px 16px 18px; border-radius: 28px 28px 0 0; background: {P["elev"]}; box-shadow: 0 0 0 1px #8c8c8c">{body}</div></div>')

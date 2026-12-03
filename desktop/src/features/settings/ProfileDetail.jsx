@@ -72,6 +72,9 @@ import { useSettingsDirty } from "../../lib/settingsDirty.js";
 import { emptyLine } from "../../../../common/emptyCopy.mjs";
 import { profileShape } from "../../../../common/shapes.mjs";
 import { applyEdits, saveOptimistic, useProfileEdits } from "../../lib/optimisticProfiles.js";
+import { toastFailed } from "../../../../common/toastSpec.mjs";
+
+const fieldName = (field) => String(field).replace(/_/g, " ");
 
 const VISION_HINT = "Images that tools read, and browser screenshots.";
 const TIERS = [
@@ -200,16 +203,12 @@ export default function ProfileDetail({
     })
       .then(() => { onSaved?.(); })
       .catch((e) => {
-        notify({
-          message: `${field}: ${String(e)}`,
-          variant: "error",
-          duration: 4000,
-        });
+        notify(toastFailed(`Couldn’t save ${fieldName(field)}`, e, { subject: profile.name }));
       });
   }
 
   function fail(field) {
-    return (e) => notify({ message: `${field}: ${String(e)}`, variant: "error", duration: 4000 });
+    return (e) => notify(toastFailed(`Couldn’t save ${fieldName(field)}`, e, { subject: profile.name }));
   }
 
   function choose(field, value) {
@@ -269,9 +268,9 @@ export default function ProfileDetail({
     try {
       const bio = await invoke("draft_identity", { profile: profile.name });
       update("bio", bio);
-      notify({ message: "Identity drafted from AGENT.md", variant: "success", duration: 2500 });
+      notify({ title: "Identity drafted", hint: "From AGENT.md", kind: "success", subject: profile.name });
     } catch (e) {
-      notify({ message: String(e), variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t draft the identity", e, { subject: profile.name }));
     } finally {
       setDrafting(false);
     }
@@ -481,12 +480,9 @@ export default function ProfileDetail({
                   className={styles.copyBtn}
                   onClick={async () => {
                     if (await copyText(profile.pubkey_b64)) {
-                      notify({ message: "Pubkey copied", variant: "success" });
+                      notify({ title: "Public key copied", kind: "success" });
                     } else {
-                      notify({
-                        message: "Copy failed",
-                        variant: "error",
-                      });
+                      notify({ title: "Couldn’t copy", kind: "danger" });
                     }
                   }}
                 >

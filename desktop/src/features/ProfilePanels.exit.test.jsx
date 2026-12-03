@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EXIT_FALLBACK_MS } from "../hooks/useExit.js";
 import { act, render, screen } from "@testing-library/react";
 
 vi.mock("../lib/useAttention.js", () => ({ useAttention: () => ({}) }));
@@ -26,7 +27,7 @@ describe("ProfilePanels exit", () => {
     expect(screen.getByText("skills body")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { hidden: true })).toHaveAttribute("aria-label", expect.stringContaining("Skills"));
     expect(screen.getByRole("dialog", { hidden: true })).toHaveClass("anim-dialog-out");
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS));
     expect(screen.queryByText("skills body")).toBeNull();
   });
 });

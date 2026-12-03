@@ -14,6 +14,7 @@ import ProviderPickerForm, {
 } from "./settings/ProviderPickerForm.jsx";
 import styles from "./CreateProfileModal.module.css";
 import { isComposing } from "../lib/composition.js";
+import { toastFailed } from "../../../common/toastSpec.mjs";
 
 export default function CreateProfileModal({
   open,
@@ -82,28 +83,18 @@ export default function CreateProfileModal({
       try {
         if (providerValue.id === "chatgpt-plan" && attempt !== attemptRef.current) throw new Error(SIGN_IN_CANCELLED);
         const msg = await applyProvider(trimmed, providerValue);
-        notify(providerValue.id === "chatgpt-plan" ? signedInNotice(msg) : { message: `Profile @${trimmed} created · ${msg}`, variant: "success" });
+        notify(providerValue.id === "chatgpt-plan" ? signedInNotice(msg) : { title: `${trimmed} created`, hint: msg, kind: "success", subject: trimmed });
       } catch (e) {
         const plan = providerValue.id === "chatgpt-plan";
         notify(plan && signInCancelled(e)
-          ? { message: `Profile @${trimmed} created. Sign in from its Providers.`, variant: "success" }
-          : {
-            message: plan
-              ? `Profile @${trimmed} created. Sign-in failed: ${daemonMessage(e)}`
-              : `Profile @${trimmed} created but provider step failed: ${String(e)}`,
-            variant: "error",
-            duration: 6000,
-          });
+          ? { title: `${trimmed} created`, hint: "Sign in from its Providers", kind: "success", subject: trimmed }
+          : toastFailed(`${trimmed} created, but its provider wasn’t set`, plan ? daemonMessage(e) : e, { subject: trimmed }));
       }
       // The dialog was reopened for another profile: its owner must not close it or leave for this one.
       if (attempt !== attemptRef.current && openRef.current) onCreatedBehind?.(trimmed);
       else onCreated?.(trimmed);
     } catch (e) {
-      notify({
-        message: `create failed: ${String(e)}`,
-        variant: "error",
-        duration: 4000,
-      });
+      notify(toastFailed("Couldn’t create the profile", e));
     } finally {
       if (attempt === attemptRef.current) setBusy(false);
     }

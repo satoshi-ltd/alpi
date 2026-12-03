@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FALLBACK_ACCENT } from '../../../../common/shapes.mjs';
@@ -24,17 +25,18 @@ import { useBack } from '../../hooks/useBack';
 import { useProfileSummaries } from '../../hooks/useDaemonData';
 import { unreadMissingKey, useNotificationActions, useOutput } from '../../hooks/useOutputs';
 import { useEndpoint } from '../../lib/EndpointContext';
-import { freeze, noteUnreadMissing, trailPosition, UNDO_MS, useNotificationStore } from '../../lib/notificationStore';
+import { freeze, noteUnreadMissing, pauseDeletes, resumeDeletes, trailPosition, UNDO_TOAST_ID, useNotificationStore } from '../../lib/notificationStore';
 import { shareMarkdown, sharePdf } from '../../lib/messageExport';
 import { clip, openChatTarget, replyDraft } from '../../lib/outputsFormat';
 import { profileLabel } from '../../lib/profileName';
 import { useTheme } from '../../theme/ThemeContext';
 import { mobile, radii, space } from '../../theme/tokens';
 import { ReaderSkeleton } from '../../components/ReaderSkeleton';
-import { DURATION_OUT, UNMOUNT_BUFFER } from '../../components/useSheetGesture';
+import { SHEET_EXIT_MS, UNMOUNT_BUFFER } from '../../components/useSheetGesture';
 import { detailTitleStyle } from '../../components/detailTitle';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
-const EXPORT_HANDOFF_MS = DURATION_OUT + UNMOUNT_BUFFER;
+const EXPORT_HANDOFF_MS = SHEET_EXIT_MS + UNMOUNT_BUFFER;
 
 
 function IconButton({ name, label, onPress }) {
@@ -110,9 +112,9 @@ export function NotificationPage({ profile, id, connectionId, embedded = false, 
     if (!row) return;
     try {
       await Clipboard.setStringAsync([notificationParts(row).givenSummary, String(row.body ?? '')].filter(Boolean).join('\n\n'));
-      toast({ title: 'Copied' });
+      toast({ title: 'Copied', kind: 'success' });
     } catch {
-      toast({ title: 'Copy failed', kind: 'danger' });
+      toast({ title: 'Couldn’t copy', kind: 'danger' });
     }
   };
 
@@ -130,10 +132,10 @@ export function NotificationPage({ profile, id, connectionId, embedded = false, 
     try {
       await markUnread();
       if (entry) freeze({ ...entry, unread: true });
-      toast({ title: 'Marked unread' });
+      toast({ title: 'Marked unread', kind: 'success' });
     } catch (e) {
       if (isMissingVerb(e)) noteUnreadMissing(missingKey);
-      else toast({ message: `Mark unread failed: ${String(e?.message ?? e)}`, kind: 'danger' });
+      else toast(toastFailed('Couldn’t mark it unread', e?.message ?? e));
     }
   };
 
@@ -141,12 +143,14 @@ export function NotificationPage({ profile, id, connectionId, embedded = false, 
     if (!row) return;
     const target = { profile, id, connectionId: connectionId || undefined };
     const next = position?.next ?? null;
-    const count = actions.remove(target, { onError: (e) => toast({ message: `Delete failed: ${String(e?.message ?? e)}`, kind: 'danger' }) });
+    const count = actions.remove(target, { onError: (e) => toast(toastFailed('Couldn’t delete', e?.message ?? e)) });
     toast({
-      message: deletedMessage(count, clip(notificationParts(row).headline || 'notification', 48)),
+      id: UNDO_TOAST_ID,
+      title: deletedMessage(count, clip(notificationParts(row).headline || 'notification', 48)),
       action: 'Undo',
-      onAction: () => { if (!actions.undoRemove()) toast({ message: 'Already deleted' }); },
-      duration: UNDO_MS,
+      onAction: () => { if (!actions.undoRemove()) toast('Already deleted'); },
+      onPause: pauseDeletes,
+      onResume: resumeDeletes,
     });
     if (next) step(next);
     else goBack();
@@ -165,9 +169,9 @@ export function NotificationPage({ profile, id, connectionId, embedded = false, 
     setRunning(true);
     try {
       await runJob(jobId);
-      toast({ message: 'Running again', kind: 'success' });
+      toast({ title: 'Running again', kind: 'success', subject: profile });
     } catch (e) {
-      toast({ message: `Run failed: ${String(e?.message ?? e)}`, kind: 'danger' });
+      toast(toastFailed('Couldn’t run it again', e?.message ?? e, { subject: profile }));
     } finally {
       runningRef.current = false;
       setRunning(false);
@@ -200,14 +204,14 @@ export function NotificationPage({ profile, id, connectionId, embedded = false, 
       try {
         await share(exportMessage, accent);
       } catch (e) {
-        toast({ message: `${failure}: ${String(e?.message ?? e)}`, kind: 'danger' });
+        toast(toastFailed(failure, e?.message ?? e));
       }
     }, EXPORT_HANDOFF_MS);
   };
   const menu = [
     { id: 'copy', label: 'Copy', onPress: onCopy },
-    { id: 'download', label: 'Download .md', onPress: exportWith((message) => shareMarkdown(message), 'Download failed') },
-    { id: 'pdf', label: 'Export PDF…', onPress: exportWith(sharePdf, 'Export failed') },
+    { id: 'download', label: 'Download .md', onPress: exportWith((message) => shareMarkdown(message), 'Couldn’t download') },
+    { id: 'pdf', label: 'Export PDF…', onPress: exportWith(sharePdf, 'Couldn’t export') },
     ...(chatTarget ? [{ id: 'chat', label: 'Open chat', onPress: () => router.push(chatTarget) }] : []),
   ];
 

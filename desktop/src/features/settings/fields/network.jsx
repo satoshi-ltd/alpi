@@ -12,6 +12,7 @@ import { useSkeleton } from "../../../hooks/useSkeleton.js";
 import { Row } from "../primitives.jsx";
 import useExit from "../../../hooks/useExit.js";
 import styles from "../Settings.module.css";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 // Coalesce only concurrent probes — no time-cache, each settings open still fetches fresh.
 let _statusInflight = null;
@@ -76,7 +77,7 @@ export function PrivateRouteField({ onLoadingChange = null }) {
     try {
       setStatus(await fetchNetworkStatus());
     } catch (error) {
-      notify({ message: `network: ${String(error)}`, variant: "error" });
+      notify(toastFailed("Couldn’t change the network", error));
     } finally {
       onLoadingChange?.(false);
     }
@@ -130,7 +131,7 @@ export function PublicRouteField({ onLoadingChange = null }) {
       setStatus(next);
       setValue(routeFor(next?.endpoints, "wss")?.url || "");
     } catch (error) {
-      notify({ message: `network: ${String(error)}`, variant: "error" });
+      notify(toastFailed("Couldn’t change the network", error));
     } finally {
       onLoadingChange?.(false);
     }
@@ -159,14 +160,13 @@ export function PublicRouteField({ onLoadingChange = null }) {
           : explicitPrivateRoutes,
       });
       notify({
-        message: nextEndpoint ? "Public route updated" : "Public route removed",
-        variant: "success",
-        duration: 2500,
-      });
+      title: nextEndpoint ? "Public route updated" : "Public route removed",
+      kind: "success",
+    });
       await refreshNetworkStatusFields();
       setOpen(false);
     } catch (caught) {
-      notify({ message: `network: ${String(caught)}`, variant: "error", duration: 4500 });
+      notify(toastFailed("Couldn’t change the public route", caught));
     } finally {
       setSaving(false);
     }
@@ -260,7 +260,7 @@ export function NetworkAddressField({ profile, onSaved, onLoadingChange = null }
       setStatus(next);
       setPort(String(next?.port || 49200));
     } catch (error) {
-      notify({ message: `network: ${String(error)}`, variant: "error" });
+      notify(toastFailed("Couldn’t change the network", error));
     } finally {
       onLoadingChange?.(false);
     }
@@ -318,23 +318,19 @@ export function NetworkAddressField({ profile, onSaved, onLoadingChange = null }
         await invoke("network_restart_host_server");
       } catch (error) {
         await onSaved?.();
-        notify({
-          message: `Listen port ${portNumber} saved · restart failed: ${String(error)}`,
-          variant: "warning",
-          duration: 4500,
-        });
+        notify(toastFailed(`Listen port ${portNumber} saved, but the restart failed`, error, { kind: "warning" }));
         setOpen(false);
         return;
       }
       await onSaved?.();
       notify({
-        message: `Listen port ${portNumber} saved · daemon restarting`,
-        variant: "success",
-        duration: 3000,
-      });
+      title: `Listen port ${portNumber} saved`,
+      hint: "The daemon is restarting",
+      kind: "success",
+    });
       setOpen(false);
     } catch (error) {
-      notify({ message: `network: ${String(error)}`, variant: "error", duration: 4500 });
+      notify(toastFailed("Couldn’t change the listen port", error));
     } finally {
       setSaving(false);
     }
@@ -363,7 +359,7 @@ export function NetworkAddressField({ profile, onSaved, onLoadingChange = null }
           )}
         </span>
         {open && (
-          <div className={styles.popover}>
+          <div className={`anim-menu ${styles.popover}`}>
             <div className={styles.field}>
               <Eyebrow as="label">Port</Eyebrow>
               <Field
@@ -417,7 +413,7 @@ export function PairingNameField({ onLoadingChange = null }) {
       setStatus(s);
       setName(s?.device_name || "");
     } catch (e) {
-      notify({ message: `network: ${String(e)}`, variant: "error" });
+      notify(toastFailed("Couldn’t change the pairing name", e));
     } finally {
       onLoadingChange?.(false);
     }
@@ -434,11 +430,11 @@ export function PairingNameField({ onLoadingChange = null }) {
     setSaving(true);
     try {
       await invoke("network_set_advertised", { deviceName: name.trim() });
-      notify({ message: "Instance name updated", variant: "success", duration: 2500 });
+      notify({ title: "Instance name updated", kind: "success" });
       await refreshNetworkStatusFields();
       setOpen(false);
     } catch (e) {
-      notify({ message: `network: ${String(e)}`, variant: "error", duration: 4500 });
+      notify(toastFailed("Couldn’t change the instance name", e));
     } finally {
       setSaving(false);
     }
@@ -454,7 +450,7 @@ export function PairingNameField({ onLoadingChange = null }) {
           <Button size="sm" onClick={() => setOpen((o) => !o)}>Edit</Button>
         </span>
         {open && (
-          <div className={styles.popover}>
+          <div className={`anim-menu ${styles.popover}`}>
             <div className={styles.field}>
               <Eyebrow as="label">Instance name</Eyebrow>
               <Field

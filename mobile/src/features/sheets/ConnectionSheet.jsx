@@ -18,6 +18,7 @@ import { useEndpoint } from '../../lib/EndpointContext';
 import { sortConnectionsByRecency } from '../../lib/store';
 import { call as rpc } from '../../lib/rpc';
 import { useTheme } from '../../theme/ThemeContext';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 function statusColor(status, colors) {
   if (status === 'online' || status === 'connected') return colors.success;
@@ -45,17 +46,17 @@ export function ConnectionSheet({ open, onClose }) {
     try {
       const res = await rpc(conn, 'host.daemon.update', {});
       if (res?.updated) {
-        toast({ title: 'Updating', message: `${conn.name} → v${res.latest} · daemon restarting` });
+        toast({ title: `Updating ${conn.name} to v${res.latest}`, hint: 'The daemon is restarting' });
       } else if (res?.reason === 'up-to-date') {
-        toast({ title: 'Up to date', message: `${conn.name} is on v${res.current}` });
+        toast({ title: 'Already on the latest version', hint: `${conn.name} is on v${res.current}` });
       } else if (res?.reason === 'manual') {
-        toast({ title: "Can't self-update", message: updateHint(res.installer, res.latest) });
+        toast({ title: 'Can’t update this installation itself', hint: updateHint(res.installer, res.latest), kind: 'warning', persistent: true });
       } else {
-        toast({ title: 'Update failed', message: String(res?.reason || 'unknown') });
+        toast(toastFailed('Couldn’t update the daemon', res?.reason || 'unknown reason'));
       }
       probeAll().catch(() => {});
     } catch (e) {
-      toast({ title: 'Update failed', message: String(e) });
+      toast(toastFailed('Couldn’t update the daemon', e));
     }
   };
 
@@ -199,7 +200,7 @@ export function ConnectionSheet({ open, onClose }) {
           try {
             await rename(id, name);
           } catch (e) {
-            toast({ title: "Couldn't rename", message: e?.message ?? String(e) });
+            toast(toastFailed('Couldn’t rename the connection', e));
           }
         }}
       />

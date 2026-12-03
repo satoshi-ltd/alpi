@@ -1,4 +1,4 @@
-import { Pressable } from 'react-native';
+import { Pressable } from './Pressable';
 import { lineHeights, mobile, radii, space, typeLadder, typography } from '../theme/tokens';
 
 export const SHEET_CLOSE_BLEED = Math.round((mobile.tap - typeLadder.title * lineHeights[typography.dialogTitle.leading]) / 2);

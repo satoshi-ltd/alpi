@@ -404,7 +404,7 @@ button.rowMain:focus-visible {
 
 @media (prefers-reduced-motion: no-preference) {
   .list .list {
-    animation: activity-expand var(--dur-enter) var(--ease) both;
+    animation: activity-expand var(--dur-surface) var(--spring-surface) both;
   }
 }
 

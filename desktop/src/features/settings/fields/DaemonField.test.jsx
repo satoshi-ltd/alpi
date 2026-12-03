@@ -50,7 +50,7 @@ describe("DaemonField", () => {
     fireEvent.click(screen.getByRole("button", { name: "Update alpi" }));
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({
-      message: expect.stringContaining("Set the image tag to 0.16.19 in docker-compose.yml"),
+      hint: expect.stringContaining("Set the image tag to 0.16.19 in docker-compose.yml"),
     })));
   });
 
@@ -61,8 +61,8 @@ describe("DaemonField", () => {
     fireEvent.click(screen.getByRole("button", { name: "Update alpi" }));
 
     await waitFor(() => expect(notify).toHaveBeenCalled());
-    expect(notify.mock.calls[0][0].message).toContain("docker compose up -d");
-    expect(notify.mock.calls[0][0].message).toContain("git pull");
+    expect(notify.mock.calls[0][0].hint).toContain("docker compose up -d");
+    expect(notify.mock.calls[0][0].hint).toContain("git pull");
   });
 
   it("offers no update button where the daemon cannot update itself", () => {

@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { lineHeights, radii, space } from '../../theme/tokens';
 
 import { AlertBanner } from '../../components/AlertBanner';

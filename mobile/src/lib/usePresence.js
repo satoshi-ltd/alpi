@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { cancelAnimation, useSharedValue, withTiming } from 'react-native-reanimated';
+import { cancelAnimation, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { EASE_ENTER, EASE_EXIT } from './motionEasing';
 import { useReduceMotion } from './reduceMotion';
-import { motion } from '../theme/tokens';
+import { EXIT_SPRING, SURFACE_SPRING } from './springs';
 
 export function usePresence(visible, { snap = false } = {}) {
   const reduceMotion = useReduceMotion();
@@ -37,7 +36,7 @@ export function usePresence(visible, { snap = false } = {}) {
       return;
     }
     moving.value = true;
-    progress.value = withTiming(target, { duration: visible ? motion.enter : motion.exit, easing: visible ? EASE_ENTER : EASE_EXIT }, (finished) => {
+    progress.value = withSpring(target, visible ? SURFACE_SPRING : EXIT_SPRING, (finished) => {
       if (!finished) return;
       moving.value = false;
       if (!visible) scheduleOnRN(settle, g);

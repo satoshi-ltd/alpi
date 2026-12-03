@@ -189,7 +189,7 @@ export default function Composer({
         <div className={styles.line}>
         {leading && <div className={styles.leading}>{leading}</div>}
         {isPopoverShown && (
-          <div ref={popoverRef} id={popoverId} className={styles.mentionPopover} role="listbox">
+          <div ref={popoverRef} id={popoverId} className={`anim-menu ${styles.mentionPopover}`} role="listbox">
             {mentionState.items.length === 0 && (
               <div className={styles.mentionEmpty} role="presentation">
                 {mentions?.length === 0 ? "No peers yet. Add one in Connections." : `No peer matches @${mentionState.query}`}

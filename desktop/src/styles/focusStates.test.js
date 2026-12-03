@@ -106,22 +106,22 @@ describe("state matrix", () => {
 });
 
 describe("motion", () => {
-  it("opens floats on the enter duration and ease", () => {
-    for (const name of ["anim-pop", "anim-fade", "anim-overlay", "anim-dialog"]) {
-      expect(find(DS, `.${name}`), name).toMatch(/var\(--dur-enter\) var\(--ease-enter\)/);
+  it("opens floats on the surface spring", () => {
+    for (const name of ["anim-pop", "anim-fade", "anim-overlay", "anim-dialog", "anim-menu"]) {
+      expect(find(DS, `.${name}`), name).toMatch(/var\(--dur-surface\) var\(--spring-surface\)/);
     }
   });
 
-  it("closes the modal and its backdrop on the exit duration and ease", () => {
+  it("closes the modal and its backdrop on the exit spring", () => {
     const css = read("primitives/Modal.module.css");
-    expect(find(css, ".backdropClosing")).toMatch(/var\(--dur-exit\) var\(--ease-exit\)/);
-    expect(find(css, ".modalClosing")).toMatch(/var\(--dur-exit\) var\(--ease-exit\)/);
+    expect(find(css, ".backdropClosing")).toMatch(/var\(--dur-spring-exit\) var\(--spring-exit\)/);
+    expect(find(css, ".modalClosing")).toMatch(/var\(--dur-spring-exit\) var\(--spring-exit\)/);
   });
 
   it("keeps the tooltip and lightbox pop on opacity alone", () => {
     expect(DS.match(/@keyframes ds-pop-in[^\n]*/)[0]).not.toMatch(/transform|scale/);
-    expect(read("primitives/Notification.jsx")).toMatch(/ds-notif-out var\(--dur-exit\) var\(--ease-exit\)/);
-    expect(read("primitives/Notification.jsx")).toMatch(/ds-notif-in var\(--dur-enter\) var\(--ease-enter\)/);
+    expect(read("primitives/Notification.jsx")).toMatch(/ds-notif-out var\(--dur-spring-exit\) var\(--spring-exit\)/);
+    expect(read("primitives/Notification.jsx")).toMatch(/ds-notif-in var\(--dur-surface\) var\(--spring-surface\)/);
   });
 
   it("stops pulse, skeleton and spin loops under reduced motion from one global block", () => {

@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../../../src/components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Field } from '../../../../src/components/Field';
@@ -17,6 +18,7 @@ import { useTheme } from '../../../../src/theme/ThemeContext';
 import { Busy } from '../../../../src/components/Busy';
 import { useBusyVisible } from '../../../../src/hooks/useBusyVisible';
 import { profileLabel } from '../../../../src/lib/profileName';
+import { toastFailed } from '../../../../../common/toastSpec.mjs';
 
 const VIEW_FIELDS = [
   { key: 'imap_host', label: 'IMAP host' },
@@ -46,10 +48,10 @@ export default function EmailConfig() {
     setBusy(true);
     try {
       await call('host.email.remove', { profile: id, id: aid });
-      toast({ title: 'Email removed', message: address });
+      toast({ title: 'Account removed', hint: address, kind: 'success' });
       goBack();
     } catch (e) {
-      toast({ title: 'Remove failed', message: String(e) });
+      toast(toastFailed('Couldn’t remove the account', e));
     } finally {
       setBusy(false);
     }

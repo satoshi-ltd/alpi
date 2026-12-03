@@ -1,7 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { DeadEnd } from '../../../../src/components/DeadEnd';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../../../src/components/Pressable';
 import { KeyboardPane } from '../../../../src/components/KeyboardPane';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { radii, space } from '../../../../src/theme/tokens';
@@ -26,6 +27,7 @@ import { SkeletonBar } from '../../../../src/components/SkeletonBar';
 import { ListSkeleton } from '../../../../src/components/ListSkeleton';
 import { code } from '../../../../src/theme/code';
 import { profileLabel } from '../../../../src/lib/profileName';
+import { toastFailed } from '../../../../../common/toastSpec.mjs';
 
 const OLLAMA_DEFAULT_URL = 'http://127.0.0.1:11434';
 
@@ -120,10 +122,10 @@ export default function ProviderKey() {
       // Daemon reads `key` (the env var name is passed as the `key` value).
       await call('host.providers.set_key', { profile: id, key: info.env, value: trimmed });
       await refresh().catch(() => {});
-      toast({ title: isExisting ? 'Updated' : 'Saved', message: info.env });
+      toast({ title: isExisting ? 'Key updated' : 'Key saved', hint: info.env, kind: 'success' });
       askBack.leave();
     } catch (e) {
-      toast({ title: 'Save failed', message: String(e) });
+      toast(toastFailed('Couldn’t save the key', e));
     }
   };
 
@@ -131,10 +133,10 @@ export default function ProviderKey() {
     try {
       await call('host.providers.unset_key', { profile: id, key: info.env });
       await refresh().catch(() => {});
-      toast({ title: 'Removed', message: info.env });
+      toast({ title: 'Key removed', hint: info.env, kind: 'success' });
       askBack.leave();
     } catch (e) {
-      toast({ title: 'Remove failed', message: String(e) });
+      toast(toastFailed('Couldn’t remove the key', e));
     }
   };
 
@@ -255,10 +257,10 @@ function OllamaScreen({
     if (!canSave) return;
     try {
       await call('host.providers.add_ollama', { profile: id, name: nameValue.trim(), url: urlValue.trim() });
-      toast({ title: 'Saved', message: nameValue.trim() });
+      toast({ title: 'Model saved', hint: nameValue.trim(), kind: 'success' });
       onSaved();
     } catch (e) {
-      toast({ title: 'Save failed', message: String(e) });
+      toast(toastFailed('Couldn’t save the model', e));
     }
   };
 
@@ -368,10 +370,10 @@ function OllamaScreen({
           setConfirmRemove(false);
           try {
             await call('host.providers.remove_ollama', { profile: id, name: existingName });
-            toast({ title: 'Removed' });
+            toast({ title: 'Model removed', kind: 'success' });
             onRemoved();
           } catch (e) {
-            toast({ title: 'Remove failed', message: String(e) });
+            toast(toastFailed('Couldn’t remove the model', e));
           }
         }}
       />

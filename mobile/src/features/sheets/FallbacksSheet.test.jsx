@@ -94,6 +94,6 @@ describe('FallbacksSheet', () => {
     const onSave = vi.fn(async () => { throw new Error('too many fallback models'); });
     renderSheet({ onSave });
     fireEvent.click(screen.getByLabelText('Remove sonnet'));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'Save failed', message: 'Error: too many fallback models' }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'Couldn’t save the fallback models', hint: 'too many fallback models', kind: 'danger' }));
   });
 });

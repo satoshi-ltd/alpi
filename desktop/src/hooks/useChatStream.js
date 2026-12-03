@@ -7,6 +7,7 @@ import { safeUnlisten } from "../lib/tauri-listen.js";
 import { fetchFullSession } from "../lib/session-fetch.js";
 import { saveCachedSession } from "../lib/session-cache.js";
 import { reconstructFromEvents } from "../lib/reconstructTurn.js";
+import { toastFailed } from "../../../common/toastSpec.mjs";
 
 const DELTA_FLUSH_MS = 50;
 // Tools that finish faster than this snap visually; floor it for legibility.
@@ -243,7 +244,7 @@ export function useChatStream({
         return true;
       })
       .catch((e) => {
-        notify({ message: String(e), variant: "error" });
+        notify(toastFailed("Couldn’t send the message", e));
         return false;
       }), [fetchFinishedSession, finishTurnView, notify]);
 
@@ -311,7 +312,7 @@ export function useChatStream({
     const firstAttempt = !turn.didNotifyReconnecting;
     try {
       if (firstAttempt) {
-        notify({ message: "Stream went silent — reconnecting…", variant: "info" });
+        notify({ title: "The stream went silent", hint: "Reconnecting…" });
         updateTurn(requestId, (prev) =>
           prev ? { ...prev, didNotifyReconnecting: true } : prev,
         );
@@ -328,7 +329,7 @@ export function useChatStream({
       deltaBufferRef.current[requestId] = { assistant: "", reasoning: "" };
       const { sawDone, finalSessionId } = applyReplayedEvents(requestId, events);
       if (sawDone) {
-        notify({ message: "Reconnected — turn recovered from disk", variant: "success" });
+        notify({ title: "Reconnected", hint: "The running turn was recovered", kind: "success" });
         const sid = finalSessionId ?? turn.sessionId;
         const load = loadFinishedTurn(turn, sid);
         delete turnMetaRef.current[requestId];
@@ -339,7 +340,7 @@ export function useChatStream({
         meta.lastEventAt = Date.now();
       }
     } catch (e) {
-      notify({ message: `reconnect failed: ${e}`, variant: "error" });
+      notify(toastFailed("Couldn’t reconnect", e));
     } finally {
       const m = turnMetaRef.current[requestId];
       if (m) m.replaying = false;

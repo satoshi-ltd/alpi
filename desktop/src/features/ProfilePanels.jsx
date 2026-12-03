@@ -9,7 +9,7 @@ import { SchedulePanel } from "./ScheduleModal.jsx";
 import { SkillsPanel } from "./SkillsModal.jsx";
 import { ToolsPanel } from "./ToolsModal.jsx";
 
-export default function ProfilePanels({ section, onSection, onClose, owner, profile, connectionId, canEdit = false, openJob = null, guardRef = null }) {
+export default function ProfilePanels({ section, onSection, onClose, owner, profile, connectionId, canEdit = false, openJob = null, guardRef = null, onOpenOutput = null }) {
   const found = PROFILE_PANELS.find((p) => p.id === section) ?? null;
   const last = useRef({ section, panel: found });
   if (found) last.current = { section, panel: found };
@@ -22,7 +22,7 @@ export default function ProfilePanels({ section, onSection, onClose, owner, prof
     <BrowseShell open={!!found} onClose={onClose} guardRef={guardRef} badges={badges} label={panel ? [profileLabel(owner?.name ?? profile), panel.label].filter(Boolean).join(" · ") : ""}>
       {shown === "skills" ? <SkillsPanel key="skills" {...shared} /> : null}
       {shown === "tools" ? <ToolsPanel key="tools" {...shared} /> : null}
-      {shown === "schedule" ? <SchedulePanel key="schedule" {...shared} openJob={openJob} /> : null}
+      {shown === "schedule" ? <SchedulePanel key="schedule" {...shared} openJob={openJob} onOpenOutput={onOpenOutput} /> : null}
       {shown === "memory" ? <MemoryPanel key="memory" {...shared} canEdit={canEdit} /> : null}
     </BrowseShell>
   );

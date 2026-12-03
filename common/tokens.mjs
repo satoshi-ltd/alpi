@@ -90,6 +90,12 @@ export const motionTokens = {
   pulseLow: 0.4,
   easeEnter: [0.2, 0.7, 0.2, 1],
   easeExit: [0.8, 0, 0.8, 0.3],
+  press: { ms: 100, scale: 0.96, squash: { x: 1.04, y: 0.9 } },
+  springs: {
+    surface: { dampingRatio: 1, response: 0.24 },
+    pop: { dampingRatio: 0.7, response: 0.3 },
+    exit: { dampingRatio: 1, response: 0.15 },
+  },
 };
 
 export const focusRing = { width: 2, offset: 2, alpha: 0.6 };
@@ -169,8 +175,8 @@ export const floatShadow = {
 };
 
 export const veils = {
-  light: "rgba(20, 20, 20, 0.22)",
-  dark: "rgba(0, 0, 0, 0.55)",
+  light: "rgba(255, 255, 255, 0.72)",
+  dark: "rgba(26, 26, 26, 0.72)",
 };
 
 export const bannerTint = {

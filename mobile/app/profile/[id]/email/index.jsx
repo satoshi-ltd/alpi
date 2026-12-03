@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../../../src/components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionSheet } from '../../../../src/components/ActionSheet';
@@ -20,6 +21,7 @@ import { LoadFailed } from '../../../../src/components/LoadFailed';
 import { EMPTY } from '../../../../../common/emptyCopy.mjs';
 import { ListSkeleton } from '../../../../src/components/ListSkeleton';
 import { profileLabel } from '../../../../src/lib/profileName';
+import { PullRefresh } from '../../../../src/components/PullRefresh';
 
 export default function EmailList() {
   const { id } = useLocalSearchParams();
@@ -45,7 +47,7 @@ export default function EmailList() {
         onBack={goBack}
         right={<Button title="+ Add" size="md" variant="ghost" onPress={() => setChooser(true)} />}
       />
-      <ScrollView refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.ink3} />}>
+      <ScrollView refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}>
         {accounts.loading && !accounts.data ? (
           <ListSkeleton rows={2} label="Loading email accounts" style={{ marginTop: space.s5 }} />
         ) : accounts.error && !accounts.data ? (

@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EMPTY } from '../../common/emptyCopy.mjs';
@@ -27,11 +27,13 @@ import { useMasterDetail } from '../src/hooks/useMasterDetail';
 import { unreadMissingKey, useNotificationActions } from '../src/hooks/useOutputs';
 import { adminConnectionsOf, isMemberOnly, markAllUnifiedRead, outputsEmptyState, outputsSubtitle, useUnifiedOutputs } from '../src/hooks/useUnifiedOutputs';
 import { useEndpoint } from '../src/lib/EndpointContext';
-import { freeze, setTrail, UNDO_MS, useNotificationStore, withKey } from '../src/lib/notificationStore';
+import { freeze, pauseDeletes, resumeDeletes, setTrail, UNDO_TOAST_ID, useNotificationStore, withKey } from '../src/lib/notificationStore';
 import { clip } from '../src/lib/outputsFormat';
 import { useTheme } from '../src/theme/ThemeContext';
 import { space } from '../src/theme/tokens';
 import { ListSkeleton } from '../src/components/ListSkeleton';
+import { toastFailed } from '../../common/toastSpec.mjs';
+import { PullRefresh } from '../src/components/PullRefresh';
 
 function keepWhere(set, keep) {
   const next = new Set([...set].filter(keep));
@@ -108,7 +110,7 @@ export default function OutputsScreen() {
     setUnreadIds(new Set());
     setReadIds(new Set(rows.map(notificationKey)));
     const total = await markAllUnifiedRead(rows, adminConnections, undefined, knownProfiles);
-    if (total) toast({ title: `Marked ${total} read` });
+    if (total) toast({ title: `Marked ${total} read`, kind: 'success' });
     refresh();
   }, [rows, knownProfiles, adminConnections, refresh, toast]);
 
@@ -175,7 +177,7 @@ export default function OutputsScreen() {
         setReadIds((prev) => withKey(prev, key, false));
         if (row.status === 'unread') setUnreadIds((prev) => withKey(prev, key, false));
         else setUnreadIds((prev) => withKey(prev, key, true));
-        toast({ message: `Mark read failed: ${String(e?.message ?? e)}`, kind: 'danger' });
+        toast(toastFailed('Couldn’t mark it read', e?.message ?? e));
       }
     } else {
       setReadIds((prev) => withKey(prev, key, false));
@@ -185,24 +187,26 @@ export default function OutputsScreen() {
         if (!done) {
           setUnreadIds((prev) => withKey(prev, key, false));
           setReadIds((prev) => withKey(prev, key, true));
-          toast({ message: 'This daemon cannot mark notifications unread.' });
+          toast({ title: 'This daemon can’t mark notifications unread', kind: 'warning' });
         }
       } catch (e) {
         setUnreadIds((prev) => withKey(prev, key, false));
         setReadIds((prev) => withKey(prev, key, true));
-        toast({ message: `Mark unread failed: ${String(e?.message ?? e)}`, kind: 'danger' });
+        toast(toastFailed('Couldn’t mark it unread', e?.message ?? e));
       }
     }
     refresh();
   }, [isUnread, actions, toast, refresh]);
 
   const onDelete = useCallback((row) => {
-    const count = actions.remove(row, { onError: (e) => toast({ message: `Delete failed: ${String(e?.message ?? e)}`, kind: 'danger' }) });
+    const count = actions.remove(row, { onError: (e) => toast(toastFailed('Couldn’t delete', e?.message ?? e)) });
     toast({
-      message: deletedMessage(count, clip(notificationParts(row).headline || 'notification', 48)),
+      id: UNDO_TOAST_ID,
+      title: deletedMessage(count, clip(notificationParts(row).headline || 'notification', 48)),
       action: 'Undo',
-      onAction: () => { if (!actions.undoRemove()) toast({ message: 'Already deleted' }); },
-      duration: UNDO_MS,
+      onAction: () => { if (!actions.undoRemove()) toast('Already deleted'); },
+      onPause: pauseDeletes,
+      onResume: resumeDeletes,
     });
   }, [actions, toast]);
 
@@ -259,7 +263,7 @@ export default function OutputsScreen() {
       ) : null}
       contentContainerStyle={{ paddingBottom: space.s11, flexGrow: 1 }}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.ink3} />
+        <PullRefresh refreshing={refreshing} onRefresh={onRefresh} />
       }
       ListEmptyComponent={
         showSkeleton ? (

@@ -19,6 +19,9 @@ import { runsOnPlan } from "../../../lib/modelLabel.js";
 import { PAID_PROVIDERS } from "../util.js";
 import useExit from "../../../hooks/useExit.js";
 import styles from "../Settings.module.css";
+import { menuMotion } from "../../../lib/menuMotion.js";
+import { signedOutToast } from "../../../../../common/chatgptToast.mjs";
+import { textToast, toastFailed } from "../../../../../common/toastSpec.mjs";
 
 export function AddProviderField({ profile, onSaved }) {
   const [open, setOpen] = useState(false);
@@ -49,6 +52,7 @@ export function AddProviderField({ profile, onSaved }) {
           inert={closing || undefined}
           className={`${closing ? "anim-menu-out " : pos.ready ? "anim-menu " : ""}${styles.popover}`}
           style={{
+            ...menuMotion(pos.direction, pos.align),
             minWidth: 360,
             maxWidth: pos.maxWidth ?? undefined,
             width: "var(--pop-xl)",
@@ -57,7 +61,7 @@ export function AddProviderField({ profile, onSaved }) {
             left: pos.left,
             right: "auto",
             bottom: "auto",
-            visibility: pos.ready ? "visible" : "hidden",
+            visibility: pos.ready || closing ? "visible" : "hidden",
           }}
         >
           <ConfirmSheet inset="var(--sp-12)">
@@ -130,16 +134,12 @@ function ProviderEditor({ profile, onClose, onSaved }) {
       const msg = await applyProvider(profile.name, providerValue, {
         currentModel: profile.model,
       });
-      notify(providerValue.id === CHATGPT_PLAN.id ? signedInNotice(msg) : { message: msg, variant: "success" });
+      notify(providerValue.id === CHATGPT_PLAN.id ? signedInNotice(msg) : textToast(msg, { kind: "success" }));
       await onSaved?.();
       onClose?.();
     } catch (e) {
       if (signInCancelled(e)) return;
-      notify({
-        message: providerValue.id === CHATGPT_PLAN.id ? daemonMessage(e) : `add provider: ${String(e)}`,
-        variant: "error",
-        duration: 4000,
-      });
+      notify(toastFailed("Couldn’t add the provider", providerValue.id === CHATGPT_PLAN.id ? daemonMessage(e) : e));
     } finally {
       setBusy(false);
     }
@@ -148,23 +148,20 @@ function ProviderEditor({ profile, onClose, onSaved }) {
   async function removePaid(env, label) {
     try {
       await invoke("provider_unset_key", { profile: profile.name, key: env });
-      notify({ message: `${label} key cleared`, variant: "success" });
+      notify({ title: `${label} key cleared`, kind: "success" });
       await onSaved?.();
     } catch (e) {
-      notify({ message: `clear: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t clear the key", e));
     }
   }
 
   async function signOutChatGPT() {
     try {
       const out = await invoke("chatgpt_sign_out", { profile: profile.name });
-      const left = out?.model_cleared ? ` · @${profile.name} has no model` : "";
-      notify(out?.revoked === false
-        ? { message: `Signed out here only. Remove alpi in ChatGPT settings.${left}`, variant: "error", duration: 8000 }
-        : { message: `Signed out${left}`, variant: "success" });
+      notify(signedOutToast(out, profile.name));
       await onSaved?.();
     } catch (e) {
-      notify({ message: `Sign out failed: ${daemonMessage(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t sign out", daemonMessage(e)));
     }
   }
 
@@ -183,10 +180,10 @@ function ProviderEditor({ profile, onClose, onSaved }) {
   async function removeOllama(name) {
     try {
       await invoke("provider_remove_ollama", { profile: profile.name, name });
-      notify({ message: `ollama/${name} removed`, variant: "success" });
+      notify({ title: `ollama/${name} removed`, kind: "success" });
       await onSaved?.();
     } catch (e) {
-      notify({ message: `remove: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t remove the model", e));
     }
   }
 

@@ -14,6 +14,14 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.23 — 2026-12-03 — toasts like the desktop's, Twin in the pull, replies that settle in
+
+- Toasts match the desktop: the same titles, hints, actions, timings and pile, shown above open sheets and dialogs without blocking taps around them; Android's back button dismisses the front one.
+- Pulling a list to refresh shows Twin in the gap on iOS (it stretches as the pull triggers, works while refreshing and smiles when the rows land); Android keeps its spinner, in ink. The home screen's Twin is drawn in full ink.
+- Streamed reply text fades in over 150 ms, paragraph by paragraph, like the desktop.
+- Pressing sinks and springs back, a long-pressed roster row lifts in place with its actions right under it, and sheets, dialogs and toasts rise and settle on the desktop's springs. The approval sheet's mark waits in needs and turns done after an allow, and the question sheet names who asks.
+- Needs alpi ≥ 0.19.47; the live trace of a running turn needs ≥ 0.19.57.
+
 ## v0.10.22 — 2026-12-02 — quiet in the background, still notifying at once
 
 - With the app in the background an approval, a question or an agent message still notifies at once, but the events no longer reload the inbox, the notifications list and the open chat behind your back: each screen catches up once when you return.

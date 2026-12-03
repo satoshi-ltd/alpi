@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { lineHeights, radii, space, typeLeading } from '../theme/tokens';
 
 import { NAME_TEXT, nameColor, nameSize, nameStyle } from '../theme/name';

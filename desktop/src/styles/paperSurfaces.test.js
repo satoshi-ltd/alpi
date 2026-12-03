@@ -47,9 +47,10 @@ describe("paper buttons", () => {
     expect(rule(css, ".button")).toMatch(/border-radius:\s*var\(--r-pill\)/);
   });
 
-  it("presses by tone, never by moving", () => {
-    expect(css).not.toMatch(/translateY|scale\(/);
+  it("presses by tone in the control and sinks only through the one shared press", () => {
+    expect(css).not.toMatch(/translateY|scale\(|scale:/);
     expect(rule(css, ".button")).not.toMatch(/transform/);
+    expect(read("lib/press.js")).toMatch(/--press-scale/);
   });
 
   it("fills the primary with alpi's ink and steps it toward the pane on hover and press", () => {
@@ -200,9 +201,10 @@ describe("the active field style outranks the button and global focus rules", ()
 });
 
 describe("paper dialogs", () => {
-  it("dims the window under a dialog with the veil, darker in dark", () => {
-    expect(read("styles/tokens.css")).toMatch(/--veil:\s*rgba\(20, 20, 20, \.22\);/);
-    expect(read("styles/tokens.css")).toMatch(/--veil:\s*rgba\(0, 0, 0, \.55\);/);
+  it("lays tracing paper over the window under a dialog: the pane's own tone at 72 %, in both modes", () => {
+    expect(read("styles/tokens.css")).toMatch(/--veil:\s*rgba\(255, 255, 255, \.72\);/);
+    expect(read("styles/tokens.css")).toMatch(/--veil:\s*rgba\(26, 26, 26, \.72\);/);
+    expect(read("styles/tokens.css")).not.toMatch(/--veil:\s*rgba\((0, 0, 0|20, 20, 20)/);
     for (const [file, selector] of [["primitives/Modal.module.css", ".backdrop"], ["primitives/BrowseModal.module.css", ".backdrop"], ["features/sessions/ManageSessionsModal.module.css", ".backdrop"], ["primitives/Panels.module.css", ".scrim"]]) {
       expect(rule(read(file), selector), file).toMatch(/background:\s*var\(--veil\)/);
     }

@@ -174,7 +174,7 @@ describe("ProfileDetail optimistic appearance", () => {
     expect(row()).toHaveAttribute("data-shape", "bell");
     expect(heroMark()).toHaveAttribute("data-shape", "bell");
     expect(screen.getByRole("button", { name: "bell" })).toHaveAttribute("aria-pressed", "true");
-    expect(notifySpy).toHaveBeenCalledWith(expect.objectContaining({ variant: "error", message: expect.stringContaining("disk full") }));
+    expect(notifySpy).toHaveBeenCalledWith(expect.objectContaining({ kind: "danger", hint: expect.stringContaining("disk full") }));
   });
 
   it("sends the picks in order and ends at the last choice", async () => {

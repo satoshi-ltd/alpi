@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../../../src/components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { radii, space } from '../../../../src/theme/tokens';
 
@@ -21,6 +22,7 @@ import { ListSkeleton } from '../../../../src/components/ListSkeleton';
 import { PendingPeerActions } from '../../../../src/features/peers/PendingPeerActions';
 import { code } from '../../../../src/theme/code';
 import { profileLabel } from '../../../../src/lib/profileName';
+import { toastFailed } from '../../../../../common/toastSpec.mjs';
 
 function shortPubkey(pk) {
   if (!pk) return '—';
@@ -50,11 +52,11 @@ export default function PeersList() {
   const discard = async (pubkey) => {
     try {
       await call('host.peers.pending_discard', { profile: id, pubkey });
-      toast({ title: 'Discarded', message: shortPubkey(pubkey) });
+      toast({ title: 'Request discarded', hint: shortPubkey(pubkey), kind: 'success' });
       pendingQ.refresh?.();
       refreshDetail?.();
     } catch (e) {
-      toast({ title: 'Discard failed', message: String(e) });
+      toast(toastFailed('Couldn’t discard the request', e));
     }
   };
 

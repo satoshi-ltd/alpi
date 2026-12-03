@@ -149,12 +149,8 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  animation: composerMentionIn var(--dur-enter) var(--ease-enter) both;
-}
-
-@keyframes composerMentionIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  --menu-dy: 4px;
+  transform-origin: bottom left;
 }
 
 .mentionItem {

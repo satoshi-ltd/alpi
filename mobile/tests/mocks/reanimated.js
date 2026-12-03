@@ -1,7 +1,7 @@
 import React from 'react';
 import * as RN from 'react-native';
 
-export const state = { reducedMotion: false, keyboardHeight: 0, keyboardState: 0, timings: [], hold: false, pending: [] };
+export const state = { reducedMotion: false, keyboardHeight: 0, keyboardState: 0, timings: [], hold: false, pending: [], delays: [], mutables: [] };
 
 const flat = (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 
@@ -56,6 +56,10 @@ export const useAnimatedReaction = (prepare, react) => react(prepare());
 export const useAnimatedStyle = (fn) => fn();
 export const useAnimatedProps = (fn) => fn();
 export const useSharedValue = (initial) => React.useRef({ value: initial }).current;
+export const makeMutable = (initial) => {
+  state.mutables.push(initial);
+  return { value: initial };
+};
 export const useDerivedValue = (fn) => ({ value: fn() });
 export const withTiming = (v, config, done) => {
   state.timings.push({ to: v, duration: config?.duration });
@@ -63,9 +67,19 @@ export const withTiming = (v, config, done) => {
   else done?.(true);
   return v;
 };
+export const withSpring = (v, config, done) => {
+  state.timings.push({ to: v, spring: config });
+  if (done && state.hold) state.pending.push(done);
+  else done?.(true);
+  return v;
+};
 export function finishTimings(finished = true) {
   for (const done of state.pending.splice(0)) done(finished);
 }
+export const withDelay = (ms, v) => {
+  state.delays.push(ms);
+  return v;
+};
 export const withRepeat = (v) => v;
 export const withSequence = (...v) => v[v.length - 1];
 export const cancelAnimation = () => {};

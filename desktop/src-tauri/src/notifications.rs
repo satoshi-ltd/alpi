@@ -206,7 +206,7 @@ pub fn dispatch_replayed_frame(app: &AppHandle, connection_id: &str, frame: &ser
     if replay_expired(frame, now_secs()) {
         return;
     }
-    dispatch_daemon_frame(app, connection_id, true, frame);
+    dispatch_frame(app, connection_id, true, true, frame);
 }
 
 fn now_secs() -> f64 {
@@ -266,11 +266,30 @@ fn show_via_osascript(title: &str, body: &str) -> std::io::Result<()> {
         .map(|_| ())
 }
 
+fn shown_in_app(is_active_connection: bool, focused: bool) -> bool {
+    is_active_connection && focused
+}
+
+// A replayed failure never reaches the in-app toast (useScheduleToast drops replays), so only a live one may skip the banner.
+fn failure_shown_in_app(is_active_connection: bool, focused: bool, replayed: bool) -> bool {
+    !replayed && shown_in_app(is_active_connection, focused)
+}
+
 // !is_active_connection: frame is from a background daemon, so focus/active-view suppression never applies — always surface.
 pub fn dispatch_daemon_frame(
     app: &AppHandle,
     connection_id: &str,
     is_active_connection: bool,
+    frame: &serde_json::Value,
+) {
+    dispatch_frame(app, connection_id, is_active_connection, false, frame);
+}
+
+fn dispatch_frame(
+    app: &AppHandle,
+    connection_id: &str,
+    is_active_connection: bool,
+    replayed: bool,
     frame: &serde_json::Value,
 ) {
     let event = frame.get("event").and_then(|v| v.as_str()).unwrap_or("");
@@ -281,7 +300,7 @@ pub fn dispatch_daemon_frame(
     match event {
         "approval.request" => {
             // Skip native banner when window focused — App.jsx's ApprovalSheet modal already pops, banner would be a duplicate.
-            if (is_active_connection && window_focused(app)) || (!is_active_connection && request_expired(&data, now_secs())) {
+            if shown_in_app(is_active_connection, window_focused(app)) || (!is_active_connection && request_expired(&data, now_secs())) {
                 return;
             }
             let profile = data
@@ -329,7 +348,7 @@ pub fn dispatch_daemon_frame(
         }
         "clarification.request" => {
             // Same rule as approvals: the ClarificationSheet already pops in a focused window on the active connection.
-            if (is_active_connection && window_focused(app)) || (!is_active_connection && request_expired(&data, now_secs())) {
+            if shown_in_app(is_active_connection, window_focused(app)) || (!is_active_connection && request_expired(&data, now_secs())) {
                 return;
             }
             let profile = data
@@ -400,6 +419,9 @@ pub fn dispatch_daemon_frame(
         }
         "schedule.failed" => {
             // schedule.done is history-only here; a job with notify:true re-emits as agent.message (handled above). Only failures wake the user from this branch.
+            if failure_shown_in_app(is_active_connection, window_focused(app), replayed) {
+                return;
+            }
             let profile = data
                 .get("profile")
                 .and_then(|v| v.as_str())
@@ -563,7 +585,18 @@ pub fn dispatch_daemon_disconnect(app: &AppHandle, connection_id: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{clarification_lines, notification_lines, replay_expired, request_expired, schedule_failure_body, NO_PROSE};
+    use super::{clarification_lines, notification_lines, replay_expired, request_expired, failure_shown_in_app, schedule_failure_body, shown_in_app, NO_PROSE};
+
+    #[test]
+    fn a_focused_window_shows_the_active_connection_in_app_instead_of_a_banner() {
+        assert!(shown_in_app(true, true));
+        assert!(!shown_in_app(true, false));
+        assert!(!shown_in_app(false, true));
+        assert!(!shown_in_app(false, false));
+        assert!(failure_shown_in_app(true, true, false));
+        assert!(!failure_shown_in_app(true, true, true));
+        assert!(!failure_shown_in_app(false, true, false));
+    }
 
     #[test]
     fn a_replayed_request_past_its_deadline_raises_no_banner() {

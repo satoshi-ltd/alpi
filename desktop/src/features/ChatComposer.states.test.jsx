@@ -109,7 +109,7 @@ describe("ChatComposer model and effort", () => {
     mount();
     fireEvent.click(screen.getByText("x").closest("button"));
     fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowLeft" });
-    await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: "error" })));
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ kind: "danger" })));
     expect(screen.getByRole("slider")).toHaveAttribute("aria-valuetext", "Medium");
   });
 

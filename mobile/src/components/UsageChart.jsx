@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { mixHex } from '../../../common/color.mjs';
 import { fmtTok, formatUsd } from '../../../common/format.mjs';

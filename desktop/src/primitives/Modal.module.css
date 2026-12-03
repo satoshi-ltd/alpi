@@ -70,12 +70,12 @@
 }
 
 .backdropClosing {
-  animation: modalBackdropOut var(--dur-exit) var(--ease-exit) both;
+  animation: modalBackdropOut var(--dur-spring-exit) var(--spring-exit) both;
   pointer-events: none;
 }
 
 .modalClosing {
-  animation: modalOut var(--dur-exit) var(--ease-exit) both;
+  animation: modalOut var(--dur-spring-exit) var(--spring-exit) both, liftOut var(--dur-spring-exit) var(--spring-exit) both;
 }
 
 @keyframes modalBackdropOut {
@@ -86,4 +86,10 @@
 @keyframes modalOut {
   from { opacity: 1; transform: none; }
   to { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+
+@keyframes liftOut {
+  from { --lift: 1; }
+  50% { --lift: 0; }
+  to { --lift: 0; }
 }

@@ -1,5 +1,6 @@
 import { contrastText, mixHex } from "../../../common/color.mjs";
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { buttonAccentPressed, buttonDefaults, buttonHeights, buttonLabelWeight, buttonPressed, buttonRadius, buttonVariants } from '../../../common/button.mjs';
 import { alpha, radii, space } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';

@@ -822,9 +822,11 @@ function Section({ label, children, right = null, containerRef = null, labelRef 
 
 function SectionAddButton({ tip, ariaLabel, onClick }) {
   return (
-    <IconBtn tip={tip} tipSide="r" onClick={onClick} aria-label={ariaLabel} className={styles.sectionAdd}>
-      <PlusIcon size="sm" />
-    </IconBtn>
+    <Tip text={tip} side="r" escape>
+      <IconBtn size="sm" onClick={onClick} aria-label={ariaLabel} className={styles.sectionAdd}>
+        <Icon name="plus" size="sm" />
+      </IconBtn>
+    </Tip>
   );
 }
 

@@ -440,7 +440,7 @@ describe("useChatStream completed-turn seam", () => {
     });
 
     expect(turnOf(result)).toBeNull();
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: "error" }));
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ kind: "danger" }));
   });
 
   it("drops the turn when done's own fetch fails, never stranding it with a fabricated error", async () => {
@@ -812,7 +812,7 @@ describe("useChatStream stall watchdog", () => {
       }),
     );
     expect(notify).toHaveBeenCalledWith(
-      expect.objectContaining({ variant: "info" }),
+      expect.objectContaining({ title: "The stream went silent" }),
     );
     expect(turnOf(result)).toBeNull();
   });
@@ -840,7 +840,7 @@ describe("useChatStream stall watchdog", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
 
     expect(turnOf(result)).toBeNull();
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: "error" }));
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ kind: "danger" }));
   });
 
   it("a live done during a recovered turn's settle wait does not start a second transcript read", async () => {

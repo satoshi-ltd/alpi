@@ -45,7 +45,7 @@ export function ToolDetailSheet({ tool, status, onClose }) {
 
   const copy = async (text, what) => {
     const ok = await copyText(text);
-    toast({ title: ok ? `${what} copied` : 'Copy failed' });
+    toast(ok ? { title: `${what} copied`, kind: 'success' } : { title: 'Couldn’t copy', kind: 'danger' });
   };
 
   const actions = [];

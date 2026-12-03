@@ -1,5 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EXIT_SPRING, SURFACE_SPRING } from '../../lib/springs';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 afterEach(cleanup);
@@ -58,12 +59,12 @@ describe('sidebar motion', () => {
     render(shell());
     expect(space()).toBe(0);
     fireEvent.click(screen.getByText('toggle'));
-    expect(state.timings.at(-1)).toEqual({ to: 1, duration: motion.enter });
+    expect(state.timings.at(-1)).toEqual({ to: 1, spring: SURFACE_SPRING });
     expect(space()).toBe(SIDEBAR_W);
     expect(screen.getByTestId('sidebar')).toBeTruthy();
     act(() => finishTimings());
     fireEvent.click(screen.getByText('toggle'));
-    expect(state.timings.at(-1)).toEqual({ to: 0, duration: motion.exit });
+    expect(state.timings.at(-1)).toEqual({ to: 0, spring: EXIT_SPRING });
     expect(space()).toBe(SIDEBAR_W);
     expect(screen.getByTestId('sidebar')).toBeTruthy();
     const layer = JSON.parse(screen.getByTestId('sidebar-layer').getAttribute('data-style'));

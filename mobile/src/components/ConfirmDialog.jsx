@@ -1,24 +1,25 @@
-import { useEffect, useState } from 'react';
-import { Keyboard, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Keyboard, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable } from './Pressable';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from 'react-native-reanimated';
-import { motion, radii, space, lineHeights, tracking, typography, veil } from '../theme/tokens';
-import { EASE_ENTER, EASE_EXIT } from '../lib/motionEasing';
+import { scheduleOnRN } from 'react-native-worklets';
+import { radii, space, lineHeights, tracking, typography, veil } from '../theme/tokens';
+import { EXIT_SPRING, SURFACE_SPRING } from '../lib/springs';
 
 import { selection, warning } from '../lib/haptics';
+import { liftShadow, liftWithFade } from '../lib/lift';
+import { useReduceMotion } from '../lib/reduceMotion';
 import { useTheme } from '../theme/ThemeContext';
 import { Button } from './Button';
 import { useExitSnapshot } from './useExitSnapshot';
 import { recess, useWell } from './well';
 import { code } from '../theme/code';
-const EASE_IN = EASE_ENTER;
-const EASE_OUT = EASE_EXIT;
-const DURATION_IN = motion.enter;
-const DURATION_OUT = motion.exit;
-const UNMOUNT_BUFFER = 40;
+import { ToastHost } from './ToastHost';
+const CLOSED_SCALE = 0.94;
 export function Code({ children }) {
   const { colors, fonts, fontSizes } = useTheme();
   return (
@@ -79,28 +80,42 @@ export function ConfirmDialog({
   }, []);
   const view = useExitSnapshot(open, { title, body, expected, confirmLabel, cancelLabel, alternateLabel });
   const [mounted, setMounted] = useState(open);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const settleClosed = useCallback(() => {
+    if (!openRef.current) setMounted(false);
+  }, []);
   const opacity = useSharedValue(0);
-  const scale = useSharedValue(0.96);
+  const scale = useSharedValue(CLOSED_SCALE);
+  const reduceMotion = useReduceMotion();
 
   useEffect(() => {
     if (!open) setValue('');
     if (open) {
       setMounted(true);
-      opacity.value = withTiming(1, { duration: DURATION_IN, easing: EASE_IN });
-      scale.value = withTiming(1, { duration: DURATION_IN, easing: EASE_IN });
-      return undefined;
+      opacity.value = reduceMotion ? 1 : withSpring(1, SURFACE_SPRING);
+      scale.value = reduceMotion ? 1 : withSpring(1, SURFACE_SPRING);
+      return;
     }
-    opacity.value = withTiming(0, { duration: DURATION_OUT, easing: EASE_OUT });
-    scale.value = withTiming(0.96, { duration: DURATION_OUT, easing: EASE_OUT });
-    const t = setTimeout(() => setMounted(false), DURATION_OUT + UNMOUNT_BUFFER);
-    return () => clearTimeout(t);
-  }, [open, opacity, scale]);
+    if (reduceMotion) {
+      opacity.value = 0;
+      scale.value = CLOSED_SCALE;
+      setMounted(false);
+      return;
+    }
+    opacity.value = withSpring(0, EXIT_SPRING, (finished) => {
+      if (finished) scheduleOnRN(settleClosed);
+    });
+    scale.value = withSpring(CLOSED_SCALE, EXIT_SPRING);
+  }, [open, opacity, scale, settleClosed, reduceMotion]);
 
   const backdropStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const lifted = shadow.dialog;
   const dialogStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
     transform: [{ scale: scale.value }],
-  }));
+    ...liftShadow(lifted, liftWithFade(opacity.value, open)),
+  }), [lifted, open]);
 
   return (
     <Modal
@@ -214,6 +229,7 @@ export function ConfirmDialog({
           </Animated.View>
         </Pressable>
       </Animated.View>
+      <ToastHost />
     </Modal>
   );
 }

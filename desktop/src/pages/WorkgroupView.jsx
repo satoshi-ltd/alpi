@@ -859,7 +859,7 @@ const WgMessage = memo(function WgMessage({
   const speakableText = task
     ? task.content
     : (working?.content || skip?.content || done?.content || body);
-  const [copiedKey, copy] = useCopyFeedback(() => notify({ message: "Copy failed", variant: "error" }));
+  const [copiedKey, copy] = useCopyFeedback(() => notify({ title: "Couldn’t copy", kind: "danger" }));
   const footer = renderWgFooter({
     copied: copiedKey === "post",
     onCopy: (text) => copy("post", text),

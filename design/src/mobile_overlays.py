@@ -5,7 +5,12 @@ LINE, LINE2, SELECTED, INPUT = "rgba(20,20,20,0.07)", "rgba(20,20,20,0.14)", "rg
 ELEV = "var(--bg-elev, #ffffff)"
 GROUP_GAP = '<div role="presentation" style="height: 8px"></div>'
 MONO = "'Geist Mono', monospace"
-BACKDROP = "var(--veil, rgba(20, 20, 20, 0.22))"
+BACKDROP = "var(--veil, rgba(255, 255, 255, 0.72))"
+
+
+def stepped_back(inner):
+    return (f'<div style="position: absolute; inset: 0; background: #f6f6f6"><div style="height: 100%; overflow: hidden; background: #ffffff; '
+            f'transform: translateY(14px) scale(0.93); transform-origin: 50% 0; border-radius: {R_SHEET}px">{inner}</div></div>')
 
 
 def backdrop(w, h):
@@ -91,7 +96,7 @@ def effort_rows(model_row="", w=358):
 
 
 def phone_sheet():
-    page_body = f"""{chat_backdrop()}
+    page_body = f"""{stepped_back(chat_backdrop())}
 {sheet(390, 844, "Reasoning effort", "", effort_rows("deepseek-v4.1-flash"))}
 """
     return page("Phone · reasoning effort sheet with its slider", 390, 844, page_body)
@@ -109,7 +114,7 @@ def phone_action_sheet():
              + action_item("sparkle", "Skills") + action_item("archive", "Memory") + action_item("cpu", "Tools") + _schedule_item() + divider
              + action_item("refresh-cw", "Refresh thread"))
     body = f'<div style="padding-bottom: 24px">{items}</div>'
-    page_body = f"""<div style="display: flex; flex-direction: column">{settings_backdrop_rows()}</div>
+    page_body = f"""{stepped_back(f'<div style="display: flex; flex-direction: column">{settings_backdrop_rows()}</div>')}
 {sheet(390, 844, "doc", "profile · deepseek-v4.1-flash", body)}
 """
     return page("Phone · action sheet", 390, 844, page_body)
@@ -130,7 +135,7 @@ def phone_fallbacks_sheet():
     models = ("anthropic/claude-sonnet-5-5", "openai/gpt-6.1-sol")
     rows = separator(16).join(fallback_entry(i, m, i == len(models)) for i, m in enumerate(models, 1))
     body = f'<div style="padding: 12px 0">{rows}{separator(16)}{picker_row("Add model…", "any model of this profile except the main one")}</div>'
-    page_body = f"""<div style="display: flex; flex-direction: column">{settings_backdrop_rows()}</div>
+    page_body = f"""{stepped_back(f'<div style="display: flex; flex-direction: column">{settings_backdrop_rows()}</div>')}
 {sheet(390, 844, "Fallbacks", "@doc · tried in order when the main model&#39;s provider fails", body, primary="Done")}
 """
     return page("Phone · fallback models sheet", 390, 844, page_body)
@@ -185,7 +190,7 @@ def phone_tool_sheet():
     body = (f'<div style="padding: 0 16px 16px; display: flex; flex-direction: column; gap: 16px">'
             f'{tool_block("Arguments", "{" + chr(10) + "  &quot;command&quot;: &quot;npm run lint&quot;," + chr(10) + "  &quot;cwd&quot;: &quot;~/web&quot;" + chr(10) + "}")}'
             f'{tool_block("Output", "src/app.ts:14  no-unused-vars" + chr(10) + "src/app.ts:31  no-console" + chr(10) + "2 errors, 0 warnings", danger=True)}</div>')
-    page_body = f"""{chat_backdrop()}
+    page_body = f"""{stepped_back(chat_backdrop())}
 {sheet(390, 844, "shell · failed in 4.1s", "", body, primary="Copy command", variant="ghost", second=("Copy output", "secondary"))}
 """
     return page("Phone · tool step sheet", 390, 844, page_body)
@@ -197,7 +202,7 @@ def phone_select_text():
             f'<span style="background: {hl}; border-radius: 2px">LDL-P eased from 1,420 to 1,180 nmol/L</span> and HDL held at 68. '
             f'Nothing here needs a change of plan; keep the draw in November and add ApoB so we can compare particle count directly.')
     body = f'<div style="padding: 0 16px 20px; font-size: 16px; line-height: 26.4px; color: {INK}">{text}</div>'
-    page_body = f"""{chat_backdrop()}
+    page_body = f"""{stepped_back(chat_backdrop())}
 {sheet(390, 844, "Select text", "", body)}
 """
     return page("Phone · select text", 390, 844, page_body)
@@ -206,7 +211,7 @@ def phone_select_text():
 def phone_message_actions():
     items = action_item("copy", "Copy") + action_item("file-text", "Select text") + action_item("download", "Download .md") + action_item("file-text", "Export PDF…") + action_item("refresh-cw", "Ask again")
     body = f'<div style="padding-bottom: 24px">{items}</div>'
-    page_body = f"""{chat_backdrop()}
+    page_body = f"""{stepped_back(chat_backdrop())}
 {sheet(390, 844, "Agent message", "", body)}
 """
     return page("Phone · message actions", 390, 844, page_body)
@@ -226,7 +231,7 @@ def phone_connection_sheet():
     rows = (connection_row("casa", "ws://100.99.29.84:49200 · v0.17.37", "online", "current")
             + separator(60) + connection_row("mirai", "wss://alpi.mirai.example · v0.17.36", "offline", "offline", "danger", True)
             + separator(60) + connection_row("satoshi-ltd", "ws://100.99.29.91:49202", "disabled", "disabled"))
-    page_body = f"""<div style="height: 100%">{_roster_backdrop()}</div>
+    page_body = f"""{stepped_back(f'<div style="height: 100%">{_roster_backdrop()}</div>')}
 {sheet(390, 844, "Connection", "where alpi runs", f'<div style="padding-bottom: 12px">{rows}</div>', primary="Pair this phone")}
 """
     return page("Phone · connection sheet", 390, 844, page_body)
@@ -238,6 +243,28 @@ def _roster_backdrop():
             f'<div style="flex: 1; min-height: 0; overflow: hidden">{m_roster(compact=False)}</div>{m_shell_footer(ring="#ffffff", border=True)}</div>')
 
 
+def phone_row_menu():
+    from gen import m_conn_header, m_roster_row, m_shell_footer
+    names = (("abby", "#df4b9d", "2m"), ("doc", DOC_ACCENT, "6w"), ("lingo", "#9b5ad9", "1h"), ("clonara", "#f05940", "3h"), ("yuri", "#f36a8a", "2d"),
+             ("garage", "#3899e2", "4d"), ("boxster", "#e0a32e", "1w"))
+    rows = []
+    for name, colour, ts in names:
+        row = m_roster_row(name, colour, ts=ts, compact=False)
+        if name == "doc":
+            row = f'<div style="position: relative; z-index: 2; border-radius: {R_CONTROL}px; background: {ELEV}; {FLOAT_EDGE}; transform: scale(1.02)">{row}</div>'
+        rows.append(row)
+    lifted_bottom = 52 + 8 + 64 * 2
+    items = (action_item("pin", "Pin", inset=0) + action_item("pause", "Pause profile", inset=0) + action_item("settings", "Open settings", inset=0)
+             + GROUP_GAP + action_item("trash-2", "Delete profile…", danger=True, inset=0))
+    menu = (f'<div role="menu" style="position: absolute; z-index: 3; left: 12px; top: {lifted_bottom + 8}px; width: 280px; padding: {NEST}px; box-sizing: border-box; '
+            f'border-radius: {R_SURFACE}px; background: {ELEV}; {FLOAT_EDGE}; transform-origin: top left">{items}</div>')
+    dim = '<div style="position: absolute; inset: 0; z-index: 1; background: color-mix(in srgb, #ffffff 65%, transparent)"></div>'
+    page_body = f"""<div style="position: relative; display: flex; flex-direction: column; height: 100%; background: #ffffff">{m_conn_header(ring="#ffffff", collapse=False, bg="#ffffff")}
+<div style="position: relative; flex: 1; min-height: 0; overflow: hidden; padding-top: 8px">{"".join(rows)}</div>{m_shell_footer(ring="#ffffff", border=True)}{dim}{menu}</div>
+"""
+    return page("Phone · long-pressed row lifts with its menu", 390, 844, page_body)
+
+
 MOBILE_OVERLAYS = {"fold_popover": fold_popover, "phone_connection": phone_connection_sheet, "phone_sheet": phone_sheet, "phone_action": phone_action_sheet, "phone_confirm": phone_typed_confirm, "fold_sheet": fold_sheet,
                    "phone_tool": phone_tool_sheet, "phone_select": phone_select_text, "phone_message": phone_message_actions,
-                   "phone_fallbacks": phone_fallbacks_sheet}
+                   "phone_fallbacks": phone_fallbacks_sheet, "phone_row_menu": phone_row_menu}

@@ -6,11 +6,11 @@
   background: var(--bg-elev);
   border-radius: var(--r-control);
   box-shadow: var(--shadow-edge-sm);
+  transform-origin: top right;
   padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16);
   display: flex;
   align-items: center;
   gap: var(--sp-8);
-  animation: searchBarIn var(--dur-enter) var(--ease-enter) both;
 }
 
 .input {
@@ -47,9 +47,4 @@
   width: 14px;
   height: 14px;
   color: var(--ink-3);
-}
-
-@keyframes searchBarIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }

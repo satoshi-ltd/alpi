@@ -9,6 +9,7 @@ import { BudgetEdit } from "../../../primitives/index.js";
 import { saveOptimistic } from "../../../lib/optimisticProfiles.js";
 import { PLAN_BUDGET_HINT, runsOnPlan } from "../../../lib/modelLabel.js";
 import styles from "../Settings.module.css";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 export function BudgetField({ profile, connectionId = null, onSaved }) {
   const notify = useNotify();
@@ -23,7 +24,7 @@ export function BudgetField({ profile, connectionId = null, onSaved }) {
       run: () => (v == null
         ? invoke("unset_config_field", { profile: profile.name, key: "budget.daily_usd", connectionId })
         : invoke("set_config_field", { profile: profile.name, key: "budget.daily_usd", value: String(v), connectionId })),
-      onFailed: (e) => notify({ message: `budget: ${String(e)}`, variant: "error", duration: 4000 }),
+      onFailed: (e) => notify(toastFailed("Couldn’t save the budget", e)),
       refresh: onSaved,
     });
     if (latest) await onSaved?.();
@@ -77,7 +78,7 @@ export function SandboxField({ profile, onSaved }) {
       await invoke("sandbox_set", { profile: profile.name, state });
       await onSaved?.();
     } catch (e) {
-      notify({ message: `sandbox: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t change the sandbox", e));
     } finally {
       setBusy(null);
     }
@@ -89,7 +90,7 @@ export function SandboxField({ profile, onSaved }) {
       await invoke("sandbox_network", { profile: profile.name, state });
       await onSaved?.();
     } catch (e) {
-      notify({ message: `network: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t change the network access", e));
     } finally {
       setBusy(null);
     }

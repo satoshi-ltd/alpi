@@ -298,7 +298,7 @@ describe("EmailCell multi-account", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Test connection" }));
     await waitFor(() => {
       expect(notifyMock).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "Connection OK", variant: "success" }),
+        expect.objectContaining({ title: "Connection works", kind: "success" }),
       );
     });
   });
@@ -442,8 +442,8 @@ describe("EmailCell multi-account", () => {
     await waitFor(() => {
       expect(notifyMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: expect.stringContaining("right@mirai"),
-          variant: "success",
+          hint: expect.stringContaining("right@mirai"),
+          kind: "success",
         }),
       );
     });

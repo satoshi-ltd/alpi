@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 
 import { WORKGROUP_SHAPE } from '../../../../common/shapes.mjs';
 import { ICON_ROLES } from '../../../../common/iconRoles.mjs';
@@ -32,6 +33,7 @@ import {
   toGroups,
 } from './activityFeed';
 import { useScreenInterval } from '../../lib/appActive';
+import { PullRefresh } from '../../components/PullRefresh';
 
 function span(seconds) {
   const s = Math.max(0, Math.round(seconds));
@@ -592,7 +594,7 @@ export function ActivityList({
         style={{ flex: 1 }}
         stickyHeaderIndices={sticky}
         contentContainerStyle={{ paddingBottom: space.s9, flexGrow: 1 }}
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.ink3} /> : undefined}
+        refreshControl={onRefresh ? <PullRefresh refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
       >
         {children}
       </ScrollView>

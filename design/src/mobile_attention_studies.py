@@ -169,12 +169,15 @@ def job_running():
 
 def job_more():
     dimmed = job_page_head() + pk.phone_body(pk.phone_detail_head("Daily review digest", "failed", "7be40d19", "danger"))
+    from gen import SHEET_EDGE
     from mobile_overlays import action_item, sheet_header
     items = action_item("file-text", "Last output", "opens the notification") + action_item("copy", "Copy job id", "7be40d19") + action_item("trash-2", "Delete job…", danger=True)
-    sheet = (f'<div style="position: absolute; left: 0; right: 0; bottom: 0; border-radius: 28px 28px 0 0; background: var(--bg-elev, #ffffff); box-shadow: 0 -1px 0 0 #8c8c8c; overflow: hidden">'
+    sheet = (f'<div style="position: absolute; left: 0; right: 0; bottom: 0; border-radius: 28px 28px 0 0; background: var(--bg-elev, #ffffff); {SHEET_EDGE}; overflow: hidden">'
              f'{sheet_header("Daily review digest", "")}<div style="padding-bottom: 24px">{items}</div></div>')
     dim = f'<div style="position: absolute; inset: 0; background: color-mix(in srgb, {P["pane"]} 72%, transparent)"></div>'
-    return pk.phone(f'<div style="position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column">{dimmed}<div style="flex: 1; background: #ffffff"></div>{dim}{sheet}</div>', 460)
+    behind = (f'<div style="position: absolute; inset: 0; background: #f6f6f6"><div style="height: 100%; display: flex; flex-direction: column; overflow: hidden; background: #ffffff; '
+              f'transform: translateY(14px) scale(0.93); transform-origin: 50% 0; border-radius: 28px">{dimmed}<div style="flex: 1; background: #ffffff"></div></div></div>')
+    return pk.phone(f'<div style="position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column">{behind}{dim}{sheet}</div>', 460)
 
 
 def fold_pane(selected):

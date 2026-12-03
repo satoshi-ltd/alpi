@@ -97,6 +97,7 @@ vi.mock('../src/lib/EndpointContext', () => ({
 import OutputsScreen from '../app/outputs.jsx';
 import { _resetNotificationStoreForTests, notificationState, scheduleDelete } from '../src/lib/notificationStore';
 import { notificationKey } from '../../common/notificationTriage.mjs';
+import { UNDO_MS, UNDO_TOAST_ID } from '../src/lib/notificationStore';
 
 const NOW = Date.now() / 1000;
 const START_OF_TODAY = new Date(new Date().setHours(0, 0, 0, 0)).getTime() / 1000;
@@ -220,10 +221,10 @@ describe('notifications list, row actions', () => {
       render(<OutputsScreen />);
       act(() => { fireEvent.click(a11yAction('Knowledge pass', 'Delete')); });
       act(() => { fireEvent.click(a11yAction('PR waiting', 'Delete')); });
-      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(UNDO_MS); });
       expect(rowTitles().some((t) => t.includes('Knowledge pass'))).toBe(true);
       expect(rowTitles().some((t) => t.includes('PR waiting'))).toBe(false);
-      expect(h.toast.mock.calls.some(([arg]) => /Delete failed: forbidden/.test(arg.message))).toBe(true);
+      expect(h.toast.mock.calls.some(([arg]) => arg?.title === 'Couldn’t delete' && arg.hint === 'This device is not allowed to do that.')).toBe(true);
     } finally {
       vi.useRealTimers();
     }
@@ -256,7 +257,7 @@ describe('notifications list, row actions', () => {
       expect(h.rpc).not.toHaveBeenCalledWith(expect.anything(), 'host.outputs.delete', expect.anything());
 
       act(() => { fireEvent.click(a11yAction('Knowledge pass', 'Delete')); });
-      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(UNDO_MS); });
       expect(h.rpc).toHaveBeenCalledWith(expect.objectContaining({ id: 'mirai' }), 'host.outputs.delete', { profile: 'curator', id: 'y1' });
       expect(rowTitles().some((t) => t.includes('Knowledge pass'))).toBe(false);
     } finally {
@@ -270,9 +271,9 @@ describe('notifications list, row actions', () => {
       render(<OutputsScreen />);
       act(() => { fireEvent.click(a11yAction('Knowledge pass', 'Delete')); });
       const undo = h.toast.mock.calls.at(-1)[0];
-      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(UNDO_MS); });
       act(() => { undo.onAction(); });
-      expect(h.toast).toHaveBeenLastCalledWith({ message: 'Already deleted' });
+      expect(h.toast).toHaveBeenLastCalledWith('Already deleted');
       expect(rowTitles().some((t) => t.includes('Knowledge pass'))).toBe(false);
     } finally {
       vi.useRealTimers();
@@ -284,11 +285,12 @@ describe('notifications list, row actions', () => {
     try {
       render(<OutputsScreen />);
       act(() => { fireEvent.click(a11yAction('Knowledge pass', 'Delete')); });
-      expect(h.toast.mock.calls.at(-1)[0].message).toMatch(/^Deleted “/);
+      expect(h.toast.mock.calls.at(-1)[0].title).toMatch(/^Deleted “/);
       await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
       act(() => { fireEvent.click(a11yAction('PR waiting', 'Delete')); });
       const undo = h.toast.mock.calls.at(-1)[0];
-      expect(undo.message).toBe('Deleted 2 notifications');
+      expect(undo.title).toBe('Deleted 2 notifications');
+      expect(undo.id).toBe(UNDO_TOAST_ID);
       expect(undo.action).toBe('Undo');
 
       await act(async () => { await vi.advanceTimersByTimeAsync(4000); });

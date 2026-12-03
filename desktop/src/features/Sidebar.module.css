@@ -78,6 +78,19 @@
   transition: none;
 }
 
+.tile[data-press] .tileMark {
+  transform-origin: 50% 100%;
+}
+
+.tile[data-press="down"] .tileMark {
+  scale: var(--squash-x) var(--squash-y);
+  transition: scale var(--dur-press) var(--ease-enter);
+}
+
+.tile[data-press="up"] .tileMark {
+  transition: scale var(--dur-pop) var(--spring-pop);
+}
+
 .tile[data-sel],
 .tile[data-sel]:hover {
   background: var(--selected);
@@ -264,14 +277,10 @@
   height: var(--ctl-32);
 }
 
-.sectionAdd {
-  width: var(--sp-24);
-  height: var(--sp-24);
-}
-
-.sectionAdd :global(.ds-icon) {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
+:global(.ds-tip) .sectionAdd {
+  width: var(--ctl-32);
+  height: var(--ctl-32);
+  margin-inline-end: calc((var(--icon-sm) - var(--ctl-32)) / 2);
 }
 
 .pinButton {

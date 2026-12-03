@@ -1,4 +1,6 @@
-export const UNDO_WINDOW_MS = 5000;
+import { TOAST_MS } from "./toastSpec.mjs";
+
+export const UNDO_WINDOW_MS = TOAST_MS.action;
 
 export function deletedMessage(count, title) {
   return count > 1 ? `Deleted ${count} notifications` : `Deleted “${title}”`;

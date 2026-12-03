@@ -32,17 +32,11 @@ export function chatgptRow(state) {
 export function signedInMessage(result) {
   const who = result?.email || 'your account';
   return result?.first_sign_in
-    ? { title: "You're using your ChatGPT plan", message: who }
-    : { title: 'Signed in', message: who };
+    ? { title: "You're using your ChatGPT plan", hint: who, kind: 'success' }
+    : { title: 'Signed in', hint: who, kind: 'success' };
 }
 
-export function signedOutMessage(result, profile) {
-  const left = result?.model_cleared ? `@${profile} has no model.` : undefined;
-  if (result?.revoked === false) {
-    return { title: 'Signed out here only', message: ['Remove alpi in ChatGPT settings.', left].filter(Boolean).join(' ') };
-  }
-  return left ? { title: 'Signed out', message: left } : { title: 'Signed out' };
-}
+export { signedOutToast as signedOutMessage } from '../../../common/chatgptToast.mjs';
 
 export function failureMessage(error) {
   const text = String(error?.data?.detail || error?.message || error || '');

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { radii, space } from '../../theme/tokens';
 
 import { Fold } from '../../components/Fold';

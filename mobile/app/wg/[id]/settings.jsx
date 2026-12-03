@@ -3,7 +3,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { DeadEnd } from '../../../src/components/DeadEnd';
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { radii, space, tracking } from '../../../src/theme/tokens';
 
@@ -44,6 +44,8 @@ import { FadeIn } from '../../../src/components/FadeIn';
 import { useSkeleton } from '../../../src/hooks/useSkeleton';
 import { useReveal } from '../../../src/hooks/useReveal';
 import { code } from '../../../src/theme/code';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
+import { PullRefresh } from '../../../src/components/PullRefresh';
 
 
 function shortPubkey(pk) {
@@ -54,6 +56,9 @@ function shortPubkey(pk) {
 export function joinCommand(hubId, wgId) {
   return `alpi workgroup join ${hubId} ${wgId}`;
 }
+
+const WORKGROUP_DONE = { pause: 'Workgroup paused', resume: 'Workgroup resumed', leave: 'Left the workgroup' };
+const WORKGROUP_VERB = { pause: 'pause the workgroup', resume: 'resume the workgroup', leave: 'leave the workgroup' };
 
 export default function WorkgroupSettingsRoute() {
   return (
@@ -153,11 +158,11 @@ function WorkgroupSettings() {
   const performAction = async (action) => {
     try {
       await call('host.workgroup.action', { profile: wg.profile, wg_id: wg.id, action });
-      toast({ title: action === 'pause' ? 'Paused' : action === 'resume' ? 'Resumed' : 'Left' });
+      toast({ title: WORKGROUP_DONE[action] ?? `${action} done`, kind: 'success', subject: { kind: 'workgroup', name: wg.id, profile: wg.profile } });
       refresh();
       if (action === 'leave') router.replace('/');
     } catch (e) {
-      toast({ title: `${action} failed`, message: String(e) });
+      toast(toastFailed(`Couldn’t ${WORKGROUP_VERB[action] ?? action}`, e, { subject: { kind: 'workgroup', name: wg.id, profile: wg.profile } }));
     }
   };
 
@@ -166,7 +171,7 @@ function WorkgroupSettings() {
       await call('host.workgroup.update', { profile: wg.profile, wg_id: wg.id, auto_read: !wg.auto_read });
       refresh();
     } catch (e) {
-      toast({ title: 'auto-read failed', message: String(e) });
+      toast(toastFailed('Couldn’t change auto-read', e));
       throw e;
     }
   };
@@ -174,28 +179,28 @@ function WorkgroupSettings() {
   const kickMember = async (pubkey, label) => {
     try {
       await call('host.workgroup.kick', { profile: wg.profile, wg_id: wg.id, member: pubkey });
-      toast({ title: 'Kicked', message: label || shortPubkey(pubkey) });
+      toast({ title: 'Member removed', hint: label || shortPubkey(pubkey), kind: 'success' });
       memberQuery.refresh?.();
       refresh();
     } catch (e) {
-      toast({ title: 'Kick failed', message: String(e) });
+      toast(toastFailed('Couldn’t remove the member', e));
     }
   };
 
   const removeWorkgroup = async () => {
     try {
       await call('host.workgroup.remove', { profile: wg.profile, wg_id: wg.id });
-      toast({ title: 'Deleted', message: `#${wg.id}` });
+      toast({ title: `${wg.id} deleted`, kind: 'success', subject: { kind: 'workgroup', name: wg.id, profile: wg.profile } });
       staleInbox(endpoint?.id);
       router.replace('/');
     } catch (e) {
-      toast({ title: 'Delete failed', message: String(e) });
+      toast(toastFailed('Couldn’t delete the workgroup', e));
     }
   };
 
   const copyJoin = async () => {
     const ok = await copyText(joinCommand(wg.hub_id, wg.id));
-    toast({ title: ok ? 'Join command copied' : 'Copy failed' });
+    toast(ok ? { title: 'Join command copied', kind: 'success' } : { title: 'Couldn’t copy', kind: 'danger' });
   };
 
   const contentStyle = settingsContentStyle(twoPane);
@@ -248,7 +253,7 @@ function WorkgroupSettings() {
       <ScrollView
         contentContainerStyle={contentStyle}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.ink3} />}
+        refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
       >
         <SectionHeader first>Overview</SectionHeader>
         <RowGroup>
@@ -500,7 +505,7 @@ function WorkgroupSettings() {
                     const value = local ? memberTarget.name : memberTarget.pubkey;
                     setMemberTarget(null);
                     const ok = await copyText(value);
-                    toast({ title: ok ? (local ? 'Profile id copied' : 'Public key copied') : 'Copy failed' });
+                    toast(ok ? { title: local ? 'Profile id copied' : 'Public key copied', kind: 'success' } : { title: 'Couldn’t copy', kind: 'danger' });
                   },
                 },
                 ...(memberTarget.canRemove

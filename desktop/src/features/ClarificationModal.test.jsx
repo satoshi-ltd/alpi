@@ -129,4 +129,23 @@ describe("ClarificationModal", () => {
     fireEvent.keyDown(box, { key: "Escape", isComposing: true });
     expect(screen.getByPlaceholderText("Type your answer…")).toBeInTheDocument();
   });
+
+  it("names the asking profile with its mark in needs", () => {
+    render(
+      <ClarificationModal
+        requests={[{ ...SAMPLE_SINGLE, profile: "doc" }]}
+        onResolved={() => {}}
+        profiles={[{ name: "doc", shape: "heart", accent: "#f36a8a" }]}
+      />,
+    );
+    const mark = screen.getByRole("dialog").querySelector("[data-shape]");
+    expect(mark.dataset.shape).toBe("heart");
+    expect(mark.dataset.state).toBe("needs");
+    expect(screen.getByText("doc")).toBeInTheDocument();
+  });
+
+  it("shows no mark for a request without a profile", () => {
+    render(<ClarificationModal requests={[SAMPLE_SINGLE]} onResolved={() => {}} />);
+    expect(screen.getByRole("dialog").querySelector("[data-shape]")).toBeNull();
+  });
 });

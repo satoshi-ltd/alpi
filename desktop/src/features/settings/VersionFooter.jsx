@@ -7,6 +7,7 @@ import {
   subscribeUpdater,
 } from "../../lib/updater.js";
 import styles from "./Settings.module.css";
+import { toastFailed } from "../../../../common/toastSpec.mjs";
 
 export default function VersionFooter() {
   const [version, setVersion] = useState("");
@@ -31,19 +32,15 @@ export default function VersionFooter() {
       const next = await checkForUpdates();
       if (next.available && next.version) {
         notify({
-          message: `Update available: ${next.version}`,
-          variant: "success",
-          duration: 3500,
+          title: "Update available",
+          hint: `Version ${next.version}`,
+          kind: "success",
         });
       } else if (!next.error) {
-        notify({ message: "You're on the latest version.", variant: "success" });
+        notify({ title: "You’re on the latest version", kind: "success" });
       }
     } catch (e) {
-      notify({
-        message: `Update check failed: ${String(e)}`,
-        variant: "error",
-        duration: 4000,
-      });
+      notify(toastFailed("Couldn’t check for updates", e));
     }
   }
 
@@ -51,17 +48,12 @@ export default function VersionFooter() {
     if (!updater.available || updater.installing) return;
     try {
       notify({
-        message: `Installing ${updater.version}… app will restart when ready.`,
-        variant: "success",
-        duration: 4000,
+        title: `Installing ${updater.version}`,
+        hint: "The app restarts when it’s ready",
       });
       await applyPendingUpdate();
     } catch (e) {
-      notify({
-        message: `Update install failed: ${String(e)}`,
-        variant: "error",
-        duration: 4000,
-      });
+      notify(toastFailed("Couldn’t install the update", e));
     }
   }
 

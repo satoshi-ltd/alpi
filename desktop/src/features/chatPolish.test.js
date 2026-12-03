@@ -92,9 +92,9 @@ describe("banner grammar", () => {
     expect(read("primitives/AlertBanner.jsx")).not.toMatch(/<Button/);
   });
 
-  it("pads toasts the same with or without an action: 16 before the text, 8 round the action", () => {
+  it("pads every toast the same, 12 before the lead and 8 round the action, whatever it carries", () => {
     const css = read("primitives/Notification.module.css");
-    expect(css).toMatch(/\.toast \{[^}]*padding: var\(--sp-8\) var\(--sp-8\) var\(--sp-8\) var\(--sp-16\);/);
-    expect(css).toMatch(/\.toastWithAction \{\s*padding: var\(--sp-8\) var\(--sp-8\) var\(--sp-8\) var\(--sp-16\);/);
+    expect(css).toMatch(/\.toast \{[^}]*padding: var\(--sp-8\) var\(--sp-8\) var\(--sp-8\) var\(--toast-pad\);/);
+    expect(css).not.toMatch(/toastWithAction/);
   });
 });

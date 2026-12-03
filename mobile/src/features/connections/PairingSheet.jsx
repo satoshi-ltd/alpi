@@ -83,14 +83,14 @@ export function PairingSheet({ open, onClose, payload, onSettled }) {
 
   const copy = async () => {
     const ok = await copyText(link);
-    toast({ title: ok ? 'Pairing link copied' : 'Copy failed' });
+    toast(ok ? { title: 'Pairing link copied', kind: 'success' } : { title: 'Couldn’t copy', kind: 'danger' });
   };
 
   const share = async () => {
     try {
       await Share.share({ message: link });
     } catch {
-      toast({ title: 'Share failed' });
+      toast({ title: 'Couldn’t share', kind: 'danger' });
     }
   };
 

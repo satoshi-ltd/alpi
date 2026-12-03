@@ -15,7 +15,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('expo-clipboard', () => ({ setStringAsync: async (t) => { h.copied.push(t); } }));
-vi.mock('../../components/useSheetGesture', () => ({ DURATION_OUT: 220, UNMOUNT_BUFFER: 40 }));
+vi.mock('../../components/useSheetGesture', () => ({ SHEET_EXIT_MS: 220, UNMOUNT_BUFFER: 40 }));
 vi.mock('../../components/Icon', () => ({ Icon: ({ name }) => React.createElement('span', { 'data-icon': name }) }));
 vi.mock('../../theme/ThemeContext', () => ({ useTheme: () => ({ colors: { ink2: '#333' } }) }));
 vi.mock('../../components/ActionSheet', () => ({
@@ -127,7 +127,7 @@ describe('MessageActionsSheet', () => {
       render(<Host target={AGENT} />);
       fireEvent.click(screen.getByText('Export PDF…'));
       await settle();
-      expect(h.toast).toHaveBeenCalledWith({ message: 'Export failed: no printer', kind: 'danger' });
+      expect(h.toast).toHaveBeenCalledWith({ title: 'Couldn’t export', hint: 'no printer', kind: 'danger' });
     });
 
     it('offers no exports on your own message', () => {

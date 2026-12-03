@@ -198,7 +198,7 @@ describe('AppearanceSheet', () => {
     expect(onClose).toHaveBeenCalled();
     expect(h.toast).not.toHaveBeenCalled();
     fail(new Error('boom'));
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Save failed' })));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Couldn’t save the appearance', kind: 'danger' })));
   });
 
   it('blocks saving an invalid custom hex', () => {

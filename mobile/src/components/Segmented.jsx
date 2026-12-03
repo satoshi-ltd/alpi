@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { selection } from '../lib/haptics';
 import { useTheme } from '../theme/ThemeContext';

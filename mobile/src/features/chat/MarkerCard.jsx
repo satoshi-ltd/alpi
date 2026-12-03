@@ -1,6 +1,7 @@
 import { mixHex } from "../../../../common/color.mjs";
 import { formatCostLine } from "../../../../common/format.mjs";
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { radii, space, lineHeights, tracking } from '../../theme/tokens';
 
 import { Fold } from '../../components/Fold';

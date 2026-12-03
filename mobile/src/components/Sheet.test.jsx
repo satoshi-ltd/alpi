@@ -48,11 +48,13 @@ vi.mock('react-native', () => {
 });
 
 vi.mock('react-native-reanimated', () => ({
+  useAnimatedStyle: (fn) => fn(),
   default: {
-    View: ({ children, style, pointerEvents }) =>
+    View: ({ children, style, pointerEvents, onLayout }) =>
       React.createElement(
         'div',
         {
+          'data-layout': onLayout ? (onLayout === h.layout ? 'sheet' : 'other') : '',
           'data-style': JSON.stringify(Object.assign({}, ...[].concat(style))),
           'data-pe': pointerEvents ?? '',
         },
@@ -72,16 +74,18 @@ vi.mock('./Icon', () => ({ Icon: ({ name }) => React.createElement('span', { 'da
 vi.mock('./useSheetGesture', () => ({
   useSheetGesture: (open, onClose, offScreen) => {
     h.offScreen.push(offScreen);
-    return { gesture: {}, sheetStyle: {}, backdropStyle: {}, mounted: h.mounted ?? open };
+    h.layout = h.layout ?? (() => {});
+    return { gesture: {}, sheetStyle: {}, backdropStyle: {}, mounted: h.mounted ?? open, onSheetLayout: h.layout, lift: { value: h.lift ?? 1 }, backdrop: { value: h.backdrop ?? 1 } };
   },
 }));
 
+vi.mock('../lib/reduceMotion', () => ({ useReduceMotion: () => !!h.reduce }));
 vi.mock('../theme/ThemeContext', () => ({
   useTheme: () => ({
     colors: { bgPane: '#fff', bgElev: '#f9f9f9', ink: '#000', ink3: '#666', ink4: '#999', selected: '#eee' },
     fonts: { sans: { medium: 'Geist_500Medium', semibold: 'Geist_600SemiBold' }, mono: 'GeistMono_400Regular' },
     fontSizes: scaleFontSizes(h.textScale ?? 1),
-    shadow: { base: {} },
+    shadow: h.shadow ?? { base: {} },
   }),
 }));
 
@@ -139,6 +143,44 @@ describe('Sheet viewport', () => {
 });
 
 describe('Sheet wide form', () => {
+  it('hands its measured height to the sheet gesture, so the screen behind steps back in step with it', () => {
+    const { container } = renderSheet();
+    expect(container.querySelectorAll('[data-layout="sheet"]')).toHaveLength(1);
+    expect(JSON.parse(container.querySelector('[data-layout="sheet"]').getAttribute('data-style')).maxHeight).toBe('88%');
+  });
+
+  it('clips its content on an inner view with its corners, so the outer view keeps its shadow', () => {
+    for (const [render_, corners] of [[renderSheet, { borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet }], [renderInTwoPane, { borderRadius: radii.sheet }]]) {
+      const { container, unmount } = render_();
+      const outer = JSON.parse(container.querySelector('[data-layout="sheet"]').getAttribute('data-style'));
+      expect(outer.overflow).toBeUndefined();
+      const clip = JSON.parse(container.querySelector('[testID="sheet-clip"], [data-testid="sheet-clip"]').getAttribute('data-vstyle'));
+      expect(clip).toMatchObject({ overflow: 'hidden', ...corners });
+      unmount();
+    }
+  });
+
+  it('lifts off the page as it rises and lowers as it is dragged: the shadow follows the sheet', () => {
+    h.shadow = { sheet: { shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.1, elevation: 8 }, dialog: { shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, elevation: 8 }, popover: { shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, elevation: 8 } };
+    try {
+      h.lift = 0.5;
+      let outer = JSON.parse(renderSheet().container.querySelector('[data-layout="sheet"]').getAttribute('data-style'));
+      expect(outer).toMatchObject({ shadowOffset: { width: 0, height: -3 }, shadowOpacity: 0.1, elevation: 6 });
+      cleanup();
+      outer = JSON.parse(renderInTwoPane().container.querySelector('[data-layout="sheet"]').getAttribute('data-style'));
+      expect(outer).toMatchObject({ shadowOffset: { width: 0, height: 7 }, shadowOpacity: 0.1 });
+      expect(outer.elevation).toBeCloseTo(8 * 7 / 12, 6);
+      cleanup();
+      h.reduce = true;
+      outer = JSON.parse(renderSheet().container.querySelector('[data-layout="sheet"]').getAttribute('data-style'));
+      expect(outer).toMatchObject({ shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.1, elevation: 8 });
+    } finally {
+      h.shadow = null;
+      h.lift = undefined;
+      h.reduce = false;
+    }
+  });
+
   it('keeps the phone bottom-sheet form outside any pane provider', () => {
     const { container } = renderSheet();
     expect(sheetStyleOf(container)).toEqual({
@@ -146,7 +188,6 @@ describe('Sheet wide form', () => {
       backgroundColor: '#f9f9f9',
       borderTopLeftRadius: radii.sheet,
       borderTopRightRadius: radii.sheet,
-      overflow: 'hidden',
     });
   });
 
@@ -158,7 +199,6 @@ describe('Sheet wide form', () => {
       borderTopLeftRadius: radii.sheet,
       borderTopRightRadius: radii.sheet,
       borderRadius: radii.sheet,
-      overflow: 'hidden',
       alignSelf: 'center',
       width: '100%',
       maxWidth: 560,

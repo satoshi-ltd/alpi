@@ -72,7 +72,8 @@ describe("whole-pixel line boxes", () => {
   it("gives banners, action links, toasts, the welcome hint and the empty model whole-pixel lines", () => {
     expect(rule(css("primitives/Banner.module.css"), ".body")).toMatch(/line-height:\s*var\(--lh-small\)/);
     expect(rule(css("styles/design-system.css"), ".ds-alink, .alink")).toMatch(/line-height:\s*var\(--sp-16\)/);
-    expect(rule(css("primitives/Notification.module.css"), ".text")).toMatch(/line-height:\s*var\(--lh-ui\)/);
+    expect(rule(css("primitives/Notification.module.css"), ".title,\n.hint")).toMatch(/line-height:\s*var\(--toast-line\)/);
+    expect(css("styles/tokens.css")).toMatch(/--toast-line: 20px;/);
     const welcome = css("features/Welcome.module.css");
     expect(rule(welcome, ".hint")).toMatch(/line-height:\s*var\(--sp-16\)/);
     expect(rule(css("pages/ChatPane.module.css"), ".emptyModel")).toMatch(/line-height:\s*var\(--sp-16\)/);
@@ -81,10 +82,10 @@ describe("whole-pixel line boxes", () => {
 
 describe("approved pixel decisions", () => {
   it("puts the toast stack 32 px from the right and 16 px from the bottom", () => {
-    const stack = rule(css("primitives/Notification.module.css"), ".stack");
-    expect(stack).toMatch(/bottom:\s*var\(--sp-16\)/);
-    expect(stack).toMatch(/right:\s*var\(--sp-32\)/);
-    expect(stack).toMatch(/max-width:\s*calc\(100vw - var\(--sp-32\) \* 2\)/);
+    const pile = rule(css("primitives/Notification.module.css"), ".pile");
+    expect(pile).toMatch(/bottom:\s*var\(--sp-16\)/);
+    expect(pile).toMatch(/right:\s*var\(--sp-32\)/);
+    expect(pile).toMatch(/width:\s*min\(var\(--toast-w\), calc\(100vw - var\(--sp-32\) \* 2\)\)/);
   });
 
   it("draws every status dot on the 6 or 8 px tokens and declares no 7 px dot", () => {

@@ -16,6 +16,7 @@ import { EMPTY } from "../../../common/emptyCopy.mjs";
 import { memoryBanner, memoryItem, memoryWord } from "../../../common/attention.mjs";
 import { MEMORY_FILES, entryNote, memoryEntries } from "../../../common/memoryEntries.mjs";
 import { memoryMeta, memoryShare } from "../../../common/panelRow.mjs";
+import { toastFailed } from "../../../common/toastSpec.mjs";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -147,7 +148,7 @@ export function MemoryPanel({ open = true, profile, connectionId, canEdit = fals
       setConflicted(false);
       setEditingName(active.name);
     } catch (e) {
-      notify?.({ message: `Couldn't open ${active.name}: ${e}`, variant: "error" });
+      notify?.(toastFailed(`Couldn’t open ${active.name}`, e));
     }
   }
 
@@ -171,16 +172,18 @@ export function MemoryPanel({ open = true, profile, connectionId, canEdit = fals
       setEditingName(null);
       setConflicted(false);
       setReloadTick((t) => t + 1);
-      notify?.({ message: `Saved ${active.name} — live next message`, variant: "success" });
+      notify?.({ title: `${active.name} saved`, hint: "Live from the next message", kind: "success" });
     } catch (e) {
       if (String(e).includes("conflict")) {
         setConflicted(true);
         notify?.({
-          message: `${active.name} changed elsewhere — your edits are kept. Save again to overwrite, or Cancel to reopen the latest.`,
-          variant: "error",
+          title: `${active.name} changed elsewhere`,
+          hint: "Your edits are kept: save again to overwrite, or Cancel to reopen the latest",
+          kind: "warning",
+          persistent: true,
         });
       } else {
-        notify?.({ message: `Couldn't save ${active.name}: ${e}`, variant: "error" });
+        notify?.(toastFailed(`Couldn’t save ${active.name}`, e));
       }
     } finally {
       setSaving(false);

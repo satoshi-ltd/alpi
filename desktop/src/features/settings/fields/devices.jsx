@@ -26,6 +26,8 @@ import { pairingDisplayStatus, pairingExpiryText } from "../../../lib/pairing-ex
 import { EMPTY, emptyLine } from "../../../../../common/emptyCopy.mjs";
 import { isComposing } from "../../../lib/composition.js";
 import useExit from "../../../hooks/useExit.js";
+import { menuMotion } from "../../../lib/menuMotion.js";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 function cacheKey(connectionId) {
   return connectionId || "local";
@@ -70,7 +72,7 @@ export function DevicesField({
     } catch (e) {
       if (requestRef.current !== requestId) return;
       setDevices(_devicesCache.get(key) ?? []);
-      notify({ message: `devices: ${String(e)}`, variant: "error" });
+      notify(toastFailed("Couldn’t load the devices", e));
     } finally {
       if (requestRef.current === requestId) onLoadingChange?.(false);
     }
@@ -91,11 +93,11 @@ export function DevicesField({
   async function revoke(tokenId) {
     try {
       await invoke("devices_revoke", { tokenId, ...connectionArg });
-      notify({ message: "Device revoked", variant: "success" });
+      notify({ title: "Device revoked", kind: "success" });
       setSelectedTokenId(null);
       await reload();
     } catch (e) {
-      notify({ message: `revoke: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t revoke the device", e));
     }
   }
 
@@ -104,7 +106,7 @@ export function DevicesField({
       await invoke("devices_rename", { tokenId, label, ...connectionArg });
       await reload();
     } catch (e) {
-      notify({ message: `rename: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t rename the device", e));
     }
   }
 
@@ -174,21 +176,21 @@ export function DevicesField({
                 onPromote={async () => {
                   try {
                     await invoke("devices_promote", { tokenId: selected.token_id, ...connectionArg });
-                    notify({ message: "Device promoted to admin", variant: "success" });
+                    notify({ title: "Device is now an admin", kind: "success" });
                     setSelectedTokenId(null);
                     await reload();
                   } catch (e) {
-                    notify({ message: `promote: ${String(e)}`, variant: "error" });
+                    notify(toastFailed("Couldn’t make the device an admin", e));
                   }
                 }}
                 onDemote={async () => {
                   try {
                     await invoke("devices_demote", { tokenId: selected.token_id, ...connectionArg });
-                    notify({ message: "Device demoted to member", variant: "success" });
+                    notify({ title: "Device is now a member", kind: "success" });
                     setSelectedTokenId(null);
                     await reload();
                   } catch (e) {
-                    notify({ message: `demote: ${String(e)}`, variant: "error" });
+                    notify(toastFailed("Couldn’t make the device a member", e));
                   }
                 }}
               />
@@ -260,6 +262,7 @@ function DeviceDetailPopover({
       ref={popoverRef}
       className={`${pos.ready ? "anim-menu " : ""}${styles.popover}`}
       style={{
+        ...menuMotion(pos.direction, pos.align),
         minWidth: 320,
         maxWidth: pos.maxWidth ?? undefined,
         position: "fixed",
@@ -476,7 +479,7 @@ export function PairDeviceModal({ open, connectionId, onClose, onPaired }) {
           ),
         );
       } else {
-        notify({ message: `generate: ${msg}`, variant: "error", duration: 4000 });
+        notify(toastFailed("Couldn’t create the pairing code", msg));
       }
     } finally {
       setBusy(false);
@@ -514,22 +517,23 @@ export function PairDeviceModal({ open, connectionId, onClose, onPaired }) {
     import("qrcode").then(({ default: QRCode }) =>
       QRCode.toString(qrPayload, { type: "svg", margin: 1, errorCorrectionLevel: "L" })
     ).then((svg) => { if (!cancelled) setQrSvg(svg); })
-     .catch((e) => notify({ message: `QR: ${String(e)}`, variant: "error" }));
+     .catch((e) => notify(toastFailed("Couldn’t draw the QR code", e)));
     return () => { cancelled = true; };
   }, [ready, endpointUrl, payload, trimmed, notify]);
 
   async function copyLink() {
-    if (await copyText(desktopLink)) notify({ message: "Pairing link copied", variant: "success" });
-    else notify({ message: "Copy failed", variant: "error" });
+    if (await copyText(desktopLink)) notify({ title: "Pairing link copied", kind: "success" });
+    else notify({ title: "Couldn’t copy", kind: "danger" });
   }
 
   async function pair() {
     if (!payload || busy || pairingStatus !== "consumed") return;
     pairedRef.current = true;
     notify({
-      message: "Pairing code used. Verify the client connected; otherwise generate a new code.",
-      variant: "success",
-    });
+    title: "Pairing code used",
+    hint: "Check the client connected; otherwise create a new code",
+    kind: "success",
+  });
     onPaired?.();
   }
 
@@ -542,7 +546,7 @@ export function PairDeviceModal({ open, connectionId, onClose, onPaired }) {
           .find((device) => device?.token_id === tokenId);
         if (row?.last_seen) {
           pairedRef.current = true;
-          notify({ message: `Device "${row.label || trimmed}" paired`, variant: "success" });
+          notify({ title: "Device paired", hint: row.label || trimmed, kind: "success" });
           onPaired?.();
           return;
         }
@@ -557,9 +561,10 @@ export function PairDeviceModal({ open, connectionId, onClose, onPaired }) {
     if (payload?.pairing_id && pairingStatus === "consumed") {
       pairedRef.current = true;
       notify({
-        message: "Pairing code used. Verify the client connected; otherwise generate a new code.",
-        variant: "success",
-      });
+      title: "Pairing code used",
+      hint: "Check the client connected; otherwise create a new code",
+      kind: "success",
+    });
       onPaired?.();
       return;
     }

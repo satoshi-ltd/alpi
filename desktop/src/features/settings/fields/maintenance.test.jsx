@@ -88,7 +88,7 @@ describe("StorageField", () => {
       expect(invoke).toHaveBeenCalledWith("cleanup_apply", expect.objectContaining({ keys: ["tombstones"] })),
     );
     await waitFor(() =>
-      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ message: "Clean caches: freed 0 B · 5 items", variant: "success" })),
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Freed 0 B", hint: "Clean caches · 5 items", kind: "success" })),
     );
   });
 
@@ -176,7 +176,7 @@ describe("StorageField", () => {
     const btn = await screen.findByRole("button", { name: /^Clean everything safe ·/ });
     const before = invoke.mock.calls.filter((c) => c[0] === "cleanup_plan").length;
     await act(async () => { fireEvent.click(btn); });
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: "error" }));
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ kind: "danger" }));
     await waitFor(() =>
       expect(invoke.mock.calls.filter((c) => c[0] === "cleanup_plan").length).toBe(before + 1),
     );

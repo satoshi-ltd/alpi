@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
@@ -12,6 +13,7 @@ import { radii, space } from '../../theme/tokens';
 import { fileKind, fileTypeLabel, fmtSize, shouldFetchPreview } from '../../lib/fileKind';
 import { useCachedImage } from '../../hooks/useCachedImage';
 import { FETCH_TIMEOUT_MS } from '../../lib/attachments';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 const ICON = { code: 'file-code', text: 'file-text', file: 'file', image: 'file' };
 const BOX = 32;
@@ -28,7 +30,7 @@ async function shareAttachment(call, profile, a, toast) {
       await Sharing.shareAsync(uri, { mimeType: r.mime || a.mime, dialogTitle: a.name });
     }
   } catch (e) {
-    toast({ title: 'Could not open file', message: String(e?.message || e), kind: 'danger', onRetry: () => shareAttachment(call, profile, a, toast) });
+    toast(toastFailed('Couldn’t open the file', e?.message || e, { action: 'Retry', onAction: () => shareAttachment(call, profile, a, toast) }));
   }
 }
 

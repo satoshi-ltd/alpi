@@ -212,7 +212,7 @@ PINNED = ("doc",)
 
 
 def sb_section(label, add=True):
-    plus = (f'<button aria-label="New {label.lower()[:-1]}" style="width: 28px; height: 28px; border: 0; border-radius: 999px; background: transparent; display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer">{ic("plus", 16, INK2)}</button>') if add else ""
+    plus = footer_button(f"New {label.lower()[:-1]}", "plus") if add else ""
     return f'<div style="display: flex; align-items: center; height: 32px; margin-top: 16px; padding: 0 4px 0 12px">{eyebrow(label, INK3, 500, 0, 14, "flex: 1")}{plus}</div>'
 
 

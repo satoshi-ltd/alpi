@@ -102,7 +102,7 @@ describe('concentric corners', () => {
 
   it('pairs the action popover at surface with its rows at control, 4 pt in', () => {
     const source = read('src/components/ActionSheet.jsx');
-    expect(source).toMatch(/borderRadius: radii\.surface,\s*overflow: 'hidden',\s*padding: nestInset/);
+    expect(source).toMatch(/borderRadius: radii\.surface,\s*padding: nestInset/);
     expect(source).toMatch(/marginHorizontal: popover \? 0 : ACTION_GUTTER[\s\S]*?borderRadius: radii\.control/);
   });
 

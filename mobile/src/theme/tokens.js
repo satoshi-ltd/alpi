@@ -105,6 +105,7 @@ export const motion = {
   easeExit: motionTokens.easeExit,
   pulse: motionTokens.pulse,
   pulseLow: motionTokens.pulseLow,
+  press: motionTokens.press,
 };
 
 export const mobile = {
@@ -133,7 +134,7 @@ const shadowsFor = (mode) => {
   return {
     base: { ...flat },
     sm: { ...flat },
-    sheet: { ...float },
+    sheet: { ...float, shadowOffset: { width: 0, height: mode === 'light' ? -4 : float.shadowOffset.height } },
     dialog: { ...float },
     popover: { ...float },
     toast: { ...float },

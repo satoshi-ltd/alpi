@@ -48,6 +48,26 @@ vi.mock("react-native-gesture-handler/ReanimatedSwipeable", async () => {
   return { default: Swipeable };
 });
 vi.mock("react-native-worklets", () => ({ scheduleOnRN: (fn, ...args) => fn(...args) }));
+vi.mock("react-native-screens", async () => {
+  const React = await import("react");
+  return { FullWindowOverlay: ({ children }) => React.createElement("div", { "data-testid": "full-window-overlay" }, children) };
+});
+vi.mock("react-native-gesture-handler", () => {
+  const gesture = () => new Proxy({}, { get: (target, key) => (key in target ? target[key] : () => gesture()) });
+  return { Gesture: { Pan: gesture, Tap: gesture, Simultaneous: gesture, Exclusive: gesture }, GestureDetector: ({ children }) => children, GestureHandlerRootView: ({ children }) => children };
+});
+vi.mock("./src/components/Pressable.jsx", async () => {
+  const RN = await import("react-native");
+  const React = await import("react");
+  let Pressable;
+  try {
+    Pressable = RN.Pressable;
+  } catch {
+    Pressable = ({ children, style, onPress, ...p }) => React.createElement("div", { ...p, onClick: onPress }, typeof children === "function" ? children({ pressed: false }) : children);
+  }
+  const still = { style: {}, pressIn: () => {}, pressOut: () => {} };
+  return { Pressable, useSquash: () => still, usePressMotion: () => ({ progress: { value: 0 }, pressIn: () => {}, pressOut: () => {} }) };
+});
 
 vi.mock("expo-secure-store", () => ({
   getItemAsync: vi.fn(async () => null),

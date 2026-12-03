@@ -171,8 +171,9 @@ describe("FallbackModelsField", () => {
       fireEvent.click(screen.getByRole("button", { name: "Remove gpt-x" }));
     });
     expect(h.notify).toHaveBeenCalledWith(expect.objectContaining({
-      message: "fallback models: fallback_models cannot include the main model",
-      variant: "error",
+      title: "Couldn’t save the fallback models",
+      hint: "fallback_models cannot include the main model",
+      kind: "danger",
     }));
   });
 });

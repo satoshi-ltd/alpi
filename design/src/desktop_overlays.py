@@ -2,7 +2,7 @@ from gen import DANGER, DOC_ACCENT, FOCUS_OUT, R_XS, R_CONTROL, R_SURFACE, R_SHE
 from desktop_boards import (FILL, FLOAT, ALPI_ACCENT, AMBER, EDGE, ELEV, RING, INK, INK2, INK3, LINE2, MONO, PANE, SELECTED, SIDE, button, d_sidebar, wg_mark, eyebrow, iconbtn, kbd, key_hint, palette, palette_row, selectish)
 
 SHADOW = RING
-VEIL = "var(--veil, rgba(20, 20, 20, 0.22))"
+VEIL = "var(--veil, rgba(255, 255, 255, 0.72))"
 MENU_R = R_SURFACE
 
 
@@ -150,19 +150,24 @@ def sidebar_hover_panel():
     return panel("Sidebar row · hover: half the chosen fill, rounded inside the gutter", inner, 330, 300)
 
 
-def toast_box(message, tone, action="", persistent=False, w=380):
-    act = button(action, "ghost", "sm") if action else ""
-    close = iconbtn("x", "Dismiss", 32, 16) if persistent else ""
-    return (f'<div role="{"alert" if persistent and tone == "#c14545" else "status"}" style="width: max-content; max-width: {w}px; min-height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; border-radius: {R_SURFACE}px; background: {ELEV}; {FLOAT}">'
-            f'<span style="width: 8px; height: 8px; flex-shrink: 0; border-radius: 999px; background: {tone}"></span>'
-            f'<span style="min-width: 0; font-size: 15px; line-height: 1.4; color: {INK}; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere">{message}</span>{act}{close}</div>')
+def toast_box(title, hint="", kind="info", action="", persistent=False, subject=None, colour=None, w=380):
+    from gen import toast_card
+    return f'<div style="width: {w}px; max-width: 100%">{toast_card(title, hint, kind, subject, colour, action, persistent)}</div>'
+
+
+TOAST_PILE = (
+    {"title": "Couldn’t reach mirai", "hint": "The daemon took too long to answer.", "kind": "danger", "action": "Retry", "dismiss": True},
+    {"title": "A turn is already running", "hint": "Wait for it or press Stop"},
+    {"title": "Copied", "kind": "success"},
+)
 
 
 def toast_panel():
-    stack = (f'<div style="position: absolute; right: 32px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px">'
-             f'{toast_box("Could not forget the connection: the daemon refused the request for this device", "#c14545", "Retry", True, 340)}'
-             f'{toast_box("Reasoning effort saved", "#3fb37a", w=340)}</div>')
-    return panel("Toast · errors persist with a Dismiss and optional Retry; information fades", stack, 380, 300)
+    from gen import toast_pile
+    rest = f'<div style="position: absolute; right: 24px; bottom: 16px; width: 330px">{toast_pile(TOAST_PILE, width=330)}</div>'
+    fan = f'<div style="position: absolute; right: 24px; bottom: 16px; width: 330px">{toast_pile(TOAST_PILE, fanned=True, width=330)}</div>'
+    return (panel("Toast pile · at rest: errors in front, two cards peek 10 px above, each 5 % narrower", rest, 380, 140)
+            + panel("Toast pile · hover or focus fans it out and holds every timer; the full text on hover or focus", fan, 380, 250))
 
 
 EFFORT_LEVELS = ("Low", "Medium", "High", "X-high", "Max")
@@ -355,8 +360,9 @@ def desktop_overlays():
             f'<div style="display: flex; gap: 16px">{edit_connection_panel()}{dropdown_panel()}</div>'
             f'<div style="display: flex; gap: 16px">{profile_menu_panel()}{sessions_panel()}</div>'
             f'<div style="display: flex; gap: 14px">{confirm_panel()}{ask_panel()}{sidebar_hover_panel()}</div>'
-            f'<div style="display: flex; gap: 14px">{context_menu_panel()}{model_picker_panel()}{toast_panel()}</div></div>')
+            f'<div style="display: flex; gap: 14px">{context_menu_panel()}{model_picker_panel()}</div>'
+            f'<div style="display: flex; gap: 14px">{toast_panel()}</div></div>')
     return page("Desktop · overlays", 1280, OVERLAYS_H, body)
 
 
-OVERLAYS_H = 3380
+OVERLAYS_H = 3560

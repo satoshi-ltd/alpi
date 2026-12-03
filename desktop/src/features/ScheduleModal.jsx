@@ -17,6 +17,8 @@ import { formatNextFire, lastRunShort } from "../lib/time.js";
 import styles from "./ScheduleModal.module.css";
 import { EMPTY } from "../../../common/emptyCopy.mjs";
 import { toEpochSeconds, useActivity } from "../hooks/useActivity.js";
+import { toastFailed } from "../../../common/toastSpec.mjs";
+import { jobActionFailed } from "../../../common/scheduleToast.mjs";
 
 const REFRESH_EVENTS = new Set(["schedule.changed", "schedule.done", "schedule.failed"]);
 
@@ -36,7 +38,7 @@ function matchesJob(j, query) {
   return [j.title, j.description, j.prompt, j.expression, j.id, describeWhen(j)].filter(Boolean).join(" ").toLowerCase().includes(needle);
 }
 
-export function SchedulePanel({ open = true, profile, connectionId, openJob = null, owner = null, onSection = null, attention = null }) {
+export function SchedulePanel({ open = true, profile, connectionId, openJob = null, owner = null, onSection = null, attention = null, onOpenOutput = null }) {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(false);
   const settled = useSettled(loading, profile);
@@ -50,6 +52,11 @@ export function SchedulePanel({ open = true, profile, connectionId, openJob = nu
   const terminalRef = useRef(new Map());
   const { activity, refresh: refreshActivity } = useActivity({ connectionId, online: open });
   const [requested, setRequested] = useState({});
+  const firedRef = useRef(new Set());
+  const jobsRef = useRef(jobs);
+  jobsRef.current = jobs;
+  const openOutputRef = useRef(onOpenOutput);
+  openOutputRef.current = onOpenOutput;
   const [now, setNow] = useState(Date.now);
   const runningRows = useMemo(() => new Map(
     (activity?.running ?? []).filter((r) => r.profile === profile && r.job_id != null)
@@ -67,6 +74,7 @@ export function SchedulePanel({ open = true, profile, connectionId, openJob = nu
       const at = Date.now();
       setNow(at);
       setRequested((prev) => {
+        for (const [id, since] of Object.entries(prev)) if (!runningRows.has(id) && at - since >= 10000) firedRef.current.delete(id);
         const keep = Object.entries(prev).filter(([id, since]) => !runningRows.has(id) && at - since < 10000);
         return keep.length === Object.keys(prev).length ? prev : Object.fromEntries(keep);
       });
@@ -103,6 +111,7 @@ export function SchedulePanel({ open = true, profile, connectionId, openJob = nu
     setError(null);
     setConfirm(false);
     setRequested({});
+    firedRef.current.clear();
     terminalRef.current.clear();
     load();
     return () => {
@@ -122,6 +131,19 @@ export function SchedulePanel({ open = true, profile, connectionId, openJob = nu
       if (connectionId && payload.connection_id && payload.connection_id !== connectionId) return;
       if (frame.event === "schedule.done" || frame.event === "schedule.failed") {
         const id = String(frame.data?.job_id ?? "");
+        const fired = firedRef.current.delete(id);
+        if (frame.event === "schedule.done" && fired) {
+          const job = jobsRef.current.find((j) => String(j.id) === id);
+          const outputId = frame.data?.output_id;
+          notify({
+            title: `${job ? jobTitle(job) : id} finished`,
+            kind: "success",
+            subject: profile,
+            ...(outputId && openOutputRef.current
+              ? { action: "View", onAction: () => openOutputRef.current({ profile, id: outputId, ...(connectionId ? { connectionId } : {}) }) }
+              : {}),
+          });
+        }
         terminalRef.current.set(id, (terminalRef.current.get(id) || 0) + 1);
         setRequested((prev) => {
           const next = { ...prev };
@@ -174,11 +196,11 @@ export function SchedulePanel({ open = true, profile, connectionId, openJob = nu
     try {
       await fn();
       if (gen !== genRef.current) return;
-      if (okMsg) notify({ message: okMsg, variant: "success", duration: 2000 });
+      if (okMsg) notify({ title: okMsg, kind: "success", subject: profile });
       await load();
     } catch (e) {
       if (gen !== genRef.current) return;
-      notify({ message: `${kind} failed: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed(jobActionFailed(kind), e, { subject: profile }));
     } finally {
       if (gen === genRef.current) setBusy(false);
     }
@@ -192,6 +214,7 @@ export function SchedulePanel({ open = true, profile, connectionId, openJob = nu
       await invoke("schedule_fire", { profile, ...connArg, id });
       if (gen !== genRef.current) return;
       if ((terminalRef.current.get(String(id)) || 0) === terminal) {
+        firedRef.current.add(String(id));
         setRequested((prev) => ({ ...prev, [id]: Date.now() }));
       }
       refreshActivity();

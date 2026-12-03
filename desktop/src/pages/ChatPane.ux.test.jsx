@@ -73,7 +73,7 @@ describe("ChatPane copy feedback", () => {
     render(<NotificationProvider>{pane()}</NotificationProvider>);
     await act(async () => { fireEvent.click(screen.getAllByLabelText("Copy response")[0]); });
     expect(screen.queryByLabelText("Copied")).toBeNull();
-    expect(await screen.findByText("Copy failed")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn’t copy")).toBeInTheDocument();
   });
 });
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { radii, space } from '../../theme/tokens';
 import { subscribeReadAloud, clearReadAloud } from '../../lib/readAloud';
 import { PULSE_HALF_MS } from '../../lib/pulse';

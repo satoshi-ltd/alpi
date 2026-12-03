@@ -1,10 +1,12 @@
-import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Meter } from '../../components/Meter';
 import { POPOVER_EDGE, POPOVER_GAP } from '../../components/sheetStyles';
 import { code } from '../../theme/code';
 import { useTheme } from '../../theme/ThemeContext';
 import { radii, space } from '../../theme/tokens';
+import { ToastHost } from '../../components/ToastHost';
 
 export const DETAILS_W = 360;
 
@@ -75,6 +77,7 @@ function DetailsPopover({ anchor, onClose, name, accent, details }) {
           </Row>
         ) : null}
       </View>
+      <ToastHost />
     </Modal>
   );
 }

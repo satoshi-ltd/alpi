@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { lineHeights, mobile, radii, space } from '../../theme/tokens';
 
 import { ActionSheet } from '../../components/ActionSheet';
@@ -29,6 +30,9 @@ import { changeDraft, chatWithDraft } from './drafts';
 import { useRunningJob } from './useRunningJob';
 import { DetailHead } from '../../components/DetailHead';
 import { FactCode, FactTable } from '../../components/FactTable';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
+import { jobActionFailed } from '../../lib/scheduleToast';
+import { PullRefresh } from '../../components/PullRefresh';
 
 export function statusOf(job, running) {
   if (running) return { word: 'running', on: true, danger: false };
@@ -74,15 +78,16 @@ export function JobDetail({ profile, jobId, embedded = false, onBack, onGone }) 
     if (ev.event === 'schedule.done' && wasRunning) {
       const outputId = ev.data?.output_id;
       toast({
-        message: `${jobTitle(jobRef.current)} finished`,
+        title: `${jobTitle(jobRef.current)} finished`,
         kind: 'success',
+        subject: profile,
         ...(outputId ? { action: 'View', onAction: () => openOutput(profile, outputId) } : {}),
       });
     }
   });
 
   const acting = useRef(false);
-  const act = async (method, params, onDone) => {
+  const act = async (action, method, params, onDone) => {
     if (acting.current) return;
     acting.current = true;
     setBusy(true);
@@ -92,7 +97,7 @@ export function JobDetail({ profile, jobId, embedded = false, onBack, onGone }) 
       schedule.refresh();
     } catch (e) {
       run.finished();
-      toast({ message: String(e?.message ?? e), kind: 'danger' });
+      toast(toastFailed(jobActionFailed(action), e?.message ?? e, { subject: profile }));
     } finally {
       acting.current = false;
       setBusy(false);
@@ -106,7 +111,7 @@ export function JobDetail({ profile, jobId, embedded = false, onBack, onGone }) 
       schedule.refresh();
       onGone?.();
     } catch (e) {
-      toast({ message: String(e?.message ?? e), kind: 'danger' });
+      toast(toastFailed(jobActionFailed('delete'), e?.message ?? e, { subject: profile }));
     }
   };
 
@@ -129,7 +134,7 @@ export function JobDetail({ profile, jobId, embedded = false, onBack, onGone }) 
 
   const actions = job ? [
     ...(lastOutput ? [{ id: 'output', label: 'Last output', detail: 'opens the notification', icon: <Icon name="file-text" size="md" color={colors.ink2} />, onPress: () => { setMore(false); openOutput(lastOutput.profile ?? profile, lastOutput.id); } }] : []),
-    { id: 'copy', label: 'Copy job id', detail: String(job.id), icon: <Icon name="copy" size="md" color={colors.ink2} />, onPress: async () => { setMore(false); if (await copyText(job.id)) toast({ message: 'Copied', kind: 'success' }); } },
+    { id: 'copy', label: 'Copy job id', detail: String(job.id), icon: <Icon name="copy" size="md" color={colors.ink2} />, onPress: async () => { setMore(false); if (await copyText(job.id)) toast({ title: 'Job id copied', kind: 'success' }); } },
     // iOS drops a modal presented while the ActionSheet is still dismissing (~220ms).
     { id: 'delete', label: 'Delete job…', danger: true, icon: <Icon name="trash" size="md" color={colors.danger} />, onPress: () => { setMore(false); setTimeout(() => setConfirming(true), 350); } },
   ] : [];
@@ -147,7 +152,7 @@ export function JobDetail({ profile, jobId, embedded = false, onBack, onGone }) 
         )
       ) : (
         <ScrollView
-          refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.ink3} />}
+          refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
           contentContainerStyle={{ padding: space.s8, gap: space.s6, paddingBottom: space.s10 }}
         >
           {failed ? <AlertBanner {...banner} /> : null}
@@ -165,11 +170,11 @@ export function JobDetail({ profile, jobId, embedded = false, onBack, onGone }) 
                 variant="primary"
                 fullWidth
                 disabled={busy || run.running}
-                onPress={() => act('host.schedule.fire', {}, run.started)}
+                onPress={() => act('run', 'host.schedule.fire', {}, run.started)}
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Button title={job.paused ? 'Resume' : 'Pause'} variant="secondary" fullWidth disabled={busy || run.running} onPress={() => act('host.schedule.set_paused', { paused: !job.paused })} />
+              <Button title={job.paused ? 'Resume' : 'Pause'} variant="secondary" fullWidth disabled={busy || run.running} onPress={() => act(job.paused ? 'resume' : 'pause', 'host.schedule.set_paused', { paused: !job.paused })} />
             </View>
           </View>
           <Pressable

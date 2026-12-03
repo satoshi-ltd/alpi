@@ -45,6 +45,7 @@ vi.mock('../../components/Icon', () => ({
 import { fireEvent, screen } from '@testing-library/react';
 import { PaneContext } from '../../nav/PaneContext';
 import { HomePane } from './HomePane';
+import { MARK_SIZES } from '../../../../common/agentMarks.mjs';
 
 function pane(value, ui) {
   return render(React.createElement(PaneContext.Provider, { value }, ui));
@@ -76,18 +77,19 @@ describe('HomePane', () => {
     }
   });
 
-  it('draws Twin so it takes the brand ink of the theme', () => {
+  it('draws Twin at the hero size in the brand ink of the theme', () => {
     const { container } = render(<HomePane />);
     const mark = container.querySelector('[data-mark]');
     expect(mark.getAttribute('data-mark')).toBe('twin');
     expect(mark.getAttribute('data-color')).toBe('');
-    expect(mark.getAttribute('data-size')).toBe('96');
+    expect(mark.getAttribute('data-size')).toBe(String(MARK_SIZES.hero));
   });
 
-  it('keeps the watermark quiet through opacity rather than a grey tint', () => {
+  it('shows Twin in full ink, never dimmed like a disabled control', () => {
     const { container } = render(<HomePane />);
-    const wrapper = container.querySelector('[data-mark]').parentElement;
-    expect(Number(wrapper.getAttribute('data-opacity'))).toBeLessThan(0.5);
+    for (let node = container.querySelector('[data-mark]'); node && node !== container; node = node.parentElement) {
+      expect(node.getAttribute('data-opacity')).toBeNull();
+    }
   });
 });
 

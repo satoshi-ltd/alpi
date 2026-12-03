@@ -75,7 +75,7 @@ describe("discrete profile fields save optimistically", () => {
     expect(h.invoke.mock.calls.filter(([c]) => c === "set_config_field")).toHaveLength(1);
     await act(async () => pending[0].reject(new Error("nope")));
     expect(shown().vision_model).toBe("openrouter/deepseek/vision");
-    expect(h.notify).toHaveBeenCalledWith(expect.objectContaining({ variant: "error" }));
+    expect(h.notify).toHaveBeenCalledWith(expect.objectContaining({ kind: "danger" }));
   });
 
   it("vision model keeps the choice until the refreshed detail lands", async () => {
@@ -146,7 +146,7 @@ describe("discrete profile fields save optimistically", () => {
     expect(shown().budget_daily_usd).toBe(12);
     await act(async () => pending[0].reject(new Error("nope")));
     expect(shown().budget_daily_usd).toBe(5);
-    expect(h.notify).toHaveBeenCalledWith(expect.objectContaining({ message: "budget: Error: nope" }));
+    expect(h.notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn’t save the budget", hint: "nope" }));
   });
 
   it.each([

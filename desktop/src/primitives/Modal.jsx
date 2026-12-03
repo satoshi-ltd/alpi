@@ -7,8 +7,7 @@ import Tip from "./Tip.jsx";
 import { XIcon } from "./icons.jsx";
 import styles from "./Modal.module.css";
 import { ConfirmSheet } from "./ConfirmDelete.jsx";
-
-const EXIT_FALLBACK_MS = 160;
+import { EXIT_FALLBACK_MS } from "../hooks/useExit.js";
 
 export default function Modal({
   open,
@@ -64,7 +63,7 @@ export default function Modal({
         aria-labelledby={shownTitle ? titleId : undefined}
         aria-label={ariaLabel}
         tabIndex={-1}
-        className={closing ? `${styles.modal} ${styles.modalClosing}` : `anim-dialog ${styles.modal}`}
+        className={closing ? `lift ${styles.modal} ${styles.modalClosing}` : `anim-dialog ${styles.modal}`}
         onAnimationEnd={(e) => {
           if (closing && e.target === e.currentTarget) setShown(false);
         }}

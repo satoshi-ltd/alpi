@@ -69,6 +69,7 @@ vi.mock('react-native-reanimated', () => ({
   useAnimatedStyle: (fn) => fn(),
   useSharedValue: (initial) => React.useRef({ value: initial }).current,
   withTiming: (to) => to,
+  withSpring: (to) => to,
 }));
 
 vi.mock('react-native-safe-area-context', () => ({

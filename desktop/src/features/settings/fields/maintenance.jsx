@@ -12,6 +12,7 @@ import { useNotify } from "../../../primitives/Notification.jsx";
 import { STORAGE_GROUPS, RECLAIM_NOTES, DELETE_TARGETS, formatBytes } from "../util.js";
 import styles from "../Settings.module.css";
 import { emptyLine } from "../../../../../common/emptyCopy.mjs";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 function storageCacheKey(connectionId, profileName) {
   return `${connectionId || "local"}|${profileName}`;
@@ -93,9 +94,9 @@ export function StorageField({ profile, activeConnection, prefetched, onLoadingC
       const freed = rows.reduce((n, r) => n + (r.freed_bytes ?? 0), 0);
       const removed = rows.reduce((n, r) => n + (r.removed ?? 0), 0);
       if (failed.length > 0) {
-        notify({ message: `${label}: ${failed[0].errors?.[0] ?? "cleanup failed"}`, variant: "error", duration: 4000 });
+        notify(toastFailed(`Couldn’t clean ${label}`, failed[0].errors?.[0] ?? "cleanup failed"));
       } else {
-        notify({ message: `${label}: freed ${formatBytes(freed)} · ${countLabel(removed)}`, variant: "success" });
+        notify({ title: `Freed ${formatBytes(freed)}`, hint: `${label} · ${countLabel(removed)}`, kind: "success" });
       }
       await fetchPlan();
       if (removed > 0) {
@@ -108,7 +109,7 @@ export function StorageField({ profile, activeConnection, prefetched, onLoadingC
         onCleaned?.();
       }
     } catch (e) {
-      notify({ message: `${label}: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed(`Couldn’t clean ${label}`, e));
     } finally {
       setBusyId(null);
     }

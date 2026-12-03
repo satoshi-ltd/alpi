@@ -291,7 +291,7 @@ describe("App landing", () => {
         route();
         await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
         expect(inSettingsView(), `route ${i}`).toBe(true);
-        expect(notify, `route ${i}`).toHaveBeenCalledWith("Save or discard your settings changes first", { variant: "info" });
+        expect(notify, `route ${i}`).toHaveBeenCalledWith("Save or discard your settings changes first");
       }
       expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/alpi/);
       notify.mockClear();
@@ -322,7 +322,7 @@ describe("App landing", () => {
       fireEvent.change(screen.getByLabelText("alpi:// link"), { target: { value: link } });
       await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Connect" })); });
       expect(invoke.mock.calls.some(([cmd]) => cmd === "host_connection_add_remote")).toBe(false);
-      expect(notify).toHaveBeenCalledWith("Save or discard your settings changes first", { variant: "info" });
+      expect(notify).toHaveBeenCalledWith("Save or discard your settings changes first");
       expect(inSettingsView()).toBe(true);
       expect(screen.getByLabelText("alpi:// link").value).toBe(link);
       expect(screen.queryByText("Pairing failed")).toBeNull();
@@ -373,7 +373,7 @@ describe("App landing", () => {
       await act(async () => { fireEvent.click(await screen.findByRole("button", { name: "Forget connection" })); });
       await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
       expect(invoke.mock.calls.some(([cmd]) => cmd === "host_connection_forget")).toBe(false);
-      expect(notify).toHaveBeenCalledWith("Save or discard your settings changes first", { variant: "info" });
+      expect(notify).toHaveBeenCalledWith("Save or discard your settings changes first");
       expect(inSettingsView()).toBe(true);
     } finally {
       setSettingsDirty("profile:scout:bio", false);
@@ -436,7 +436,7 @@ describe("App landing", () => {
       fireEvent.change(field, { target: { value: "doc" } });
       fireEvent.keyDown(field, { key: "Enter" });
       await waitFor(() => expect(inSettingsView()).toBe(false));
-      expect(window.notify).not.toHaveBeenCalledWith("Save or discard your settings changes first", { variant: "info" });
+      expect(window.notify).not.toHaveBeenCalledWith("Save or discard your settings changes first");
     } finally {
       setSettingsDirty("profile:doc:bio", false);
       delete window.notify;

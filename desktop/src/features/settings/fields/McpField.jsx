@@ -12,6 +12,7 @@ import Field from "../../../primitives/Field.jsx";
 import { ConfirmDeleteAction, DialogFooter } from "../../../primitives/index.js";
 import styles from "../Settings.module.css";
 import { EMPTY, emptyLine } from "../../../../../common/emptyCopy.mjs";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 export function McpField({ profile, connectionId, onSaved }) {
   const [adding, setAdding] = useState(false);
@@ -78,10 +79,10 @@ function McpDetailModal({ profile, connectionId, mcp, onClose, onRemoved }) {
     setBusy(true);
     try {
       await invoke("mcp_remove", { profile: profile.name, name: mcp.name, connectionId });
-      notify({ message: `MCP @${mcp.name} removed`, variant: "success" });
+      notify({ title: "MCP server removed", hint: mcp.name, kind: "success" });
       onRemoved();
     } catch (e) {
-      notify({ message: `remove: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t remove the MCP server", e));
     } finally {
       setBusy(false);
     }
@@ -186,10 +187,10 @@ function McpAddModal({ profile, connectionId, existingNames, onClose, onSaved })
         args: args.trim(),
         env: envPairs,
       });
-      notify({ message: `MCP @${trimmed} added`, variant: "success" });
+      notify({ title: "MCP server added", hint: trimmed, kind: "success" });
       onSaved();
     } catch (e) {
-      notify({ message: `add MCP: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t add the MCP server", e));
     } finally {
       setBusy(false);
     }

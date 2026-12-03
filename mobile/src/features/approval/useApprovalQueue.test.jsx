@@ -79,12 +79,14 @@ describe("useApprovalQueue", () => {
       frame("approval.request", { request_id: "r1", command: "rm -rf build", pattern: "recursive rm", severity: "caution", timeout_s: 60 });
     });
 
+    let answered;
     await act(async () => {
-      await result.current.respond("once");
+      answered = await result.current.respond("once");
     });
 
     expect(mockCall).toHaveBeenCalledWith("host.approval.respond", { request_id: "r1", choice: "once" });
     expect(result.current.current).toBeNull();
+    expect(answered).toBe(true);
   });
 
   it("approval.resolved (from another client) pops the matching pending request without RPC", async () => {
@@ -124,6 +126,25 @@ describe("useApprovalQueue", () => {
     });
 
     expect(result.current.current?.request_id).toBe("r2");
+  });
+
+  it("answers false and keeps the request when the reply cannot reach the daemon", async () => {
+    mockCall = vi.fn(async (method) => {
+      if (method === "host.approval.respond") throw new Error("socket closed");
+      return { requests: [] };
+    });
+    const { result } = renderHook(() => useApprovalQueue(), { wrapper });
+    await waitFor(() => expect(streamHandlers).not.toBeNull());
+    await act(async () => {
+      streamHandlers.onFrame({ event: "subscribed", next_seq: 0 });
+      frame("approval.request", { request_id: "r1", command: "ls", severity: "caution", timeout_s: 60 });
+    });
+    let answered;
+    await act(async () => {
+      answered = await result.current.respond("once");
+    });
+    expect(answered).toBe(false);
+    expect(result.current.current?.request_id).toBe("r1");
   });
 
   it("fetches host.approval.pending on mount so a cold-start client sees in-flight approvals it missed via the live stream", async () => {

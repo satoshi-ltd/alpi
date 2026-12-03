@@ -16,6 +16,7 @@ import { useEndpoint } from '../../../src/lib/EndpointContext';
 import { canDraftIdentity, draftIdentity, saveIdentity } from '../../../src/features/settings/identityDraft';
 import { useTheme } from '../../../src/theme/ThemeContext';
 import { profileLabel } from '../../../src/lib/profileName';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 export default function EditIdentity() {
   const { id } = useLocalSearchParams();
@@ -37,17 +38,17 @@ export default function EditIdentity() {
   const save = async () => {
     try {
       await saveIdentity(call, id, text);
-      toast({ title: 'Identity saved' });
+      toast({ title: 'Identity saved', kind: 'success', subject: id });
       goBack();
     } catch (e) {
-      toast({ title: 'Save failed', message: String(e) });
+      toast(toastFailed('Couldn’t save the identity', e, { subject: id }));
     }
   };
 
   const draft = async () => {
     if (drafting) return;
     if (!canDraftIdentity(profile)) {
-      toast({ title: 'Set a model first', message: 'Drafting needs an LLM wired up' });
+      toast({ title: 'Set a model first', hint: 'Drafting needs a model', kind: 'warning' });
       return;
     }
     setDrafting(true);
@@ -55,12 +56,12 @@ export default function EditIdentity() {
       const bio = await draftIdentity(call, id);
       if (bio) {
         setText(bio);
-        toast({ title: 'Drafted from AGENT.md' });
+        toast({ title: 'Identity drafted', hint: 'From AGENT.md', kind: 'success', subject: id });
       } else {
-        toast({ title: 'Draft empty', message: 'AGENT.md may be missing or terse' });
+        toast({ title: 'Nothing to draft from', hint: 'AGENT.md may be missing or too short', kind: 'warning' });
       }
     } catch (e) {
-      toast({ title: 'Draft failed', message: String(e) });
+      toast(toastFailed('Couldn’t draft the identity', e, { subject: id }));
     } finally {
       setDrafting(false);
     }

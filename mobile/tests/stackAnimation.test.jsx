@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   options: [],
   mounts: 0,
   reduceMotion: false,
+  toast: vi.fn(),
+  authFailed: null,
 }));
 
 vi.mock('../src/lib/reduceMotion', () => ({ useReduceMotion: () => h.reduceMotion }));
@@ -64,9 +66,13 @@ vi.mock('../src/theme/ThemeContext', () => ({
 vi.mock('../src/components/ConfirmProvider', () => ({ ConfirmProvider: ({ children }) => React.createElement('div', {}, children) }));
 vi.mock('../src/components/Toast', () => ({
   ToastProvider: ({ children }) => React.createElement('div', {}, children),
-  useToast: () => vi.fn(),
+  useToast: () => h.toast,
 }));
-vi.mock('../src/features/approval/ApprovalSheet', () => ({ ApprovalSheet: () => null }));
+vi.mock('../src/features/approval/ApprovalSheet', () => ({ ApprovalSheet: () => React.createElement('i', { 'data-testid': 'approval' }) }));
+vi.mock('../src/components/StepBack', () => ({
+  StepBackProvider: ({ children }) => React.createElement('div', { 'data-testid': 'step-provider' }, children),
+  StepBackSurface: ({ children }) => React.createElement('div', { 'data-testid': 'step-surface' }, children),
+}));
 vi.mock('../src/features/clarification/ClarificationSheet', () => ({ ClarificationSheet: () => null }));
 vi.mock('../src/features/aln/deeplink', () => ({ useNotificationTapRouter: () => {} }));
 vi.mock('../src/features/aln/NotificationBridge', () => ({ NotificationBridge: () => null }));
@@ -82,7 +88,7 @@ vi.mock('../src/lib/EndpointContext', () => ({
 vi.mock('../src/lib/EndpointProvider', () => ({
   EndpointProvider: ({ children }) => React.createElement('div', {}, children),
 }));
-vi.mock('../src/lib/rpc', () => ({ setAuthFailedHandler: vi.fn(), setRateLimitedHandler: vi.fn() }));
+vi.mock('../src/lib/rpc', () => ({ setAuthFailedHandler: (fn) => { h.authFailed = fn; }, setRateLimitedHandler: vi.fn() }));
 
 import RootLayout from '../app/_layout.jsx';
 
@@ -103,6 +109,16 @@ beforeEach(() => {
   h.options = [];
   h.mounts = 0;
   h.reduceMotion = false;
+});
+
+describe('root layout and the screen that steps back', () => {
+  it('puts the navigator and the global sheets on the surface that steps back, under its provider', () => {
+    const { container } = render(<RootLayout />);
+    const surface = container.querySelector('[data-testid="step-provider"] [data-testid="step-surface"]');
+    expect(surface).not.toBeNull();
+    expect(surface.contains(stackNode(container))).toBe(true);
+    expect(surface.contains(container.querySelector('[data-testid="approval"]'))).toBe(true);
+  });
 });
 
 describe('root layout screenOptions', () => {
@@ -200,5 +216,16 @@ describe('root layout screenOptions', () => {
       expect(stackNode(container)).toBe(node);
       expect(h.mounts).toBe(1);
     }
+  });
+});
+
+describe('a refused pairing', () => {
+  it('reads as an error when this phone lost its active daemon, and as a warning for a stale one', async () => {
+    h.toast = vi.fn();
+    render(<RootLayout />);
+    await h.authFailed({ endpoint: { id: 'e1', name: 'mirai' } });
+    expect(h.toast).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'This phone’s pairing was revoked', kind: 'danger' }));
+    await h.authFailed({ endpoint: { id: 'e2', name: 'old box' } });
+    expect(h.toast).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Forgot old box', kind: 'warning' }));
   });
 });

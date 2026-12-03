@@ -17,6 +17,7 @@ import { removeSessionTitles } from "../../lib/session-titles.js";
 import { useNotify } from "../../primitives/Notification.jsx";
 import useExit from "../../hooks/useExit.js";
 import styles from "./ManageSessionsModal.module.css";
+import { toastFailed } from "../../../../common/toastSpec.mjs";
 
 const DAY_MS = 86_400_000;
 const PREVIEW_MAX = 80;
@@ -93,7 +94,7 @@ export default function ManageSessionsModal({
         .map((s) => ({ ...s, activityMs: activityMs(s) }));
       setRows(enriched);
     } catch (e) {
-      notify({ message: `sessions: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t load the sessions", e));
     }
   }, [profile, connectionId, notify]);
 
@@ -230,23 +231,23 @@ export default function ManageSessionsModal({
       if (deleted > 0) {
         removeSessionTitles(connectionId, profile, result.deleted);
         notify({
-          message: `Deleted ${deleted} session${deleted === 1 ? "" : "s"}.`,
-          duration: 2500,
+          title: `Deleted ${deleted} session${deleted === 1 ? "" : "s"}`,
+          kind: "success",
         });
       }
       if (errors.length > 0) {
         const sample = errors.slice(0, 3).map((e) => `${e.id}: ${e.code}`).join(", ");
         notify({
-          message: `${errors.length} skipped (${sample}${errors.length > 3 ? "…" : ""})`,
-          variant: "error",
-          duration: 4500,
+          title: `Skipped ${errors.length} ${errors.length === 1 ? "session" : "sessions"}`,
+          hint: `${sample}${errors.length > 3 ? "…" : ""}`,
+          kind: "danger",
         });
       }
       onDeleted?.(result?.deleted ?? []);
       clearSelection();
       await refresh();
     } catch (e) {
-      notify({ message: `delete: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t delete the sessions", e));
     } finally {
       setDeleting(false);
     }

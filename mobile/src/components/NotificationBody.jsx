@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, ScrollView, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 
 import { Chart } from './Chart';
 import { Eyebrow } from './Eyebrow';

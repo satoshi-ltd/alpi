@@ -1,5 +1,5 @@
 
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { space } from '../../theme/tokens';
 
 import { useAttention } from '../../hooks/useAttention';
@@ -16,6 +16,7 @@ import { useSkeleton } from '../../hooks/useSkeleton';
 import { useReveal } from '../../hooks/useReveal';
 import { FadeIn } from '../../components/FadeIn';
 import { ListSkeleton } from '../../components/ListSkeleton';
+import { PullRefresh } from '../../components/PullRefresh';
 
 export function skillKey(s) {
   return s.path ?? `${s.rawCategory ?? s.category ?? ''}/${s.name}`;
@@ -65,7 +66,7 @@ export function SkillsList({ profile: id, selectedKey = null, onOpen }) {
 
   return (
     <>
-      <ScrollView refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.ink3} />} contentContainerStyle={{ paddingBottom: space.s9 }}>
+      <ScrollView refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} />} contentContainerStyle={{ paddingBottom: space.s9 }}>
         {bones ? (
           <ListSkeleton rows={4} helper="sm" label="Loading skills" style={{ marginTop: space.s5 }} />
         ) : pending ? null : <FadeIn animate={revealed}>{skills.error && rows.length === 0 ? (

@@ -1,21 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
-import Animated, {
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
-import { EASE_ENTER, EASE_EXIT } from '../lib/motionEasing';
 import { useReduceMotion } from '../lib/reduceMotion';
-import { motion } from '../theme/tokens';
+import { usePane } from '../nav/PaneContext';
+import { useStepBack } from './StepBack';
+import { EXIT_SPRING, SURFACE_SPRING } from '../lib/springs';
 
-export const EASE_IN = EASE_ENTER;
-export const EASE_OUT = EASE_EXIT;
-export const DURATION_IN = motion.enter;
-export const DURATION_OUT = motion.exit;
-export const UNMOUNT_BUFFER = 40;
+export { SHEET_EXIT_MS, UNMOUNT_BUFFER } from '../lib/springs';
 const DISMISS_PX = 80;
 const DISMISS_VELOCITY = 800;
 const OFF_SCREEN = 900;
@@ -23,23 +16,44 @@ const OFF_SCREEN = 900;
 export function useSheetGesture(open, onClose, offScreen = OFF_SCREEN) {
   const tx = useSharedValue(offScreen);
   const backdrop = useSharedValue(0);
+  const range = useSharedValue(offScreen / 2);
   const [mounted, setMounted] = useState(open);
   const reduceMotion = useReduceMotion();
-  const durationIn = reduceMotion ? 0 : DURATION_IN;
-  const durationOut = reduceMotion ? 0 : DURATION_OUT;
+  const { twoPane } = usePane();
+  const lift = useStepBack(tx, range, mounted && !twoPane && !reduceMotion);
+  const onSheetLayout = useCallback((e) => {
+    const height = e?.nativeEvent?.layout?.height;
+    if (height > 0) range.value = height;
+  }, [range]);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const settleClosed = useCallback(() => {
+    if (!openRef.current) setMounted(false);
+  }, []);
 
   useEffect(() => {
     if (open) {
       setMounted(true);
-      tx.value = withTiming(0, { duration: durationIn, easing: EASE_IN });
-      backdrop.value = withTiming(1, { duration: durationIn, easing: EASE_IN });
-      return undefined;
+      if (reduceMotion) {
+        tx.value = 0;
+        backdrop.value = 1;
+        return;
+      }
+      tx.value = withSpring(0, SURFACE_SPRING);
+      backdrop.value = withSpring(1, SURFACE_SPRING);
+      return;
     }
-    tx.value = withTiming(offScreen, { duration: durationOut, easing: EASE_OUT });
-    backdrop.value = withTiming(0, { duration: durationOut, easing: EASE_OUT });
-    const t = setTimeout(() => setMounted(false), durationOut + UNMOUNT_BUFFER);
-    return () => clearTimeout(t);
-  }, [open, offScreen, tx, backdrop, durationIn, durationOut]);
+    if (reduceMotion) {
+      tx.value = offScreen;
+      backdrop.value = 0;
+      setMounted(false);
+      return;
+    }
+    tx.value = withSpring(offScreen, EXIT_SPRING, (finished) => {
+      if (finished) scheduleOnRN(settleClosed);
+    });
+    backdrop.value = withSpring(0, EXIT_SPRING);
+  }, [open, offScreen, tx, backdrop, reduceMotion, settleClosed]);
 
   const close = () => {
     onClose?.();
@@ -54,20 +68,22 @@ export function useSheetGesture(open, onClose, offScreen = OFF_SCREEN) {
     })
     .onEnd((e) => {
       if (e.translationY > DISMISS_PX || e.velocityY > DISMISS_VELOCITY) {
-        tx.value = withTiming(offScreen, { duration: durationOut, easing: EASE_OUT }, () => runOnJS(close)());
-        backdrop.value = withTiming(0, { duration: durationOut, easing: EASE_OUT });
+        tx.value = withSpring(offScreen, { ...EXIT_SPRING, velocity: e.velocityY }, (finished) => {
+          if (finished) scheduleOnRN(close);
+        });
+        backdrop.value = withSpring(0, EXIT_SPRING);
       } else {
-        tx.value = withTiming(0, { duration: durationIn, easing: EASE_IN });
+        tx.value = withSpring(0, { ...SURFACE_SPRING, velocity: e.velocityY });
       }
     });
 
   const sheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: tx.value }],
+    transform: [{ translateY: Math.max(0, tx.value) }],
   }));
 
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: backdrop.value,
   }));
 
-  return { gesture, sheetStyle, backdropStyle, mounted, Animated };
+  return { gesture, sheetStyle, backdropStyle, mounted, onSheetLayout, lift, backdrop, Animated };
 }

@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { MARK_SIZES } from '../../../../common/agentMarks.mjs';
 import { TWIN_SHAPE } from '../../../../common/shapes.mjs';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
@@ -14,9 +16,6 @@ import { usePane } from '../../nav/PaneContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { radii, space } from '../../theme/tokens';
 import { CreateProfileSheet } from '../sheets/CreateProfileSheet';
-
-const MARK_SIZE = 96;
-const MARK_OPACITY = 0.16;
 
 export function HomePane({ empty = false }) {
   const { colors } = useTheme();
@@ -58,11 +57,7 @@ export function HomePane({ empty = false }) {
         </>
       ) : (
         <EmptyState
-          mark={(
-            <View style={{ opacity: MARK_OPACITY }}>
-              <Fold shape={TWIN_SHAPE} size={MARK_SIZE} />
-            </View>
-          )}
+          mark={<Fold shape={TWIN_SHAPE} size={MARK_SIZES.hero} />}
           title="Pick a profile or a workgroup"
           detail="Their chats open here."
           action={isAdmin ? { label: 'New profile', onPress: () => setCreating(true) } : null}

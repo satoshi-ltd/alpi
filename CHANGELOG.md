@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.19.64 — 2026-12-03 — the agent knows the apps' new motion and toasts
+
+- The agent's knowledge of the desktop and phone apps covers their shared toasts, streaming fade, pull to refresh and the asking profile's mark in approval and question dialogs, so it answers questions about them from what ships.
+
 ## v0.19.63 — 2026-12-02 — a job that waits for the owner stays put
 
 - A job that asked the owner something, or filed a command for approval, does not run again at its next fires while the request waits: each fire ends silent as `waiting for the owner` until the answer or the 24-hour expiry. Before, every fire redid the work up to the question and a job with `notify: true` announced the wait each time.

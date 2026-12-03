@@ -23,6 +23,7 @@ import { useEndpoint } from '../src/lib/EndpointContext';
 import { usePane } from '../src/nav/PaneContext';
 import { useTheme } from '../src/theme/ThemeContext';
 import { space } from '../src/theme/tokens';
+import { PullRefresh } from '../src/components/PullRefresh';
 
 function SearchField({ query, onChange }) {
   const { colors, fonts, fontSizes, mobile } = useTheme();
@@ -110,8 +111,7 @@ export default function WorkgroupsScreen() {
             renderSectionHeader={renderSectionHeader}
             stickySectionHeadersEnabled={false}
             keyboardShouldPersistTaps="handled"
-            refreshing={pull.refreshing}
-            onRefresh={pull.onRefresh}
+            refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
             contentContainerStyle={{ paddingBottom: space.s10, flexGrow: 1 }}
             ListEmptyComponent={empty}
           />

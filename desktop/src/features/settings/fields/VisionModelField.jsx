@@ -3,12 +3,13 @@ import { useNotify } from "../../../primitives/Notification.jsx";
 import ModelPicker from "../../ModelPicker.jsx";
 import { PROFILE_MODEL } from "../../../lib/modelLabel.js";
 import { saveOptimistic } from "../../../lib/optimisticProfiles.js";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 export function VisionModelField({ profile, connectionId = null, onSaved }) {
   const notify = useNotify();
   const model = profile.vision_model ?? "";
   const fail = (e) =>
-    notify({ message: `vision model: ${String(e)}`, variant: "error", duration: 4000 });
+    notify(toastFailed("Couldn’t change the vision model", e));
   const persist = (value) =>
     saveOptimistic({
       connectionId,

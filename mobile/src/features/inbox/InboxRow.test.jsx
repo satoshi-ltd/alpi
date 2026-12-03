@@ -5,6 +5,9 @@ import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library
 afterEach(cleanup);
 
 const h = vi.hoisted(() => ({
+  squashIn: vi.fn(),
+  squashOut: vi.fn(),
+  selection: vi.fn(),
   push: vi.fn(),
   call: vi.fn(async () => ({ profiles: [] })),
   toast: vi.fn(),
@@ -45,6 +48,19 @@ vi.mock('react-native', () => {
     );
   return { View, Text, Pressable, Keyboard: { dismiss: h.dismiss }, StyleSheet: { create: (s) => s } };
 });
+
+vi.mock('../../components/Pressable', async () => {
+  const RN = await import('react-native');
+  return {
+    Pressable: ({ onPressIn, onPressOut, ...p }) => {
+      h.pressProps = p;
+      return React.createElement(RN.Pressable, { ...p, onMouseDown: onPressIn, onMouseUp: onPressOut });
+    },
+    useSquash: () => ({ style: { squashed: true }, pressIn: h.squashIn, pressOut: h.squashOut }),
+  };
+});
+
+vi.mock('../../lib/haptics', () => ({ selection: h.selection, tap: vi.fn(), warning: vi.fn(), success: vi.fn() }));
 
 vi.mock('../../theme/ThemeContext', async () => {
   const tokens = await import('../../theme/tokens');
@@ -109,7 +125,13 @@ vi.mock('../../lib/EndpointContext', () => ({
   useEndpoint: () => ({ call: h.call, endpoint: { id: 'c1' } }),
 }));
 
-const sheet = vi.hoisted(() => ({ props: null }));
+const sheet = vi.hoisted(() => ({ props: null, lifted: null }));
+vi.mock('../../components/LiftedMenu', () => ({
+  LiftedMenu: (props) => {
+    sheet.lifted = props;
+    return React.createElement('div', { 'data-lifted': String(props.open) }, props.renderLifted?.());
+  },
+}));
 vi.mock('../../components/ActionSheet', () => ({
   ActionSheet: (props) => {
     sheet.props = props;
@@ -171,7 +193,9 @@ beforeEach(() => {
   h.call.mockClear();
   h.toast.mockClear();
   h.seed.mockClear();
+  h.selection.mockClear();
   sheet.props = null;
+  sheet.lifted = null;
 });
 
 describe('InboxRow name line', () => {
@@ -551,7 +575,7 @@ describe('RowContextSheet profile actions', () => {
     });
     expect(h.call).toHaveBeenCalledWith('host.profile.summaries', {});
     expect(h.seed).toHaveBeenCalledWith('c1', 'host.profile.summaries', {}, { profiles: [] });
-    expect(h.toast).toHaveBeenCalledWith({ title: 'Paused', message: '@agora' });
+    expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'agora paused', subject: expect.objectContaining({ name: 'agora' }) }));
   });
 
   it('resumes a paused profile instead of pausing it again', async () => {
@@ -568,7 +592,7 @@ describe('RowContextSheet profile actions', () => {
     h.call.mockRejectedValueOnce(new Error('forbidden'));
     render(<RowContextSheet target={PROFILE} onOpenSettings={() => {}} />);
     await action('pause').onPress();
-    expect(h.toast).toHaveBeenCalledWith({ title: 'Pause failed', message: 'Error: forbidden' });
+    expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Couldn’t pause agora', hint: 'This device is not allowed to do that.', kind: 'danger' }));
   });
 
   it('routes delete to the settings surface with a delete intent, never deleting inline', () => {
@@ -702,6 +726,32 @@ describe('InboxRow Twin on whole pixels', () => {
 });
 
 describe('InboxRow as a pinned tile', () => {
+  it('squashes the tile mark while held without a haptic, so a scroll start stays silent, and lets go on release', () => {
+    const { container } = renderRow({ item: PROFILE, tile: true });
+    const tile = pressable(container);
+    fireEvent.mouseDown(tile);
+    expect(h.squashIn).toHaveBeenCalledTimes(1);
+    expect(h.selection).not.toHaveBeenCalled();
+    fireEvent.mouseUp(tile);
+    expect(h.squashOut).toHaveBeenCalledTimes(1);
+    expect(h.selection).not.toHaveBeenCalled();
+    expect(container.querySelector('[testID="tile-mark"]') ?? container.querySelector('[data-testid="tile-mark"]')).toBeTruthy();
+  });
+
+  it('confirms a tile tap with the selection haptic once the press lands', () => {
+    const onPress = vi.fn();
+    const { container } = renderRow({ item: PROFILE, tile: true, onPress });
+    fireEvent.click(pressable(container));
+    expect(h.selection).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledWith(PROFILE);
+  });
+
+  it('keeps a plain row tap silent', () => {
+    const { container } = renderRow({ item: PROFILE });
+    fireEvent.click(pressable(container));
+    expect(h.selection).not.toHaveBeenCalled();
+  });
+
   it('stacks the 48 pt mark over the name in the name face, with no preview or timestamp', () => {
     const { container } = renderRow({ item: { ...PROFILE, accent: '#3899e2', ts: '4m' }, tile: true });
     expect(container.querySelector('[data-glyph]').getAttribute('data-size')).toBe('48');
@@ -764,5 +814,56 @@ describe('InboxRow workgroup status line', () => {
     const { container } = renderRow({ item: WORKGROUP, full: true }, { twoPane: true, side: 'detail' });
     expect(container.textContent).toContain('status?');
     expect(styleOf(pressable(container)).minHeight).toBe(64);
+  });
+});
+
+describe('a long-pressed row lifts where it is', () => {
+  const press = (width = 384, height = 61.44, x = 3, y = 201.28) => {
+    h.pressProps.onLayout({ nativeEvent: { layout: { width: 400, height: 64 } } });
+    h.pressProps.ref.current = { measureInWindow: (cb) => cb(x, y, width, height) };
+    h.pressProps.onLongPress();
+  };
+
+  it('hands the row its window box at rest, undoing the press sink around its centre', () => {
+    const onLongPress = vi.fn();
+    renderRow({ item: PROFILE, onLongPress, showState: true });
+    press();
+    const [item, lift] = onLongPress.mock.calls[0];
+    expect(item).toBe(PROFILE);
+    expect(lift.width).toBe(400);
+    expect(lift.height).toBe(64);
+    expect(lift.x).toBeCloseTo(3 + 384 / 2 - 200, 5);
+    expect(lift.y).toBeCloseTo(201.28 + 61.44 / 2 - 32, 5);
+    expect(lift).toMatchObject({ tile: false, showState: true, offline: false, selected: false });
+  });
+
+  it('falls back to no lift when the row cannot be measured', () => {
+    const onLongPress = vi.fn();
+    renderRow({ item: PROFILE, onLongPress });
+    h.pressProps.ref.current = null;
+    h.pressProps.onLongPress();
+    expect(onLongPress).toHaveBeenCalledWith(PROFILE, null);
+    onLongPress.mockClear();
+    press(0, 0);
+    expect(onLongPress).toHaveBeenCalledWith(PROFILE, null);
+  });
+
+  it('opens the lifted menu for a lifted row, drawing the row again in place, and the sheet otherwise', () => {
+    const lift = { x: 0, y: 100, width: 390, height: 64, tile: false, full: false, showState: true, offline: false, selected: false };
+    const { rerender } = render(<RowContextSheet target={{ ...PROFILE, lift }} onOpenSettings={() => {}} />);
+    expect(sheet.lifted.open).toBe(true);
+    expect(sheet.lifted.anchor).toBe(lift);
+    expect(sheet.lifted.label).toBe('@agora, profile');
+    expect(sheet.lifted.actions.map((a) => a.id)).toEqual(['pin', 'sep-actions', 'pause', 'settings', 'sep-danger', 'delete']);
+    expect(sheet.props).toBeNull();
+    expect(screen.getByRole('button', { name: /agora/ })).toBeTruthy();
+    rerender(<RowContextSheet target={null} onOpenSettings={() => {}} />);
+    expect(sheet.lifted.open).toBe(false);
+    expect(sheet.props).toBeNull();
+    cleanup();
+    sheet.lifted = null;
+    render(<RowContextSheet target={PROFILE} onOpenSettings={() => {}} />);
+    expect(sheet.props.open).toBe(true);
+    expect(sheet.lifted).toBeNull();
   });
 });

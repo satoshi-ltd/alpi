@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../src/components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { radii, space } from '../src/theme/tokens';
 
@@ -25,11 +26,11 @@ export default function BiometricSettings() {
 
   const toggle = async () => {
     if (!caps.hasHardware) {
-      toast({ title: 'Not available', message: 'This device has no biometric hardware.' });
+      toast({ title: 'Not available', hint: 'This device has no biometric hardware', kind: 'warning' });
       return;
     }
     if (!caps.enrolled) {
-      toast({ title: 'Not enrolled', message: `Set up ${caps.label} in your OS settings.` });
+      toast({ title: 'Not set up', hint: `Set up ${caps.label} in your OS settings`, kind: 'warning' });
       return;
     }
     if (!on) {
@@ -37,7 +38,7 @@ export default function BiometricSettings() {
       if (!ok) return;
       await setBiometricPref(true);
       setOn(true);
-      toast({ title: `${caps.label} on`, message: 'You will be prompted on cold start.' });
+      toast({ title: `${caps.label} on`, hint: 'You’ll be asked when the app starts', kind: 'success' });
     } else {
       await setBiometricPref(false);
       setOn(false);

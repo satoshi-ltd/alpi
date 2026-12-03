@@ -148,11 +148,12 @@ describe('chat pane top edge', () => {
     return top;
   }
 
-  it('lands the two-pane title on the sidebar eyebrow line', () => {
+  it('lands the two-pane title on the sidebar connection title line', () => {
     const { container, unmount } = mount(<ConnHeader name="casa" host="host.sock" />, true);
-    const sidebarTop = rootStyle(container).paddingTop;
+    const sidebar = rootStyle(container);
     unmount();
-    expect(chatHeaderTop(true)).toBe(sidebarTop);
+    expect(chatHeaderTop(true)).toBe(sidebar.paddingTop);
+    expect(sidebar.minHeight - sidebar.paddingTop).toBe(44);
   });
 
   it('drops the desktop hero padding the tablet header used to carry', () => {

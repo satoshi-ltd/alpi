@@ -36,6 +36,9 @@ vi.mock('../../theme/ThemeContext', async () => {
   };
 });
 
+const ask = vi.hoisted(() => ({ profile: null }));
+vi.mock('../../hooks/useDaemonData', () => ({ useProfileSummaries: () => ({ data: { profiles: [{ name: 'doc', shape: 'heart', accent: '#f36a8a' }] } }) }));
+vi.mock('../../components/Fold', () => ({ Fold: ({ shape, state }) => React.createElement('span', { 'data-shape': shape ?? 'none', 'data-state': state ?? '' }) }));
 vi.mock('../../components/Icon', () => ({ Icon: ({ name }) => React.createElement('span', { 'data-icon': name }) }));
 vi.mock('../../components/Sheet', () => ({
   Sheet: ({ open, children, dismissible }) => (open ? React.createElement('div', { 'data-sheet': 'true', 'data-dismissible': String(dismissible ?? true) }, children) : null),
@@ -44,6 +47,7 @@ vi.mock('./useClarificationQueue', () => ({
   useClarificationQueue: () => ({
     current: {
       request_id: 'r1',
+      profile: ask.profile,
       question: 'Which hotels ship first?',
       multi: true,
       choices: [{ label: 'roma' }, { label: 'lisboa' }],
@@ -56,6 +60,24 @@ vi.mock('./useClarificationQueue', () => ({
 }));
 
 import { ClarificationSheet } from './ClarificationSheet';
+
+describe("ClarificationSheet asker's mark", () => {
+  afterEach(() => { ask.profile = null; });
+
+  it('names the asking profile with its mark in needs', () => {
+    ask.profile = 'doc';
+    const { container } = render(<ClarificationSheet />);
+    const mark = container.querySelector('[data-shape]');
+    expect(mark.getAttribute('data-shape')).toBe('heart');
+    expect(mark.getAttribute('data-state')).toBe('needs');
+    expect(screen.getByText('doc')).toBeTruthy();
+  });
+
+  it('shows no mark when the request names no profile', () => {
+    const { container } = render(<ClarificationSheet />);
+    expect(container.querySelector('[data-shape]')).toBeNull();
+  });
+});
 
 describe('ClarificationSheet typography', () => {
   it('draws the checked tick in a theme font', () => {

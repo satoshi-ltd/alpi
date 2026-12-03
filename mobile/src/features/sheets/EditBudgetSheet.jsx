@@ -7,6 +7,7 @@ import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { useEndpoint } from '../../lib/EndpointContext';
 import { budgetError } from './ProfileFieldSheets';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 export function EditBudgetSheet({ open, onClose, workgroup, onSaved }) {
   const toast = useToast();
@@ -29,11 +30,11 @@ export function EditBudgetSheet({ open, onClose, workgroup, onSaved }) {
         wg_id: workgroup.id,
         budget_usd: Number(value),
       });
-      toast({ title: 'Cap saved' });
+      toast({ title: 'Cap saved', kind: 'success' });
       onSaved?.();
       onClose?.();
     } catch (e) {
-      toast({ title: 'Save failed', message: String(e) });
+      toast(toastFailed('Couldn’t save the cap', e));
     } finally {
       setSaving(false);
     }

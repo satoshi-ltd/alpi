@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { createUndoBatch, UNDO_WINDOW_MS } from '../../../common/undoBatch.mjs';
 
 export const UNDO_MS = UNDO_WINDOW_MS;
+export const UNDO_TOAST_ID = 'undo-delete';
 
 const EMPTY_SET = new Set();
 const INITIAL = { trail: null, frozen: null, hidden: EMPTY_SET, unreadMissing: EMPTY_SET };
@@ -71,6 +72,14 @@ export function scheduleDelete(key, run, { delayMs, onError } = {}) {
   const count = deletes.add(key, { key, run, onError }, { delayMs });
   emit({ hidden: withKey(state.hidden, key, true) });
   return count;
+}
+
+export function pauseDeletes() {
+  deletes.pause();
+}
+
+export function resumeDeletes() {
+  deletes.resume();
 }
 
 export function undoAllDeletes() {

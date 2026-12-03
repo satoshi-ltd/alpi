@@ -66,7 +66,10 @@ vi.mock('../theme/ThemeContext', async () => {
 vi.mock('../lib/EndpointContext', () => ({ useEndpoint: () => ({ call: vi.fn(), endpoint: { id: 'c1' } }) }));
 vi.mock('../hooks/useCachedImage', () => ({ useCachedImage: () => ({ uri: h.uri, err: null }) }));
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { RichText } from './RichText';
+import { STREAM_FADE_MS } from './StreamFade';
 
 describe('RichText typography', () => {
   it('renders paragraphs, headings and list bullets in a theme font', () => {
@@ -153,5 +156,64 @@ describe('RichText image lightbox close', () => {
     const { space } = await import('../theme/tokens');
     const { SHEET_CLOSE_BLEED } = await import('./SheetClose');
     expect(style.right + style.marginRight).toBe(space.s7 - SHEET_CLOSE_BLEED);
+  });
+});
+
+describe('RichText while a reply streams', () => {
+  const fades = (container) => container.querySelectorAll('[testid="stream-fade"], [data-testid="stream-fade"]');
+
+  it('fades each newly started block in over the desktop’s 150 ms, keeping the blocks already shown', async () => {
+    const { state } = await import('../../tests/mocks/reanimated.js');
+    state.timings.length = 0;
+    const { container, rerender } = render(<RichText live>{'First paragraph'}</RichText>);
+    expect(fades(container)).toHaveLength(1);
+    const first = fades(container)[0];
+    rerender(<RichText live>{'First paragraph that grows'}</RichText>);
+    expect(fades(container)[0]).toBe(first);
+    rerender(<RichText live>{'First paragraph that grows\n\nSecond one'}</RichText>);
+    expect(fades(container)[0]).toBe(first);
+    expect([...fades(container)].some((n) => n !== first && n.textContent === 'Second one')).toBe(true);
+    expect(state.timings.filter((t) => t.to === 1 && t.duration === STREAM_FADE_MS)).toHaveLength(fades(container).length);
+    rerender(<RichText>{'First paragraph that grows\n\nSecond one'}</RichText>);
+    expect(fades(container)[0]).toBe(first);
+  });
+
+  it('fades each new list item, not the whole list again', () => {
+    const { container, rerender } = render(<RichText live>{'- one'}</RichText>);
+    const before = fades(container).length;
+    rerender(<RichText live>{'- one\n- two'}</RichText>);
+    expect(fades(container).length).toBe(before + 1);
+  });
+
+  it('fades only a block at a new place, never one the markdown re-reads as another kind mid-stream', async () => {
+    const { state } = await import('../../tests/mocks/reanimated.js');
+    const { rerender } = render(<RichText live>{'Intro\n\n| a | b |'}</RichText>);
+    rerender(<RichText live>{'Intro\n\n| a | b |\n|---|---|'}</RichText>);
+    state.timings.length = 0;
+    rerender(<RichText live>{'Intro\n\n| a | b |\n|---|-'}</RichText>);
+    rerender(<RichText live>{'Intro\n\n| a | b |\n|---|---|\n| 1 | 2 |'}</RichText>);
+    expect(state.timings.filter((t) => t.to === 1 && t.duration === STREAM_FADE_MS)).toHaveLength(1);
+  });
+
+  it('never fades again the items of a block already shown that the markdown re-reads as a list', async () => {
+    const { state } = await import('../../tests/mocks/reanimated.js');
+    const { rerender } = render(<RichText live>{'Intro\n\n-'}</RichText>);
+    rerender(<RichText live>{'Intro\n\n-'}</RichText>);
+    state.timings.length = 0;
+    rerender(<RichText live>{'Intro\n\n- a\n- b'}</RichText>);
+    const settled = state.timings.filter((t) => t.to === 1 && t.duration === STREAM_FADE_MS).length;
+    expect(settled).toBe(0);
+    rerender(<RichText live>{'Intro\n\n- a\n- b\n- c'}</RichText>);
+    expect(state.timings.filter((t) => t.to === 1 && t.duration === STREAM_FADE_MS).length - settled).toBe(1);
+  });
+
+  it('never wraps or fades a settled message', () => {
+    const { container } = render(<RichText>{'Old answer\n\n- a\n- b'}</RichText>);
+    expect(fades(container)).toHaveLength(0);
+  });
+
+  it('matches the desktop’s fade length', () => {
+    const css = readFileSync(join(import.meta.dirname, '../../../desktop/src/features/StreamingMarkdown.module.css'), 'utf8');
+    expect(css).toContain(`animation: chunkIn ${STREAM_FADE_MS}ms`);
   });
 });

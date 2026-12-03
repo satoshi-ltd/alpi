@@ -8,6 +8,7 @@ import { useProfileSummaries } from '../../hooks/useDaemonData';
 import { useEndpoint } from '../../lib/EndpointContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { ProfilePicker } from './NewConnectionSheet';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 export function ProfilesScopeSheet({ open, onClose, connection, onSaved }) {
   const toast = useToast();
@@ -31,11 +32,11 @@ export function ProfilesScopeSheet({ open, onClose, connection, onSaved }) {
     setBusy(true);
     try {
       await call('host.connections.update', { connection_id: connection.id, profiles: scope });
-      toast({ title: 'Profiles saved' });
+      toast({ title: 'Profiles saved', kind: 'success' });
       onSaved?.();
       onClose?.();
     } catch (e) {
-      toast({ title: 'Save failed', message: String(e?.data?.detail ?? e) });
+      toast(toastFailed('Couldn’t save the profiles', e?.data?.detail ?? e));
     } finally {
       setBusy(false);
     }

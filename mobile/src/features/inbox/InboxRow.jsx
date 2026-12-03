@@ -1,5 +1,8 @@
-import { memo, useCallback, useMemo } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useMemo, useRef } from 'react';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { Pressable, useSquash } from '../../components/Pressable';
+import { selection } from '../../lib/haptics';
 import { lineHeights, mobile, radii, space, status, typeLeading } from '../../theme/tokens';
 
 import { FALLBACK_ACCENT } from '../../../../common/shapes.mjs';
@@ -83,10 +86,41 @@ export const InboxRow = memo(function InboxRow({ item, onPress, onLongPress, sel
   ].filter(Boolean).join(', ');
 
   const handlePress = useCallback(() => {
+    if (tile) selection();
     Keyboard.dismiss();
     onPress?.(item);
-  }, [onPress, item]);
-  const handleLongPress = useCallback(() => onLongPress?.(item), [onLongPress, item]);
+  }, [onPress, item, tile]);
+  const size = useRef(null);
+  const handleLayout = useCallback((e) => {
+    size.current = e?.nativeEvent?.layout ?? null;
+  }, []);
+  const rowRef = useRef(null);
+  const handleLongPress = useCallback(() => {
+    if (!onLongPress) return;
+    const box = size.current;
+    const node = rowRef.current;
+    if (!box || typeof node?.measureInWindow !== 'function') {
+      onLongPress(item, null);
+      return;
+    }
+    node.measureInWindow((x, y, width, height) => {
+      const lift = [x, y, width, height].every(Number.isFinite) && width > 0
+        ? {
+            x: x + width / 2 - box.width / 2,
+            y: y + height / 2 - box.height / 2,
+            width: box.width,
+            height: box.height,
+            tile,
+            full,
+            showState,
+            offline,
+            selected,
+          }
+        : null;
+      onLongPress(item, lift);
+    });
+  }, [onLongPress, item, tile, full, showState, offline, selected]);
+  const squash = useSquash();
 
   const rowStyle = useCallback(
     ({ pressed }) => [
@@ -140,15 +174,19 @@ export const InboxRow = memo(function InboxRow({ item, onPress, onLongPress, sel
     const pip = needsYou ? status.warning : rowState?.state === 'failed' ? status.danger : unread ? colors.ink : null;
     return (
       <Pressable
+        ref={rowRef}
         onPress={handlePress}
         onLongPress={handleLongPress}
+        onLayout={handleLayout}
+        onPressIn={squash.pressIn}
+        onPressOut={squash.pressOut}
         android_ripple={{ color: colors.pressed }}
         accessibilityRole="button"
         accessibilityLabel={spoken}
         accessibilityState={{ selected }}
         style={rowStyle}
       >
-        <View style={STATIC.tileMark}>
+        <Animated.View testID="tile-mark" style={[STATIC.tileMark, squash.style]}>
           <Glyph
             kind={item.kind}
             color={accent}
@@ -169,7 +207,7 @@ export const InboxRow = memo(function InboxRow({ item, onPress, onLongPress, sel
             size={MARK_SIZES.tile}
           />
           {pip ? <View testID="tile-pip" style={[STATIC.tilePip, { backgroundColor: pip, borderColor: twoPane ? colors.bgSide : colors.bg }]} /> : null}
-        </View>
+        </Animated.View>
         <Text numberOfLines={1} style={[nameStyle(fontSizes.sm, muted ? colors.ink3 : item.kind === 'workgroup' ? colors.ink : nameColor(accent, colors)), { alignSelf: 'stretch', textAlign: 'center' }]}>
           {label}
         </Text>
@@ -179,8 +217,10 @@ export const InboxRow = memo(function InboxRow({ item, onPress, onLongPress, sel
 
   return (
     <Pressable
+      ref={rowRef}
       onPress={handlePress}
       onLongPress={handleLongPress}
+      onLayout={handleLayout}
       android_ripple={{ color: colors.pressed }}
       accessibilityRole="button"
       accessibilityLabel={spoken}

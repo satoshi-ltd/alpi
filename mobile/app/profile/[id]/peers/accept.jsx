@@ -20,6 +20,7 @@ import { useTheme } from '../../../../src/theme/ThemeContext';
 import { ScopeToggles } from '../../../../src/features/peers/ScopeToggles';
 import { code } from '../../../../src/theme/code';
 import { profileLabel } from '../../../../src/lib/profileName';
+import { toastFailed } from '../../../../../common/toastSpec.mjs';
 
 export default function AcceptPendingPeer() {
   const { id, pubkey, address, suggested } = useLocalSearchParams();
@@ -57,10 +58,10 @@ export default function AcceptPendingPeer() {
         address: addressStr || undefined,
         allow: Array.from(scopes),
       });
-      toast({ title: 'Peer added', message: `@${handle}` });
+      toast({ title: `@${handle} added`, kind: 'success' });
       askBack.leave();
     } catch (e) {
-      toast({ title: 'Accept failed', message: String(e) });
+      toast(toastFailed('Couldn’t accept the peer', e));
     } finally {
       setBusy(false);
     }

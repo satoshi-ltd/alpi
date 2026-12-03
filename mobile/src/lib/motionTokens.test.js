@@ -2,6 +2,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { motion } from '../theme/tokens';
+import { springConfig, springEnergyAtSettle } from '../../../common/springs.mjs';
+import { EXIT_SPRING, POP_SPRING, SURFACE_SPRING } from './springs';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 
@@ -21,6 +23,20 @@ describe('one motion vocabulary', () => {
     expect(motion.enter).toBe(180);
     expect(motion.exit).toBe(130);
     expect(motion.exit).toBeLessThan(motion.enter);
+  });
+
+  it('moves every surface on the shared springs, never the old timing curve', () => {
+    for (const file of ['src/components/useSheetGesture.js', 'src/components/ConfirmDialog.jsx', 'src/lib/usePresence.js', 'src/components/Toast.jsx']) {
+      const text = sources.find(([f]) => f === file)[1];
+      expect(text, file).toMatch(/SURFACE_SPRING[\s\S]*EXIT_SPRING/);
+      expect(text, file).not.toMatch(/withTiming|Animated\.timing\(|motion\.(enter|exit)/);
+    }
+  });
+
+  it('takes its springs from common/springs.mjs, the same presets desktop samples', () => {
+    expect(SURFACE_SPRING).toEqual(springConfig('surface'));
+    expect(POP_SPRING).toEqual(springConfig('pop'));
+    expect(EXIT_SPRING).toEqual({ ...springConfig('exit'), energyThreshold: springEnergyAtSettle('exit') });
   });
 
   it('writes no hand-set duration literal in a timing call', () => {

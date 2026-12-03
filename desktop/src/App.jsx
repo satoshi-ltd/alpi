@@ -10,7 +10,8 @@ import WorkgroupsView from "./pages/WorkgroupsView.jsx";
 import Settings from "./pages/Settings.jsx";
 import { Banner, Button, EmptyState } from "./primitives/index.js";
 import { EMPTY } from "../../common/emptyCopy.mjs";
-import { useNotify } from "./primitives/Notification.jsx";
+import { useNotify, useToastSubjects } from "./primitives/Notification.jsx";
+import { useScheduleToast } from "./hooks/useScheduleToast.js";
 import CommandPalette from "./features/CommandPalette.jsx";
 import ActivityPanel from "./features/ActivityPanel.jsx";
 import ShortcutsSheet from "./features/ShortcutsSheet.jsx";
@@ -75,6 +76,7 @@ import { useDelayedFlag } from "./lib/useDelayedFlag.js";
 import { hasDirtySettings } from "./lib/settingsDirty.js";
 import { useSessionMark } from "./lib/sessionMark.js";
 import styles from "./App.module.css";
+import { toastFailed } from "../../common/toastSpec.mjs";
 
 function isChatSessionSummary(session) {
   return session?.kind === "chat";
@@ -160,7 +162,7 @@ export default function App() {
     const now = Date.now();
     if (now - warnedAtRef.current < 300) return;
     warnedAtRef.current = now;
-    window.notify?.(SETTINGS_DIRTY, { variant: "info" });
+    window.notify?.(SETTINGS_DIRTY);
   }, []);
   const settingsLocked = () => inSettingsRef.current && hasDirtySettings();
   const setView = useCallback((next) => {
@@ -232,7 +234,7 @@ export default function App() {
   useEffect(() => {
     const onTtsError = (ev) => {
       const err = ev.detail?.error || "audio failed";
-      notify({ message: `Audio: ${err}`, variant: "error" });
+      notify(toastFailed("Couldn’t play the audio", err));
     };
     window.addEventListener("alpi-tts-error", onTtsError);
     return () => window.removeEventListener("alpi-tts-error", onTtsError);
@@ -486,7 +488,7 @@ export default function App() {
   const startNewThread = useCallback((name) => {
     if (!name) return;
     if (viewRef.current?.kind === "settings" && hasDirtySettings()) {
-      window.notify?.(SETTINGS_DIRTY, { variant: "info" });
+      window.notify?.(SETTINGS_DIRTY);
       return;
     }
     detachNewChatTurns(hostConnectionsRef.current?.active_id ?? null, name);
@@ -554,7 +556,7 @@ export default function App() {
       && current.id === wgId
     ) {
       setView({ kind: "workgroups" });
-      notify({ message: WORKGROUP_GONE, variant: "info" });
+      notify(WORKGROUP_GONE);
     }
   }, [dropWorkgroup, hostConnectionsRef, notify]);
 
@@ -629,11 +631,11 @@ export default function App() {
     if (viewingDeleted) setRawView(LANDING_VIEW);
     try {
       await invoke("profile_delete", { name, connectionId: hostConnectionsRef.current?.active_id ?? null });
-      window.notify?.(`Profile @${name} deleted`, { variant: "success" });
+      window.notify?.({ title: `${profileLabel(name)} deleted`, kind: "success", subject: name });
       reload();
     } catch (e) {
       setProfiles(snapshot);
-      window.notify?.(`Delete @${name} failed: ${String(e)}`, { variant: "error" });
+      window.notify?.(toastFailed(`Couldn’t delete ${profileLabel(name)}`, e, { subject: name }));
     }
   }, [setProfiles, reload]);
   const adminOnDeleteProfile = canAdminEarly ? onDeleteProfile : null;
@@ -644,7 +646,7 @@ export default function App() {
       .then(() => reload())
       .catch((e) => {
         setProfiles((prev) => prev.map((p) => (p.name === profile.name ? { ...p, paused: !next } : p)));
-        window.notify?.(`Pause @${profileLabel(profile.name)} failed: ${String(e)}`, { variant: "error" });
+        window.notify?.(toastFailed(`Couldn’t pause ${profileLabel(profile.name)}`, e, { subject: profile.name }));
       });
   }, [setProfiles, reload]);
   const adminOnTogglePauseProfile = canAdminEarly ? onTogglePauseProfile : null;
@@ -728,7 +730,7 @@ export default function App() {
           ),
         onError: (e, _connId, profile, sessionId) => {
           if (sessionDataRef.current?.turns?.length > 0) {
-            notify({ message: `session refresh failed: ${e}`, variant: "error" });
+            notify(toastFailed("Couldn’t refresh the session", e));
             return;
           }
           setSessionLoadError({ key: `${profile}:${sessionId}`, message: String(e) });
@@ -1030,6 +1032,12 @@ export default function App() {
     for (const p of profiles) out[p.name] = p.shape;
     return out;
   }, [profiles]);
+  const toastSubject = useCallback((subject) => {
+    const owner = subject.kind === "workgroup" ? subject.hub : subject.name;
+    return { shape: shapeByProfile[subject.name], accent: accentByProfile[owner] ?? null };
+  }, [accentByProfile, shapeByProfile]);
+  useToastSubjects(toastSubject);
+  useScheduleToast(hostConnections.active_id);
   const onReviewActivity = useCallback((item) => {
     if (item?.profile && item.session_id) {
       setRewriteDraft(null);
@@ -1146,7 +1154,7 @@ export default function App() {
             : (t.launchSessionId ?? null) === null),
         );
         if (turnBlocksSend(prior)) {
-          notify({ message: "A turn is already running in this session — wait for it or press Stop.", variant: "info" });
+          notify({ title: "A turn is already running", hint: "Wait for it or press Stop" });
           return false;
         }
         if (prior) {
@@ -1187,7 +1195,7 @@ export default function App() {
                 }),
               );
             } catch (e) {
-              notify({ message: `Attachment upload failed: ${e}`, variant: "error" });
+              notify(toastFailed("Couldn’t upload the attachment", e));
               removeTurn(requestId);
               return false;
             }
@@ -1215,7 +1223,7 @@ export default function App() {
           });
         } catch (e) {
           acceptance.cancel();
-          notify({ message: String(e), variant: "error" });
+          notify(toastFailed("Couldn’t send the message", e));
           removeTurn(requestId);
           return false;
         }
@@ -1224,7 +1232,7 @@ export default function App() {
         if (!mountedRef.current) return true;
         if (!verdict.accepted) {
           removeTurn(requestId);
-          notify({ message: describeConnectionError(verdict.text) || "The daemon did not take the message.", variant: "error" });
+          notify({ title: "The daemon didn’t take the message", hint: describeConnectionError(verdict.text), kind: "danger" });
           return false;
         }
         dismissFirstRunHint();
@@ -1432,7 +1440,7 @@ export default function App() {
       return;
     }
     setView((v) => (v.kind === "workgroup" && v.id === view.id && v.profile === view.profile ? { kind: "workgroups" } : v));
-    notify({ message: WORKGROUP_GONE, variant: "info" });
+    notify(WORKGROUP_GONE);
   }, [rosterAnswered, connectionSwitching, activeOnline, view.kind, view.profile, view.id, workgroupIds, rosterGeneration, reload]);
 
   const lastProfileByConnectionRef = useRef({});
@@ -1766,7 +1774,7 @@ export default function App() {
         onOpenJob={(profile, jobId) => {
           if (!panelsMayLeave()) return;
           if (viewRef.current?.kind === "settings" && hasDirtySettings()) {
-            window.notify?.(SETTINGS_DIRTY, { variant: "info" });
+            window.notify?.(SETTINGS_DIRTY);
             return;
           }
           setView({ kind: "profile", profile, sessionId: null });
@@ -1789,6 +1797,7 @@ export default function App() {
         canEdit={canAdminEarly}
         openJob={scheduleJob}
         guardRef={panelGuardRef}
+        onOpenOutput={openNotificationsForDeeplink}
       />
       <CreateProfileModal
         open={createProfileOpen}
@@ -1817,7 +1826,7 @@ export default function App() {
         }}
       />
       <ApprovalModal requests={approvalSplit.modal} onResolved={approval.resolve} profiles={profiles} />
-      <ClarificationModal requests={clarificationSplit.modal} onResolved={clarification.resolve} />
+      <ClarificationModal requests={clarificationSplit.modal} onResolved={clarification.resolve} profiles={profiles} />
       {notificationsPresence.mounted && <NotificationsModal
         open={!notificationsPresence.closing}
         onClose={onCloseNotifications}
@@ -1829,7 +1838,7 @@ export default function App() {
         onOpenChat={(profile, sessionId, connId) => {
           if (!panelsMayLeave()) return;
           if (viewRef.current?.kind === "settings" && hasDirtySettings()) {
-            window.notify?.(SETTINGS_DIRTY, { variant: "info" });
+            window.notify?.(SETTINGS_DIRTY);
             return;
           }
           if (connId && connId !== hostConnections.active_id) onSetHostConnection(connId);
@@ -1839,7 +1848,7 @@ export default function App() {
           if (!panelsMayLeave()) return;
           if (activeProfileName !== profile) {
             if (viewRef.current?.kind === "settings" && hasDirtySettings()) {
-              window.notify?.(SETTINGS_DIRTY, { variant: "info" });
+              window.notify?.(SETTINGS_DIRTY);
               return;
             }
             const target = profiles.find((p) => p.name === profile);
@@ -1851,7 +1860,7 @@ export default function App() {
         onSendToChat={(profile, connId, attachment) => {
           if (!panelsMayLeave()) return;
           if (viewRef.current?.kind === "settings" && hasDirtySettings()) {
-            window.notify?.(SETTINGS_DIRTY, { variant: "info" });
+            window.notify?.(SETTINGS_DIRTY);
             return;
           }
           setPendingAttachment({ profile, connectionId: connId ?? null, attachment, consumed: false });

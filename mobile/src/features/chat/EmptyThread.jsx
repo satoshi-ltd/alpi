@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, Text } from 'react-native';
+import { ScrollView, Text } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 
 import { MARK_SIZES } from '../../../../common/agentMarks.mjs';
 import { CONTINUE_LABEL, introAge } from '../../../../common/threadIntro.mjs';

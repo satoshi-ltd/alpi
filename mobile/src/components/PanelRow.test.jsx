@@ -95,7 +95,7 @@ describe('one detail header on the phone', () => {
     expect(style(copy)).toMatchObject({ width: 44, height: 44 });
     await act(async () => { fireEvent.click(copy); });
     expect(h.copy).toHaveBeenCalledWith('a3f9c21e');
-    expect(h.toast).toHaveBeenCalledWith({ message: 'Copied', kind: 'success' });
+    expect(h.toast).toHaveBeenCalledWith({ title: 'Copied', kind: 'success' });
   });
 });
 

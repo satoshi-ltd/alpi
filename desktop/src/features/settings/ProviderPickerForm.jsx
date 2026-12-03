@@ -6,6 +6,7 @@ import { PAID_PROVIDERS } from "./util.js";
 import { openExternal } from "../../lib/openExternal.js";
 import { CHATGPT_USAGE_URL } from "../../lib/modelLabel.js";
 import styles from "./ProviderPickerForm.module.css";
+import { textToast } from "../../../../common/toastSpec.mjs";
 
 // Ordered by how often a profile actually needs them, not alphabetically.
 const PROVIDER_ORDER = ["ollama", "openrouter", "anthropic", "openai", "chatgpt-plan", "gemini", "groq"];
@@ -16,11 +17,13 @@ export const PLAN_WELCOME = "You're using your ChatGPT plan";
 
 // OpenAI asks for a confirmation the person dismisses, the first time a sign-in turns plan use on.
 export function signedInNotice(message) {
-  if (!String(message).startsWith(PLAN_WELCOME)) return { message, variant: "success" };
-  return {
-    message, variant: "success", persistent: true, action: "Manage usage",
+  if (!String(message).startsWith(PLAN_WELCOME)) return textToast(message, { kind: "success" });
+  return textToast(message, {
+    kind: "success",
+    persistent: true,
+    action: "Manage usage",
     onAction: () => openExternal(CHATGPT_USAGE_URL).catch(() => {}),
-  };
+  });
 }
 
 // A daemon error reaches the app as "alp <code>: <name> — <what happened>"; people only need the last part.

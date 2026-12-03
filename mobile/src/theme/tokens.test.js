@@ -116,10 +116,15 @@ describe('floating surfaces on the phone', () => {
       const level = shadows.light[name];
       expect(level.shadowOpacity, name).toBeCloseTo(0.1);
       expect(level.shadowRadius, name).toBeGreaterThan(0);
-      expect(level.shadowOffset.height, name).toBe(12);
+      expect(level.shadowOffset.height, name).toBe(name === 'sheet' ? -4 : 12);
       expect(level.borderWidth, name).toBe(0);
     }
   });
+
+  it('casts a light sheet’s shadow upward, so its top edge parts from the paper wash it rises over', () => {
+    expect(shadows.light.sheet.shadowOffset.height).toBeLessThan(0);
+  });
+
 
   it('edges dark floats with the one 1 pt hairline of the board and a deep shadow', () => {
     expect(floatShadow.dark).toMatch(/0 0 0 1px rgba\(237, 237, 237, 0\.09\)/);
@@ -133,14 +138,15 @@ describe('floating surfaces on the phone', () => {
 });
 
 describe('paper dialogs on the phone', () => {
-  it('cuts sheets with the 28 pt sheet corner and dims the screen with the veil', async () => {
+  it('cuts sheets with the 28 pt sheet corner and washes the screen in tracing paper, the pane tone at 72 %', async () => {
     const { radii, veil } = await import('./tokens');
     expect(radii.sheet).toBe(28);
     expect(radii.xs).toBe(6);
     expect(veil(palettes.light)).toBe(veils.light);
     expect(veil(palettes.dark)).toBe(veils.dark);
-    expect(veils.light).toBe('rgba(20, 20, 20, 0.22)');
-    expect(veils.dark).toBe('rgba(0, 0, 0, 0.55)');
+    const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ');
+    expect(veils.light).toBe(`rgba(${rgb(palettes.light.bgPane)}, 0.72)`);
+    expect(veils.dark).toBe(`rgba(${rgb(palettes.dark.bgPane)}, 0.72)`);
   });
 
   it('leaves no dark scrim behind a sheet, a prompt or a confirm', async () => {

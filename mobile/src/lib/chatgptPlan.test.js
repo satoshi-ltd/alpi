@@ -41,15 +41,15 @@ describe('chatgptRow', () => {
 
 describe('messages', () => {
   it('confirms plan use the first time and only names the account afterwards', () => {
-    expect(signedInMessage({ email: 'a@example.com', first_sign_in: true })).toEqual({ title: "You're using your ChatGPT plan", message: 'a@example.com' });
-    expect(signedInMessage({ email: 'a@example.com' })).toEqual({ title: 'Signed in', message: 'a@example.com' });
+    expect(signedInMessage({ email: 'a@example.com', first_sign_in: true })).toEqual({ title: "You're using your ChatGPT plan", hint: 'a@example.com', kind: 'success' });
+    expect(signedInMessage({ email: 'a@example.com' })).toEqual({ title: 'Signed in', hint: 'a@example.com', kind: 'success' });
   });
 
   it('says when signing out left the profile without a model or was not confirmed', () => {
-    expect(signedOutMessage({ revoked: true }, 'doc')).toEqual({ title: 'Signed out' });
-    expect(signedOutMessage({ revoked: true, model_cleared: true }, 'doc')).toEqual({ title: 'Signed out', message: '@doc has no model.' });
+    expect(signedOutMessage({ revoked: true }, 'doc')).toEqual({ title: 'Signed out', kind: 'success' });
+    expect(signedOutMessage({ revoked: true, model_cleared: true }, 'doc')).toEqual({ title: 'Signed out', hint: '@doc has no model.', kind: 'success' });
     expect(signedOutMessage({ revoked: false, model_cleared: true }, 'doc')).toEqual({
-      title: 'Signed out here only', message: 'Remove alpi in ChatGPT settings. @doc has no model.',
+      title: 'Signed out here only', hint: 'Remove alpi in ChatGPT settings. @doc has no model.', kind: 'warning', persistent: true,
     });
   });
 

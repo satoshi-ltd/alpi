@@ -1,7 +1,8 @@
 import Constants from 'expo-constants';
 import { useState } from 'react';
 import { ICON_ROLES } from '../../../../common/iconRoles.mjs';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 
 import { dotShape } from '../../components/dotShape';
 import { Icon } from '../../components/Icon';

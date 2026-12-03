@@ -1,4 +1,5 @@
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 
 import { Icon } from '../../components/Icon';
 import { RowGroup, RowSeparator } from '../../components/Row';

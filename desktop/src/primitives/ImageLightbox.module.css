@@ -9,7 +9,6 @@
   gap: var(--sp-12);
   padding: var(--sp-24);
   background: rgba(0, 0, 0, 0.82);
-  animation: lightboxIn var(--dur-2) var(--ease) both;
 }
 
 .actions {
@@ -49,7 +48,3 @@
   text-align: center;
 }
 
-@keyframes lightboxIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}

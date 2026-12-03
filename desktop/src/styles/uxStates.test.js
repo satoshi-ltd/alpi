@@ -40,11 +40,16 @@ describe("hit areas", () => {
     expect(rule(sidebar, ".footer :global(.ds-tip) .footerIcon")).toMatch(/width:\s*var\(--ctl-32\);\s*height:\s*var\(--ctl-32\)/);
   });
 
-  it.each([".sectionAdd", ".pinButton", ".searchClose"])("gives %s at least 24 px", (selector) => {
+  it.each([".pinButton", ".searchClose"])("gives %s at least 24 px", (selector) => {
     expect(rule(sidebar, selector)).toMatch(/width:\s*var\(--sp-24\);\s*height:\s*var\(--sp-24\)/);
   });
 
-  it("keeps the section plus glyph at 12 px", () => {
-    expect(rule(sidebar, ".sectionAdd :global(.ds-icon)")).toMatch(/width:\s*var\(--icon-sm\)/);
+  it("makes a section's plus the footer's own icon button, its glyph on the edge the rows end on", () => {
+    expect(rule(sidebar, ":global(.ds-tip) .sectionAdd")).toMatch(/width:\s*var\(--ctl-32\);\s*height:\s*var\(--ctl-32\);\s*margin-inline-end:\s*calc\(\(var\(--icon-sm\) - var\(--ctl-32\)\) \/ 2\);/);
+    const jsx = readFileSync(join(import.meta.dirname, "..", "features/Sidebar.jsx"), "utf8");
+    const add = jsx.match(/function SectionAddButton[\s\S]*?\n\}/)[0];
+    expect(add).toMatch(/<Tip text=\{tip\} side="r" escape>/);
+    expect(add).toMatch(/<IconBtn size="sm" onClick=\{onClick\} aria-label=\{ariaLabel\} className=\{styles\.sectionAdd\}>/);
+    expect(add).toMatch(/<Icon name="plus" size="sm" \/>/);
   });
 });

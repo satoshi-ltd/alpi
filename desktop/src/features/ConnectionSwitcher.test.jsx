@@ -61,7 +61,7 @@ describe("forgetWithNotice", () => {
     const onForget = vi.fn(async () => { throw new Error("could not write connections.json"); });
     await expect(forgetWithNotice(onForget, notify, "remote")).rejects.toThrow("could not write");
     expect(onForget).toHaveBeenCalledWith("remote");
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: "danger", message: expect.stringContaining("could not write") }));
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ kind: "danger", title: "Couldn’t forget the connection", hint: expect.stringContaining("could not write") }));
   });
 
   it("stays quiet when the connection is forgotten", async () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import { DURATION_OUT, UNMOUNT_BUFFER } from '../../components/useSheetGesture';
+import { SHEET_EXIT_MS, UNMOUNT_BUFFER } from '../../components/useSheetGesture';
 
 // iOS drops a Modal presented while another is still dismissing; wait out the ActionSheet exit first.
 export function useModalHandoff() {
@@ -8,6 +8,6 @@ export function useModalHandoff() {
   useEffect(() => () => clearTimeout(timer.current), []);
   return useCallback((fn) => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(fn, DURATION_OUT + UNMOUNT_BUFFER);
+    timer.current = setTimeout(fn, SHEET_EXIT_MS + UNMOUNT_BUFFER);
   }, []);
 }

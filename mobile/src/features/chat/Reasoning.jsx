@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 
 import { Expand } from '../../components/Expand';
 import { Icon } from '../../components/Icon';

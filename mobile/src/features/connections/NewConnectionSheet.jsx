@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { space } from '../../theme/tokens';
 
 import { Field, FieldLabel } from '../../components/Field';
@@ -14,6 +15,7 @@ import { useEndpoint } from '../../lib/EndpointContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { EMPTY } from '../../../../common/emptyCopy.mjs';
 import { profileLabel } from '../../lib/profileName';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 const ROLES = [
   ['member', 'Member', 'chat + settings of scoped profiles'],
@@ -75,11 +77,11 @@ export function NewConnectionSheet({ open, onClose, onCreated }) {
         profiles: role === 'admin' ? [] : scope,
         session_scope: role === 'member' && perDevice ? 'device' : 'connection',
       });
-      toast({ title: 'Connection created', message: label.trim() });
+      toast({ title: 'Connection created', hint: label.trim(), kind: 'success' });
       onClose?.();
       onCreated?.(payload);
     } catch (e) {
-      toast({ title: 'Create failed', message: String(e?.data?.detail ?? e) });
+      toast(toastFailed('Couldn’t create the connection', e?.data?.detail ?? e));
     } finally {
       setBusy(false);
     }

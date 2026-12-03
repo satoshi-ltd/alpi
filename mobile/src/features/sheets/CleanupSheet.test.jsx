@@ -106,7 +106,7 @@ describe('CleanupSheet', () => {
       expect(call).toHaveBeenCalledWith('host.cleanup.apply', { profile: 'agora', keys: ['tombstones'] }),
     );
     await waitFor(() =>
-      expect(toast).toHaveBeenCalledWith({ title: 'Workgroup tombstones: freed 0 B · 5 items' }),
+      expect(toast).toHaveBeenCalledWith({ title: 'Freed 0 B', hint: 'Workgroup tombstones · 5 items', kind: 'success' }),
     );
   });
 

@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
-import { Pressable, RefreshControl, SectionList, Text, TextInput, View } from 'react-native';
+import { SectionList, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { mobile, radii, space } from '../../theme/tokens';
 import { TWIN_SHAPE } from '../../../../common/shapes.mjs';
 import { MARK_SIZES } from '../../../../common/agentMarks.mjs';
@@ -19,6 +20,7 @@ import { EMPTY } from '../../../../common/emptyCopy.mjs';
 import { plainError } from '../../../../common/plainError.mjs';
 import { useWell } from '../../components/well';
 import { Busy } from '../../components/Busy';
+import { PullRefresh } from '../../components/PullRefresh';
 
 const CONTENT_PAD_BOTTOM = space.s9;
 
@@ -245,7 +247,7 @@ export function Roster({
         contentContainerStyle={{ paddingBottom: first ? 0 : CONTENT_PAD_BOTTOM, flexGrow: 1 }}
         refreshControl={
           onRefresh ? (
-            <RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={colors.ink3} />
+            <PullRefresh refreshing={refreshing} onRefresh={pull} />
           ) : undefined
         }
         ListEmptyComponent={placeholder}

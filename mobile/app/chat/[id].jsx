@@ -68,6 +68,7 @@ import { Busy } from '../../src/components/Busy';
 import { useBusyVisible } from '../../src/hooks/useBusyVisible';
 import { SubtitleSkeleton } from '../../src/components/SubtitleSkeleton';
 import { code } from '../../src/theme/code';
+import { toastFailed } from '../../../common/toastSpec.mjs';
 
 function relativeTime(ms) {
   if (!ms) return '';
@@ -152,6 +153,7 @@ const TurnBlock = memo(function TurnBlock({ turn, turnIndex, profileName, profil
         <ProfileAssistantMessage
           text={turn.assistant}
           ts={turn.pending ? '' : answeredTs}
+          live={!!turn.pending}
           attachments={turn.output_attachments}
           profile={profileName}
           accent={accent}
@@ -487,7 +489,7 @@ function ProfileChatInner() {
       (sessionsList.invalidate ?? sessionsList.refresh)();
       const snap = await session.refresh(streamSid || sessionId);
       if (turnLandedSince(snap, baseline)) return true;
-      toast({ title: 'Answer saved, not shown', message: 'The transcript did not load — refresh from the ··· menu.', duration: 2600 });
+      toast({ title: 'Answer saved, not shown', hint: 'The transcript didn’t load: refresh from the ··· menu', kind: 'warning' });
       return false;
     },
   });
@@ -607,7 +609,7 @@ function ProfileChatInner() {
       });
       setAttachments((prev) => [...prev, { ...staged, localUri: asset.uri }]);
     } catch (e) {
-      toast({ title: 'Attachment failed', message: String(e?.message || e) });
+      toast(toastFailed('Couldn’t attach the file', e?.message || e));
     }
   };
   const onComposerSend = (text, atts) => {
@@ -726,7 +728,7 @@ function ProfileChatInner() {
     ? () =>
         call('host.config.set_field', { profile: id, key: 'paused', value: paused ? 'false' : 'true' })
           .then(() => summaries.refresh().catch(() => {}))
-          .catch((e) => toast({ title: paused ? 'Resume failed' : 'Pause failed', message: String(e) }))
+          .catch((e) => toast(toastFailed(`Couldn’t ${paused ? 'resume' : 'pause'} ${profileLabel(id)}`, e, { subject: id })))
     : null;
   const saveProfileField = (key, value) =>
     call('host.config.set_field', { profile: id, key, value }).then(() => {
@@ -744,7 +746,7 @@ function ProfileChatInner() {
       ? () =>
           call('host.voice.set_auto_read', { profile: id, enabled: !voiceCfg.autoRead })
             .then(loadVoiceCfg)
-            .catch((e) => toast({ title: 'auto-read failed', message: String(e) }))
+            .catch((e) => toast(toastFailed('Couldn’t change auto-read', e, { subject: id })))
       : null,
     onOpenSkills: canAdmin ? () => router.push(`/profile/${profile.name}/brain/skills`) : null,
     onOpenMemory: canAdmin ? () => router.push(`/profile/${profile.name}/brain/memory`) : null,

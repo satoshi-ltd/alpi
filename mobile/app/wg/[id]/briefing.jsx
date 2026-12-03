@@ -15,6 +15,7 @@ import { useWorkgroup } from '../../../src/hooks/useSubject';
 import { useEndpoint } from '../../../src/lib/EndpointContext';
 import { useTheme } from '../../../src/theme/ThemeContext';
 import { AdminGuard } from '../../../src/components/AdminGuard';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 export default function EditBriefingRoute() {
   return (
@@ -49,10 +50,10 @@ function EditBriefing() {
         wg_id: id,
         briefing: text,
       });
-      toast({ title: 'Briefing saved' });
+      toast({ title: 'Briefing saved', kind: 'success' });
       goBack();
     } catch (e) {
-      toast({ title: 'Save failed', message: String(e) });
+      toast(toastFailed('Couldn’t save the briefing', e));
     }
   };
 

@@ -46,7 +46,7 @@ import { copyText } from "../lib/clipboard.js";
 import { notificationParts } from "../../../common/notificationParts.mjs";
 import { notificationStamp, notificationTime } from "../../../common/notificationTime.mjs";
 import { EMPTY } from "../../../common/emptyCopy.mjs";
-import { deletedMessage, UNDO_WINDOW_MS } from "../../../common/undoBatch.mjs";
+import { deletedMessage } from "../../../common/undoBatch.mjs";
 import {
   NOTIFICATION_FILTERS,
   filterNotifications,
@@ -54,6 +54,7 @@ import {
   isNeedsYou,
   triageCounts,
 } from "../../../common/notificationTriage.mjs";
+import { toastFailed } from "../../../common/toastSpec.mjs";
 
 
 function typeTag(row) {
@@ -288,19 +289,18 @@ export default function NotificationsModal({
     }
     const count = scheduleDelete(row.profile, row.id, {
       connectionId: row.connectionId,
-      onFailed: (error) => notify({ message: `Delete failed: ${error}`, variant: "error" }),
+      onFailed: (error) => notify(toastFailed("Couldn’t delete", error)),
     });
     notify({
       id: UNDO_TOAST_ID,
-      message: deletedMessage(count, clip(notificationParts(row).headline || "notification", 48)),
+      title: deletedMessage(count, clip(notificationParts(row).headline || "notification", 48)),
       action: "Undo",
-      duration: UNDO_WINDOW_MS,
       onPause: pauseDeletes,
       onResume: resumeDeletes,
       onAction: () => {
         const restored = cancelAllDeletes();
         if (restored.length === 0) {
-          notify({ message: "Already deleted" });
+          notify("Already deleted");
           return;
         }
         setHiddenIds((prev) => {
@@ -314,8 +314,8 @@ export default function NotificationsModal({
 
   const onCopy = useCallback(async () => {
     if (!detail) return;
-    if (await copyText(withGivenSummary(detail))) notify({ message: "Copied" });
-    else notify({ message: "Copy failed", variant: "error" });
+    if (await copyText(withGivenSummary(detail))) notify({ title: "Copied", kind: "success" });
+    else notify({ title: "Couldn’t copy", kind: "danger" });
   }, [detail, notify]);
 
   const exportMessage = useMemo(() => (detail ? {
@@ -336,7 +336,7 @@ export default function NotificationsModal({
       onReplyProp?.(detail.profile, activeConnId, { path: meta.path, name, size: meta.size, mime: "text/markdown" });
       onClose?.();
     } catch (e) {
-      notify({ message: `Reply failed: ${e}`, variant: "error" });
+      notify(toastFailed("Couldn’t send the reply", e));
     }
   }, [detail, activeConnId, exportMessage, onReplyProp, notify, onClose, commitRead]);
 
@@ -375,7 +375,7 @@ export default function NotificationsModal({
       setHeldUnread(activeKey);
     } catch (e) {
       if (isMissingVerb(e)) setUnreadMissing((prev) => new Set(prev).add(connKey));
-      else notify({ message: `Mark unread failed: ${e}`, variant: "error" });
+      else notify(toastFailed("Couldn’t mark it unread", e));
     }
   }, [detail, canMarkUnread, detailUnread, markUnread, activeKey, activeConnId, notify]);
 
@@ -390,9 +390,9 @@ export default function NotificationsModal({
     setRunningJob(jobId);
     try {
       await invoke("schedule_fire", { profile: detail.profile, ...(activeConnId ? { connectionId: activeConnId } : {}), id: jobId });
-      notify({ message: "Running again", variant: "success", duration: 2000 });
+      notify({ title: "Running again", kind: "success", subject: detail.profile });
     } catch (e) {
-      notify({ message: `Run failed: ${e}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t run it again", e, { subject: detail.profile }));
     } finally {
       runningRef.current = false;
       setRunningJob(null);

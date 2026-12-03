@@ -1,6 +1,7 @@
 import { contrastText } from "../../../../common/color.mjs";
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Modal, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ import { MentionPopover } from './MentionPopover';
 import { validateTaskShape } from './parseMarkers';
 import { EdgeFade } from '../../components/EdgeFade';
 import { focusRingStyle, useFocusRing } from '../../components/focusRing';
+import { ToastHost } from '../../components/ToastHost';
 
 export const COMPOSER_H = 56;
 export const COMPOSER_BTN = 40;
@@ -96,6 +98,7 @@ function ComposerMenu({ actions, onClose, anchor }) {
         </Pressable>
       ))}
     </View>
+      <ToastHost />
     </Modal>
   );
 }

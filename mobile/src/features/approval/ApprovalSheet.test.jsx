@@ -4,9 +4,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 afterEach(cleanup);
 
-const h = vi.hoisted(() => ({ respond: vi.fn(), warning: vi.fn() }));
+const h = vi.hoisted(() => ({ respond: vi.fn(), warning: vi.fn(), success: vi.fn() }));
 
-vi.mock('../../lib/haptics', () => ({ warning: h.warning }));
+vi.mock('../../lib/haptics', () => ({ warning: h.warning, success: h.success }));
 
 vi.mock('react-native', () => {
   const View = ({ children, style, ...p }) => React.createElement('div', p, children);
@@ -22,7 +22,7 @@ vi.mock('react-native', () => {
 });
 
 vi.mock('../../hooks/useDaemonData', () => ({ useProfileSummaries: () => ({ data: { profiles: [{ name: 'doc', shape: 'heart', accent: '#f36a8a' }] } }) }));
-vi.mock('../../components/Fold', () => ({ Fold: ({ shape, color }) => React.createElement('span', { 'data-shape': shape ?? 'none', 'data-color': color ?? '' }) }));
+vi.mock('../../components/Fold', () => ({ Fold: ({ shape, color, state }) => React.createElement('span', { 'data-shape': shape ?? 'none', 'data-color': color ?? '', 'data-state': state ?? '' }) }));
 vi.mock('../../components/Icon', () => ({ Icon: ({ name, color }) => React.createElement('span', { 'data-icon': name, 'data-color': color }) }));
 vi.mock('../../components/Sheet', () => ({
   Sheet: ({ open, children, dismissible }) => (open ? React.createElement('div', { 'data-sheet': 'true', 'data-dismissible': String(dismissible ?? true) }, children) : null),
@@ -46,7 +46,43 @@ vi.mock('./useApprovalQueue', () => ({
   }),
 }));
 
+import { act } from 'react';
 import { ApprovalSheet } from './ApprovalSheet';
+
+describe("ApprovalSheet asker's mark", () => {
+  const state = (c) => c.querySelector('[data-shape]').getAttribute('data-state');
+
+  it('waits in needs', () => {
+    const { container } = render(<ApprovalSheet />);
+    expect(state(container)).toBe('needs');
+  });
+
+  it('turns done with the success haptic on an allow, and keeps done once the reply lands', async () => {
+    h.respond.mockReset().mockResolvedValue(true);
+    h.success.mockClear();
+    const { container } = render(<ApprovalSheet />);
+    await act(async () => fireEvent.click(screen.getByText('Allow once').closest('button')));
+    expect(state(container)).toBe('done');
+    expect(h.success).toHaveBeenCalledTimes(1);
+    expect(h.respond).toHaveBeenCalledWith('once');
+  });
+
+  it('rests idle after Deny without the success haptic', async () => {
+    h.respond.mockReset().mockResolvedValue(true);
+    h.success.mockClear();
+    const { container } = render(<ApprovalSheet />);
+    await act(async () => fireEvent.click(screen.getByText('Deny').closest('button')));
+    expect(state(container)).toBe('idle');
+    expect(h.success).not.toHaveBeenCalled();
+  });
+
+  it('goes back to needs when the reply fails', async () => {
+    h.respond.mockReset().mockResolvedValue(false);
+    const { container } = render(<ApprovalSheet />);
+    await act(async () => fireEvent.click(screen.getByText('Allow once').closest('button')));
+    expect(state(container)).toBe('needs');
+  });
+});
 
 describe('ApprovalSheet alert eyebrow', () => {
   it('marks the alert with the danger icon instead of a profile diamond', () => {

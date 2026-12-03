@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { space } from '../../theme/tokens';
 import { PanelRow } from '../../components/PanelRow';
 
@@ -22,6 +22,7 @@ import { EMPTY } from '../../../../common/emptyCopy.mjs';
 import { jobGroups, nextRunWord } from '../../../../common/attention.mjs';
 import { describeWhen } from '../../../../common/schedule.mjs';
 import { NEW_SCHEDULE_DRAFT, chatWithDraft } from './drafts';
+import { PullRefresh } from '../../components/PullRefresh';
 
 function JobRow({ job, running, selected, onOpen }) {
   const paused = !!job.paused;
@@ -115,7 +116,7 @@ export function JobList({ profile, selectedId = null, onOpen, embedded = false }
       style={embedded ? { flex: 1 } : undefined}
       contentContainerStyle={{ paddingBottom: space.s9, flexGrow: 1 }}
       keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.ink3} />}
+      refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
     >
       {bones || pending ? body : <FadeIn animate={revealed}>{body}</FadeIn>}
     </ScrollView>

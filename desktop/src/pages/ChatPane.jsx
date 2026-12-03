@@ -67,6 +67,7 @@ import { rewriteCut } from "../lib/rewriteCut.js";
 import { dropInflightStub, isLastTurnInFlight } from "../lib/transcriptTurns.js";
 import { useCopyFeedback } from "../hooks/useCopyFeedback.js";
 import { pickEffectiveModel } from "../lib/effectiveModel.js";
+import { toastFailed } from "../../../common/toastSpec.mjs";
 
 const STOP_GIVE_UP_MS = 8000;
 
@@ -371,7 +372,7 @@ export default function ChatPane({
             if (canManageProfileSurfaces) {
               invoke("voice_set_auto_read", { profile: activeProfile.name, enabled: !autoRead })
                 .then(() => refreshActiveDetail())
-                .catch((e) => notify({ message: `auto-read toggle failed: ${e}`, variant: "error" }));
+                .catch((e) => notify(toastFailed("Couldn’t change auto-read", e)));
             } else {
               const next = !memberAutoRead;
               setMemberAutoRead(next);
@@ -830,7 +831,7 @@ const Turn = memo(function Turn({
       text: turn.assistant,
     });
   };
-  const [copiedKey, copyMessage] = useCopyFeedback(() => notify({ message: "Copy failed", variant: "error" }));
+  const [copiedKey, copyMessage] = useCopyFeedback(() => notify({ title: "Couldn’t copy", kind: "danger" }));
   return (
     <div className={`${styles.turn} ${fresh ? styles.turnEnter : ""}`} data-enter={fresh ? "" : undefined}>
       {turn.user && (

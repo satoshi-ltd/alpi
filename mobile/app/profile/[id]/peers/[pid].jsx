@@ -18,6 +18,7 @@ import { useEndpoint } from '../../../../src/lib/EndpointContext';
 import { accentForPubkey, shapeForPubkey } from '../../../../src/lib/localShape';
 import { useTheme } from '../../../../src/theme/ThemeContext';
 import { profileLabel } from '../../../../src/lib/profileName';
+import { toastFailed } from '../../../../../common/toastSpec.mjs';
 
 const KNOWN_SCOPES = [
   { id: 'link.ping', desc: 'liveness probe · zero LLM cost' },
@@ -41,10 +42,10 @@ export default function PeerDetail() {
   const revoke = async () => {
     try {
       await call('host.peers.remove', { profile: id, id: pid });
-      toast({ title: 'Revoked', message: `@${pid}` });
+      toast({ title: `@${pid} revoked`, kind: 'success' });
       goBack();
     } catch (e) {
-      toast({ title: 'Revoke failed', message: String(e) });
+      toast(toastFailed('Couldn’t revoke the peer', e));
     }
   };
 

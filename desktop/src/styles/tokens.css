@@ -95,6 +95,10 @@
   --detail-gutter: 24px;
   --def-col: 84px;
   --toast-pad: 12px;
+  --toast-w: 380px;
+  --toast-hint-h: 64px;
+  --toast-line: 20px;
+  --toast-gap: 10px;
 
   --sidebar-w: 272px;
   --header-h: 56px;
@@ -135,8 +139,12 @@
   --pressed-wash: inset 0 0 0 200px var(--pressed);
   --state-in: var(--dur-fast) var(--ease-enter);
   --state-out: var(--dur-exit) var(--ease-exit);
-  --veil: rgba(20, 20, 20, .22);
+  --veil: rgba(255, 255, 255, .72);
   --shadow-float: 0 12px 32px rgba(0, 0, 0, .10), 0 1px 3px rgba(0, 0, 0, .06);
+  --float-edge: 0 1px 3px rgba(0, 0, 0, .06);
+  --float-y: 12px;
+  --float-blur: 32px;
+  --float-tint: rgba(0, 0, 0, .10);
   --shadow-cell: 0 1px 3px rgba(0, 0, 0, .12);
   --well: var(--card);
   --well-focus: var(--well);
@@ -182,6 +190,16 @@
   --dur-spin: 0.9s;
   --dur-3: 260ms;
   --dur-4: 360ms;
+  --spring-surface: var(--ease-enter);
+  --spring-pop: var(--ease-enter);
+  --spring-exit: var(--ease-exit);
+  --dur-surface: var(--dur-enter);
+  --dur-pop: var(--dur-enter);
+  --dur-spring-exit: var(--dur-exit);
+  --dur-press: 100ms;
+  --press-scale: 0.96;
+  --squash-x: 1.04;
+  --squash-y: 0.9;
 
   /* Stacking tiers — values below 20 are intra-component and stay literal. */
   --z-chrome: 20;
@@ -264,8 +282,12 @@
     --mark-eye: #000000;
     --banner-tint: 14%;
     --banner-tint-quiet: 6%;
-    --veil: rgba(0, 0, 0, .55);
+    --veil: rgba(26, 26, 26, .72);
     --shadow-float: 0 0 0 1px rgba(237, 237, 237, .09), 0 16px 40px rgba(0, 0, 0, .55);
+    --float-edge: 0 0 0 1px rgba(237, 237, 237, .09);
+    --float-y: 16px;
+    --float-blur: 40px;
+    --float-tint: rgba(0, 0, 0, .55);
     --shadow-cell: 0 0 0 1px rgba(237, 237, 237, .16), 0 1px 3px rgba(0, 0, 0, .4);
     --well-float: var(--bg-pane);
     color-scheme: dark;
@@ -302,8 +324,12 @@
   --mark-eye: #000000;
   --banner-tint: 14%;
   --banner-tint-quiet: 6%;
-  --veil: rgba(0, 0, 0, .55);
+  --veil: rgba(26, 26, 26, .72);
   --shadow-float: 0 0 0 1px rgba(237, 237, 237, .09), 0 16px 40px rgba(0, 0, 0, .55);
+  --float-edge: 0 0 0 1px rgba(237, 237, 237, .09);
+  --float-y: 16px;
+  --float-blur: 40px;
+  --float-tint: rgba(0, 0, 0, .55);
   --shadow-cell: 0 0 0 1px rgba(237, 237, 237, .16), 0 1px 3px rgba(0, 0, 0, .4);
   --well-float: var(--bg-pane);
   color-scheme: dark;
@@ -330,4 +356,23 @@
 ::highlight(alpi-search-current) {
   background-color: color-mix(in srgb, var(--c-warning) 90%, transparent);
   outline: 1px solid var(--c-warning);
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --spring-surface: linear(0, 0.042, 0.136, 0.25, 0.367, 0.476, 0.573, 0.656, 0.726, 0.783, 0.83, 0.867, 0.897, 0.92, 0.938, 0.953, 0.964, 0.972, 0.979, 0.984, 0.988, 0.991, 0.993, 0.995, 1);
+    --spring-pop: linear(0, 0.038, 0.132, 0.255, 0.39, 0.522, 0.644, 0.749, 0.837, 0.907, 0.959, 0.997, 1.022, 1.037, 1.044, 1.046, 1.044, 1.039, 1.033, 1.027, 1.021, 1.016, 1.011, 1.007, 1);
+    --spring-exit: linear(0, 0.042, 0.136, 0.251, 0.368, 0.477, 0.574, 0.657, 0.727, 0.784, 0.83, 0.868, 0.897, 0.92, 0.939, 0.953, 0.964, 0.973, 0.979, 0.984, 0.988, 0.991, 0.993, 0.995, 1);
+    --dur-surface: 294ms;
+    --dur-pop: 339ms;
+    --dur-spring-exit: 184ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --press-scale: 1;
+    --squash-x: 1;
+    --squash-y: 1;
+  }
 }

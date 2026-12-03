@@ -38,8 +38,10 @@ test('schedule.failed always toasts — errors always need attention', () => {
     profile: 'doc', job_id: 'weekly', message: 'rc=1',
   });
   assert.notEqual(t, null);
-  assert.equal(t.title, 'doc · schedule failed');
-  assert.equal(t.message, 'weekly: rc=1');
+  assert.equal(t.title, 'weekly failed');
+  assert.equal(t.hint, 'rc=1');
+  assert.equal(t.kind, 'danger');
+  assert.equal(t.subject, 'doc');
 });
 
 test('schedule.failed with no message falls back to job_id only', () => {
@@ -47,7 +49,8 @@ test('schedule.failed with no message falls back to job_id only', () => {
     profile: 'doc', job_id: 'weekly',
   });
   assert.notEqual(t, null);
-  assert.equal(t.message, 'weekly');
+  assert.equal(t.title, 'weekly failed');
+  assert.equal(t.hint, '');
 });
 
 test('schedule.failed prefers the human title and enriched body, flattening newlines', () => {
@@ -57,8 +60,19 @@ test('schedule.failed prefers the human title and enriched body, flattening newl
     body: 'agent timed out\ntimeout: timeout_1800s',
     message: 'agent timed out',
   });
-  assert.equal(t.title, 'mirai · schedule failed');
-  assert.equal(t.message, 'Monthly Lobby improvement backlog: agent timed out · timeout: timeout_1800s');
+  assert.equal(t.title, 'Monthly Lobby improvement backlog failed');
+  assert.equal(t.hint, 'agent timed out · timeout: timeout_1800s');
+  assert.equal(t.subject, 'mirai');
+});
+
+test('an alert the daemon files itself keeps its own words, once, without the profile in front', () => {
+  const t = buildScheduleToast('schedule.failed', {
+    profile: 'casa', job_id: '', kind: 'provider', title: 'casa: model provider paused',
+    body: 'OpenRouter answered 429. Scheduled jobs and workgroup turns of this profile are paused.',
+  });
+  assert.equal(t.title, 'Model provider paused');
+  assert.equal(t.subject, 'casa');
+  assert.match(t.hint, /^OpenRouter answered 429/);
 });
 
 test('unknown event → null', () => {
@@ -70,20 +84,14 @@ test('unknown event → null', () => {
 test('null/missing fields on failure tolerated', () => {
   const t = buildScheduleToast('schedule.failed', {});
   assert.notEqual(t, null);
-  assert.equal(t.title, ' · schedule failed');
+  assert.equal(t.title, 'A scheduled job failed');
+  assert.equal(t.subject, null);
 });
 
-test('schedule.failed with a reason but no title/job_id has no leading colon', () => {
+test('schedule.failed with a reason but no title/job_id says a job failed and keeps the reason', () => {
   const t = buildScheduleToast('schedule.failed', { profile: 'doc', message: 'boom' });
-  assert.equal(t.message, 'boom');
-});
-
-test('duration is set (default 5000ms — readable for a sentence)', () => {
-  const t = buildScheduleToast('schedule.failed', {
-    profile: 'abby', job_id: 'x', message: 'boom',
-  });
-  assert.equal(typeof t.duration, 'number');
-  assert.ok(t.duration >= 3000);
+  assert.equal(t.title, 'A scheduled job failed');
+  assert.equal(t.hint, 'boom');
 });
 
 if (failed > 0) {

@@ -3,16 +3,16 @@ import { updateHint } from '../../../../common/updateHint.mjs';
 export function updateOutcome(result) {
   const r = result ?? {};
   if (r.updated) {
-    return { title: r.latest ? `Updating to alpi ${r.latest}` : 'Update started', message: 'the daemon restarts on its own' };
+    return { title: r.latest ? `Updating to alpi ${r.latest}` : 'Update started', hint: 'The daemon restarts on its own' };
   }
   switch (r.reason) {
     case 'up-to-date':
-      return { title: 'Already up to date', message: r.current ? `alpi ${r.current}` : undefined };
+      return { title: 'Already on the latest version', hint: r.current ? `alpi ${r.current}` : undefined };
     case 'manual':
-      return { title: "Can't self-update this install", message: updateHint(r.installer, r.latest) };
+      return { title: 'Can’t update this installation itself', hint: updateHint(r.installer, r.latest), kind: 'warning', persistent: true };
     case 'offline':
-      return { title: 'Update check failed', message: 'the daemon could not reach PyPI' };
+      return { title: 'Couldn’t check for updates', hint: 'The daemon couldn’t reach PyPI', kind: 'danger' };
     default:
-      return { title: 'Update failed', message: r.reason ? String(r.reason) : 'unknown reason' };
+      return { title: 'Couldn’t update the daemon', hint: r.reason ? String(r.reason) : 'unknown reason', kind: 'danger' };
   }
 }

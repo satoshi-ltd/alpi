@@ -150,6 +150,12 @@ describe("TrayApp actions", () => {
     expect(calls("show_main")[0][1].deeplink.id).toBe("r0");
   });
 
+  it("the clickable row text sinks like every other pressable", async () => {
+    await mount(needing());
+    const { PRESSABLE } = await import("../lib/press.js");
+    expect(screen.getByText("wants to run a command").closest(PRESSABLE)).not.toBeNull();
+  });
+
   it("Open alpi, the counts and N more bring the window forward with no deeplink", async () => {
     await mount(needing());
     fireEvent.click(screen.getByRole("button", { name: "Open alpi" }));

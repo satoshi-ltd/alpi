@@ -365,7 +365,7 @@ def m_button(title, variant="secondary", size="sm", accent=None, disabled=False)
 
 
 EDGE = "#8c8c8c"
-SHEET_EDGE = "box-shadow: var(--shadow-float, 0 12px 32px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.06))"
+SHEET_EDGE = "box-shadow: var(--m-sheet-shadow, 0 -4px 16px rgba(0, 0, 0, 0.10))"
 FLOAT_EDGE = "box-shadow: var(--shadow-float, 0 12px 32px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.06))"
 BANNER_KEYS = {"danger": ("danger", "dangerText"), "warning": ("warning", "warningText"), "success": ("success", "successText"), "info": ("ink", "ink2")}
 BANNER_VARS = {"danger": "--c-danger", "warning": "--c-warning", "success": "--c-success", "info": "--ink"}
@@ -401,15 +401,46 @@ def m_empty_state(title, detail="", action="", mark="", mono_detail=False, hero=
             f'<span style="font-weight: 600; font-size: 20px; line-height: 1.3; letter-spacing: -0.018em; color: #141414; margin-top: {12 if mark else 0}px">{title}</span>{detail_html}{button}</div></div>')
 
 
-def m_toast(message, kind="info", title="", action="", retry=False, dismiss=False, bottom=72):
-    dot = {"danger": "#c14545", "success": "#3fb37a", "warning": "#e08a3c", "info": "#6b6b6b"}[kind]
-    head = f'<span style="font-weight: 600; font-size: 15px; color: #141414">{title}</span>' if title else ""
-    body = f'<span style="font-size: 15px; line-height: 1.4; color: {"#454545" if title else "#141414"}; margin-top: {2 if title else 0}px">{message}</span>' if message else ""
-    text_btn = lambda label: f'<span role="button" style="min-width: 44px; height: 36px; padding: 0 14px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; font-weight: 500; font-size: 15px; color: #141414">{label}</span>'
-    close = f'<span role="button" aria-label="Dismiss" style="width: 44px; height: 44px; margin: -6px -6px -6px 0; display: inline-flex; align-items: center; justify-content: center">{mi("x", 16, "#454545")}</span>' if dismiss else ""
-    return (f'<div role="{"alert" if kind == "danger" else "status"}" style="position: absolute; left: 16px; right: 16px; bottom: {bottom}px; min-height: 48px; padding: 6px 6px 6px 16px; box-sizing: border-box; border-radius: {R_SURFACE}px; background: var(--bg-elev, #ffffff); {FLOAT_EDGE}; '
-            f'display: flex; align-items: center; gap: 12px"><span style="width: 8px; height: 8px; border-radius: 4px; background: {dot}; flex-shrink: 0"></span>'
-            f'<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 6px 0">{head}{body}</div>{text_btn(action) if action else ""}{text_btn("Retry") if retry else ""}{close}</div>')
+TOAST_DOT = {"danger": "#c14545", "success": "#3fb37a", "warning": "#e08a3c", "info": "#6b6b6b"}
+TOAST_STATE = {"success": "done", "danger": "failed", "warning": "needs", "info": "idle"}
+
+
+def toast_lead(kind="info", subject=None, colour=None):
+    if subject:
+        return f'<span style="width: 24px; height: 24px; display: inline-flex; flex-shrink: 0">{identity_glyph(subject, colour, 24, TOAST_STATE[kind])}</span>'
+    return f'<span style="width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0"><span style="width: 8px; height: 8px; border-radius: 999px; background: {TOAST_DOT[kind]}"></span></span>'
+
+
+def toast_card(title, hint="", kind="info", subject=None, colour=None, action="", dismiss=False, count=0, phone=False, clip=None):
+    tap = 44 if phone else 32
+    one = lambda text, size, colour_, weight=400: f'<span style="display: block; min-width: 0; font-size: {size}px; font-weight: {weight}; line-height: 20px; color: {colour_}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{text}</span>'
+    extra = f'<span style="font-weight: 400; color: #6b6b6b"> ×{count}</span>' if count > 1 else ""
+    body = one(title + extra, 15, "#141414", 600 if hint else 400) + (one(hint, 14, "#6b6b6b") if hint else "")
+    act = f'<span role="button" style="flex-shrink: 0; height: {tap}px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 500; color: #141414">{action}</span>' if action else ""
+    close = f'<span role="button" aria-label="Dismiss" style="width: {tap}px; height: {tap}px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0">{mi("x", 16, "#454545")}</span>' if dismiss else ""
+    size = f"height: {clip}px; overflow: hidden;" if clip else f"min-height: {64 if hint else 48}px;"
+    return (f'<div role="{"alert" if kind == "danger" else "status"}" style="width: 100%; {size} box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; '
+            f'border-radius: {R_SURFACE}px; background: var(--bg-elev, #ffffff); {FLOAT_EDGE}">{toast_lead(kind, subject, colour)}'
+            f'<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">{body}</div>{act}{close}</div>')
+
+
+def toast_pile(cards, fanned=False, width=380):
+    heights = [64 if c.get("hint") else 48 for c in cards]
+    out, above = [], 0
+    for depth, (card, h) in enumerate(zip(cards, heights)):
+        if fanned:
+            y, scale, clip = -above, 1, None
+            above += h + 8
+        else:
+            y, scale, clip = -10 * depth, 1 - 0.05 * depth, heights[0] if depth else None
+        out.append(f'<div style="position: absolute; left: 0; right: 0; bottom: 0; transform: translateY({y}px) scale({scale:.2f}); transform-origin: top center; z-index: {len(cards) - depth}">{toast_card(**card, clip=clip)}</div>')
+    tall = sum(heights) + 8 * (len(heights) - 1) if fanned else heights[0] + 10 * (len(heights) - 1)
+    return f'<div style="position: relative; width: {width}px; max-width: 100%; height: {tall}px">{"".join(out)}</div>'
+
+
+def m_toast(title, hint="", kind="info", subject=None, colour=None, action="", dismiss=False, bottom=72):
+    return (f'<div style="position: absolute; left: 16px; right: 16px; bottom: {bottom}px">'
+            f'{toast_card(title, hint, kind, subject, colour, action, dismiss, phone=True)}</div>')
 
 
 def m_confirm_dialog(title, body, confirm, typed="", tone="danger", ready=False, value="", alternate="", cancel="Cancel"):
@@ -600,15 +631,15 @@ CONN_STATUS = {"online": ("online", "#3fb37a", "#217a45"), "offline": ("offline 
 def m_conn_header(ring="#f6f6f6", collapse=True, bg="#f6f6f6", selected=False, status="online"):
     word, dot_color, word_color = CONN_STATUS[status]
     phone = not collapse
-    hide = f'<button aria-label="Hide sidebar" class="m-chrome">{mi("panel", 20, "#454545")}</button>' if collapse else ""
-    search = f'<button aria-label="Filter profiles and workgroups" class="m-chrome">{mi("search", 20, "#454545")}</button>'
-    state = "" if status == "online" else f'<span style="font-weight: 500; font-size: 14px; color: {word_color}; flex-shrink: 0">{word}</span>'
-    name_px = 20 if phone else 15
-    return (f'<div style="display: flex; align-items: center; gap: 0; height: 56px; padding: 0 8px 0 {10 if phone else 12}px; background: {bg}; flex-shrink: 0">'
-            f'<span role="button" aria-label="Connection casa" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 8px; border-radius: 999px; min-width: 0; {"background: " + SELECTED_FILL + ";" if selected else ""}">'
-            f'{mi("chip", 20, "#454545")}<span style="font-weight: 600; font-size: {name_px}px; line-height: 1.25; color: #141414; white-space: nowrap">casa</span>'
-            f'<span style="width: 8px; height: 8px; border-radius: 999px; background: {dot_color}; flex-shrink: 0"></span>{state}{mi("chev-d", 20, "#6b6b6b")}</span>'
-            f'<span style="flex: 1"></span>{hide}{"" if collapse else search}</div>')
+    tail = (f'<button aria-label="Hide sidebar" class="m-chrome">{mi("panel", 20, "#454545")}</button>' if collapse
+            else f'<button aria-label="Filter profiles and workgroups" class="m-chrome">{mi("search", 20, "#454545")}</button>')
+    state = "" if status == "online" else f'<span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 14px; color: {word_color}">{word}</span>'
+    name_px = 20 if phone else 16
+    return (f'<div style="display: flex; align-items: center; height: 52px; box-sizing: border-box; padding: 8px 12.5px 0 4px; background: {bg}; flex-shrink: 0">'
+            f'<span role="button" aria-label="Connection casa, 100.99.29.84:49200, {word}" style="display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 44px; padding: 0 12px; border-radius: 999px; {"background: " + SELECTED_FILL + ";" if selected else ""}">'
+            f'<span style="font-weight: 600; font-size: {name_px}px; line-height: 1.3; color: #141414; white-space: nowrap">casa</span>'
+            f'<span style="width: 8px; height: 8px; border-radius: 999px; background: {dot_color}; flex-shrink: 0"></span>{state}{mi("chev-d", 16, "#6b6b6b")}</span>'
+            f'<span style="flex: 1"></span>{tail}</div>')
 
 
 def m_shell_footer(ring="#f6f6f6", border=False, icons_only=False):
@@ -751,7 +782,8 @@ def fold_activity():
 
 
 def fold_home():
-    mark = f'<span style="display: inline-flex; opacity: 0.16">{identity_glyph("alpi", "#141414", 96)}</span>'
+    import marks
+    mark = f'<span style="display: inline-flex">{marks.twin(72, "idle", seed="home-alive")}</span>'
     body = f"""<div style="display: flex; height: 100%">
 {m_sidebar(884, selected="")}
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: #ffffff">
@@ -1350,7 +1382,7 @@ def build(desktop_boards):
         ("Activity", [("Fold-Activity.dc.html", fold_activity(), X_FOLD, 852, FOLD_ACTIVITY_H, "Fold · activity"), ("Phone-Roster.dc.html", phone_roster(), X_PHONE, 390, 844, "Phone · roster"), ("Phone-Activity.dc.html", phone_activity(), X_PHONE + 470, 390, PHONE_ACTIVITY_H, "Phone · activity")]),
         ("Workgroups", [("Phone-RosterWorkgroups.dc.html", phone_roster_workgroups(), X_PHONE, 390, 844, "Phone · roster, workgroups that move, then recent ones up to five, then All workgroups"), ("Phone-Workgroups.dc.html", phone_workgroups(), X_PHONE + 470, 390, 844, "Phone · all workgroups, the four filters with counts and the rows by state")]),
         ("Overlays", [("Fold-Sheet.dc.html", MOBILE_OVERLAYS["fold_sheet"](), X_FOLD, 852, 884, "Fold · sheet as a centred dialog"), ("Phone-Sheet.dc.html", MOBILE_OVERLAYS["phone_sheet"](), X_PHONE, 390, 844, "Phone · sheet"), ("Phone-ActionSheet.dc.html", MOBILE_OVERLAYS["phone_action"](), X_PHONE + 470, 390, 844, "Phone · action sheet"), ("Phone-TypedConfirm.dc.html", MOBILE_OVERLAYS["phone_confirm"](), X_PHONE + 940, 390, 844, "Phone · typed confirm"), ("Phone-ConnectionSheet.dc.html", MOBILE_OVERLAYS["phone_connection"](), X_PHONE + 1410, 390, 844, "Phone · connection sheet")]),
-        ("Fold overlays", [("Fold-ActionPopover.dc.html", MOBILE_OVERLAYS["fold_popover"](), X_FOLD, 852, 884, "Fold · action sheet as a popover under its trigger")]),
+        ("Fold overlays and the row menu", [("Fold-ActionPopover.dc.html", MOBILE_OVERLAYS["fold_popover"](), X_FOLD, 852, 884, "Fold · action sheet as a popover under its trigger"), ("Phone-RowMenu.dc.html", MOBILE_OVERLAYS["phone_row_menu"](), X_PHONE, 390, 844, "Phone · a long-pressed row lifts with its menu")]),
         ("Sheets", [("Phone-ToolSheet.dc.html", MOBILE_OVERLAYS["phone_tool"](), X_PHONE, 390, 844, "Phone · tool step sheet"), ("Phone-SelectText.dc.html", MOBILE_OVERLAYS["phone_select"](), X_PHONE + 470, 390, 844, "Phone · select text"), ("Phone-MessageActions.dc.html", MOBILE_OVERLAYS["phone_message"](), X_PHONE + 940, 390, 844, "Phone · message actions"), ("Phone-FallbacksSheet.dc.html", MOBILE_OVERLAYS["phone_fallbacks"](), X_PHONE + 1410, 390, 844, "Phone · fallback models, reorder and remove")]),
         ("Schedule", [("Fold-Schedule.dc.html", fold_schedule(), X_FOLD, 1104, FOLD_SCHEDULE_H, "Fold · schedule, list and job side by side"), ("Fold-Notifications.dc.html", fold_notifications(), X_FOLD + 1180, 1104, FOLD_NOTIFICATIONS_H, "Fold · notifications, list and reader side by side")]),
         ("States", [("Phone-States.dc.html", phone_states(), X_FOLD, 1280, STATES_H, "Phone · empty, error and offline states")]),

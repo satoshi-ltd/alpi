@@ -247,6 +247,7 @@
 .popover.networkPopover {
   left: auto;
   right: 0;
+  transform-origin: top right;
 }
 
 .modeGrid {
@@ -539,12 +540,7 @@
   border-radius: var(--r-surface);
   box-shadow: var(--shadow-edge-sm);
   min-width: 240px;
-  animation: popoverIn var(--dur-enter) var(--ease-enter) both;
-}
-
-@keyframes popoverIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  transform-origin: top left;
 }
 
 .field {

@@ -15,6 +15,7 @@ import {
   useOutput,
 } from "./useOutputs.js";
 import { _resetDaemonBus } from "../lib/daemon-bus.js";
+import { UNDO_WINDOW_MS } from "../../../common/undoBatch.mjs";
 
 
 let daemonEventListener;
@@ -730,7 +731,7 @@ describe("useDeleteOutput", () => {
     expect(pendingDeleteKeys()).toEqual(["c1:abby:out-1"]);
 
     await act(async () => {
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(UNDO_WINDOW_MS);
       await Promise.resolve();
     });
     expect(invoke).toHaveBeenCalledWith("outputs_delete", { profile: "abby", id: "out-1", connectionId: "c1" });
@@ -745,13 +746,13 @@ describe("useDeleteOutput", () => {
       expect(result.current.schedule("abby", "out-1", { connectionId: "c1" })).toBe(1);
     });
     act(() => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(UNDO_WINDOW_MS - 1000);
     });
     act(() => {
       expect(result.current.schedule("abby", "out-2", { connectionId: "c1" })).toBe(2);
     });
     act(() => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(UNDO_WINDOW_MS - 1000);
     });
     expect(invoke).not.toHaveBeenCalled();
 
@@ -794,7 +795,7 @@ describe("useDeleteOutput", () => {
       result.current.pause();
     });
     act(() => {
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(UNDO_WINDOW_MS);
     });
     expect(invoke).not.toHaveBeenCalled();
 
@@ -843,7 +844,7 @@ describe("useDeleteOutput", () => {
     expect(pendingDeleteKeys().sort()).toEqual(["c1:default:shared", "c2:default:shared"]);
 
     await act(async () => {
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(UNDO_WINDOW_MS);
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -861,7 +862,7 @@ describe("useDeleteOutput", () => {
       result.current.schedule("abby", "b", { connectionId: "fast" });
     });
     await act(async () => {
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(UNDO_WINDOW_MS);
       await Promise.resolve();
     });
     expect(invoke.mock.calls.map(([, args]) => args.connectionId).sort()).toEqual(["fast", "slow"]);
@@ -884,7 +885,7 @@ describe("useDeleteOutput", () => {
       result.current.schedule("abby", "gone", { connectionId: "c1", onFailed });
     });
     await act(async () => {
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(UNDO_WINDOW_MS);
       await Promise.resolve();
       await Promise.resolve();
       await Promise.resolve();
@@ -909,7 +910,7 @@ describe("useDeleteOutput", () => {
 
     await act(async () => {
       result.current.resume();
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(UNDO_WINDOW_MS);
       await Promise.resolve();
       await Promise.resolve();
     });

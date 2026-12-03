@@ -38,15 +38,15 @@ describe('usePullRefresh', () => {
     const failing = vi.fn(async () => { throw new Error('offline'); });
     render(<Probe refresh={failing} />);
     await act(async () => { screen.getByText('pull').click(); });
-    expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Refresh failed', message: 'offline' }));
+    expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Couldn’t refresh', hint: 'offline', kind: 'danger' }));
   });
 });
 
 describe('usePullRefresh feel', () => {
-  it('ticks a selection the moment the pull triggers', async () => {
+  it('leaves the haptic to the pull control, so a pull ticks once', async () => {
     h.selection.mockClear();
     render(<Probe refresh={async () => {}} />);
     await act(async () => { screen.getByText('pull').click(); });
-    expect(h.selection).toHaveBeenCalledTimes(1);
+    expect(h.selection).not.toHaveBeenCalled();
   });
 });

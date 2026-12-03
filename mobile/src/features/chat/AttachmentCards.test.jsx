@@ -102,8 +102,8 @@ describe('AttachmentCards document share flow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open report.pdf' }));
 
     await waitFor(() => expect(h.alert).toHaveBeenCalled());
-    expect(h.alert.mock.calls[0][0]).toMatchObject({ title: 'Could not open file', kind: 'danger' });
-    expect(typeof h.alert.mock.calls[0][0].onRetry).toBe('function');
+    expect(h.alert.mock.calls[0][0]).toMatchObject({ title: 'Couldn’t open the file', kind: 'danger', action: 'Retry' });
+    expect(typeof h.alert.mock.calls[0][0].onAction).toBe('function');
     expect(h.shareAsync).not.toHaveBeenCalled();
   });
 });

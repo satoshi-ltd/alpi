@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { formatUsd } from '../../../common/format.mjs';
@@ -24,6 +24,7 @@ import { LoadFailed } from '../../src/components/LoadFailed';
 import { EMPTY } from '../../../common/emptyCopy.mjs';
 import { Busy } from '../../src/components/Busy';
 import { useBusyVisible } from '../../src/hooks/useBusyVisible';
+import { PullRefresh } from '../../src/components/PullRefresh';
 
 export default function ConnectionsRoute() {
   return (
@@ -70,7 +71,7 @@ function ConnectionsScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={contentStyle}
-          refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.ink3} />}
+          refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         >
           {host ? (
             <>

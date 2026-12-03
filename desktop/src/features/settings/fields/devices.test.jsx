@@ -203,10 +203,10 @@ describe("PairDeviceModal", () => {
       .toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(notifyMock).toHaveBeenCalledWith(expect.objectContaining({
-      message: expect.stringContaining("Pairing code used"),
+      title: "Pairing code used",
     }));
-    const messages = notifyMock.mock.calls.map(([value]) => value?.message || "");
-    expect(messages).not.toContain('Device "Phone" paired');
+    const titles = notifyMock.mock.calls.map(([value]) => value?.title || "");
+    expect(titles).not.toContain("Device paired");
   });
 
   it("shows the WSS requirement when the configured address is a hostname", async () => {

@@ -17,6 +17,7 @@ import Field from "../../../primitives/Field.jsx";
 import { ConfirmDeleteAction, DialogFooter, LoadFailed } from "../../../primitives/index.js";
 import styles from "../Settings.module.css";
 import { emptyLine } from "../../../../../common/emptyCopy.mjs";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 function cacheKey(connectionId, profileName) {
   return `${connectionId || "local"}|${profileName}`;
@@ -256,11 +257,11 @@ function AddAccountModal({ profile, connectionId = null, onClose, onSaved }) {
       if (frame.flow_id !== flowRef.current) return;
       if ((frame.connection_id ?? null) !== connectionId) return;
       if (frame.event === "authorized") {
-        notify({ message: `Gmail authorized as ${frame.email}`, variant: "success" });
+        notify({ title: "Gmail authorized", hint: frame.email, kind: "success" });
         setBusy(false);
         onSaved();
       } else if (frame.event === "error") {
-        notify({ message: frame.text || "Gmail auth failed", variant: "error", duration: 5000 });
+        notify(toastFailed("Couldn’t authorize Gmail", frame.text));
         setBusy(false);
       }
     });
@@ -288,10 +289,10 @@ function AddAccountModal({ profile, connectionId = null, onClose, onSaved }) {
         smtpPort: field("smtp_port") || null,
         ...connectionArg,
       });
-      notify({ message: `${field("address") || res?.id || "Account"} added`, variant: "success" });
+      notify({ title: "Account added", hint: field("address") || res?.id, kind: "success" });
       onSaved();
     } catch (e) {
-      notify({ message: `add account: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t add the account", e));
       setBusy(false);
     }
   }
@@ -310,7 +311,7 @@ function AddAccountModal({ profile, connectionId = null, onClose, onSaved }) {
         ...connectionArg,
       });
     } catch (e) {
-      notify({ message: `authorize: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t authorize Gmail", e));
       setBusy(false);
     }
   }
@@ -413,10 +414,10 @@ function EmailEditorModal({ profile, account, connectionId = null, onClose, onSa
     setBusy(true);
     try {
       await invoke("email_remove", { profile: profile.name, id: account.id, ...connectionArg });
-      notify({ message: `${account.address || account.id} removed`, variant: "success" });
+      notify({ title: "Account removed", hint: account.address || account.id, kind: "success" });
       onSaved();
     } catch (e) {
-      notify({ message: `remove: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t remove the account", e));
       setBusy(false);
     }
   }
@@ -433,16 +434,12 @@ function EmailEditorModal({ profile, account, connectionId = null, onClose, onSa
       const result = hit || { status: "off" };
       setProbe(result);
       if (result.status === "on") {
-        notify({ message: "Connection OK", variant: "success" });
+        notify({ title: "Connection works", kind: "success" });
       } else {
-        notify({
-          message: result.reason || "Connection failed",
-          variant: "error",
-          duration: 4000,
-        });
+        notify(toastFailed("The connection failed", result.reason));
       }
     } catch (e) {
-      notify({ message: `test: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t test the connection", e));
     } finally {
       setTesting(false);
     }
@@ -476,10 +473,10 @@ function EmailEditorModal({ profile, account, connectionId = null, onClose, onSa
           ...connectionArg,
         });
       }
-      notify({ message: `${account.address || account.id} saved`, variant: "success" });
+      notify({ title: "Account saved", hint: account.address || account.id, kind: "success" });
       onSaved();
     } catch (e) {
-      notify({ message: `save: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t save the account", e));
       setBusy(false);
     }
   }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { ACCENTS, pairName, selectedAccent } from '../../../../common/accents.mjs';
 import { DEFAULT_SHAPE, SHAPE_IDS, shapeOf } from '../../../../common/shapes.mjs';
 import { radii, space } from '../../theme/tokens';
@@ -11,6 +12,7 @@ import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { useTheme } from '../../theme/ThemeContext';
 import { profileLabel } from '../../lib/profileName';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -51,9 +53,9 @@ export function AppearanceSheet({ open, onClose, profileName, initialValue, init
     onClose?.();
     try {
       await saved;
-      toast({ title: 'Appearance saved' });
+      toast({ title: 'Appearance saved', kind: 'success' });
     } catch (e) {
-      toast({ title: 'Save failed', message: String(e) });
+      toast(toastFailed('Couldn’t save the appearance', e));
     }
   };
 

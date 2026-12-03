@@ -135,3 +135,19 @@ describe("Sidebar front door", () => {
     expect(screen.getByRole("button", { name: "New profile" })).toBeInTheDocument();
   });
 });
+
+describe("the section plus tooltip", () => {
+  it("opens under the plus, ending on its right edge, portaled out of the scrolling sidebar so its edge never cuts it", () => {
+    render(<Sidebar {...BASE} profiles={[ALPI]} onNewProfile={() => {}} />);
+    const button = screen.getByRole("button", { name: "New profile" });
+    const wrap = button.closest(".ds-tip");
+    vi.spyOn(wrap, "getBoundingClientRect").mockReturnValue({ top: 100, bottom: 132, left: 220, right: 252, width: 32, height: 32 });
+    fireEvent.mouseEnter(wrap);
+    const body = screen.getByText("New profile", { selector: ".ds-tip-body" });
+    expect(wrap.contains(body)).toBe(false);
+    expect(body.style.position).toBe("fixed");
+    expect(body.style.top).toBe("138px");
+    expect(body.style.right).toBe(`${window.innerWidth - 252}px`);
+    expect(body.style.left).toBe("");
+  });
+});

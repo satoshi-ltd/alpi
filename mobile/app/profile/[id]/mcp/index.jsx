@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../../../src/components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { space } from '../../../../src/theme/tokens';
 
@@ -23,6 +24,8 @@ import { ListSkeleton } from '../../../../src/components/ListSkeleton';
 import { Busy } from '../../../../src/components/Busy';
 import { code } from '../../../../src/theme/code';
 import { profileLabel } from '../../../../src/lib/profileName';
+import { toastFailed } from '../../../../../common/toastSpec.mjs';
+import { PullRefresh } from '../../../../src/components/PullRefresh';
 
 export default function McpList() {
   const { id } = useLocalSearchParams();
@@ -57,10 +60,10 @@ export default function McpList() {
   const remove = async (name) => {
     try {
       await call('host.mcp.remove', { profile: id, name });
-      toast({ title: 'Removed', message: name });
+      toast({ title: 'MCP server removed', hint: name, kind: 'success' });
       refresh();
     } catch (e) {
-      toast({ title: 'Remove failed', message: String(e) });
+      toast(toastFailed('Couldn’t remove the MCP server', e));
     }
   };
 
@@ -72,7 +75,7 @@ export default function McpList() {
         onBack={goBack}
         right={<Button title="+ Add" size="md" variant="ghost" onPress={() => router.push(`/profile/${id}/mcp/new`)} />}
       />
-      <ScrollView refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.ink3} />}>
+      <ScrollView refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}>
         {loading && servers.length === 0 ? (
           <ListSkeleton rows={3} label="Loading MCP servers" style={{ marginTop: space.s5 }} />
         ) : error && !profile ? (

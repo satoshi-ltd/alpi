@@ -17,6 +17,7 @@ import { useEndpoint } from '../../../../src/lib/EndpointContext';
 import { useTheme } from '../../../../src/theme/ThemeContext';
 import { code } from '../../../../src/theme/code';
 import { profileLabel } from '../../../../src/lib/profileName';
+import { toastFailed } from '../../../../../common/toastSpec.mjs';
 
 // Naive shell-quote split — handles "a b" / 'a b' grouping. Daemon receives JSON list as-is.
 function splitArgs(s) {
@@ -71,10 +72,10 @@ export default function NewMcp() {
         args: splitArgs(argsRaw),
         env: parseEnv(envRaw),
       });
-      toast({ title: 'MCP added', message: trimmedName });
+      toast({ title: 'MCP server added', hint: trimmedName, kind: 'success' });
       askBack.leave();
     } catch (e) {
-      toast({ title: 'Add failed', message: String(e) });
+      toast(toastFailed('Couldn’t add the MCP server', e));
     } finally {
       setBusy(false);
     }

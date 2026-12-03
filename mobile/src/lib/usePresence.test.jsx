@@ -1,5 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EXIT_SPRING, SPRING_MS, SURFACE_SPRING } from './springs';
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 
 afterEach(cleanup);
@@ -46,7 +47,7 @@ describe('usePresence', () => {
     const { result, rerender } = renderHook(({ v }) => usePresence(v), { initialProps: { v: true } });
     expect(state.timings).toEqual([]);
     rerender({ v: false });
-    expect(state.timings.at(-1)).toEqual({ to: 0, duration: motion.exit });
+    expect(state.timings.at(-1)).toEqual({ to: 0, spring: EXIT_SPRING });
     expect(result.current.mounted).toBe(true);
     expect(result.current.moving.value).toBe(true);
     act(() => finishTimings());
@@ -92,7 +93,7 @@ describe('Expand', () => {
   it('clips only while the enter expansion is in flight', () => {
     const { rerender } = render(<Expand open={false}><span>body</span></Expand>);
     rerender(<Expand open><span>body</span></Expand>);
-    expect(state.timings.at(-1)).toEqual({ to: 1, duration: motion.enter });
+    expect(state.timings.at(-1)).toEqual({ to: 1, spring: SURFACE_SPRING });
     expect(styleOf('expand').overflow).toBe('hidden');
     act(() => finishTimings());
     rerender(<Expand open><span>body</span></Expand>);
@@ -110,15 +111,13 @@ describe('JumpToLatest', () => {
   it('fades out over the exit duration and stays tappable-free until gone', () => {
     const { rerender } = render(<JumpToLatest visible onPress={() => {}} />);
     rerender(<JumpToLatest visible={false} onPress={() => {}} />);
-    expect(state.timings.at(-1)).toEqual({ to: 0, duration: motion.exit });
+    expect(state.timings.at(-1)).toEqual({ to: 0, spring: EXIT_SPRING });
     expect(screen.getByLabelText('Jump to latest')).toBeTruthy();
     act(() => finishTimings());
     expect(screen.queryByLabelText('Jump to latest')).toBeNull();
   });
 
   it('exits faster than it enters', () => {
-    expect(motion.enter).toBe(180);
-    expect(motion.exit).toBe(130);
-    expect(motion.exit).toBeLessThan(motion.enter);
+    expect(SPRING_MS.exit).toBeLessThan(SPRING_MS.surface);
   });
 });

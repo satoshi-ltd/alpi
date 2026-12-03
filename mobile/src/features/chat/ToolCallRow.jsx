@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, Text, View } from 'react-native';
+import { Animated, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { space } from '../../theme/tokens';
 
 import { Expand } from '../../components/Expand';

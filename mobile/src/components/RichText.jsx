@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Image, Modal, ScrollView, Text, View } from 'react-native';
+import { Pressable } from './Pressable';
 import { space, lineHeights, radii, typography } from '../theme/tokens';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +13,8 @@ import { useTheme } from '../theme/ThemeContext';
 import { parseChart } from '../../../common/chartSpec.mjs';
 import { Chart } from './Chart';
 import { code } from '../theme/code';
+import { ToastHost } from './ToastHost';
+import { StreamFade } from './StreamFade';
 
 function MarkdownImage({ path, alt, note, profile, theme }) {
   const { colors, fonts, fontSizes } = theme;
@@ -66,6 +69,7 @@ function MarkdownImage({ path, alt, note, profile, theme }) {
             </Text>
           ) : null}
         </Pressable>
+        <ToastHost />
       </Modal>
     </View>
   );
@@ -209,7 +213,7 @@ function MdTable({ header, rows, theme, inlineOpts }) {
   );
 }
 
-export function RichText({ children, color, size, imageProfile, codeColor, codeBackground, accent = null }) {
+export function RichText({ children, color, size, imageProfile, codeColor, codeBackground, accent = null, live = false }) {
   const theme = useTheme();
   const { colors, fonts, fontSizes } = theme;
   const fg = color ?? colors.ink;
@@ -217,77 +221,91 @@ export function RichText({ children, color, size, imageProfile, codeColor, codeB
   const lh = fz * lineHeights[typography.chat.leading];
   const blocks = useMemo(() => segmentBlocks(children), [children]);
   const inlineOpts = { color: fg, codeColor, codeBackground };
+  const shown = useRef(0);
+  const itemsShown = useRef(new Map());
+  const before = shown.current;
+  useEffect(() => {
+    shown.current = Math.max(shown.current, blocks.length);
+    blocks.forEach((b, i) => {
+      if (b.type === 'list') itemsShown.current.set(i, Math.max(itemsShown.current.get(i) ?? 0, b.items.length));
+    });
+  });
 
   return (
     <View>
-      {blocks.map((b, i) => {
-        if (b.type === 'code') {
-          const chart = b.lang === 'chart' ? parseChart(b.code) : null;
-          if (chart) return <View key={`chart-${i}`} style={{ marginVertical: space.s4 }}><Chart spec={chart} accent={accent} /></View>;
-          return <CodeBlock key={`code-${i}`} lang={b.lang} code={b.code} theme={theme} />;
-        }
-        if (b.type === 'table') return <MdTable key={`tbl-${i}`} header={b.header} rows={b.rows} theme={theme} inlineOpts={inlineOpts} />;
-        if (b.type === 'image') return <MarkdownImage key={`img-${i}`} path={b.path} alt={b.alt} note={b.note} profile={imageProfile} theme={theme} />;
-        if (b.type === 'space') return <View key={`s-${i}`} style={{ height: 8 }} />;
-        if (b.type === 'heading') {
-          return (
-            <Text
-              key={`h-${i}`}
-              style={{
-                fontFamily: fonts.sans.semibold,
-                fontSize: fontSizes.lg,
-                lineHeight: fontSizes.lg * lineHeights.cozy,
-                color: fg,
-                marginTop: space.s6,
-                marginBottom: space.s1,
-                letterSpacing: -0.16,
-              }}
-            >
-              {parseInline(b.text, `h${i}`, theme, inlineOpts)}
-            </Text>
-          );
-        }
-        if (b.type === 'quote') {
-          return (
-            <View
-              key={`q-${i}`}
-              style={{
-                borderLeftWidth: 3,
-                borderLeftColor: fg,
-                paddingLeft: space.s4,
-                marginVertical: space.s2,
-                opacity: 0.85,
-              }}
-            >
-              <Text style={{ color: fg, fontSize: fz, lineHeight: lh, fontFamily: fonts.sans.regular }}>
-                {parseInline(b.text, `q${i}`, theme, inlineOpts)}
-              </Text>
-            </View>
-          );
-        }
-        if (b.type === 'list') {
-          return (
-            <View key={`l-${i}`} style={{ marginVertical: space.s2, paddingLeft: space.s8, gap: space.s1 }}>
-              {b.items.map((item, j) => (
-                <View key={j} style={{ flexDirection: 'row', gap: space.s3 }}>
-                  <Text style={{ color: fg, fontSize: fz, lineHeight: lh, fontFamily: fonts.sans.regular }}>•</Text>
-                  <Text style={{ flex: 1, color: fg, fontSize: fz, lineHeight: lh, fontFamily: fonts.sans.regular }}>
-                    {parseInline(item, `l${i}-${j}`, theme, inlineOpts)}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          );
-        }
-        return (
-          <Text
-            key={`p-${i}`}
-            style={{ color: fg, fontSize: fz, lineHeight: lh, fontFamily: fonts.sans.regular }}
-          >
-            {parseInline(b.text, `p${i}`, theme, inlineOpts)}
-          </Text>
-        );
-      })}
+      {blocks.map((b, i) => <StreamFade key={`${b.type}-${i}`} live={live && i >= before}>{renderBlock(b, i)}</StreamFade>)}
     </View>
   );
+
+  function renderBlock(b, i) {
+    if (b.type === 'code') {
+      const chart = b.lang === 'chart' ? parseChart(b.code) : null;
+      if (chart) return <View key={`chart-${i}`} style={{ marginVertical: space.s4 }}><Chart spec={chart} accent={accent} /></View>;
+      return <CodeBlock key={`code-${i}`} lang={b.lang} code={b.code} theme={theme} />;
+    }
+    if (b.type === 'table') return <MdTable key={`tbl-${i}`} header={b.header} rows={b.rows} theme={theme} inlineOpts={inlineOpts} />;
+    if (b.type === 'image') return <MarkdownImage key={`img-${i}`} path={b.path} alt={b.alt} note={b.note} profile={imageProfile} theme={theme} />;
+    if (b.type === 'space') return <View key={`s-${i}`} style={{ height: 8 }} />;
+    if (b.type === 'heading') {
+      return (
+        <Text
+          key={`h-${i}`}
+          style={{
+            fontFamily: fonts.sans.semibold,
+            fontSize: fontSizes.lg,
+            lineHeight: fontSizes.lg * lineHeights.cozy,
+            color: fg,
+            marginTop: space.s6,
+            marginBottom: space.s1,
+            letterSpacing: -0.16,
+          }}
+        >
+          {parseInline(b.text, `h${i}`, theme, inlineOpts)}
+        </Text>
+      );
+    }
+    if (b.type === 'quote') {
+      return (
+        <View
+          key={`q-${i}`}
+          style={{
+            borderLeftWidth: 3,
+            borderLeftColor: fg,
+            paddingLeft: space.s4,
+            marginVertical: space.s2,
+            opacity: 0.85,
+          }}
+        >
+          <Text style={{ color: fg, fontSize: fz, lineHeight: lh, fontFamily: fonts.sans.regular }}>
+            {parseInline(b.text, `q${i}`, theme, inlineOpts)}
+          </Text>
+        </View>
+      );
+    }
+    if (b.type === 'list') {
+      const seen = itemsShown.current.get(i) ?? (i < before ? b.items.length : 0);
+      return (
+        <View key={`l-${i}`} style={{ marginVertical: space.s2, paddingLeft: space.s8, gap: space.s1 }}>
+          {b.items.map((item, j) => (
+            <StreamFade key={j} live={live && j >= seen}>
+              <View style={{ flexDirection: 'row', gap: space.s3 }}>
+                <Text style={{ color: fg, fontSize: fz, lineHeight: lh, fontFamily: fonts.sans.regular }}>•</Text>
+                <Text style={{ flex: 1, color: fg, fontSize: fz, lineHeight: lh, fontFamily: fonts.sans.regular }}>
+                  {parseInline(item, `l${i}-${j}`, theme, inlineOpts)}
+                </Text>
+              </View>
+            </StreamFade>
+          ))}
+        </View>
+      );
+    }
+    return (
+      <Text
+        key={`p-${i}`}
+        style={{ color: fg, fontSize: fz, lineHeight: lh, fontFamily: fonts.sans.regular }}
+      >
+        {parseInline(b.text, `p${i}`, theme, inlineOpts)}
+      </Text>
+    );
+  }
 }

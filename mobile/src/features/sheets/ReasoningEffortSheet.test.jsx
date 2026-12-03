@@ -90,7 +90,7 @@ describe('ReasoningEffortSheet', () => {
     toast.mockClear();
     render(<ReasoningEffortSheet open onClose={() => {}} initialValue="medium" onSave={async () => { throw new Error('nope'); }} />);
     slider.props.onChange('low');
-    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Save failed' })));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'danger' })));
     await waitFor(() => expect(slider.props.value).toBe('medium'));
   });
 

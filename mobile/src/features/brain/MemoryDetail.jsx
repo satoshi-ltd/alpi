@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { radii, space } from '../../theme/tokens';
 
@@ -22,6 +23,7 @@ import { FactTable } from '../../components/FactTable';
 import { useEndpoint } from '../../lib/EndpointContext';
 import { memoryShare } from '../../../../common/panelRow.mjs';
 import { memoryWord } from '../../../../common/attention.mjs';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -105,9 +107,9 @@ export function MemoryDetail({ profile: id, name, embedded = false, onBack, onDi
       if (!answer) return;
       const r = await mem.save({ force: true });
       if (r.ok) onSaved?.();
-      else if (r.message) toast({ title: 'Could not save', message: r.message, kind: 'danger' });
+      else if (r.message) toast(toastFailed('Couldn’t save the memory', r.message));
     } else if (res.message) {
-      toast({ title: 'Could not save', message: res.message, kind: 'danger' });
+      toast(toastFailed('Couldn’t save the memory', res.message));
     }
   }
 

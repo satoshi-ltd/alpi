@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { radii, space } from '../../theme/tokens';
 
 import { useConfirm } from '../../components/ConfirmProvider';
@@ -30,6 +31,7 @@ import { ListSkeleton } from '../../components/ListSkeleton';
 import { Spinner } from '../../components/Spinner';
 import { code } from '../../theme/code';
 import { profileLabel } from '../../lib/profileName';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 export function budgetError(value) {
   const text = String(value ?? '').trim();
@@ -51,10 +53,10 @@ export function BudgetSheet({ open, onClose, profileName, initialValue, onSave }
     setSaving(true);
     try {
       await onSave?.(value.trim());
-      toast({ title: value.trim() ? 'Budget saved' : 'Budget cap removed' });
+      toast({ title: value.trim() ? 'Budget saved' : 'Budget cap removed', kind: 'success' });
       onClose?.();
     } catch (e) {
-      toast({ title: 'Save failed', message: String(e) });
+      toast(toastFailed('Couldn’t save the budget', e));
     } finally {
       setSaving(false);
     }
@@ -91,7 +93,7 @@ export function ReasoningEffortSheet({ open, onClose, initialValue, onSave, mode
     saving.current = saving.current.then(() => onSave?.(next)).then(
       () => { confirmed.current = next; },
       (e) => {
-        toast({ title: 'Save failed', message: String(e) });
+        toast(toastFailed('Couldn’t save', e));
         if (ticket === latest.current) setValue(confirmed.current);
       },
     );
@@ -131,10 +133,10 @@ export function WorkspaceSheet({ open, onClose, profileName, initialValue, onSav
     setSaving(true);
     try {
       await onSave?.(value);
-      toast({ title: 'Workspace saved' });
+      toast({ title: 'Workspace saved', kind: 'success' });
       onClose?.();
     } catch (e) {
-      toast({ title: 'Save failed', message: String(e) });
+      toast(toastFailed('Couldn’t save the workspace', e));
     } finally {
       setSaving(false);
     }
@@ -204,10 +206,10 @@ export function ModelSheet({
     setSaving(true);
     try {
       await onSave?.(picked);
-      toast({ title: `${title} saved`, message: picked || PROFILE_MODEL });
+      toast({ title: `${title} saved`, hint: picked || PROFILE_MODEL, kind: 'success' });
       onClose?.();
     } catch (e) {
-      toast({ title: 'Save failed', message: String(e) });
+      toast(toastFailed(`Couldn’t save the ${title.toLowerCase()}`, e));
     } finally {
       setSaving(false);
     }
@@ -409,17 +411,14 @@ export function CleanupSheet({ open, onClose, profileName, call, onCleaned }) {
       const removed = results.reduce((n, r) => n + (r.removed ?? 0), 0);
       const freed = results.reduce((n, r) => n + (r.freed_bytes ?? 0), 0);
       if (failed.length > 0) {
-        toast({
-          title: `${cat.label} failed`,
-          message: failed[0].errors?.[0] ?? 'cleanup failed',
-        });
+        toast(toastFailed(`Couldn’t clean ${cat.label}`, failed[0].errors?.[0] ?? 'cleanup failed'));
       } else {
-        toast({ title: `${cat.label}: freed ${formatCleanupBytes(freed)} · ${countLabel(removed)}` });
+        toast({ title: `Freed ${formatCleanupBytes(freed)}`, hint: `${cat.label} · ${countLabel(removed)}`, kind: 'success' });
       }
       await fetchPlan();
       if (removed > 0) onCleaned?.();
     } catch (e) {
-      toast({ title: 'Cleanup failed', message: String(e) });
+      toast(toastFailed(`Couldn’t clean ${cat.label}`, e));
     } finally {
       setBusyKey(null);
     }
@@ -516,10 +515,10 @@ export function VoiceSheet({ open, onClose, profileName, accent, initialValue, o
     setSaving(true);
     try {
       await onSave?.(picked);
-      toast({ title: 'Voice saved' });
+      toast({ title: 'Voice saved', kind: 'success' });
       onClose?.();
     } catch (e) {
-      toast({ title: 'Save failed', message: String(e) });
+      toast(toastFailed('Couldn’t save the voice', e));
     } finally {
       setSaving(false);
     }
@@ -527,7 +526,7 @@ export function VoiceSheet({ open, onClose, profileName, accent, initialValue, o
 
   const onPreview = (voiceId) => {
     playVoicePreview({ call, voiceId }).catch(() => {
-      toast({ title: 'Preview failed' });
+      toast({ title: 'Couldn’t play the preview', kind: 'danger' });
     });
   };
 

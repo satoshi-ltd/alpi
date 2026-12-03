@@ -7,6 +7,7 @@ import { Pill } from '../../components/Pill';
 import { useToast } from '../../components/Toast';
 import { space } from '../../theme/tokens';
 import { canDraftIdentity, draftIdentity, saveIdentity } from './identityDraft';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 export function IdentityEditor({ profileId, profile, call, onSaved }) {
   const toast = useToast();
@@ -24,10 +25,10 @@ export function IdentityEditor({ profileId, profile, call, onSaved }) {
     setBusy('save');
     try {
       await saveIdentity(call, profileId, text);
-      toast({ title: 'Identity saved' });
+      toast({ title: 'Identity saved', kind: 'success' });
       await onSaved?.();
     } catch (e) {
-      toast({ title: 'Save failed', message: String(e) });
+      toast(toastFailed('Couldn’t save the identity', e));
     } finally {
       setBusy(null);
     }
@@ -35,7 +36,7 @@ export function IdentityEditor({ profileId, profile, call, onSaved }) {
 
   const draft = async () => {
     if (!canDraftIdentity(profile)) {
-      toast({ title: 'Set a model first', message: 'Drafting needs an LLM wired up' });
+      toast({ title: 'Set a model first', hint: 'Drafting needs a model', kind: 'warning' });
       return;
     }
     setBusy('draft');
@@ -43,12 +44,12 @@ export function IdentityEditor({ profileId, profile, call, onSaved }) {
       const bio = await draftIdentity(call, profileId);
       if (bio) {
         setText(bio);
-        toast({ title: 'Drafted from AGENT.md' });
+        toast({ title: 'Identity drafted', hint: 'From AGENT.md', kind: 'success' });
       } else {
-        toast({ title: 'Draft empty', message: 'AGENT.md may be missing or terse' });
+        toast({ title: 'Nothing to draft from', hint: 'AGENT.md may be missing or too short', kind: 'warning' });
       }
     } catch (e) {
-      toast({ title: 'Draft failed', message: String(e) });
+      toast(toastFailed('Couldn’t draft the identity', e));
     } finally {
       setBusy(null);
     }

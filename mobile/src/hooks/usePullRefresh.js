@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useToast } from '../components/Toast';
-import { selection } from '../lib/haptics';
+import { toastFailed } from '../../../common/toastSpec.mjs';
 
 export function usePullRefresh(refresh) {
   const toast = useToast();
@@ -14,12 +14,11 @@ export function usePullRefresh(refresh) {
     };
   }, []);
   const onRefresh = useCallback(async () => {
-    selection();
     setRefreshing(true);
     try {
       await refresh?.();
     } catch (e) {
-      toast({ title: 'Refresh failed', message: String(e?.message ?? e) });
+      toast(toastFailed('Couldn’t refresh', e?.message ?? e));
     } finally {
       if (alive.current) setRefreshing(false);
     }

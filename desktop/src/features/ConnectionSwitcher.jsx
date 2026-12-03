@@ -9,6 +9,7 @@ import {
   RATE_LIMITED_MESSAGE,
 } from "../lib/connection-status.js";
 import styles from "./ConnectionSwitcher.module.css";
+import { toastFailed } from "../../../common/toastSpec.mjs";
 
 function tooltipFor(_connection, status) {
   if (status === "disabled") return "Connection disabled by host";
@@ -22,7 +23,7 @@ export async function forgetWithNotice(onForget, notify, id) {
   try {
     await onForget?.(id);
   } catch (e) {
-    notify({ message: `Could not forget the connection: ${e?.message || String(e)}`, variant: "danger" });
+    notify(toastFailed("Couldn’t forget the connection", e));
     throw e;
   }
 }
@@ -139,17 +140,14 @@ export default function ConnectionSwitcher({
                 try {
                   await onRename(r.id, name);
                 } catch (e) {
-                  notify({ message: e?.message || String(e), variant: "danger" });
+                  notify(toastFailed("Couldn’t rename the connection", e));
                 }
               }
             : undefined
         }
         onPair={async (payload) => {
           const { name } = (await onAddRemote?.(payload)) ?? {};
-          notify({
-            message: name ? `Connected to ${name}` : "Connected",
-            variant: "success",
-          });
+          notify({ title: name ? `Connected to ${name}` : "Connected", kind: "success" });
           closePanel();
         }}
       />

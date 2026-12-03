@@ -44,7 +44,7 @@ export default function ActivityScreen() {
           canRetry={canRetry}
           onRetry={fireJob}
           onRetried={(started) => {
-            if (started) toast({ message: `Retrying ${started} ${pluralize(started, 'job')}`, kind: 'success' });
+            if (started) toast({ title: `Retrying ${started} ${pluralize(started, 'job')}`, kind: 'success' });
             refresh();
           }}
           connectionId={endpoint?.id ?? null}

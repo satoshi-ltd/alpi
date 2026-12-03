@@ -67,7 +67,7 @@ function normalizeColor(raw) {
   return `rgba(${fn[1].split(",").map((n) => String(Number(n))).join(",")})`;
 }
 
-const withoutVeil = ({ veil, ...rest }) => rest;
+const withoutVeil = ({ veil, floatTint, ...rest }) => rest;
 const cssPalettes = () => {
   const light = withoutVeil(colorVars(ROOT));
   return { light, dark: { ...light, ...withoutVeil(colorVars(DARK_TOGGLE)) } };
@@ -144,6 +144,21 @@ describe("tokens.css against the shared token module", () => {
       }
     }
     expect(mismatched).toEqual([]);
+  });
+});
+
+describe("float shadow parts", () => {
+  const decl = (body, name) => body.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1]?.trim();
+  const layers = (value) => value.split(/,(?![^(]*\))/).map((l) => l.trim().replace(/\s+/g, " ")).sort();
+  it.each([["light", ROOT], ["dark media", DARK_MEDIA], ["dark toggle", DARK_TOGGLE]])("rebuild the float shadow exactly at rest in %s", (_, body) => {
+    const composed = `${decl(body, "float-edge")}, 0 ${decl(body, "float-y")} ${decl(body, "float-blur")} ${decl(body, "float-tint")}`;
+    expect(layers(composed)).toEqual(layers(decl(body, "shadow-float")));
+  });
+
+  it.each([["dark media", DARK_MEDIA], ["dark toggle", DARK_TOGGLE]])("keep the dark 1 px edge above the drop shadow in %s, in the token's own order", (_, body) => {
+    const ordered = (value) => value.split(/,(?![^(]*\))/).map((l) => l.trim().replace(/\s+/g, " "));
+    const composed = `${decl(body, "float-edge")}, 0 ${decl(body, "float-y")} ${decl(body, "float-blur")} ${decl(body, "float-tint")}`;
+    expect(ordered(composed)).toEqual(ordered(decl(body, "shadow-float")));
   });
 });
 

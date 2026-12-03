@@ -60,7 +60,7 @@ describe("ChatGPT plan in Providers", () => {
     open({ ...PROFILE, provider_chatgpt: { signed_in: false } });
     fireEvent.click(screen.getByRole("button", { name: "Continue with ChatGPT" }));
     await waitFor(() => expect(h.notify).toHaveBeenCalledWith(expect.objectContaining({
-      message: "You're using your ChatGPT plan · a@example.com", persistent: true, action: "Manage usage",
+      title: "You're using your ChatGPT plan · a@example.com", kind: "success", persistent: true, action: "Manage usage",
     })));
     h.notify.mock.calls.at(-1)[0].onAction();
     expect(h.openUrl).toHaveBeenCalledWith("https://chatgpt.com/settings/usage");
@@ -69,7 +69,7 @@ describe("ChatGPT plan in Providers", () => {
     h.notify.mockReset();
     open({ ...PROFILE, provider_chatgpt: { signed_in: false } });
     fireEvent.click(screen.getByRole("button", { name: "Continue with ChatGPT" }));
-    await waitFor(() => expect(h.notify).toHaveBeenCalledWith({ message: "Signed in as a@example.com", variant: "success" }));
+    await waitFor(() => expect(h.notify).toHaveBeenCalledWith({ title: "Signed in as a@example.com", kind: "success" }));
   });
 
   it("ends the wait when the form goes away", async () => {
@@ -95,7 +95,7 @@ describe("ChatGPT plan in Providers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue with ChatGPT" }));
 
     await waitFor(() => expect(h.notify).toHaveBeenCalledWith(expect.objectContaining({
-      message: "the sign-in was declined in the browser; nothing was saved", variant: "error",
+      title: "Couldn’t add the provider", hint: "the sign-in was declined in the browser; nothing was saved", kind: "danger",
     })));
   });
 
@@ -116,7 +116,7 @@ describe("ChatGPT plan in Providers", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Sign out" }).at(-1));
 
     await waitFor(() => expect(h.invoke).toHaveBeenCalledWith("chatgpt_sign_out", { profile: "work" }));
-    await waitFor(() => expect(h.notify).toHaveBeenCalledWith({ message: "Signed out · @work has no model", variant: "success" }));
+    await waitFor(() => expect(h.notify).toHaveBeenCalledWith({ title: "Signed out", hint: "@work has no model.", kind: "success" }));
     expect(onSaved).toHaveBeenCalled();
   });
 
@@ -138,7 +138,7 @@ describe("ChatGPT plan in Providers", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Sign out" }).at(-1));
 
     await waitFor(() => expect(h.notify).toHaveBeenCalledWith({
-      message: "Signed out here only. Remove alpi in ChatGPT settings.", variant: "error", duration: 8000,
+      title: "Signed out here only", hint: "Remove alpi in ChatGPT settings.", kind: "warning", persistent: true,
     }));
   });
 });

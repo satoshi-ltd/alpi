@@ -7,6 +7,7 @@ import { Row } from "../primitives.jsx";
 import { VoicePicker } from "../../../primitives/index.js";
 import { playTts, previewPhraseFor, VOICE_SHORTLIST } from "../../../lib/tts.js";
 import styles from "../Settings.module.css";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 export function VoiceField({ profile, onSaved }) {
   const notify = useNotify();
@@ -20,7 +21,7 @@ export function VoiceField({ profile, onSaved }) {
       await invoke("voice_set_auto_read", { profile: profile.name, enabled });
       await onSaved?.();
     } catch (e) {
-      notify({ message: `auto-read: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t change auto-read", e));
     } finally {
       setBusy(null);
     }
@@ -32,7 +33,7 @@ export function VoiceField({ profile, onSaved }) {
       await invoke("voice_set_voice", { profile: profile.name, voiceId: id });
       await onSaved?.();
     } catch (e) {
-      notify({ message: `voice: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t change the voice", e));
     } finally {
       setBusy(null);
     }

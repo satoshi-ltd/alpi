@@ -60,7 +60,7 @@ vi.mock('../src/theme/ThemeContext', async () => {
   };
 });
 vi.mock('../src/components/Fold', () => ({ Fold: () => null }));
-vi.mock('../src/components/useSheetGesture', () => ({ DURATION_OUT: 0, UNMOUNT_BUFFER: 0 }));
+vi.mock('../src/components/useSheetGesture', () => ({ SHEET_EXIT_MS: 0, UNMOUNT_BUFFER: 0 }));
 vi.mock('../src/lib/messageExport', () => ({ shareMarkdown: h.shareMarkdown, sharePdf: h.sharePdf }));
 vi.mock('../src/components/Chart', () => ({
   Chart: ({ spec, accent }) => React.createElement('figure', { 'data-chart': spec.type, 'data-accent': accent ?? '' }, spec.title),
@@ -246,7 +246,7 @@ describe('notification page, bottom bar', () => {
     render(<OutputDetailScreen />);
     fireEvent.click(screen.getByLabelText('More'));
     fireEvent.click(screen.getByText('Export PDF…'));
-    await vi.waitFor(() => expect(h.toast).toHaveBeenCalledWith({ message: 'Export failed: no printer', kind: 'danger' }));
+    await vi.waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Couldn’t export', hint: 'no printer', kind: 'danger' }));
   });
 
   it('leaves Open chat out of the overflow when the row knows no session', () => {

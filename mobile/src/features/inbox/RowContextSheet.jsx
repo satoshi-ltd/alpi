@@ -2,6 +2,8 @@ import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
 import { ActionSheet } from '../../components/ActionSheet';
+import { LiftedMenu } from '../../components/LiftedMenu';
+import { useExitSnapshot } from '../../components/useExitSnapshot';
 import { Icon } from '../../components/Icon';
 import { useToast } from '../../components/Toast';
 import { useCanAdminEarly } from '../../hooks/useActiveRole';
@@ -11,6 +13,8 @@ import { tap } from '../../lib/haptics';
 import { useTheme } from '../../theme/ThemeContext';
 import { profileLabel } from '../../lib/profileName';
 import { isDefaultProfile } from '../../../../common/rosterOrder.mjs';
+import { InboxRow } from './InboxRow';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 export function RowContextSheet({ target, onClose, onPin, onOpenSettings }) {
   const { colors } = useTheme();
@@ -33,11 +37,11 @@ export function RowContextSheet({ target, onClose, onPin, onOpenSettings }) {
         key: 'paused',
         value: row.paused ? 'false' : 'true',
       });
-      toast({ title: row.paused ? 'Resumed' : 'Paused', message: `@${profileLabel(row.id)}` });
+      toast({ title: `${profileLabel(row.id)} ${row.paused ? 'resumed' : 'paused'}`, subject: { name: row.id, shape: row.shape, accent: row.accent } });
       const fresh = await call('host.profile.summaries', {});
       seedCache(endpoint?.id, 'host.profile.summaries', {}, fresh);
     } catch (e) {
-      toast({ title: row.paused ? 'Resume failed' : 'Pause failed', message: String(e) });
+      toast(toastFailed(`Couldn’t ${row.paused ? 'resume' : 'pause'} ${profileLabel(row.id)}`, e, { subject: { name: row.id, shape: row.shape, accent: row.accent } }));
     }
   };
 
@@ -104,5 +108,29 @@ export function RowContextSheet({ target, onClose, onPin, onOpenSettings }) {
     if (empty) onClose?.();
   }, [empty, onClose]);
 
-  return <ActionSheet open={open && actions.length > 0} onClose={onClose} title={title} subtitle={subtitle} actions={actions} />;
+  const shown = open && actions.length > 0;
+  const held = useExitSnapshot(shown, target);
+  const lift = held?.lift ?? null;
+  if (lift) {
+    return (
+      <LiftedMenu
+        open={shown}
+        onClose={onClose}
+        anchor={lift}
+        label={`${title}, ${subtitle}`}
+        actions={actions}
+        renderLifted={() => (
+          <InboxRow
+            item={held}
+            tile={lift.tile}
+            full={lift.full}
+            showState={lift.showState}
+            offline={lift.offline}
+            selected={lift.selected}
+          />
+        )}
+      />
+    );
+  }
+  return <ActionSheet open={shown} onClose={onClose} title={title} subtitle={subtitle} actions={actions} />;
 }

@@ -2,7 +2,8 @@
 
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
+import { Pressable } from '../../../src/components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { alpha, space } from '../../../src/theme/tokens';
 
@@ -19,6 +20,7 @@ import { useTheme } from '../../../src/theme/ThemeContext';
 import { AdminGuard } from '../../../src/components/AdminGuard';
 import { Spinner } from '../../../src/components/Spinner';
 import { code } from '../../../src/theme/code';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 export default function AddMemberRoute() {
   return (
@@ -55,10 +57,10 @@ function AddMember() {
       await call('host.workgroup.add_member', {
         profile: wg.profile, wg_id: wg.id, member: peer.id,
       });
-      toast({ title: 'Added', message: `@${peer.alias || peer.id}` });
+      toast({ title: `@${peer.alias || peer.id} added`, kind: 'success' });
       goBack();
     } catch (e) {
-      toast({ title: 'Failed', message: String(e) });
+      toast(toastFailed('Couldn’t add the member', e));
       setBusy(null);
     }
   };

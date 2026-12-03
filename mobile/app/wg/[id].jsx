@@ -1,7 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { DeadEnd } from '../../src/components/DeadEnd';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../../src/components/Pressable';
 import { KeyboardPane } from '../../src/components/KeyboardPane';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { radii, space } from '../../src/theme/tokens';
@@ -63,6 +64,7 @@ import { Busy } from '../../src/components/Busy';
 import { useBusyVisible } from '../../src/hooks/useBusyVisible';
 import { SubtitleSkeleton } from '../../src/components/SubtitleSkeleton';
 import { profileLabel } from '../../src/lib/profileName';
+import { toastFailed } from '../../../common/toastSpec.mjs';
 
 const INITIAL_PAGE = 30;
 const PAGE_STEP = 30;
@@ -613,7 +615,7 @@ function WorkgroupChatInner() {
     ? () =>
         call('host.workgroup.action', { profile: wg.profile, wg_id: wg.id, action: paused ? 'resume' : 'pause' })
           .then(() => wgs.refresh().catch(() => {}))
-          .catch((e) => toast({ title: paused ? 'resume failed' : 'pause failed', message: String(e) }))
+          .catch((e) => toast(toastFailed(paused ? 'Couldn’t resume the workgroup' : 'Couldn’t pause the workgroup', e, { subject: { kind: 'workgroup', name: wg.id, profile: wg.profile } })))
     : null;
 
   const menuActions = headerMenuActions({
@@ -626,7 +628,7 @@ function WorkgroupChatInner() {
       ? () =>
           call('host.workgroup.update', { profile: wg.profile, wg_id: wg.id, auto_read: !autoRead })
             .then(() => wgs.refresh().catch(() => {}))
-            .catch((e) => toast({ title: 'auto-read failed', message: String(e) }))
+            .catch((e) => toast(toastFailed('Couldn’t change auto-read', e)))
       : null,
     onRefresh: () => {
       (transcript.reload ?? transcript.refresh)();

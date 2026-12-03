@@ -146,12 +146,15 @@ body.kit {
 }
 :root {
   --m-recess: var(--field);
+  --m-sheet-shadow: 0 -4px 16px rgba(0, 0, 0, .10);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) {
     --m-recess: var(--bg-pane);
+    --m-sheet-shadow: var(--shadow-float);
   }
 }
 [data-mode="dark"] {
   --m-recess: var(--bg-pane);
+  --m-sheet-shadow: var(--shadow-float);
 }

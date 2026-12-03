@@ -51,7 +51,7 @@ vi.mock('../../components/Icon', () => ({ Icon: ({ name }) => React.createElemen
 vi.mock('../../components/Fold', () => ({ Fold: ({ shape, color, size, outlined }) => React.createElement('span', { 'data-shape': shape ?? 'diamond', 'data-color': color, 'data-size': size, 'data-outlined': String(!!outlined) }) }));
 vi.mock('./AttachmentCards', () => ({ AttachmentCards: () => React.createElement('span', { 'data-cards': 'true' }) }));
 vi.mock('../../components/RichText', () => ({
-  RichText: ({ children, size, color }) => React.createElement('span', { 'data-size': String(size), 'data-color': color }, children),
+  RichText: ({ children, size, color, live }) => React.createElement('span', { 'data-size': String(size), 'data-color': color, 'data-live': String(!!live) }, children),
 }));
 
 import { BUBBLE_MAX_PANE } from '../../lib/panes';
@@ -249,5 +249,14 @@ describe('answers read as prose', () => {
     const styles = [...container.querySelectorAll('[data-style]')].map((el) => JSON.parse(el.getAttribute('data-style')));
     expect(styles.some((st) => st.backgroundColor && st.backgroundColor !== 'transparent')).toBe(false);
     expect(fontSizes.chat).toBe(16);
+  });
+});
+
+describe('a streaming reply', () => {
+  it('lets the text settle in only while the reply is still arriving', () => {
+    const { container, rerender } = render(<ProfileAssistantMessage text="shipped" live />);
+    expect(container.querySelector('[data-live]').getAttribute('data-live')).toBe('true');
+    rerender(<ProfileAssistantMessage text="shipped" />);
+    expect(container.querySelector('[data-live]').getAttribute('data-live')).toBe('false');
   });
 });

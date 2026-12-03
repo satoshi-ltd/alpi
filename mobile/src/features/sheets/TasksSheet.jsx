@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { fonts, lineHeights, radii, space } from '../../theme/tokens';
 
 import { Sheet } from '../../components/Sheet';

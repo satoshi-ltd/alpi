@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
-import { Button, DialogFooter, Eyebrow, IconBtn, Modal, Textarea, Tip } from "../primitives/index.js";
+import { Button, DialogFooter, Eyebrow, Fold, IconBtn, Modal, Textarea, Tip } from "../primitives/index.js";
+import { profileLabel } from "../lib/profile-display.js";
 import { CheckIcon, EditIcon, XIcon } from "../primitives/icons.jsx";
 import styles from "./ClarificationModal.module.css";
 import { isComposing } from "../lib/composition.js";
@@ -13,7 +14,7 @@ function modeFor(current) {
   return "single";
 }
 
-export default function ClarificationModal({ requests, onResolved }) {
+export default function ClarificationModal({ requests, onResolved, profiles = [] }) {
   const current = requests[0] ?? null;
   const mode = modeFor(current);
 
@@ -85,10 +86,19 @@ export default function ClarificationModal({ requests, onResolved }) {
     setPicked((prev) => (prev.includes(label) ? prev.filter((p) => p !== label) : [...prev, label]));
   }
 
+  const asker = current.profile ? profiles.find((p) => p.name === current.profile) : null;
+
   return (
     <Modal open onClose={busy ? undefined : cancel} closeOnBackdrop={false} width="var(--modal-md)" aria-label={current.question}>
       <div className={styles.head}>
         <div className={styles.headText}>
+          {current.profile ? (
+            <div className={styles.who}>
+              <Fold shape={asker?.shape} color={asker?.accent || undefined} state="needs" seed={current.profile} />
+              <span className={styles.profile}>{profileLabel(current.profile)}</span>
+              <span className={styles.surface}>asks</span>
+            </div>
+          ) : null}
           <Eyebrow>{eyebrow}</Eyebrow>
           <div className={styles.question}>{current.question}</div>
         </div>

@@ -5,11 +5,12 @@ import { ReasoningEffortField } from "./ReasoningEffortField.jsx";
 import { effortLevels } from "../../../../../common/reasoningEfforts.mjs";
 import { PROFILE_MODEL } from "../../../lib/modelLabel.js";
 import { saveOptimistic } from "../../../lib/optimisticProfiles.js";
+import { toastFailed } from "../../../../../common/toastSpec.mjs";
 
 function useTierSave(profile, name, connectionId, onSaved) {
   const notify = useNotify();
   const fail = (e) =>
-    notify({ message: `${name} tier: ${String(e)}`, variant: "error", duration: 4000 });
+    notify(toastFailed(`Couldn’t change the ${name} tier`, e));
   const save = (patch, run) =>
     saveOptimistic({ connectionId, name: profile.name, patch, run, onFailed: fail, refresh: onSaved })
       .then(({ latest }) => {

@@ -36,11 +36,13 @@ vi.mock('react-native', () => {
 });
 
 vi.mock('react-native-reanimated', () => ({
+  useAnimatedStyle: (fn) => fn(),
   default: {
-    View: ({ children, style, pointerEvents }) =>
+    View: ({ children, style, pointerEvents, onLayout }) =>
       React.createElement(
         'div',
         {
+          'data-layout': onLayout ? (onLayout === h.layout ? 'sheet' : 'other') : '',
           'data-style': JSON.stringify(Object.assign({}, ...[].concat(style))),
           'data-pe': pointerEvents ?? '',
         },
@@ -58,13 +60,15 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => h.in
 vi.mock('./useSheetGesture', () => ({
   useSheetGesture: (open, onClose, offScreen) => {
     h.offScreen.push(offScreen);
-    return { gesture: {}, sheetStyle: {}, backdropStyle: {}, mounted: h.mounted ?? open };
+    h.layout = h.layout ?? (() => {});
+    return { gesture: {}, sheetStyle: {}, backdropStyle: {}, mounted: h.mounted ?? open, onSheetLayout: h.layout, lift: { value: h.lift ?? 1 }, backdrop: { value: h.backdrop ?? 1 } };
   },
 }));
 
+vi.mock('../lib/reduceMotion', () => ({ useReduceMotion: () => !!h.reduce }));
 vi.mock('../theme/ThemeContext', () => ({
   useTheme: () => ({
-    shadow: { sheet: { borderWidth: 0, borderTopWidth: 1, borderColor: '#sheet' }, dialog: { borderWidth: 0.5, borderColor: '#ddd' }, popover: { borderWidth: 0.5, borderColor: '#ddd' } },
+    shadow: h.shadow ?? { sheet: { borderWidth: 0, borderTopWidth: 1, borderColor: '#sheet' }, dialog: { borderWidth: 0.5, borderColor: '#ddd' }, popover: { borderWidth: 0.5, borderColor: '#ddd' } },
     colors: { bgPane: '#fff', bgElev: '#f9f9f9', ink: '#000', ink2: '#333', ink3: '#666', ink4: '#999', line: '#ddd', danger: '#f00', accent: '#c90', dangerText: '#a00', selected: '#eee' },
     fonts: {
       sans: { regular: 'Geist_400Regular', semibold: 'Geist_600SemiBold' },
@@ -122,6 +126,11 @@ describe('ActionSheet viewport', () => {
     expect(capOf(container)).toBe(834 * 0.6);
   });
 
+  it('hands its measured height to the sheet gesture as a phone sheet', () => {
+    const { container } = renderSheet();
+    expect(container.querySelectorAll('[data-layout="sheet"]')).toHaveLength(1);
+  });
+
   it('sends the sheet past the bottom of the current viewport when closing', () => {
     h.window = { width: 834, height: 1194 };
     renderSheet();
@@ -153,6 +162,50 @@ describe('ActionSheet popover on a fold', () => {
     const style = sheetStyleOf(container);
     expect(style).toMatchObject({ position: 'absolute', width: 280, top: 55, left: 560, borderRadius: radii.surface, padding: 8, backgroundColor: '#f9f9f9' });
     expect(JSON.parse(container.querySelector('[data-style]').getAttribute('data-style')).backgroundColor).toBe('transparent');
+  });
+
+  it('leaves the screen behind alone: a popover hands no height to the sheet gesture', () => {
+    const { container } = renderAnchored(anchor);
+    expect(container.querySelectorAll('[data-layout="sheet"]')).toHaveLength(0);
+  });
+
+  it('lifts the popover with its fade on the way in, and lays it down before the fade ends on the way out', () => {
+    h.shadow = { sheet: { shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.1, elevation: 8 }, dialog: { shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, elevation: 8 }, popover: { shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, elevation: 8 } };
+    try {
+      h.backdrop = 0.75;
+      h.lift = 0;
+      let style = sheetStyleOf(renderAnchored(anchor).container);
+      expect(style).toMatchObject({ shadowOffset: { width: 0, height: 9.5 }, shadowOpacity: 0.1 });
+      expect(style.elevation).toBeCloseTo(8 * 9.5 / 12, 6);
+      cleanup();
+      h.mounted = true;
+      h.window = { width: 852, height: 884 };
+      style = sheetStyleOf(render(
+        <PaneContext.Provider value={{ twoPane: true, side: 'detail' }}>
+          <ActionSheet open={false} onClose={() => {}} title="doc" actions={ACTIONS} anchor={anchor} />
+        </PaneContext.Provider>,
+      ).container);
+      expect(style).toMatchObject({ shadowOffset: { width: 0, height: 7 }, shadowOpacity: 0.1 });
+    } finally {
+      h.shadow = null;
+      h.backdrop = undefined;
+      h.lift = undefined;
+      h.mounted = null;
+    }
+  });
+
+  it('lifts a phone action sheet with its own position', () => {
+    h.shadow = { sheet: { shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.1, elevation: 8 }, dialog: { shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, elevation: 8 }, popover: { shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, elevation: 8 } };
+    try {
+      h.lift = 0.5;
+      h.backdrop = 0;
+      const outer = JSON.parse(renderSheet().container.querySelector('[data-layout="sheet"]').getAttribute('data-style'));
+      expect(outer).toMatchObject({ shadowOffset: { width: 0, height: -3 }, shadowOpacity: 0.1, elevation: 6 });
+    } finally {
+      h.shadow = null;
+      h.backdrop = undefined;
+      h.lift = undefined;
+    }
   });
 
   it('has no title row, grabber or drag handle', () => {
@@ -222,7 +275,6 @@ describe('ActionSheet wide form', () => {
       borderColor: '#sheet',
       borderTopLeftRadius: radii.sheet,
       borderTopRightRadius: radii.sheet,
-      overflow: 'hidden',
     });
   });
 
@@ -235,7 +287,6 @@ describe('ActionSheet wide form', () => {
       borderTopLeftRadius: radii.sheet,
       borderTopRightRadius: radii.sheet,
       borderRadius: radii.sheet,
-      overflow: 'hidden',
       alignSelf: 'center',
       width: '100%',
       maxWidth: 560,

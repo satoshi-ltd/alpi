@@ -7,7 +7,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-vi.mock('../../components/useSheetGesture', () => ({ DURATION_OUT: 220, UNMOUNT_BUFFER: 40 }));
+vi.mock('../../components/useSheetGesture', () => ({ SHEET_EXIT_MS: 220, UNMOUNT_BUFFER: 40 }));
 vi.mock('../sheets/ProfileFieldSheets', () => ({
   ModelSheet: ({ open, initialValue, profileModels, onSave }) =>
     open

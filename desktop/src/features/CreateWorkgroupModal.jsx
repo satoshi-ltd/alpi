@@ -20,6 +20,7 @@ import styles from "./CreateWorkgroupModal.module.css";
 import { shortPubkey } from "../lib/pubkey.js";
 import { isComposing } from "../lib/composition.js";
 import { CAP_CHOICES, DEFAULT_WAIT_SECONDS, WAIT_CHOICES, capLabel, waitLabel } from "../../../common/runLimits.mjs";
+import { toastFailed } from "../../../common/toastSpec.mjs";
 
 const sentenceCase = (text) => String(text ?? "").replace(/^./, (first) => first.toUpperCase());
 
@@ -146,7 +147,7 @@ export default function CreateWorkgroupModal({
       if (!res) return;
       selectRecipe(res.meta, res.yaml);
     } catch (e) {
-      notify({ message: `import failed: ${String(e)}`, variant: "error", duration: 4000 });
+      notify(toastFailed("Couldn’t import the workgroup", e));
     } finally {
       setImporting(false);
     }
@@ -187,12 +188,13 @@ export default function CreateWorkgroupModal({
           ...(connectionId ? { connectionId } : {}),
         });
         notify({
-          message: res?.queued
-            ? `Queued from recipe ${recipeMeta?.id || ""} · position ${res.queue_position}`
+          title: res?.queued ? "Workgroup queued" : recipeIdle ? "Workgroup created" : "Workgroup launched",
+          hint: res?.queued
+            ? `From recipe ${recipeMeta?.id || ""} · position ${res.queue_position}`
             : recipeIdle
-              ? `Created idle from recipe ${recipeMeta?.id || ""} — trigger a pipeline when ready`
-              : `Launched from recipe ${recipeMeta?.id || ""}`,
-          variant: "success",
+              ? `From recipe ${recipeMeta?.id || ""} · trigger a pipeline when ready`
+              : `From recipe ${recipeMeta?.id || ""}`,
+          kind: "success",
         });
         onCreated?.(res?.workgroup_id, recipeHub);
       } else {
@@ -205,15 +207,11 @@ export default function CreateWorkgroupModal({
           briefing: briefing.trim() || null,
           ...(connectionId ? { connectionId } : {}),
         });
-        notify({ message: `Workgroup #${name.trim()} created`, variant: "success" });
+        notify({ title: `${name.trim()} created`, kind: "success", subject: { kind: "workgroup", name: name.trim(), profile: hubProfile } });
         onCreated?.(wgId, hubProfile);
       }
     } catch (e) {
-      notify({
-        message: `${isRecipe ? "launch" : "create"} failed: ${String(e)}`,
-        variant: "error",
-        duration: 4000,
-      });
+      notify(toastFailed(isRecipe ? "Couldn’t launch the workgroup" : "Couldn’t create the workgroup", e));
     } finally {
       setBusy(false);
     }

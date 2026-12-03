@@ -35,6 +35,7 @@ vi.mock('react-native', () => {
 });
 
 vi.mock('react-native-reanimated', () => ({
+  useAnimatedStyle: (fn) => fn(),
   default: {
     View: ({ children, style }) =>
       React.createElement('div', { 'data-style': JSON.stringify(Object.assign({}, ...[].concat(style))) }, children),
@@ -45,7 +46,7 @@ vi.mock('react-native-gesture-handler', () => ({
 }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock('../../components/useSheetGesture', () => ({
-  useSheetGesture: (open) => ({ gesture: {}, sheetStyle: {}, backdropStyle: {}, mounted: open }),
+  useSheetGesture: (open) => ({ gesture: {}, sheetStyle: {}, backdropStyle: {}, mounted: open, lift: { value: 1 }, backdrop: { value: 1 } }),
 }));
 vi.mock('../../components/Button', () => ({
   Button: ({ title, onPress, disabled }) =>
@@ -200,7 +201,7 @@ describe('CreateProfileSheet creation', () => {
     fireEvent.change(screen.getByPlaceholderText(NAME), { target: { value: 'mira' } });
     fireEvent.click(createButton());
 
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Create failed' })));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Couldn’t create the profile', kind: 'danger' })));
     expect(h.push).not.toHaveBeenCalled();
     expect(h.close).not.toHaveBeenCalled();
     await waitFor(() => expect(createButton().disabled).toBe(false));

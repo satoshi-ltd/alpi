@@ -1,6 +1,7 @@
 import { contrastText, mixHex } from "../../../../common/color.mjs";
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
@@ -11,6 +12,9 @@ import { useClarificationQueue } from './useClarificationQueue';
 import { useWell } from '../../components/well';
 import { buttonPressed } from '../../../../common/button.mjs';
 import { useScreenInterval } from '../../lib/appActive';
+import { Fold } from '../../components/Fold';
+import { useProfileSummaries } from '../../hooks/useDaemonData';
+import { profileLabel } from '../../lib/profileName';
 
 function modeFor(current) {
   if (!current) return 'single';
@@ -31,6 +35,8 @@ export function ClarificationSheet() {
   const { colors, fonts, fontSizes } = useTheme();
   const { current, busy, error, respond, cancel } = useClarificationQueue();
   const mode = modeFor(current);
+  const summaries = useProfileSummaries();
+  const asker = current?.profile ? summaries.data?.profiles?.find((p) => p.name === current.profile) : null;
 
   const [picked, setPicked] = useState([]);
   const [otherMode, setOtherMode] = useState(false);
@@ -75,6 +81,15 @@ export function ClarificationSheet() {
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.s7, paddingTop: space.s1, paddingBottom: space.s8, gap: space.s6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s5 }}>
             <View style={{ flex: 1, gap: space.s2 }}>
+              {current.profile ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s3 }}>
+                  <Fold shape={asker?.shape} color={asker?.accent ?? undefined} state="needs" seed={current.profile} />
+                  <Text style={{ fontFamily: fonts.sans.semibold, fontSize: fontSizes.md, color: colors.ink }}>
+                    {profileLabel(current.profile)}
+                  </Text>
+                  <Text style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.sm, color: colors.ink3 }}>asks</Text>
+                </View>
+              ) : null}
               <Text
                 style={{
                   fontFamily: fonts.sans.regular,

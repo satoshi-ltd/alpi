@@ -13,6 +13,7 @@ import { clearDraft, getDraft, setDraft } from "../lib/drafts.js";
 // Shares ChatPane's stylesheet on purpose — the composer renders inside the pane and reuses its class vocabulary.
 import styles from "../pages/ChatPane.module.css";
 import { effortLevels } from "../../../common/reasoningEfforts.mjs";
+import { toastFailed } from "../../../common/toastSpec.mjs";
 
 function ChatComposer({
   profiles,
@@ -70,7 +71,7 @@ function ChatComposer({
       onProfileSaved?.();
     }).catch((e) => {
       setEffort(previous);
-      notify({ message: `reasoning effort: ${String(e)}`, variant: "error" });
+      notify(toastFailed("Couldn’t change the reasoning effort", e));
     });
   }, [effort, activeProfile?.name, connectionId, notify, onProfileSaved]);
   const [baseMentions, setBaseMentions] = useState([]);
@@ -100,10 +101,7 @@ function ChatComposer({
         add.push({ path: m.path, name: m.name, size: m.size, mime });
       }
       if (rejected.length) {
-        notify({
-          message: `Unsupported attachment type: ${rejected.join(", ")}`,
-          variant: "error",
-        });
+        notify({ title: "Can’t attach that file type", hint: rejected.join(", "), kind: "danger" });
       }
       return [...prev, ...add];
     });
@@ -283,7 +281,7 @@ function ChatComposer({
                 const paths = await invoke("pick_files");
                 await addPaths(paths);
               } catch (e) {
-                notify({ message: String(e), variant: "error" });
+                notify(toastFailed("Couldn’t attach the files", e));
               }
             }}
           >

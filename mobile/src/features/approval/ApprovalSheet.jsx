@@ -1,10 +1,11 @@
 import { mixHex } from "../../../../common/color.mjs";
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
-import { warning } from '../../lib/haptics';
+import { success, warning } from '../../lib/haptics';
 import { lineHeights, radii, space, alpha } from '../../theme/tokens';
 import { recess } from '../../components/well';
 import { useTheme } from '../../theme/ThemeContext';
@@ -27,8 +28,10 @@ export function ApprovalSheet() {
   const summaries = useProfileSummaries();
   const asker = summaries.data?.profiles?.find((p) => p.name === current?.profile);
   const [now, setNow] = useState(() => Date.now());
+  const [outcome, setOutcome] = useState(null);
 
   useEffect(() => {
+    setOutcome(null);
     if (current?.request_id) warning();
   }, [current?.request_id]);
 
@@ -53,7 +56,14 @@ export function ApprovalSheet() {
     };
   }, [current, remaining, severity]);
 
-  const deny = () => respond('deny');
+  const choose = async (choice) => {
+    if (busy) return;
+    const approve = choice !== 'deny';
+    setOutcome({ id: current.request_id, state: approve ? 'done' : 'idle' });
+    if (approve) success();
+    if (!(await respond(choice))) setOutcome(null);
+  };
+  const deny = () => choose('deny');
 
   return (
     <Sheet open={!!current} onClose={deny} maxHeight="78%" hideHeader dismissible={false}>
@@ -64,7 +74,7 @@ export function ApprovalSheet() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s3 }}>
                 {current.profile ? (
                   <>
-                    <Fold shape={asker?.shape} color={asker?.accent ?? undefined} />
+                    <Fold shape={asker?.shape} color={asker?.accent ?? undefined} state={outcome?.id === current.request_id ? outcome.state : 'needs'} seed={current.profile} />
                     <Text style={{ fontFamily: fonts.sans.semibold, fontSize: fontSizes.md, color: colors.ink }}>
                       {profileLabel(current.profile)}
                     </Text>
@@ -122,7 +132,7 @@ export function ApprovalSheet() {
                 accessibilityRole="button"
                 accessibilityLabel={`${c.label}, ${c.hint}`}
                 accessibilityState={{ disabled: busy }}
-                onPress={() => respond(c.value)}
+                onPress={() => choose(c.value)}
                 style={({ pressed }) => ({
                   paddingVertical: space.s5,
                   paddingHorizontal: space.s5,

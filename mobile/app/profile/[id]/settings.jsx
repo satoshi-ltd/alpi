@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { DeadEnd } from '../../../src/components/DeadEnd';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { space } from '../../../src/theme/tokens';
 
@@ -69,6 +69,8 @@ import { useReveal } from '../../../src/hooks/useReveal';
 import { ListSkeleton } from '../../../src/components/ListSkeleton';
 import { code } from '../../../src/theme/code';
 import { effortLabel, effortLevels } from '../../../../common/reasoningEfforts.mjs';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
+import { PullRefresh } from '../../../src/components/PullRefresh';
 
 const DEFAULT_ALP_PORT = 7423;
 
@@ -195,9 +197,9 @@ export default function ProfileSettings() {
     setRestartBusy(true);
     try {
       await call('host.daemon.restart', {});
-      toast({ title: 'Daemon restarting…' });
+      toast('Daemon restarting…');
     } catch (e) {
-      toast({ title: 'Restart failed', message: String(e) });
+      toast(toastFailed('Couldn’t restart the daemon', e));
     } finally {
       setRestartBusy(false);
     }
@@ -208,9 +210,9 @@ export default function ProfileSettings() {
     setUpdateBusy(true);
     try {
       const result = await call('host.daemon.update', {});
-      toast({ ...updateOutcome(result) });
+      toast(updateOutcome(result));
     } catch (e) {
-      toast({ title: 'Update failed', message: String(e) });
+      toast(toastFailed('Couldn’t update the daemon', e));
     } finally {
       setUpdateBusy(false);
     }
@@ -282,7 +284,7 @@ export default function ProfileSettings() {
     return run().then(() => refreshSettings());
   };
   const failing = (title) => (e) => {
-    toast({ title, message: String(e) });
+    toast(toastFailed(title, e, { subject: id }));
     throw e;
   };
   const saveOrUnsetField = (key, value) => {
@@ -304,7 +306,7 @@ export default function ProfileSettings() {
   const setVoice = (voiceId) =>
     call('host.voice.set_voice', { profile: id, voice_id: voiceId }).then(() => refreshSettings());
   const toggleAutoRead = () =>
-    call('host.voice.set_auto_read', { profile: id, enabled: !profile.voice_auto_read }).then(() => refreshSettings()).catch(failing('Auto-read failed'));
+    call('host.voice.set_auto_read', { profile: id, enabled: !profile.voice_auto_read }).then(() => refreshSettings()).catch(failing('Couldn’t change auto-read'));
 
   // host.sandbox.network requires sandbox on (daemon returns -32008 otherwise).
   const toggleSandbox = async () => {
@@ -312,7 +314,7 @@ export default function ProfileSettings() {
       await call('host.sandbox.set', { profile: id, state: profile.sandbox ? 'off' : 'on' });
       refreshSettings();
     } catch (e) {
-      toast({ title: 'Sandbox failed', message: String(e) });
+      toast(toastFailed('Couldn’t change the sandbox', e, { subject: id }));
       throw e;
     }
   };
@@ -326,7 +328,7 @@ export default function ProfileSettings() {
       });
       refreshSettings();
     } catch (e) {
-      toast({ title: 'Network failed', message: String(e) });
+      toast(toastFailed('Couldn’t change the network access', e, { subject: id }));
       throw e;
     }
   };
@@ -334,18 +336,18 @@ export default function ProfileSettings() {
   const copyPubkey = async () => {
     if (!profile.pubkey_b64) return;
     const ok = await copyText(profile.pubkey_b64);
-    toast({ title: ok ? 'Public key copied' : 'Copy failed' });
+    toast(ok ? { title: 'Public key copied', kind: 'success' } : { title: 'Couldn’t copy', kind: 'danger' });
   };
 
   const deleteProfile = async () => {
     try {
       // host.profile.delete takes `{name}`, not `{profile}`.
       await call('host.profile.delete', { name: id });
-      toast({ title: 'Profile deleted', message: `@${id}` });
+      toast({ title: `${profileLabel(id)} deleted`, kind: 'success', subject: id });
       staleInbox(endpoint?.id);
       router.replace('/');
     } catch (e) {
-      toast({ title: 'Delete failed', message: String(e) });
+      toast(toastFailed(`Couldn’t delete ${profileLabel(id)}`, e, { subject: id }));
     }
   };
 
@@ -397,7 +399,7 @@ export default function ProfileSettings() {
         onScrollBeginDrag={onScrollBeginDrag}
         contentContainerStyle={contentStyle}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.ink3} />}
+        refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
       >
         <AttentionSummary att={att} onJump={jump} />
         <SectionHeader first {...anchor('overview')}>Overview</SectionHeader>
@@ -410,7 +412,7 @@ export default function ProfileSettings() {
                 on={!!profile.paused}
                 label="Paused"
                 color={accent}
-                onChange={(next) => saveField('paused', next ? 'true' : 'false').catch(failing('Save failed'))}
+                onChange={(next) => saveField('paused', next ? 'true' : 'false').catch(failing('Couldn’t save'))}
               />
             }
             chevron={false}
@@ -1017,12 +1019,12 @@ export default function ProfileSettings() {
         onSubmit={(value) => {
           const n = Number(String(value ?? '').trim());
           if (String(value ?? '').trim() && (!Number.isInteger(n) || n < 1)) {
-            toast({ title: 'Enter a whole number of pipelines' });
+            toast({ title: 'Enter a whole number of pipelines', kind: 'warning' });
             return;
           }
           saveOrUnsetField('alp.max_active_workgroups', value)
-            .then(() => toast({ title: 'Concurrency saved' }))
-            .catch((e) => toast({ title: 'Save failed', message: String(e) }));
+            .then(() => toast({ title: 'Concurrency saved', kind: 'success' }))
+            .catch((e) => toast(toastFailed('Couldn’t save the concurrency', e)));
         }}
       />
 

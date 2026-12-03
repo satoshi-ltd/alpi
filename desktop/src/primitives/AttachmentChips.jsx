@@ -5,6 +5,7 @@ import { useNotify } from "./Notification.jsx";
 import Tip from "./Tip.jsx";
 import { fileKind, fileTypeLabel, fmtSize } from "../lib/fileKind.js";
 import styles from "./AttachmentChips.module.css";
+import { toastFailed } from "../../../common/toastSpec.mjs";
 
 const ICON = { code: FileCodeIcon, text: FileTextIcon, file: FileIcon, image: FileIcon };
 
@@ -51,15 +52,15 @@ function MessageChip({ a, profile, connectionId }) {
       });
       if (saved) {
         notify?.({
-          message: `Saved ${a.name}`,
-          variant: "success",
-          action: "Reveal",
-          duration: 5000,
-          onAction: () => invoke("reveal_in_finder", { path: saved }).catch(() => {}),
-        });
+      title: "Saved",
+      hint: a.name,
+      kind: "success",
+      action: "Reveal",
+      onAction: () => invoke("reveal_in_finder", { path: saved }).catch(() => {}),
+    });
       }
     } catch (e) {
-      notify?.({ message: `Couldn't download ${a.name}: ${e}`, variant: "error" });
+      notify?.(toastFailed(`Couldn’t download ${a.name}`, e));
     } finally {
       setBusy(false);
     }

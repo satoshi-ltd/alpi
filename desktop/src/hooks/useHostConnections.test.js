@@ -271,8 +271,8 @@ describe("useHostConnections.onSetHostConnection", () => {
     await waitFor(() =>
       expect(notify).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: "error",
-          message: expect.stringContaining("revoked"),
+          kind: "danger",
+          title: expect.stringContaining("revoked"),
         }),
       ),
     );

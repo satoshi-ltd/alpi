@@ -103,7 +103,7 @@ export function useNotificationDeeplink({
       const action = resolveDeeplink(deeplink);
       if (!action) return;
       if ((action.view || action.schedule) && hasDirtySettings()) {
-        window.notify?.("Save or discard your settings changes first", { variant: "info" });
+        window.notify?.("Save or discard your settings changes first");
         return;
       }
       if (action.schedule && !canOpenScheduleRef.current?.(deeplink?.connection_id || activeConnectionIdRef.current)) return;

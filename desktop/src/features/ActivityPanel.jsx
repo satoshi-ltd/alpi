@@ -14,6 +14,7 @@ import styles from "./ActivityPanel.module.css";
 import { ICON_ROLES } from "../../../common/iconRoles.mjs";
 import { EMPTY } from "../../../common/emptyCopy.mjs";
 import { pluralize } from "../../../common/pluralize.mjs";
+import { toastFailed } from "../../../common/toastSpec.mjs";
 
 const FILTER_LABEL = { all: "All", needs: "Needs you", failing: "Failing", running: "Running", upcoming: "Upcoming" };
 const FILTER_EMPTY = {
@@ -178,7 +179,7 @@ export default function ActivityPanel({
       return true;
     } catch (e) {
       if (isMissingVerb(e)) setRetryGone(true);
-      else notify({ message: `Retry failed: ${String(e)}`, variant: "error", duration: 4000 });
+      else notify(toastFailed("Couldn’t retry", e));
       return false;
     }
   }
@@ -193,7 +194,7 @@ export default function ActivityPanel({
       next.delete(key);
       return next;
     });
-    if (ok) notify({ message: `Retrying ${job.title || job.job_id}`, variant: "success", duration: 2000 });
+    if (ok) notify({ title: `Retrying ${job.title || job.job_id}`, kind: "success", subject: job.profile });
   }
 
   async function retryAll() {
@@ -211,7 +212,7 @@ export default function ActivityPanel({
       for (const key of keys) next.delete(key);
       return next;
     });
-    if (done) notify({ message: `Retrying ${done} ${pluralize(done, "job")}`, variant: "success", duration: 2000 });
+    if (done) notify({ title: `Retrying ${done} ${pluralize(done, "job")}`, kind: "success" });
   }
 
   const failingTotal = shown.failing.reduce((n, g) => n + g.count, 0);
