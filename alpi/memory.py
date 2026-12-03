@@ -68,7 +68,7 @@ def _memory_lock(mem_dir: Path) -> Iterator[None]:
 USER_CHAR_LIMIT = 3000
 MEMORY_CHAR_LIMIT = 5000
 # Advisory only: surfaced as a budget %, never enforced on write (AGENT.md is free-form).
-AGENT_CHAR_LIMIT = 8000
+AGENT_CHAR_LIMIT = 12000
 
 SEED_USER = ""
 SEED_MEMORY = ""

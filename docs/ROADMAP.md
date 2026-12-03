@@ -415,6 +415,14 @@ The fleet runs one family; most users will run another.
   accept: a `once` job whose fire was skipped because a request waits stays due; a test fires it while it waits and
   sees it kept.
 
+- **DESIGN.IDENTITY-OVER** — The Memories boards draw an over-limit banner for the identity file that never ships
+  `bug · design · agent · low`
+  note: the flagged Memories board ([profile_panel_studies.py](../design/src/profile_panel_studies.py)) picks
+  `AGENT.md` and draws the "Over its limit by …" banner with an attention count. `AGENT.md` is never an attention
+  item ([attention.py](../alpi/attention.py), `CAPPED_FILES`), so the apps show only the red bar and the word "over"
+  for it. Found by review on 2026-12-03.
+  accept: the flagged board draws the banner on a capped file and the identity file as the apps show it.
+
 - **HARN.SUMMARY-BACKOFF** — A failed compaction summary is not asked again on the next step (H4)
   `bug · alpi · agent · normal`
   note: when the summariser returns nothing, [engine.py](../alpi/engine.py) (`:2090-2126`) and

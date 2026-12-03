@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.19.65 — 2026-12-03 — a longer identity before the bar turns red
+
+- The advisory budget of a profile's identity (`AGENT.md`) is 12,000 characters, up from 8,000. The apps mark the file as over only past the new figure, and the agent is told to consolidate from 80 % of it (9,600 characters).
+- Nothing was ever cut at the old figure: the whole file reaches the model at any length. The budget only said when to warn, and it warned on identities of an ordinary working size.
+
 ## v0.19.64 — 2026-12-03 — the agent knows the apps' new motion and toasts
 
 - The agent's knowledge of the desktop and phone apps covers their shared toasts, streaming fade, pull to refresh and the asking profile's mark in approval and question dialogs, so it answers questions about them from what ships.

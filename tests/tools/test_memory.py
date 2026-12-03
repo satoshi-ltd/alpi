@@ -320,8 +320,10 @@ def test_tool_emits_memory_changed_on_write(store: memory.MemoryStore, monkeypat
 def test_agent_state_reports_advisory_pct() -> None:
     from alpi.tools.memory import _agent_state
 
-    out = _agent_state("y" * 4000)
-    assert "50% (4,000/8,000 chars)" in out
+    out = _agent_state("y" * 6000)
+    assert "50% (6,000/12,000 chars)" in out
+    assert "consolidating" not in _agent_state("y" * 9599)
+    assert "consolidating" in _agent_state("y" * 9600)
 
 
 def test_snapshot_returns_both_files(store: memory.MemoryStore) -> None:

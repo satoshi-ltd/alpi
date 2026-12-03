@@ -229,8 +229,8 @@ PROMPT = ("Refresh the listings for every hotel in projects/. Compare rooms, ame
           f'<code style="font-family: {MONO}; font-size: 12px">intake.json</code> and post the differences to the hub. '
           "If a listing cannot be read, say which one and keep going; never retry the same URL twice.")
 MEMORY_FILES = [("Identity", "AGENT.md", "who scout is"), ("Learned", "MEMORY.md", "what scout has learned"), ("About you", "USER.md", "what scout knows about you")]
-MEMORY_USE = {"healthy": {"AGENT.md": (3050, 8000), "MEMORY.md": (3200, 5000), "USER.md": (360, 3000)},
-              "flagged": {"AGENT.md": (9454, 8000), "MEMORY.md": (6585, 5000), "USER.md": (360, 3000)}}
+MEMORY_USE = {"healthy": {"AGENT.md": (3050, 12000), "MEMORY.md": (3200, 5000), "USER.md": (360, 3000)},
+              "flagged": {"AGENT.md": (14180, 12000), "MEMORY.md": (6585, 5000), "USER.md": (360, 3000)}}
 ENTRIES = [
     ("Hotel Victoire’s official site lists 42 rooms; Booking lists 40. The two suites are only bookable by phone.", entry_note("Sep 28", 3)),
     ("The owner prefers “boutique hotel” over “hostel” in every language, even where the listing says otherwise.", entry_note("Sep 30", 1)),
