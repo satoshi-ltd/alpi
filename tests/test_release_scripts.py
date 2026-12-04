@@ -42,13 +42,28 @@ EXPECTED_CHANGED_LINES = {
 }
 
 
+def _released(changelog: str) -> str:
+    head, found, rest = changelog.partition("\n## Unreleased")
+    return head + rest[rest.index("\n## v"):] if found else changelog
+
+
 @pytest.fixture
 def repo_copy(tmp_path: Path) -> Path:
     for rel in [*sum(FILES.values(), []), *versions.CHANGELOGS.values()]:
         dest = tmp_path / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / rel, dest)
+    # The scripts are tested from a released tree: a branch that collects its entries under `## Unreleased` carries a standing warning the cases below would trip on.
+    for rel in versions.CHANGELOGS.values():
+        (tmp_path / rel).write_text(_released((tmp_path / rel).read_text(encoding="utf-8")), encoding="utf-8")
     return tmp_path
+
+
+def test_a_changelog_copy_starts_from_its_last_release() -> None:
+    pending = "# Changelog\n\n## Unreleased\n\n- pending\n\n## v1.2.3 — 2026-01-01 — title\n\n- shipped\n"
+
+    assert _released(pending) == "# Changelog\n\n## v1.2.3 — 2026-01-01 — title\n\n- shipped\n"
+    assert _released(_released(pending)) == _released(pending)
 
 
 def _current(product: str, root: Path) -> str:

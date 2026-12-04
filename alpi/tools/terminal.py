@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shlex
 import shutil
@@ -26,6 +27,13 @@ from alpi.tools.base import Tool, ToolResult
 _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x1b[@-_]")
 # Heartbeat for a blocking fg command (npm build): posts tool_state so the daemon idle-timeout sees a live producer.
 _FG_HEARTBEAT_SECONDS = 15
+_DRAIN_SECONDS = 3
+_KILL_GRACE_SECONDS = 5
+_OUTPUT_CAP_BYTES = 8000
+_TIMEOUT_TAIL_BYTES = 8000
+# A background child this process started, keyed by the job folder as well as the pid (one daemon serves several homes): only its parent can read its exit code, and until poll() reaps it a finished child still answers kill(pid, 0) as alive.
+_LIVE: dict[tuple[str, int], subprocess.Popen] = {}
+_NOTE_LOCK = threading.Lock()
 
 
 def _strip_ansi(s: str) -> str:
@@ -346,6 +354,125 @@ def _kill_process_group(proc: subprocess.Popen | None) -> None:
         pass
 
 
+def _text(captured: object) -> str:
+    if isinstance(captured, bytes):
+        return captured.decode("utf-8", errors="replace")
+    return captured if isinstance(captured, str) else ""
+
+
+def _captured(child: subprocess.Popen, expired: subprocess.TimeoutExpired) -> tuple[str, str]:
+    # With the group dead the pipes close and communicate() returns what was buffered; a grandchild that left the session can still hold them, so the wait is bounded and falls back to what the timeout itself carried.
+    try:
+        stdout, stderr = child.communicate(timeout=_DRAIN_SECONDS)
+        return _text(stdout), _text(stderr)
+    except subprocess.TimeoutExpired as late:
+        expired = late
+    except (OSError, ValueError):
+        pass
+    return _text(expired.stdout), _text(expired.stderr)
+
+
+@contextlib.contextmanager
+def _heartbeat(verb: str):
+    # Capture here: _state's ContextVar doesn't propagate to the heartbeat thread, so it calls emit_cb directly.
+    emit_cb = tool_state_mod.get_emit()
+    stop_beat = threading.Event()
+    beat_thread: threading.Thread | None = None
+    if emit_cb is not None:
+        def _beat() -> None:
+            elapsed = 0
+            while not stop_beat.wait(_FG_HEARTBEAT_SECONDS):
+                elapsed += _FG_HEARTBEAT_SECONDS
+                try:
+                    emit_cb(f"{verb}… {elapsed}s", False)
+                except Exception:  # noqa: BLE001
+                    return
+        beat_thread = threading.Thread(target=_beat, daemon=True)
+        beat_thread.start()
+    try:
+        yield
+    finally:
+        stop_beat.set()
+        if beat_thread is not None:
+            beat_thread.join(timeout=1)
+
+
+def _signal_job(pid: int, sig: int) -> None:
+    # Only for a pid the caller has proved is the job's (a live leader of matching identity, or a child this process has not reaped): either one holds the group id, so the group is the job's too.
+    try:
+        leads = os.getpgid(pid) == pid
+    except ProcessLookupError:
+        leads = True
+    except AttributeError:
+        leads = False
+    try:
+        if leads and pid != os.getpgrp():
+            os.killpg(pid, sig)
+        else:
+            os.kill(pid, sig)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def _group_exists(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+    except (OSError, AttributeError):
+        return False
+    return True
+
+
+def _zombie(pid: int) -> bool:
+    try:
+        return Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").rpartition(")")[2].split()[0] == "Z"
+    except (OSError, IndexError):
+        pass
+    if sys.platform == "darwin":
+        # macOS answers kill(pid, 0) for a zombie but no longer finds its group: the pair tells one apart without forking `ps` on every poll.
+        try:
+            os.getpgid(pid)
+        except ProcessLookupError:
+            return _pid_alive(pid)
+        except OSError:
+            pass
+        return False
+    try:
+        state = subprocess.run(
+            ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, timeout=5,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return state.strip().startswith("Z")
+
+
+def _note(meta_path: Path, key: str, value: object) -> None:
+    # Replaced whole, and one writer at a time: a reader that met a half-written meta would take the job for a stranger's pid, and two writers would drop each other's key.
+    scratch = meta_path.with_name(f"{meta_path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    with _NOTE_LOCK:
+        try:
+            lines = [line for line in meta_path.read_text().splitlines() if not line.startswith(f"{key}=")]
+            scratch.write_text("\n".join([*lines, f"{key}={value}"]) + "\n")
+            os.replace(scratch, meta_path)
+        except OSError:
+            scratch.unlink(missing_ok=True)
+
+
+def _reap_finished() -> None:
+    # A job nobody waits for would stay a zombie, and its entry would later vouch for whoever inherits the pid.
+    for (folder, pid), proc in list(_LIVE.items()):
+        code = proc.poll()
+        if code is not None:
+            _LIVE.pop((folder, pid), None)
+            _note(Path(folder) / f"{pid}.meta", "exit", code)
+
+
+def _tail(text: str, limit: int) -> str:
+    raw = text.encode("utf-8", errors="replace")
+    if len(raw) <= limit:
+        return text
+    return f"[{len(raw) - limit} earlier bytes not shown]\n" + raw[-limit:].decode("utf-8", errors="replace")
+
+
 def _record_terminal_run(
     *, outcome: str, at: float, elapsed: float,
     exit_code: int | None = None, timeout_reason: str | None = None,
@@ -390,6 +517,8 @@ class Terminal(Tool):
         "\n"
         "  action=run         blocks up to `timeout` seconds (default)\n"
         "  action=background  spawns detached, returns a pid\n"
+        "  action=wait        blocks until that pid ends, returns new "
+        "output and exit code; never poll status\n"
         "  action=status|output|kill  manage a background pid\n"
         "\n"
         "Do NOT use `cat/head/tail/less` to read files — use `read_file`.\n"
@@ -422,13 +551,14 @@ class Terminal(Tool):
         "properties": {
             "action": {
                 "type": "string",
-                "enum": ["run", "background", "status", "output", "kill"],
+                "enum": ["run", "background", "wait", "status", "output", "kill"],
                 "default": "run",
             },
             "command": {"type": "string", "description": "Shell command (run/background)."},
-            "timeout": {"type": "integer", "description": "Seconds (run only). Defaults to 120, or 900 inside a pipeline turn where a cold `npm ci` must finish.", "default": 120},
+            "timeout": {"type": "integer", "description": "Seconds (run/wait). Defaults to 120, or 900 inside a pipeline turn where a cold `npm ci` must finish.", "default": 120},
             "cwd": {"type": "string", "description": "Working directory (absolute)."},
-            "pid": {"type": "integer", "description": "PID for status/output/kill."},
+            "pid": {"type": "integer", "description": "PID of a background job."},
+            "offset": {"type": "integer", "description": "output: start at this byte."},
         },
     }
 
@@ -439,14 +569,22 @@ class Terminal(Tool):
         timeout: int | None = None,
         cwd: str | None = None,
         pid: int | None = None,
+        offset: int | None = None,
     ) -> ToolResult:
         if action == "run":
             return self._run_fg(command or "", timeout or default_run_timeout(), cwd)
         if action == "background":
             return self._run_bg(command or "", cwd)
-        if action in ("status", "output", "kill"):
+        if action in ("wait", "status", "output", "kill"):
             if pid is None:
                 return ToolResult(ok=False, output="", error=f"{action}: pid is required")
+            # kill(-1) is every process of the user and kill(0) this process's own group; 1 is init.
+            if pid <= 1:
+                return ToolResult(ok=False, output="", error=f"{action}: {pid} is not the pid of a background job")
+            if action == "wait":
+                return self._wait(pid, timeout or default_run_timeout())
+            if action == "output":
+                return self._output(pid, offset)
             return getattr(self, f"_{action}")(pid)
         return ToolResult(ok=False, output="", error=f"unknown action: {action}")
 
@@ -478,59 +616,52 @@ class Terminal(Tool):
         except (SandboxUnavailable, RuntimeError) as e:
             return ToolResult(ok=False, output="", error=str(e))
         use_shell = isinstance(popen_args, str)
-        # Capture here: _state's ContextVar doesn't propagate to the heartbeat thread, so it calls emit_cb directly.
-        emit_cb = tool_state_mod.get_emit()
-        stop_beat = threading.Event()
-        beat_thread: threading.Thread | None = None
-        if emit_cb is not None:
-            def _heartbeat() -> None:
-                elapsed = 0
-                while not stop_beat.wait(_FG_HEARTBEAT_SECONDS):
-                    elapsed += _FG_HEARTBEAT_SECONDS
-                    try:
-                        emit_cb(f"running… {elapsed}s", False)
-                    except Exception:  # noqa: BLE001
-                        return
-            beat_thread = threading.Thread(target=_heartbeat, daemon=True)
-            beat_thread.start()
         _started = time.time()
         subprocess_env = _build_subprocess_env()
         process_completed = False
         child: subprocess.Popen | None = None
-        try:
-            # Its own process group, so the timeout can reach what the shell spawned;
-            # that same session takes it out of the terminal's Ctrl+C, which is why every
-            # exceptional exit below has to do the killing itself.
-            child = subprocess.Popen(
-                popen_args, shell=use_shell,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                cwd=effective_cwd, env=_stamped(subprocess_env), start_new_session=True,
-            )
-            _record_detached_child(child.pid)
-            stdout, stderr = child.communicate(timeout=timeout)
-            if _docker_scoped_phase():
-                _kill_group_survivors(child.pid)
-            proc = subprocess.CompletedProcess(
-                popen_args, child.returncode, stdout=stdout, stderr=stderr,
-            )
-            process_completed = True
-        except subprocess.TimeoutExpired:
-            _kill_process_group(child)
-            _record_terminal_run(
-                outcome="timeout", at=_started,
-                elapsed=time.time() - _started, timeout_reason=f"timeout_{timeout}s",
-            )
-            return ToolResult(ok=False, output="", error=f"Timed out after {timeout}s")
-        except BaseException:
-            _kill_process_group(child)
-            raise
-        finally:
-            if docker_container_name is not None:
-                if not process_completed:
-                    _remove_docker_container(docker_container_name, subprocess_env)
-            stop_beat.set()
-            if beat_thread is not None:
-                beat_thread.join(timeout=1)
+        with _heartbeat("running"):
+            try:
+                # Its own session: the timeout can reach what the shell spawned, and Ctrl+C in the terminal cannot, so every exceptional exit below does the killing itself.
+                child = subprocess.Popen(
+                    popen_args, shell=use_shell, stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                    cwd=effective_cwd, env=_stamped(subprocess_env), start_new_session=True,
+                )
+                _record_detached_child(child.pid)
+                stdout, stderr = child.communicate(timeout=timeout)
+                if _docker_scoped_phase():
+                    _kill_group_survivors(child.pid)
+                proc = subprocess.CompletedProcess(
+                    popen_args, child.returncode, stdout=stdout, stderr=stderr,
+                )
+                process_completed = True
+            except subprocess.TimeoutExpired as expired:
+                _kill_process_group(child)
+                stdout, stderr = _captured(child, expired)
+                # The end is what explains a hang, and the result cap keeps only the head: cut here, from the front.
+                printed = _tail(_strip_ansi(stdout), _TIMEOUT_TAIL_BYTES)
+                if stderr:
+                    printed += "\n[stderr]\n" + _tail(_strip_ansi(stderr), _TIMEOUT_TAIL_BYTES)
+                hint = (
+                    "" if docker_container_name is not None or _docker_scoped_phase()
+                    else " For a long command use action='background', then action='wait'."
+                )
+                _record_terminal_run(
+                    outcome="timeout", at=_started, elapsed=time.time() - _started,
+                    timeout_reason=f"timeout_{timeout}s", output_tail=printed,
+                )
+                return ToolResult(
+                    ok=False, error=f"Timed out after {timeout}s",
+                    output=f"{printed}\n[stopped: still running after {timeout}s. What it printed until then is above.{hint}]",
+                )
+            except BaseException:
+                _kill_process_group(child)
+                raise
+            finally:
+                if docker_container_name is not None:
+                    if not process_completed:
+                        _remove_docker_container(docker_container_name, subprocess_env)
         output = _strip_ansi(proc.stdout)
         if proc.stderr:
             output += "\n[stderr]\n" + _strip_ansi(proc.stderr)
@@ -569,6 +700,7 @@ class Terminal(Tool):
                     "a job that outlives the phase would write after its gate audit"
                 ),
             )
+        _reap_finished()
         effective_cwd = cwd or _default_cwd()
         fenced_args = None
         if _is_member():
@@ -594,7 +726,7 @@ class Terminal(Tool):
         # Popen dups the fd at spawn — closing our handle after is safe.
         with open(log.name, "ab") as out_fh:
             proc = subprocess.Popen(
-                popen_args, shell=use_shell, cwd=effective_cwd,
+                popen_args, shell=use_shell, cwd=effective_cwd, stdin=subprocess.DEVNULL,
                 stdout=out_fh, stderr=subprocess.STDOUT,
                 start_new_session=True, env=_stamped(_build_subprocess_env()),
             )
@@ -604,12 +736,15 @@ class Terminal(Tool):
             f"log={log.name}\nstarted={int(time.time())}\nowner={_owner()}\n"
             f"ident={_process_identity(proc.pid) or ''}\n"
         )
+        # After the meta exists: a sweep that reaped a job with no meta yet would have nowhere to leave its exit code.
+        _LIVE[(str(_bg_dir()), proc.pid)] = proc
         _record_terminal_run(
             outcome="ok", at=time.time(), elapsed=0.0, pid=proc.pid,
         )
         return ToolResult(ok=True, output=(
             f"started pid={proc.pid}\nlog={log.name}\n"
-            f"Use terminal(action='status'/'output'/'kill', pid={proc.pid}) to manage."
+            f"Use terminal(action='wait', pid={proc.pid}) to block until it ends; "
+            "action='output' reads its log, action='kill' stops it."
         ))
 
     def _meta(self, pid: int) -> dict[str, str]:
@@ -631,39 +766,174 @@ class Terminal(Tool):
             return not _is_member()
         return _process_identity(pid) == ident
 
+    def _exit_code(self, pid: int, meta: dict[str, str]) -> int | None:
+        key = (str(_bg_dir()), pid)
+        proc = _LIVE.get(key)
+        if proc is not None:
+            code = proc.poll()
+            if code is None:
+                return None
+            _LIVE.pop(key, None)
+            meta["exit"] = str(code)
+            _note(_bg_dir() / f"{pid}.meta", "exit", code)
+        if "exit" not in meta:
+            # The sweep of another turn may have reaped the job and written its code after this call read the meta.
+            meta.update({k: v for k, v in self._meta(pid).items() if k == "exit"})
+        try:
+            return int(meta["exit"])
+        except (KeyError, ValueError):
+            return None
+
+    def _running(self, pid: int, meta: dict[str, str]) -> bool:
+        if (str(_bg_dir()), pid) in _LIVE:
+            return self._exit_code(pid, meta) is None
+        if "exit" in meta:
+            return False
+        # Another process started it and may never reap it: a zombie is an ended job.
+        return _pid_alive(pid) and not _zombie(pid) and self._same_process(pid, meta)
+
+    def _log(self, meta: dict[str, str]) -> Path | None:
+        # The meta is a file the agent's own tools can write: a `log=` that points outside the job folder would turn `output` into a way round the file denylist.
+        try:
+            log = Path(meta.get("log", "")).resolve()
+            return log if log.is_file() and log.parent == _bg_dir().resolve() else None
+        except OSError:
+            return None
+
+    def _read_log(self, log: Path, start: int | None) -> tuple[str, int, int]:
+        size = log.stat().st_size
+        if start is None:
+            first = max(0, size - _OUTPUT_CAP_BYTES)
+            last = size
+        else:
+            first = min(max(0, start), size)
+            last = min(size, first + _OUTPUT_CAP_BYTES)
+        with log.open("rb") as handle:
+            handle.seek(first)
+            data = handle.read(last - first)
+        return _strip_ansi(data.decode("utf-8", errors="replace")), first, last
+
     def _status(self, pid: int) -> ToolResult:
         meta = self._meta(pid)
         if not meta:
             return ToolResult(ok=False, output="", error=f"no background job with pid {pid}")
-        alive = _pid_alive(pid) and self._same_process(pid, meta)
+        alive = self._running(pid, meta)
+        code = None if alive else self._exit_code(pid, meta)
         started = int(meta.get("started", "0"))
         elapsed = int(time.time()) - started if started else 0
         return ToolResult(ok=True, output=(
-            f"pid={pid} running={alive} elapsed={elapsed}s\n"
+            f"pid={pid} running={alive}{'' if code is None else f' exit={code}'} elapsed={elapsed}s\n"
             f"log={meta.get('log', '')}"
         ))
 
-    def _output(self, pid: int) -> ToolResult:
+    def _wait(self, pid: int, timeout: int) -> ToolResult:
         meta = self._meta(pid)
-        log = meta.get("log", "")
-        if not log or not Path(log).exists():
+        log = self._log(meta)
+        if log is None:
+            return ToolResult(ok=False, output="", error=f"no background job with pid {pid}")
+        if timeout < 1:
+            return ToolResult(ok=False, output="", error="timeout must be at least 1 second")
+        started_wait = time.monotonic()
+        deadline = started_wait + timeout
+        owned = _LIVE.get((str(_bg_dir()), pid))
+        with _heartbeat("waiting"):
+            # Identity is settled once, by _running; the loop only asks whether that process is still there.
+            alive = self._running(pid, meta)
+            while alive and time.monotonic() < deadline and not tool_state_mod.is_interrupted():
+                if owned is not None:
+                    try:
+                        owned.wait(timeout=0.2)
+                    except subprocess.TimeoutExpired:
+                        continue
+                    alive = False
+                else:
+                    time.sleep(0.5)
+                    alive = _pid_alive(pid) and not _zombie(pid)
+        alive = alive and self._running(pid, meta)
+        waited = int(time.monotonic() - started_wait)
+        try:
+            cursor = max(0, int(meta.get("cursor", "0")))
+        except ValueError:
+            cursor = 0
+        try:
+            size = log.stat().st_size
+            cursor = min(cursor, size)
+            skipped = max(0, size - cursor - _OUTPUT_CAP_BYTES)
+            text, _first, last = self._read_log(log, cursor + skipped)
+        except OSError:
             return ToolResult(ok=False, output="", error=f"no log for pid {pid}")
-        data = _strip_ansi(Path(log).read_text())
-        if len(data) > 8000:
-            data = "…\n" + data[-8000:]
-        return ToolResult(ok=True, output=data or "(no output yet)")
+        _note(_bg_dir() / f"{pid}.meta", "cursor", last)
+        code = None if alive else self._exit_code(pid, meta)
+        if alive:
+            head = f"pid={pid} still running after waiting {waited}s"
+        elif code is None:
+            head = f"pid={pid} ended"
+        elif code < 0:
+            head = f"pid={pid} ended by signal {-code}"
+        else:
+            head = f"pid={pid} ended exit={code}"
+        parts = [head]
+        if skipped:
+            parts.append(f"[{skipped} earlier bytes not shown: action='output', offset={cursor}]")
+        parts.append(text.rstrip("\n") or "(no new output)")
+        parts.append(f"[next offset={last}]")
+        output = "\n".join(parts)
+        if code not in (None, 0):
+            return ToolResult(ok=False, output=output, error=head)
+        return ToolResult(ok=True, output=output)
+
+    def _output(self, pid: int, offset: int | None = None) -> ToolResult:
+        log = self._log(self._meta(pid))
+        if log is None:
+            return ToolResult(ok=False, output="", error=f"no log for pid {pid}")
+        data, first, last = self._read_log(log, offset)
+        if offset is None:
+            if first > 0:
+                data = "…\n" + data
+            return ToolResult(ok=True, output=data or "(no output yet)")
+        size = log.stat().st_size
+        more = f"; {size - last} more bytes" if size > last else ""
+        return ToolResult(ok=True, output=f"{data.rstrip(chr(10)) or '(no output from this offset)'}\n[next offset={last}{more}]")
 
     def _kill(self, pid: int) -> ToolResult:
         meta = self._meta(pid)
         if _is_member() and not meta:
             return ToolResult(ok=False, output="", error=f"no background job with pid {pid}")
-        if not _pid_alive(pid) or (meta and not self._same_process(pid, meta)):
+        if not meta:
+            if not _pid_alive(pid):
+                return ToolResult(ok=True, output=f"pid {pid} not running")
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError as e:
+                return ToolResult(ok=False, output="", error=f"kill failed: {e}")
+            return ToolResult(ok=True, output=f"sent SIGTERM to pid {pid}")
+        # A group is signalled only on proof that its leader is this job: still running, and either this process's own child or of matching identity. A leader that has ended proves nothing, its id may be anyone's by now.
+        if not self._running(pid, meta):
             return ToolResult(ok=True, output=f"pid {pid} not running")
-        try:
-            os.kill(pid, 15)
-        except OSError as e:
-            return ToolResult(ok=False, output="", error=f"kill failed: {e}")
-        return ToolResult(ok=True, output=f"sent SIGTERM to pid {pid}")
+        owned = _LIVE.get((str(_bg_dir()), pid))
+
+        def _over() -> bool:
+            if owned is not None:
+                return owned.poll() is not None and not _group_exists(pid)
+            # Someone else's child stays a zombie until its parent reaps it, and a zombie keeps the group id alive: past that this process cannot see.
+            return _zombie(pid) if _pid_alive(pid) else not _group_exists(pid)
+
+        _signal_job(pid, signal.SIGTERM)
+        deadline = time.monotonic() + _KILL_GRACE_SECONDS
+        while not _over() and time.monotonic() < deadline:
+            time.sleep(0.1)
+        forced = not _over()
+        # From the first signal on, what is left of the group has kept its id taken, so it is still the job's.
+        if forced or _group_exists(pid):
+            _signal_job(pid, signal.SIGKILL)
+            deadline = time.monotonic() + _KILL_GRACE_SECONDS
+            while not _over() and time.monotonic() < deadline:
+                time.sleep(0.1)
+        self._exit_code(pid, meta)
+        if not _over():
+            return ToolResult(ok=False, output="", error=f"pid {pid} is still running after SIGKILL")
+        how = "SIGKILL after it ignored SIGTERM" if forced else "SIGTERM"
+        return ToolResult(ok=True, output=f"stopped pid {pid} and its process group ({how})")
 
 
 TOOL = Terminal

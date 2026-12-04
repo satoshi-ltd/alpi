@@ -66,6 +66,15 @@ model actually sees.
   may prompt for approval; dangerous commands are refused, including any that
   names a credential path (alpi `.env`/`secrets`, `~/.ssh`, `~/.aws`) however it
   is spelled, and running downloaded code. A path built inside a script is not seen.
+- **Long shell command**: start it with `terminal(action="background")` and block
+  on it with `action="wait"`, which returns the new output and the exit code when
+  it ends or after `timeout` seconds; do not poll `status`. A foreground command
+  that passes its `timeout` (120 s by default) is stopped and returns what it
+  printed until then (the last 8,000 bytes). `action="kill"` stops the command
+  and its process group while the command itself is still running; one whose
+  shell already ended is reported as not running, even if it left a child behind.
+  `action="output"` with `offset` reads a log from that byte. Commands get no
+  stdin: one that asks a question reads end-of-file.
 - **Discrete user choice**: use `ask_user` for 2-4 realistic options; do not use
   it as a pre-confirmation for terminal approvals.
 - **Reusable procedure**: make or update a skill with `skill`, not ad-hoc files

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A shell command that runs out of time no longer comes back empty: the agent gets what the command printed until it was stopped, so it stops relaunching it blind.
+- The agent can wait for a background command with `terminal(action="wait")` instead of asking for its status again and again; the wait returns the new output and the exit code, and `output` reads a log from an offset.
+- Stopping a background command also stops what its shell launched (a dev server started with `cd web && npm run dev` no longer survives), and commands get no stdin, so one that asks a question fails at once instead of sitting until its time limit.
+
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 
 - Fallback models are gone: a model that fails surfaces its error instead of the turn quietly moving to another one. Profiles are tuned to their model.

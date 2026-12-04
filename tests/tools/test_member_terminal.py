@@ -228,7 +228,7 @@ def test_a_member_only_sees_its_own_background_jobs(home: Path) -> None:
     (bg / "4242.meta").write_text(f"log={log}\nstarted=1\nowner=c9:d9\n")
     tool = terminal.Terminal()
     with use(MEMBER):
-        for action in ("status", "output", "kill"):
+        for action in ("status", "output", "kill", "wait"):
             result = tool.run(action=action, pid=4242)
             assert result.ok is False and "ADMINJOB" not in result.output
     (bg / "4243.meta").write_text(f"log={log}\nstarted=1\nowner=c1:d1\n")

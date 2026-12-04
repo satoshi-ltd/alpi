@@ -84,16 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Faults the fleet meets
 
-- **TERM.WAIT** — A long command is waited for, and its output survives the timeout
-  `bug · alpi · agent · high`
-  note: a foreground command that hits its timeout returns `output=""` ([terminal.py](../alpi/tools/terminal.py)
-  `:517-523`), so the model relaunches it in the background and polls: in the longest coding session 24 of 61 model
-  calls were `status` or `output` on one process, each resending about 60 K tokens. No `Popen` closes `stdin`, so a
-  command that prompts waits for the limit; `kill` signals the stored pid, not its process group.
-  accept: a timed-out command returns what it printed and says it was stopped; `wait` blocks until a background
-  process ends or N seconds pass and returns its new output; `output` reads from an offset; `kill` ends the group
-  (`cd web && npm run dev` leaves no server); `stdin` is closed; tests for each.
-
 - **SEARCH.HIDDEN** — `search` skips `.git/` and finds hidden files
   `bug · alpi · agent · high`
   note: reproduced with ripgrep 15.1.0. `search(target="files", pattern="*")`, the form the `terminal` description
@@ -606,6 +596,25 @@ The fleet runs one family; most users will run another.
 
 #### Unattended runs
 
+- **TERM.ORPHANS** — A background command whose shell has ended can still have its children stopped
+  `bug · alpi · agent · normal`
+  note: `terminal(action="background", command="server &")` returns at once: the shell exits, `status` and `wait`
+  report the job as ended and `kill` answers `not running`, while the server lives on in the job's process group.
+  Nothing stops it when the run closes normally (`runs.finish` only forgets the children, and `kill_child_groups`
+  skips a group with no leader), so in a chat it lives until someone kills it by pid. `kill` signals a group only
+  while its leader is running, because the id of a dead leader may be anyone's
+  ([terminal.py](../alpi/tools/terminal.py), `_kill`). Found by review on 2026-12-04; no run of the fleet shows it.
+  accept: when the starting process sees a job's leader end with the group not empty, it keeps each member's pid and
+  start time, `wait` and `status` say that processes are still running, and `kill` stops those members after checking
+  each identity; a test with a pid that was reused.
+
+- **SKILL.STDIN** — A skill script and a pipeline gate get no stdin
+  `bug · alpi · agent · low`
+  note: `terminal` closes stdin, but `skill(action="run")` ([skill.py](../alpi/tools/skill.py) `:1679`)
+  and the workgroup pipeline gates still inherit the daemon's, so a script that prompts waits for its time limit.
+  Found by review on 2026-12-04.
+  accept: both run with `stdin=DEVNULL`; a test with a blocking stdin for each.
+
 - **DECIDE.ONCE** — A `once` job that is waiting for the owner at its hour is spent without running
   `bug · alpi · agent · low`
   note: a `once` job fired by hand before `run_at` can file a request; at `run_at` the fire ends ok as
@@ -675,6 +684,17 @@ The fleet runs one family; most users will run another.
   already refused.
 
 #### Security
+
+- **SEC.BG-META** — The agent's file tools cannot write the background-job folder
+  `bug · alpi · agent · low`
+  note: `run/` is not in `_NO_WRITE_AREAS` ([_paths.py](../alpi/tools/_paths.py) `:107`), so `write_file` can create
+  `run/bg/<pid>.meta` for any pid; with an empty `ident` an owner turn's `terminal(action="kill")` then signals that
+  pid's process group with no approval, SIGKILL included. `terminal` already reads a job's log only inside
+  `run/bg/`, and refuses pids of 1 or less. The same turn can already send SIGTERM to any pid above 1 that has no
+  job file, so this widens a signal from one process to its group and from SIGTERM to SIGKILL. Found by review on
+  2026-12-04.
+  accept: the file tools refuse writes under `run/`; `kill` refuses a job whose meta has no identity and a pid with
+  no job file; tests.
 
 - **SEC.REDACT-2** — The redactor runs before every cap and knows the remaining token shapes (S14, S17)
   `bug · alpi · agent · normal`
