@@ -396,20 +396,31 @@ def test_save_does_not_bring_back_a_setting_that_was_turned_off(tmp_home_no_env:
     (tmp_home_no_env / "config.yaml").write_text(yaml.safe_dump({
         "model": "openai/gpt-4o",
         "memory": {"review_interval": 3},
-        "fallback_models": ["a/b"],
         "tools": {"deny": ["terminal"], "terminal": {"sandbox": True}, "research": {"max_usd": 2}},
     }))
     cfg = config.load(tmp_home_no_env)
     cfg.memory.review_interval = 0
-    cfg.fallback_models = []
     cfg.tools.deny = []
     cfg.tools.terminal.sandbox = False
 
     config.save(cfg)
 
     on_disk = yaml.safe_load((tmp_home_no_env / "config.yaml").read_text())
-    assert "memory" not in on_disk and "fallback_models" not in on_disk
+    assert "memory" not in on_disk
     assert on_disk["tools"] == {"research": {"max_usd": 2}}
+
+
+def test_a_retired_key_loads_quietly_and_leaves_the_file_on_the_next_save(tmp_home_no_env: Path) -> None:
+    import yaml
+
+    (tmp_home_no_env / "config.yaml").write_text(yaml.safe_dump({
+        "model": "openai/gpt-4o", "fallback_models": ["a/b"], "custom_note": "kept",
+    }))
+    cfg = config.load(tmp_home_no_env)
+    assert not hasattr(cfg, "fallback_models")
+    config.save(cfg)
+    on_disk = yaml.safe_load((tmp_home_no_env / "config.yaml").read_text())
+    assert "fallback_models" not in on_disk and on_disk["custom_note"] == "kept"
 
 
 def test_every_setting_save_writes_is_one_it_never_carries_from_the_old_file() -> None:

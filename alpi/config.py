@@ -17,7 +17,6 @@ log = logging.getLogger("alpi.config")
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "model": "",
-    "fallback_models": [],
     "tiers": {
         "fast": {"model": "", "effort": ""},
         "deep": {"model": "", "effort": ""},
@@ -284,7 +283,6 @@ def _retention_days(value: Any) -> int:
 class Config:
     home: Path
     model: str
-    fallback_models: list[str] = field(default_factory=list)
     tiers: TiersConfig = field(default_factory=TiersConfig)
     providers: dict[str, Any] = field(default_factory=dict)
     tools: ToolsConfig = field(default_factory=ToolsConfig)
@@ -400,19 +398,6 @@ def _parse_tier(raw: Any) -> TierConfig:
         model=str(raw.get("model", "") or "").strip(),
         effort=normalise_effort(raw.get("effort")),
     )
-
-
-def _normalize_fallbacks(raw: Any) -> list[str]:
-    if not isinstance(raw, list):
-        return []
-    seen: set[str] = set()
-    out: list[str] = []
-    for item in raw:
-        name = str(item).strip()
-        if name and name not in seen:
-            seen.add(name)
-            out.append(name)
-    return out
 
 
 def _deep_merge(defaults: dict, user: dict | None) -> dict:
@@ -574,7 +559,6 @@ def load(home: Path) -> Config:
     return Config(
         home=home,
         model=data.get("model", DEFAULT_CONFIG["model"]),
-        fallback_models=_normalize_fallbacks(data.get("fallback_models")),
         tiers=tiers_cfg,
         providers=data.get("providers", DEFAULT_CONFIG["providers"]),
         tools=tools_cfg,
@@ -613,8 +597,6 @@ def save(cfg: Config) -> None:
         data["public_bio"] = cfg.public_bio
     if cfg.paused:
         data["paused"] = True
-    if cfg.fallback_models:
-        data["fallback_models"] = cfg.fallback_models
 
     tiers_delta: dict[str, Any] = {}
     for tier_name in TIER_NAMES:
@@ -682,7 +664,7 @@ def save(cfg: Config) -> None:
 
 
 _SAVED_KEYS = frozenset({
-    "model", "providers", "mcp", "email", "workspace", "relay", "public_bio", "paused", "fallback_models",
+    "model", "providers", "mcp", "email", "workspace", "relay", "public_bio", "paused",
     "tiers", "tools", "model_reasoning", "tui", "alp", "host", "network", "budget", "runtime", "retention",
     "compaction", "memory",
 })
@@ -693,10 +675,14 @@ _SAVED_TOOL_KEYS = frozenset({
 })
 
 
+# Keys alpi no longer reads: an old config.yaml loads fine and loses them on its next save.
+_RETIRED_KEYS = frozenset({"fallback_models"})
+
+
 # A key save() starts writing must join _SAVED_KEYS or _SAVED_TOOL_KEYS, or the stale value in cfg.raw overwrites it.
 def _carry_unmanaged(data: dict[str, Any], raw: dict[str, Any]) -> None:
     for key, value in raw.items():
-        if key not in _SAVED_KEYS and key != "service":
+        if key not in _SAVED_KEYS and key not in _RETIRED_KEYS and key != "service":
             data[key] = value
     raw_tools = raw.get("tools")
     if isinstance(raw_tools, dict):
@@ -931,7 +917,7 @@ def resolve_model(
     ignore = openrouter_ignore(cfg)
     if ignore and head == "openrouter":
         from alpi.providers.reasoning import merge_into_kwargs
-        # An exclusion list, not a pin: OpenRouter still routes freely among every other endpoint, so :nitro sorting and fallbacks keep working.
+        # An exclusion list, not a pin: OpenRouter still routes freely among every other endpoint, so :nitro sorting keeps working.
         out = merge_into_kwargs(out, {"extra_body": {"provider": {"ignore": ignore}}})
     return out
 

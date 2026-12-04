@@ -11,7 +11,7 @@ CONFIG_MD = REPO / "docs" / "CONFIG.md"
 _DOC_KEY_RE = re.compile(r"`([a-z][a-z0-9_]*(?:\.[a-z_<>0-9]+)*)`")
 
 _DOC_TOP_LEVEL_PREFIXES = {
-    "model", "model_reasoning", "fallback_models", "workspace", "providers",
+    "model", "model_reasoning", "workspace", "providers",
     "tools", "tui", "mcp", "email", "runtime", "memory", "alp", "host",
     "network", "budget", "relay", "public_bio", "paused", "tiers", "retention",
     "compaction",

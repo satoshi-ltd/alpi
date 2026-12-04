@@ -43,7 +43,7 @@ Everything that represents state, identity, or cost:
 
 | Under `{home}/` | Isolated per profile | Why it matters |
 |---|---|---|
-| `config.yaml` | ✓ | Model, fallbacks, tool limits, MCP servers. |
+| `config.yaml` | ✓ | Model, tool limits, MCP servers. |
 | `.env` | ✓ | API keys. A leak in one profile doesn't touch the other. |
 | `secrets/` | ✓ | Per-profile non-ALP credential files (OAuth tokens, Gmail tokens, etc.). Created `0o700` on bootstrap. The ALP keypair lives separately at `alp/secrets/alp_key.{pem,pub}`. |
 | `memories/` (USER.md, MEMORY.md, AGENT.md) | ✓ | Your identity and what alpi remembers. |

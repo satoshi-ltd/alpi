@@ -27,7 +27,7 @@ Profile detail and settings snapshots do not carry a separate session count.
 
 | Path | Purpose |
 |---|---|
-| `config.yaml` | Model, fallbacks, tool limits, MCP servers, scheduler, workspace, budget. |
+| `config.yaml` | Model, tool limits, MCP servers, scheduler, workspace, budget. |
 | `.env` | Provider keys / static secrets. A leak in one profile doesn't touch another. |
 | `secrets/` | Per-profile non-ALP credential files (OAuth / Gmail tokens, etc.). `0o700`. The ALP keypair lives at `alp/secrets/alp_key.{pem,pub}`, not here. |
 | `memories/` (USER.md, MEMORY.md, AGENT.md) | Persistent user/project memory + identity. |

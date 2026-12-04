@@ -138,23 +138,6 @@ describe('ReasoningEffortSheet', () => {
 });
 
 describe('ModelSheet', () => {
-  it('leaves the excluded models out of the list', () => {
-    render(
-      <ModelSheet
-        open
-        onClose={() => {}}
-        profileName="doc"
-        title="Fallback model"
-        initialValue=""
-        profileModels={['openrouter/main', 'anthropic/sonnet', 'openai/gpt-x']}
-        exclude={['openrouter/main', 'anthropic/sonnet']}
-      />,
-    );
-    expect(screen.getByText('gpt-x')).toBeTruthy();
-    expect(screen.queryByText('main')).toBeNull();
-    expect(screen.queryByText('sonnet')).toBeNull();
-  });
-
   it('names the plan group and gives it a way to manage usage that picks nothing', () => {
     globalThis.__openURL = vi.fn(async () => true);
     const onSave = vi.fn(async () => {});

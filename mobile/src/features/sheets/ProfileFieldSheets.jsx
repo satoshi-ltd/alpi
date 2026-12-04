@@ -189,8 +189,6 @@ export function ModelSheet({
   subtitle = null,
   allowClear = false,
   inheritModel = '',
-  exclude = null,
-  primaryLabel = null,
 }) {
   const { colors, fonts, fontSizes } = useTheme();
   const toast = useToast();
@@ -235,7 +233,7 @@ export function ModelSheet({
       const src = sources[s];
       for (let i = 0; i < src.length; i += 1) {
         const m = src[i];
-        if (!m || seen.has(m) || exclude?.includes(m)) continue;
+        if (!m || seen.has(m)) continue;
         seen.add(m);
         const k = providerKeyOf(m, ollamaServers);
         if (!acc[k]) acc[k] = [];
@@ -243,7 +241,7 @@ export function ModelSheet({
       }
     }
     return acc;
-  }, [profileModels, ollama.data, ollamaServers, exclude]);
+  }, [profileModels, ollama.data, ollamaServers]);
 
   // ollama/* first (local before cloud) matches desktop ProviderPickerForm order.
   const KNOWN_ORDER = ['anthropic', 'openai', 'openrouter', 'gemini', 'groq'];
@@ -270,7 +268,7 @@ export function ModelSheet({
       title={title}
       subtitle={subtitle ?? `@${profileLabel(profileName ?? '')} · default model`}
       primaryAction={{
-        label: primaryLabel ?? (allowClear ? 'Save' : 'Set default'),
+        label: allowClear ? 'Save' : 'Set default',
         onPress: save,
         disabled: allowClear ? false : !picked,
         loading: saving,

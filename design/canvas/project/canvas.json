@@ -616,14 +616,6 @@
    "title": "Phone \u00b7 message actions",
    "page": "mobile"
   },
-  "Phone-FallbacksSheet.dc.html": {
-   "x": 2342,
-   "y": 34680,
-   "w": 390,
-   "h": 844,
-   "title": "Phone \u00b7 fallback models, reorder and remove",
-   "page": "mobile"
-  },
   "Fold-Schedule.dc.html": {
    "x": 0,
    "y": 35764,
@@ -795,7 +787,6 @@
   "Phone-ToolSheet.dc.html",
   "Phone-SelectText.dc.html",
   "Phone-MessageActions.dc.html",
-  "Phone-FallbacksSheet.dc.html",
   "Fold-Schedule.dc.html",
   "Fold-Notifications.dc.html",
   "Phone-States.dc.html",

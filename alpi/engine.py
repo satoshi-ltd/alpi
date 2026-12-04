@@ -646,7 +646,6 @@ class Engine:
         self.cfg.tools.execution = fresh.tools.execution
         self.cfg.tools.terminal.allow_network = fresh.tools.terminal.allow_network
         self.cfg.tiers = fresh.tiers
-        self.cfg.fallback_models = fresh.fallback_models
         self.cfg.relay = fresh.relay
         openrouter = self.cfg.providers.get("openrouter")
         if not isinstance(openrouter, dict):
@@ -848,7 +847,6 @@ class Engine:
         failure_streak: list[tuple[str, str, str]] = []
         hinted_failures: set[str] = set()
         exhausted_tools: set[str] = set()
-        fallback_queue = list(self.cfg.fallback_models)
         from alpi import prompt_cache as _pc
         call_kwargs.update(_pc.cache_kwargs_for_model(call_kwargs.get("model", ""), call_kwargs.get("api_base")))
         call_kwargs = self._with_affinity(call_kwargs)
@@ -936,7 +934,6 @@ class Engine:
                 final: dict = {}
                 call_done = False
                 first_text_at_step_start = first_text_delta_at
-                # Same-step loop: a fallback retries THIS call — step_idx advances only when an LLM call completes.
                 while not call_done:
                     if self.interrupt_requested:
                         self._finalize_interrupt(emit)
@@ -1003,39 +1000,9 @@ class Engine:
                         ):
                             deadline_hit = True
                             break
-                        # Visible partials block fallback only when a client could have observed them.
-                        fb_applied = False
-                        if dispatch_wg_id:
-                            accumulated_text = []
-                        if not accumulated_text:
-                            while fallback_queue:
-                                fb_model = fallback_queue.pop(0)
-                                if fb_model == turn_model:
-                                    continue
-                                try:
-                                    fb_kwargs = cfg_mod.resolve_model(self.cfg, model=fb_model)
-                                except Exception:  # noqa: BLE001
-                                    continue
-                                fb_kwargs.update(_pc.cache_kwargs_for_model(fb_kwargs.get("model", ""), fb_kwargs.get("api_base")))
-                                fb_kwargs = self._with_affinity(fb_kwargs)
-                                logging.getLogger("alpi.engine").warning(
-                                    "model %s failed (%s); falling back to %s",
-                                    turn_model, llm_errors.explain(e).detail, fb_model,
-                                )
-                                failed_model = turn_model
-                                call_kwargs = fb_kwargs
-                                turn_model = fb_model
-                                turn_effort = ""
-                                turn_routing.append(f"fallback:{fb_model}")
-                                # raw provider error may carry credentials; frames persist for replay
-                                emit(AgentEvent(
-                                    kind="routing", model=fb_model,
-                                    text=f"model {failed_model} failed; falling back to {fb_model}",
-                                ))
-                                fb_applied = True
-                                break
-                        if fb_applied:
-                            continue
+                        # Falls through to the interrupt exit below, which keeps any text already streamed.
+                        if self.interrupt_requested:
+                            break
                         explained = llm_errors.explain(e)
                         turn_error = explained.detail
                         logging.getLogger("alpi.engine").warning(

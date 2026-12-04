@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.19.68 — 2026-12-04 — a turn never switches model on its own
+
+- Fallback models are gone: a model that fails surfaces its error instead of the turn quietly moving to another one. Profiles are tuned to their model.
+- An old `fallback_models` key in `config.yaml` is ignored and leaves the file on its next save; `alpi setup → Routing models` no longer lists it, and `host.config.set_field` refuses the key (`unset_field` still clears it).
+- Stopping a turn while its provider is failing ends it as stopped, without an error, keeping any text already shown.
+
 ## v0.19.67 — 2026-12-04 — the agent knows how dictation looks while it transcribes
 
 - The agent's knowledge of the apps covers the new transcribing state of the composer mic, so it can explain what the user sees while a recording turns into text.

@@ -27,7 +27,6 @@ export default function ModelPicker({
   effortSupported = false,
   effortLevels,
   onEffortChange,
-  exclude = null,
   placeholder = null,
   inherit = null,
 }) {
@@ -63,7 +62,7 @@ export default function ModelPicker({
     const seen = new Set();
     const groups = {};
     for (const m of [...(models ?? []), ...ollamaModels]) {
-      if (!m || seen.has(m) || exclude?.includes(m)) continue;
+      if (!m || seen.has(m)) continue;
       seen.add(m);
       const i = m.indexOf("/");
       const rawProvider = i === -1 ? "other" : m.slice(0, i);
@@ -73,7 +72,7 @@ export default function ModelPicker({
       groups[provider].push({ id: m, label });
     }
     return shortLabels(groups);
-  }, [models, ollamaModels, ollamaModelSet, exclude]);
+  }, [models, ollamaModels, ollamaModelSet]);
 
   const active = value ?? defaultModel ?? null;
   const isOverride = mode === "override" && value != null && value !== defaultModel;

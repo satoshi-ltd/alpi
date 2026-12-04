@@ -909,7 +909,6 @@ def phone_profile_settings():
     m_row("Fast model", "side-tasks and delegation", "Profile model"),
     m_row("Deep model", "escalation and deep research", "Profile model"),
     m_row("Vision model", "images and screenshots", "Profile model"),
-    m_row("Fallbacks", "tried in order when the main model&#39;s provider fails", "1"),
     m_row("Budget", "daily spend cap", control=meter("$0.00", "/$1.00", 0)),
     m_row("Workspace", "", "/data/workspace/doc"),
     m_row("Appearance", "", control='<span style="display: inline-flex; align-items: center; gap: 8px">' + identity_glyph("doc", DOC_ACCENT, 28) + '<span style="font-size: 14px; font-weight: 500; color: #454545">blue bell</span><span style="font-family: ' + MONO + '; font-size: 13px; font-weight: 500; color: #6b6b6b">#3899e2</span></span>'),
@@ -993,7 +992,6 @@ def fold_profile_settings():
 {m_wide_row("Fast model", "side-tasks and delegation", "Profile model")}
 {m_wide_row("Deep model", "escalation and deep research", "Profile model")}
 {m_wide_row("Vision model", "images and screenshots", "Profile model")}
-{m_wide_row("Fallbacks", "tried in order when the main model&#39;s provider fails", "1")}
 {m_wide_row("Budget", "daily spend cap", control=meter("$0.00", "/$1.00", 0))}
 {m_wide_row("Workspace", "", "/data/workspace/doc")}
 {m_wide_row("Appearance", "", control='<span style="display: inline-flex; align-items: center; gap: 8px">' + identity_glyph("doc", DOC_ACCENT, 28) + '<span style="font-size: 14px; font-weight: 500; color: #454545">blue bell</span><span style="font-family: ' + MONO + '; font-size: 13px; font-weight: 500; color: #6b6b6b">#3899e2</span></span>')}
@@ -1384,7 +1382,7 @@ def build(desktop_boards):
         ("Workgroups", [("Phone-RosterWorkgroups.dc.html", phone_roster_workgroups(), X_PHONE, 390, 844, "Phone · roster, workgroups that move, then recent ones up to five, then All workgroups"), ("Phone-Workgroups.dc.html", phone_workgroups(), X_PHONE + 470, 390, 844, "Phone · all workgroups, the four filters with counts and the rows by state")]),
         ("Overlays", [("Fold-Sheet.dc.html", MOBILE_OVERLAYS["fold_sheet"](), X_FOLD, 852, 884, "Fold · sheet as a centred dialog"), ("Phone-Sheet.dc.html", MOBILE_OVERLAYS["phone_sheet"](), X_PHONE, 390, 844, "Phone · sheet"), ("Phone-ActionSheet.dc.html", MOBILE_OVERLAYS["phone_action"](), X_PHONE + 470, 390, 844, "Phone · action sheet"), ("Phone-TypedConfirm.dc.html", MOBILE_OVERLAYS["phone_confirm"](), X_PHONE + 940, 390, 844, "Phone · typed confirm"), ("Phone-ConnectionSheet.dc.html", MOBILE_OVERLAYS["phone_connection"](), X_PHONE + 1410, 390, 844, "Phone · connection sheet")]),
         ("Fold overlays and the row menu", [("Fold-ActionPopover.dc.html", MOBILE_OVERLAYS["fold_popover"](), X_FOLD, 852, 884, "Fold · action sheet as a popover under its trigger"), ("Phone-RowMenu.dc.html", MOBILE_OVERLAYS["phone_row_menu"](), X_PHONE, 390, 844, "Phone · a long-pressed row lifts with its menu")]),
-        ("Sheets", [("Phone-ToolSheet.dc.html", MOBILE_OVERLAYS["phone_tool"](), X_PHONE, 390, 844, "Phone · tool step sheet"), ("Phone-SelectText.dc.html", MOBILE_OVERLAYS["phone_select"](), X_PHONE + 470, 390, 844, "Phone · select text"), ("Phone-MessageActions.dc.html", MOBILE_OVERLAYS["phone_message"](), X_PHONE + 940, 390, 844, "Phone · message actions"), ("Phone-FallbacksSheet.dc.html", MOBILE_OVERLAYS["phone_fallbacks"](), X_PHONE + 1410, 390, 844, "Phone · fallback models, reorder and remove")]),
+        ("Sheets", [("Phone-ToolSheet.dc.html", MOBILE_OVERLAYS["phone_tool"](), X_PHONE, 390, 844, "Phone · tool step sheet"), ("Phone-SelectText.dc.html", MOBILE_OVERLAYS["phone_select"](), X_PHONE + 470, 390, 844, "Phone · select text"), ("Phone-MessageActions.dc.html", MOBILE_OVERLAYS["phone_message"](), X_PHONE + 940, 390, 844, "Phone · message actions")]),
         ("Schedule", [("Fold-Schedule.dc.html", fold_schedule(), X_FOLD, 1104, FOLD_SCHEDULE_H, "Fold · schedule, list and job side by side"), ("Fold-Notifications.dc.html", fold_notifications(), X_FOLD + 1180, 1104, FOLD_NOTIFICATIONS_H, "Fold · notifications, list and reader side by side")]),
         ("States", [("Phone-States.dc.html", phone_states(), X_FOLD, 1280, STATES_H, "Phone · empty, error and offline states")]),
     )

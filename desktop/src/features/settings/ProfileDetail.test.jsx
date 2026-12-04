@@ -38,7 +38,6 @@ vi.mock("./fields/agent.jsx", () => ({
   TierField: () => null,
   TierEffortField: ({ name }) => <span data-testid={`tier-effort-${name}`} />,
   VisionModelField: () => <span>vision field</span>,
-  FallbackModelsField: () => <span>fallbacks field</span>,
   VoiceField: () => null,
 }));
 const workgroupsProbe = vi.hoisted(() => ({ count: 0 }));
@@ -322,35 +321,11 @@ describe("ProfileDetail — vision model gating", () => {
   });
 });
 
-describe("ProfileDetail — fallback models row", () => {
-  const renderDetail = () =>
-    render(
-      <ProfileDetail
-        profile={{ name: "pulse" }}
-        profiles={[]}
-        activeConnection={{ id: "remote" }}
-      />,
-    );
-
-  it("shows the row only when the daemon sends the list", () => {
-    Object.assign(stableDetail, { models: ["openrouter/main"], fallback_models: [] });
-    const first = renderDetail();
-    expect(screen.getByText("Fallbacks")).toBeInTheDocument();
-    expect(screen.getByText("fallbacks field")).toBeInTheDocument();
-    expect(screen.getByText("fallbacks field").closest("[data-settings-row]").className).toMatch(/fieldRowStacked/);
-    expect(screen.getByText("Tried in order when the main model's provider fails.").className).toMatch(/fieldHelper/);
-    first.unmount();
-
-    delete stableDetail.fallback_models;
-    renderDetail();
+describe("ProfileDetail — no fallback row", () => {
+  it("draws no Fallbacks row, even for an older daemon that still sends the list", () => {
+    Object.assign(stableDetail, { models: ["openrouter/main"], fallback_models: ["openai/gpt-x"] });
+    render(<ProfileDetail profile={{ name: "pulse" }} profiles={[]} activeConnection={{ id: "remote" }} />);
     expect(screen.queryByText("Fallbacks")).toBeNull();
-    delete stableDetail.models;
-  });
-
-  it("keeps a configured list editable after its providers disappear", () => {
-    Object.assign(stableDetail, { models: [], fallback_models: ["openai/gpt-x"] });
-    renderDetail();
-    expect(screen.getByText("fallbacks field")).toBeInTheDocument();
     delete stableDetail.models;
     delete stableDetail.fallback_models;
   });

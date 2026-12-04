@@ -1,4 +1,4 @@
-"""Engine-side dynamic routing: ALPI_TIER, fallback chain, reactive escalation."""
+"""Engine-side dynamic routing: ALPI_TIER, reactive escalation."""
 
 from __future__ import annotations
 
@@ -108,48 +108,6 @@ def test_alpi_tier_env_with_unconfigured_tier_uses_main(monkeypatch, tmp_path: P
     assert engine.session.turns[-1].model == "base-model"
 
 
-def test_fallback_chain_swaps_model_when_provider_fails(monkeypatch, tmp_path: Path) -> None:
-    engine = _make_engine(monkeypatch, tmp_path, {
-        "model": "primary",
-        "fallback_models": ["backup"],
-    })
-
-    def script(i, kw):
-        if kw.get("model") == "primary":
-            raise RuntimeError("provider down")
-        return _final_chunk("saved by backup")
-
-    calls = _scripted_stream(monkeypatch, script)
-    events = []
-    engine.run_turn("hi", emit=events.append)
-    routing = [e for e in events if e.kind == "routing"]
-    assert len(routing) == 1
-    assert routing[0].model == "backup"
-    assert "backup" in routing[0].text
-    assert calls[-1]["model"] == "backup"
-    done = next(e for e in events if e.kind == "assistant_done" and e.final)
-    assert done.text == "saved by backup"
-    assert engine.session.turns[-1].model == "backup"
-    assert not [e for e in events if e.kind == "error"]
-
-
-def test_fallback_exhausted_surfaces_error(monkeypatch, tmp_path: Path) -> None:
-    engine = _make_engine(monkeypatch, tmp_path, {
-        "model": "primary",
-        "fallback_models": ["backup"],
-    })
-
-    def script(i, kw):
-        raise RuntimeError(f"down: {kw.get('model')}")
-
-    _scripted_stream(monkeypatch, script)
-    events = []
-    engine.run_turn("hi", emit=events.append)
-    assert len([e for e in events if e.kind == "routing"]) == 1
-    errors = [e for e in events if e.kind == "error"]
-    assert errors and "backup" in errors[0].detail and errors[0].text == "The model call failed."
-
-
 def test_a_provider_failure_reaches_the_user_as_a_plain_sentence(monkeypatch, tmp_path: Path) -> None:
     import litellm
 
@@ -176,19 +134,22 @@ def test_a_provider_failure_reaches_the_user_as_a_plain_sentence(monkeypatch, tm
     assert "Openrouter" not in error.text
 
 
-def test_no_fallback_after_partial_output(monkeypatch, tmp_path: Path) -> None:
+def test_a_failing_model_surfaces_its_error_and_never_switches_to_another(monkeypatch, tmp_path: Path) -> None:
     engine = _make_engine(monkeypatch, tmp_path, {
         "model": "primary",
         "fallback_models": ["backup"],
     })
+    models: list[str] = []
 
     def fake_stream(messages, tools, **kwargs):
-        yield {"text_delta": "half a rep"}
-        raise RuntimeError("mid-stream drop")
+        models.append(kwargs.get("model"))
+        raise RuntimeError("provider down")
+        yield {}
 
     monkeypatch.setattr("alpi.llm.stream", fake_stream)
     events = []
     engine.run_turn("hi", emit=events.append)
+    assert len(models) == 1 and "backup" not in models
     assert not [e for e in events if e.kind == "routing"]
     assert [e for e in events if e.kind == "error"]
 
@@ -401,29 +362,6 @@ def test_live_tier_edit_applies_on_next_turn(monkeypatch, tmp_path: Path) -> Non
     }))
     engine.run_turn("two", emit=lambda e: None)
     assert calls[-1]["model"] == "flash-model"
-
-
-def test_fallback_routing_event_never_leaks_provider_exception_text(
-    monkeypatch, tmp_path: Path,
-) -> None:
-    engine = _make_engine(monkeypatch, tmp_path, {
-        "model": "primary",
-        "fallback_models": ["backup"],
-    })
-
-    def script(i, kw):
-        if kw.get("model") == "primary":
-            raise RuntimeError(
-                "401 from provider; request headers: Authorization: Bearer sk-secret-123"
-            )
-        return _final_chunk("ok")
-
-    _scripted_stream(monkeypatch, script)
-    events = []
-    engine.run_turn("hi", emit=events.append)
-    routing = next(e for e in events if e.kind == "routing")
-    assert "Bearer" not in routing.text and "sk-secret" not in routing.text
-    assert "primary" in routing.text and "backup" in routing.text
 
 
 def test_compaction_fits_transcript_to_the_fast_tier_window(

@@ -1,4 +1,4 @@
-"""Mid-stream transient errors: llm.stream owns same-model retries (until visible text), the engine owns fallback without consuming a step."""
+"""Mid-stream transient errors: llm.stream owns same-model retries (until visible text), the engine surfaces the error without consuming a step."""
 
 from __future__ import annotations
 
@@ -28,13 +28,10 @@ def _wrapped_timeout() -> MidStreamFallbackError:
     return err
 
 
-def _mk_engine(tmp_path: Path, monkeypatch, *, max_steps: int = 6, fallbacks: list[str] | None = None) -> Engine:
+def _mk_engine(tmp_path: Path, monkeypatch, *, max_steps: int = 6) -> Engine:
     home = tmp_path / "h"
     home.mkdir()
-    yaml = "model: gpt-5.4-mini\n"
-    if fallbacks:
-        yaml += "fallback_models:\n" + "".join(f"- {m}\n" for m in fallbacks)
-    (home / "config.yaml").write_text(yaml)
+    (home / "config.yaml").write_text("model: gpt-5.4-mini\n")
     monkeypatch.setattr("alpi.engine._maybe_load_mcps", lambda _cfg: [])
     monkeypatch.setattr(Engine, "_build_system_prompt", lambda self: "you are alpi")
     monkeypatch.setattr("alpi.ctx_window.resolve", lambda _h, _c, _m: 400_000)
@@ -47,7 +44,6 @@ def _mk_engine(tmp_path: Path, monkeypatch, *, max_steps: int = 6, fallbacks: li
     cfg = Config(
         home=home,
         model="gpt-5.4-mini",
-        fallback_models=list(fallbacks or []),
         tools=ToolsConfig(max_steps_per_turn=max_steps),
         runtime=RuntimeConfig(max_retries=2, retry_backoff_s=0.0),
         raw={},
@@ -64,37 +60,8 @@ def _ok_stream():
     }
 
 
-def test_fallback_retries_the_same_step_with_tools_and_messages(tmp_path, monkeypatch) -> None:
-    eng = _mk_engine(tmp_path, monkeypatch, max_steps=1, fallbacks=["gpt-5.4-pro"])
-    calls: list[dict] = []
-
-    def fake_stream(messages, tools, **kwargs):
-        calls.append({
-            "model": kwargs.get("model"),
-            "n_tools": len(tools or []),
-            "messages": [m.get("content") for m in messages],
-        })
-        if len(calls) == 1:
-            yield {"reasoning_delta": "hmm"}
-            raise _wrapped_timeout()
-        yield from _ok_stream()
-
-    monkeypatch.setattr("alpi.llm.stream", fake_stream)
-
-    events = []
-    eng.run_turn("q", emit=events.append)
-
-    assert [c["model"] for c in calls] == ["gpt-5.4-mini", "gpt-5.4-pro"]
-    assert calls[1]["n_tools"] == calls[0]["n_tools"] > 0, "fallback call must keep the tool schemas"
-    assert calls[1]["messages"] == calls[0]["messages"], "fallback call must replay the same messages"
-    assert not any("step tool limit" in str(m) for m in calls[1]["messages"]), "no wrap-up prompt: the step was not consumed"
-    assert not any(e.kind == "error" for e in events)
-    finals = [e for e in events if e.kind == "assistant_done" and e.final]
-    assert finals and finals[-1].text == "all good"
-
-
 def test_visible_text_partial_still_surfaces_the_error(tmp_path, monkeypatch) -> None:
-    eng = _mk_engine(tmp_path, monkeypatch, fallbacks=["gpt-5.4-pro"])
+    eng = _mk_engine(tmp_path, monkeypatch)
     calls = {"n": 0}
 
     def fake_stream(messages, tools, **kwargs):
@@ -107,42 +74,9 @@ def test_visible_text_partial_still_surfaces_the_error(tmp_path, monkeypatch) ->
     events = []
     eng.run_turn("q", emit=events.append)
 
-    assert calls["n"] == 1, "no fallback once visible text streamed"
+    assert calls["n"] == 1
     errors = [e for e in events if e.kind == "error"]
     assert errors and errors[0].transient is True
-
-
-def test_workgroup_visible_partial_falls_back_in_same_turn(tmp_path, monkeypatch) -> None:
-    eng = _mk_engine(tmp_path, monkeypatch, max_steps=1, fallbacks=["gpt-5.4-pro"])
-    monkeypatch.setenv("ALPI_WORKGROUP_DISPATCH", "wg_1")
-    monkeypatch.setattr("alpi.alp.agent_context.build", lambda *_a, **_kw: "[workgroup]")
-    calls: list[tuple[str, bool]] = []
-
-    def fake_stream(messages, tools, replay_visible=False, **kwargs):
-        calls.append((kwargs.get("model"), replay_visible))
-        if len(calls) == 1:
-            yield {"text_delta": "partial invisible preamble"}
-            raise _wrapped_timeout()
-        yield from _ok_stream()
-
-    monkeypatch.setattr("alpi.llm.stream", fake_stream)
-    deliveries = []
-    monkeypatch.setattr(
-        "alpi.tools.execute",
-        lambda name, args, **_kwargs: deliveries.append((name, dict(args)))
-        or ToolResult(ok=True, output="posted"),
-    )
-    events = []
-    eng.run_turn("q", emit=events.append)
-
-    assert calls == [
-        ("gpt-5.4-mini", True),
-        ("gpt-5.4-pro", True),
-    ]
-    assert deliveries == [("workgroup_post", {"wg_id": "wg_1", "text": "all good"})]
-    assert not any(e.kind == "error" for e in events)
-    finals = [e for e in events if e.kind == "assistant_done" and e.final]
-    assert finals == []
 
 
 def test_workgroup_retry_reset_discards_partial_text(tmp_path, monkeypatch) -> None:
@@ -202,7 +136,7 @@ def test_tool_call_stream_emits_model_progress(tmp_path, monkeypatch) -> None:
     assert any(e.kind == "model_state" for e in events)
 
 
-def test_error_without_fallbacks_surfaces_after_one_call(tmp_path, monkeypatch) -> None:
+def test_a_failed_call_surfaces_after_one_call_and_never_switches_model(tmp_path, monkeypatch) -> None:
     eng = _mk_engine(tmp_path, monkeypatch)
     calls = {"n": 0}
 
@@ -217,24 +151,6 @@ def test_error_without_fallbacks_surfaces_after_one_call(tmp_path, monkeypatch) 
     eng.run_turn("q", emit=events.append)
 
     assert calls["n"] == 1
-    assert any(e.kind == "error" for e in events)
-
-
-def test_exhausted_fallbacks_surface_the_error(tmp_path, monkeypatch) -> None:
-    eng = _mk_engine(tmp_path, monkeypatch, fallbacks=["gpt-5.4-pro"])
-    calls = {"n": 0}
-
-    def fake_stream(messages, tools, **kwargs):
-        calls["n"] += 1
-        yield {"reasoning_delta": "hmm"}
-        raise _wrapped_timeout()
-
-    monkeypatch.setattr("alpi.llm.stream", fake_stream)
-
-    events = []
-    eng.run_turn("q", emit=events.append)
-
-    assert calls["n"] == 2
     assert any(e.kind == "error" for e in events)
 
 
@@ -424,13 +340,14 @@ def test_is_transient_unwraps_the_cause_chain() -> None:
     assert llm.is_transient(outer)
 
 
-def test_interrupt_during_primary_failure_never_dials_the_fallback(tmp_path, monkeypatch) -> None:
-    eng = _mk_engine(tmp_path, monkeypatch, fallbacks=["gpt-5.4-pro"])
+def test_interrupt_during_a_failed_call_ends_the_turn_without_an_error(tmp_path, monkeypatch) -> None:
+    eng = _mk_engine(tmp_path, monkeypatch)
     calls = {"n": 0}
 
     def fake_stream(messages, tools, **kwargs):
         calls["n"] += 1
         yield {"reasoning_delta": "hmm"}
+        yield {"text_delta": "half an ans"}
         eng.request_interrupt("user")
         raise _wrapped_timeout()
 
@@ -439,8 +356,11 @@ def test_interrupt_during_primary_failure_never_dials_the_fallback(tmp_path, mon
     events = []
     eng.run_turn("q", emit=events.append)
 
-    assert calls["n"] == 1, "fallback must not start after an interrupt"
+    assert calls["n"] == 1
     assert not any(e.kind == "error" for e in events)
+    assert any(e.kind == "interrupted" for e in events)
+    assert eng.session.turns[-1].interrupted
+    assert eng.session.messages[-1] == {"role": "assistant", "content": "half an ans"}
 
 
 
@@ -458,7 +378,7 @@ def _cross_deadline(deadline: dict, overshoot: float = 0.05) -> None:
 
 def test_deadline_during_primary_failure_goes_to_time_limit_wrapup(tmp_path, monkeypatch) -> None:
     import time as _time
-    eng = _mk_engine(tmp_path, monkeypatch, fallbacks=["gpt-5.4-pro"])
+    eng = _mk_engine(tmp_path, monkeypatch)
     # The budget must outlast run_turn's own setup, or the loop breaks before the primary
     # call and the wrap-up becomes the only call. _cross_deadline then spends whatever is
     # left, so the test costs about _DEADLINE_BUDGET_S however slow the machine is.
@@ -490,7 +410,7 @@ def test_deadline_during_primary_failure_goes_to_time_limit_wrapup(tmp_path, mon
 
     assert len(calls) == 2
     assert calls[0]["n_tools"] > 0
-    assert calls[1]["n_tools"] == 0, "second call must be the tools-off time-limit wrap-up, not the fallback"
+    assert calls[1]["n_tools"] == 0, "second call must be the tools-off time-limit wrap-up"
     assert any(
         "out of time" in str(m.get("content", "")) for m in calls[1]["messages"]
     ), "wrap-up prompt must be the time-limit one"

@@ -292,17 +292,6 @@ def section(title, kicker="", body="", first=False):
 </div>"""
 
 
-def fallbacks_lines(models=("claude-sonnet-5-5",)):
-    def act(label, icon, off=False):
-        html = button(label, "ghost", "sm", icon, icon_only=True)
-        return html.replace("cursor: pointer", "cursor: default; opacity: 0.4") if off else html
-    entries = [
-        f'{mono12(f"{i} · {m}")}{act("Move up", "chevron-up", i == 1)}{act("Move down", "chevron-down", i == len(models))}{act("Remove", "x")}'
-        for i, m in enumerate(models, 1)
-    ]
-    return [*entries, selectish("Add fallback")]
-
-
 def bleed(control):
     at = control.rfind("<button ")
     if at < 0 or not control.rstrip().endswith("</button>"):
@@ -423,7 +412,6 @@ def desktop_profile_settings():
             row("fast model", inherited_model(), desc="Side tasks and delegation."),
             row("deep model", inherited_model(), desc="Escalation and deep research."),
             row("vision model", inherited_model(), desc="Images that tools read, and browser screenshots."),
-            row("fallbacks", "", desc="Tried in order when the main model&#39;s provider fails.", lines=fallbacks_lines()),
             row("budget", selectish("$1.00/day")),
             row("workspace", field_input("/data/workspace/doc") + button("Browse…", "ghost", "sm")),
             row("appearance", selectish(f'<span style="display: inline-flex; align-items: center; gap: 8px">{identity_glyph("doc", DOC_ACCENT, 16)}blue bell</span>')),

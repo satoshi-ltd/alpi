@@ -7,7 +7,7 @@ alpi works with any model speaking the OpenAI tool-calling protocol via LiteLLM,
 - Tool-heavy profile -> strong tool-calling/router model (see Good primary routers).
 - Cheap background work -> cheaper service model, only if the task is low-risk.
 - Local/private -> capable local model; warn that weak local tool calling breaks multi-step workflows.
-- Fallback models: stored in config, but do not promise automatic runtime escalation unless the installed version explicitly implements it.
+- A model that fails surfaces its error; alpi never switches a turn to another model on its own.
 
 ## What matters
 
@@ -124,7 +124,7 @@ Usable as workers, not the main model for a skill-dependent profile:
 
 ## Production setups
 
-One primary model per profile; split roles across profiles (picks per tier in the tables above). Dynamic routing is opt-in via config: `tiers.fast` runs bounded side-work (compaction, memory reviewer, `research(depth=fast)`, `delegate(tier=fast)`, scheduled jobs with `tier: fast`), `tiers.deep` runs `research(depth=deep)` / `delegate(tier=deep)` plus the once-per-turn reactive escalation (3 consecutive tool failures or an empty reply; effort raised to high on the same model first when it was lower, blocked past 80% of the daily budget), and `fallback_models` is the availability chain when the active model fails before producing any output (edit it in `alpi setup → Routing models → Fallback models`, in the apps' profile settings under Fallbacks, or `host.config.set_field` with a list; see config.md). Unconfigured tiers resolve to the main model. Provider dashboards are a weak signal at best (biased by defaults/price/rate limits), and only when they reflect tool-heavy use, not chat benchmarks.
+One primary model per profile; split roles across profiles (picks per tier in the tables above). Dynamic routing is opt-in via config: `tiers.fast` runs bounded side-work (compaction, memory reviewer, `research(depth=fast)`, `delegate(tier=fast)`, scheduled jobs with `tier: fast`), `tiers.deep` runs `research(depth=deep)` / `delegate(tier=deep)` plus the once-per-turn reactive escalation (3 consecutive tool failures or an empty reply; effort raised to high on the same model first when it was lower, blocked past 80% of the daily budget). Unconfigured tiers resolve to the main model. Provider dashboards are a weak signal at best (biased by defaults/price/rate limits), and only when they reflect tool-heavy use, not chat benchmarks.
 
 ## Switching model
 

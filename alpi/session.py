@@ -83,7 +83,7 @@ class Turn:
     attachments: list[dict[str, Any]] = field(default_factory=list)  # bytes-free; carries a best-effort local path (may be unfetchable cross-client / post-TTL)
     output_attachments: list[dict[str, Any]] = field(default_factory=list)  # bytes-free; carries a best-effort local path (may be unfetchable cross-client / post-TTL)
     interrupted: bool = False
-    model: str = ""  # may differ from Session.model after escalation/fallback routing
+    model: str = ""  # may differ from Session.model after escalation routing
     # CL.4 — volatile per-turn context (# NOW, workgroup, skill hint, relay) rides the user turn instead of strippable system messages, so history stays append-only for the provider cache. UIs render `user`; only rehydration reads this.
     host_context: str = ""
 

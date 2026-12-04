@@ -994,18 +994,3 @@
 .pipelineBlock[hidden] {
   display: none;
 }
-
-.fallbackLabel {
-  display: inline-block;
-  max-width: 224px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: middle;
-}
-
-.fallbackActions {
-  display: inline-flex;
-  flex: none;
-  gap: var(--sp-4);
-}

@@ -40,13 +40,13 @@ describe("useProfileSnapshot", () => {
     act(() => { newer = result.current.refresh(); });
     expect(pending).toHaveLength(2);
     await act(async () => {
-      pending[1]({ detail: { fallback_models: ["b/y"] } });
+      pending[1]({ detail: { models: ["b/y"] } });
       await newer;
     });
     await act(async () => {
-      pending[0]({ detail: { fallback_models: ["a/x", "b/y"] } });
+      pending[0]({ detail: { models: ["a/x", "b/y"] } });
     });
-    expect(result.current.snapshot.detail.fallback_models).toEqual(["b/y"]);
+    expect(result.current.snapshot.detail.models).toEqual(["b/y"]);
     expect(result.current.loading).toBe(false);
   });
 

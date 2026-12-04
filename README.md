@@ -62,7 +62,7 @@ The design goal is sovereignty:
 - **Skills.** Reusable recipes under the profile's own `skills/`,
   scanner-gated and injected into the system prompt.
 - **Models.** Any provider through LiteLLM, first-class Ollama, per-profile
-  fast / deep tiers and fallbacks, and a daily USD cap enforced on every turn.
+  fast / deep tiers, and a daily USD cap enforced on every turn.
 - **Sub-agents.** Read-only `research` with three depth tiers, write-capable
   `delegate`, and bounded tool workflows.
 - **Automation.** Cron and one-shot schedules hosted by the daemon; an

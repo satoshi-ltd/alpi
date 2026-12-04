@@ -14,6 +14,11 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.26 — 2026-12-04 — profile settings without Fallbacks
+
+- The Fallbacks row and its sheet are gone from a profile's settings: alpi no longer switches a turn to another model when the main one fails; it shows the error.
+- Needs alpi ≥ 0.19.66 for the mic; everything else as before.
+
 ## v0.10.25 — 2026-12-04 — the recording stays in view while it turns into text
 
 - After Stop, the wave you recorded stays where it was, dimmed, while a band of light sweeps across it; Send steps away and the spinner takes Stop's place. After five seconds a quiet line says how long the recording is, so a slow daemon never looks stuck.

@@ -33,7 +33,6 @@ vi.mock("./fields/agent.jsx", () => ({
   ),
   TierField: () => null,
   VisionModelField: () => null,
-  FallbackModelsField: () => null,
   VoiceField: () => null,
 }));
 vi.mock("./fields/alp.jsx", () => ({

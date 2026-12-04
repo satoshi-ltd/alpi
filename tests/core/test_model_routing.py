@@ -100,15 +100,6 @@ def test_save_round_trips_tiers_and_omits_empty(tmp_path: Path) -> None:
     assert "tiers" not in raw
 
 
-def test_fallback_models_normalised_on_load(tmp_path: Path) -> None:
-    cfg = _load(tmp_path, {
-        "fallback_models": ["openrouter/a", " openrouter/a ", "", "openrouter/b"],
-    })
-    assert cfg.fallback_models == ["openrouter/a", "openrouter/b"]
-    cfg2 = _load(tmp_path, {"fallback_models": "openrouter/a"})
-    assert cfg2.fallback_models == []
-
-
 def _capture_resolver(monkeypatch) -> dict:
     captured: dict = {}
     real = cfg_mod.resolve_model

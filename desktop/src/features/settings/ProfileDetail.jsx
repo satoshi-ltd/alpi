@@ -33,7 +33,6 @@ import {
 } from "./fields/boundaries.jsx";
 import {
   AddProviderField,
-  FallbackModelsField,
   McpField,
   ModelField,
   ReasoningEffortField,
@@ -52,7 +51,6 @@ import { EmailCell } from "./fields/services.jsx";
 import { DaemonField } from "./fields/DaemonField.jsx";
 import { ThemeField } from "./fields/ThemeField.jsx";
 import { canSelfUpdate } from "../../../../common/updateHint.mjs";
-import { FALLBACK_HINT, fallbackList, hasFallbackModels } from "../../../../common/fallbackModels.mjs";
 import { effortLevels } from "../../../../common/reasoningEfforts.mjs";
 import {
   NetworkAddressField,
@@ -393,14 +391,6 @@ export default function ProfileDetail({
               <VisionModelField
                 profile={profile}
                 connectionId={connId}
-                onSaved={() => { const landed = refreshDetail(); onSaved?.(); return landed; }}
-              />
-            </Row>
-          )}
-          {hasFallbackModels(profile) && (hasModels || fallbackList(profile).length > 0) && (
-            <Row label="Fallbacks" keywords="fallback models outage provider" helper={FALLBACK_HINT} stacked>
-              <FallbackModelsField
-                profile={profile}
                 onSaved={() => { const landed = refreshDetail(); onSaved?.(); return landed; }}
               />
             </Row>

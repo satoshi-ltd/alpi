@@ -223,30 +223,6 @@ def test_a_span_closed_by_text_in_a_retried_attempt_is_dropped(bootstrapped_home
     assert turn.reasoning == "kept"
 
 
-def test_a_closed_span_of_a_failed_model_never_reaches_the_workgroup_fallback(tmp_path, monkeypatch):
-    from alpi import engine as engine_mod
-    from tests.core.test_engine_routing import _make_engine
-
-    monkeypatch.setenv("ALPI_WORKGROUP_DISPATCH", "wg1")
-    monkeypatch.setattr("alpi.alp.agent_context.build", lambda *a, **kw: "wg ctx")
-    engine = _make_engine(monkeypatch, tmp_path, {"model": "primary", "fallback_models": ["backup"]})
-
-    def _stream(*_a, **kwargs):
-        if kwargs.get("model") == "primary":
-            yield {"reasoning_delta": "DISCARDED"}
-            yield {"text_delta": "partial"}
-            raise RuntimeError("provider down")
-        yield {"reasoning_delta": "kept"}
-        yield {"text_delta": "answer"}
-        yield _final()
-
-    monkeypatch.setattr(engine_mod.llm, "stream", _stream)
-    engine.run_turn("go", lambda _ev: None)
-    turn = engine.session.turns[-1]
-    assert [sp.get("text") for sp in turn.reasoning_spans] == ["kept"]
-    assert turn.reasoning == "kept"
-
-
 def test_the_reasoned_seconds_follow_the_attempt_that_answered(bootstrapped_home, monkeypatch):
     from alpi import engine as engine_mod
 

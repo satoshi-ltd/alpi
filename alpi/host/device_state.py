@@ -297,7 +297,6 @@ def _profile_detail_payload(home: Path) -> dict[str, Any]:
         "models": _models(cfg, home),
         "provider_catalog": _provider_catalog(),
         "vision_model": cfg.tools.read_image.model,
-        "fallback_models": list(cfg.fallback_models),
         "model_reasoning_effort": cfg.model_reasoning.effort,
         "model_reasoning_supported": supports_reasoning(cfg.model, cfg.providers),
         "reasoning_efforts": list(VALID_EFFORTS),
@@ -619,6 +618,10 @@ async def _config_set_field(
     home = _resolve_home(str(params.get("profile") or ""))
     key = _config_key(params)
     _reject_removed_config_key(key)
+    if key in cfg_mod._RETIRED_KEYS:
+        raise host_server.HandlerError(
+            -32602, "invalid-params", data={"detail": f"{key} is not a config key"},
+        )
     if key == "host.endpoints":
         raise host_server.HandlerError(
             -32602,
@@ -678,17 +681,6 @@ async def _config_set_field(
         else:
             _unset_dotted(data, key)
         _prune_empty_tiers(data)
-    elif key == "fallback_models":
-        main_model = str(data.get("model") or cfg_mod.load(home).model or "").strip()
-        if main_model in coerced:
-            raise host_server.HandlerError(
-                -32602, "invalid-params",
-                data={"detail": f"fallback_models cannot include the main model {main_model}"},
-            )
-        if coerced:
-            data["fallback_models"] = coerced
-        else:
-            data.pop("fallback_models", None)
     elif key == "tui.shape":
         _set_dotted(data, key, coerced)
         _unset_dotted(data, "tui.fold")
@@ -750,6 +742,7 @@ def _reject_removed_config_key(key: str) -> None:
         raise host_server.HandlerError(
             -32602, "invalid-params", data={"detail": "tui.fold is not a config key; set tui.shape"},
         )
+
     if key == "service" or key.startswith("service."):
         raise host_server.HandlerError(
             -32602,
@@ -1174,33 +1167,6 @@ def _unset_dotted(data: dict[str, Any], key: str) -> None:
         cur.pop(parts[-1], None)
 
 
-_MAX_FALLBACKS = 16
-_MAX_MODEL_ID = 200
-
-
-def _plain_model_id(item: str) -> bool:
-    return len(item) <= _MAX_MODEL_ID and item.isprintable()
-
-
-def _coerce_fallback_models(value: Any) -> list[str]:
-    if isinstance(value, str):
-        try:
-            value = json.loads(value) if value.strip() else []
-        except (ValueError, RecursionError):
-            value = None
-    if isinstance(value, list) and len(value) > _MAX_FALLBACKS:
-        raise host_server.HandlerError(
-            -32602, "invalid-params",
-            data={"detail": f"fallback_models takes at most {_MAX_FALLBACKS} model ids"},
-        )
-    if not isinstance(value, list) or not all(isinstance(item, str) and _plain_model_id(item) for item in value):
-        raise host_server.HandlerError(
-            -32602, "invalid-params",
-            data={"detail": "fallback_models must be a list of model ids"},
-        )
-    return cfg_mod._normalize_fallbacks(value)
-
-
 # Settable keys that live in a free-form dict of the Config dataclass rather than a typed field or DEFAULT_CONFIG.
 _DICT_FIELD_TYPES: dict[str, type] = {
     "tools.web_search.max_per_turn": int,
@@ -1327,8 +1293,6 @@ def _typed_config_value(key: str, kind: type, value: Any) -> Any:
 
 
 def _coerce_config_value(key: str, value: Any) -> Any:
-    if key == "fallback_models":
-        return _coerce_fallback_models(value)
     if key in {"alp.tcp_port", "host.tcp_port"}:
         return _typed_config_value(key, int, value)
     if key == "alp.max_active_workgroups":

@@ -31,7 +31,7 @@ mcp:
   servers: {}
 ```
 
-Everything else (tool limits, TUI flags, fallback models, workspace)
+Everything else (tool limits, TUI flags, workspace)
 falls back to the defaults below at load time. Add a key to the YAML
 only when you want to override it.
 
@@ -81,25 +81,15 @@ Three options:
 |---|---|---|---|
 | `model` | `""` (empty; pick via `alpi setup → Model` — see `docs/MODELS.md`) | string | next session |
 | `workspace` | `""` (cwd at launch) | string | next session |
-| `fallback_models` | `[]` | list of strings — availability chain: when the active model fails before producing any output (provider down, credits exhausted) the turn retries down this list, sticking with the survivor for the rest of the turn. Edit it in `alpi setup → Routing models → Fallback models` (add, move up/down, remove, clear), in the apps' profile settings (Overview → Fallbacks, hidden on daemons that do not report the list) or over the host API (below) | next turn |
 | `tiers.fast.model` | `""` (use main) | string — cheap/fast model for routine work: compaction summaries, the memory reviewer, bio drafting, `research(depth=fast)`, and `delegate`/`schedule` runs that opt into `tier: fast`. Either tier written by hand as a plain string (`fast: <model>`) has no model until an app sets that tier, which rewrites it as a section that keeps the string as its model; any other non-section value is refused | next turn |
 | `tiers.fast.effort` | `""` | `low` \| `medium` \| `high` \| `xhigh` \| `max` — reasoning effort for the fast tier's own model (never inherits the profile effort) | next turn |
 | `tiers.deep.model` | `""` (use main) | string — stronger model for hard reasoning: `research(depth=deep)`, `delegate(tier=deep)`, and the escalation target when a turn accumulates 3 consecutive tool failures or an empty reply (once per turn, skipped past 80% of `budget.daily_usd`) | next turn |
 | `tiers.deep.effort` | `""` | `low` \| `medium` \| `high` \| `xhigh` \| `max` — reasoning effort for the deep tier's own model | next turn |
 | `providers.ollama` | `[]` | list of `{name, url}` — one per Ollama server | next session |
 | `providers.openrouter.models` | `[]` | list of OpenRouter model ids the user has picked | next session |
-| `providers.openrouter.ignore` | `[]` | OpenRouter provider slugs (lowercase, e.g. `together`) excluded from routing for every `openrouter/…` model of this profile, tiers and fallbacks included. An exclusion, not a pin: OpenRouter still picks freely among the rest, so `:nitro` sorting keeps working. Sent as `extra_body.provider.ignore` | next turn |
+| `providers.openrouter.ignore` | `[]` | OpenRouter provider slugs (lowercase, e.g. `together`) excluded from routing for every `openrouter/…` model of this profile, tiers included. An exclusion, not a pin: OpenRouter still picks freely among the rest, so `:nitro` sorting keeps working. Sent as `extra_body.provider.ignore` | next turn |
 | `public_bio` | `""` | string — one-line public tag-line broadcast to every workgroup this profile joins (source of truth for `Member.bio` on the hub), and the introduction both apps show under "Start a new thread" (3 lines at most on desktop, 5 on the phone). The default profile's system prompt lists every other profile on the machine with its bio and whether it is paused, so it can say who handles what. `alpi setup` keeps it to 200 characters; the apps save it as typed. Empty = don't publish; peers see name only. `AGENT.md` stays private. | next `workgroup.join`; the apps on their next summary read |
 | `paused` | `false` | bool — profile-level pause flag. Surfaced in the desktop / mobile profile summary so paired apps can show + respect the state; the daemon itself does not gate turns on this flag. Persisted only when `true`. | next host-plane read |
-
-Over the host API, `host.profile.detail` returns `fallback_models` as a list
-(`[]` when unset), and `host.config.set_field` with key `fallback_models`
-takes an ordered list of model ids, either a JSON array or a string holding
-one. Entries are trimmed and deduplicated keeping order; a non-list, more than
-16 entries, an entry that is not a string of at most 200 printable
-characters, or an entry equal to the main model is refused with
-`-32602 invalid-params`; an empty list, like `host.config.unset_field`,
-removes the key.
 
 ### Tools
 
@@ -857,7 +847,7 @@ model: chatgpt-plan/gpt-6.2-sol
 - Each profile signs in on its own (`alpi -p <profile> chatgpt login`), as each has its own keys. Never copy one profile's `secrets/chatgpt.json` into another: the tokens rotate at every renewal, so the copies end each other within the hour. Sign in again from the other profile instead.
 - OpenAI answers the sign-in at `127.0.0.1` of the device whose browser was used. The console and the desktop app listen there themselves; the desktop app hands the answer to its daemon, so it works with a remote daemon too. Where nothing can listen (the phone, or `--paste` on a server), the browser ends on a page that does not load and the person copies its address back. The daemon keeps the secret half of the attempt and does the exchange, so tokens never pass through an app.
 - Moving a profile's `secrets/chatgpt.json` to another daemon also works. Do not keep a copy in use on the first machine: refresh tokens rotate, and OpenAI may end the session for both when it sees an old one again.
-- Usage counts against the ChatGPT plan and its limits, shared with every other app that uses the plan; alpi records these turns at no cost. Review or cap it in [ChatGPT settings → Usage](https://chatgpt.com/settings/usage). A reached limit stops the turn with that link; alpi never moves the request to another provider on its own, unless the profile has `fallback_models`.
+- Usage counts against the ChatGPT plan and its limits, shared with every other app that uses the plan; alpi records these turns at no cost. Review or cap it in [ChatGPT settings → Usage](https://chatgpt.com/settings/usage). A reached limit stops the turn with that link; alpi never moves the request to another provider on its own.
 - On this route OpenAI accepts no sampling or output-length settings, so alpi sends none, and responses are never stored (`store: false`). alpi asks for the reasoning summary, so the model's thinking is shown as on other providers. OpenAI does not let a client turn on or steer prompt caching on this route (its cache options are refused), so a turn's cached tokens are whatever OpenAI reports, usually few.
 - In the apps: Profile settings → Providers → ChatGPT plan (desktop also offers it in New profile), with Continue with ChatGPT, the account in use, Manage usage and Sign out. The first sign-in that turns plan use on is confirmed with "You're using your ChatGPT plan", which stays until dismissed; the desktop model picker draws Manage usage at the right of its ChatGPT plan heading, and the phone lists it under the plan's models. Signing out from an app also deletes the registration, so the next sign-in may use another ChatGPT account. A profile without a model gets the plan's first model when it signs in. Only an admin device can sign in, see the account or sign out.
 
