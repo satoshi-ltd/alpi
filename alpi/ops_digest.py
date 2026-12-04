@@ -331,6 +331,9 @@ def _compaction_section(
                 ts = _safe_float(obj.get("ts"))
                 if ts < cutoff:
                     continue
+                # A failed summary changed nothing: counted as a compaction it would read as one that freed no tokens.
+                if obj.get("trigger") == "summary_failed":
+                    continue
                 if obj.get("trigger") == "prune":
                     prunes += 1
                     continue

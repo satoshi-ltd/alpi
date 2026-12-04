@@ -401,6 +401,9 @@ def _compaction(home: Path, now_ts: float) -> CompactionStats:
         age_days = (now_ts - ts) / 86400.0
         if age_days > 30:
             continue  # rolling window — older events don't inform current behaviour
+        # A failed summary changed nothing: counted as a compaction it would read as one that freed no tokens.
+        if obj.get("trigger") == "summary_failed":
+            continue
         if obj.get("trigger") == "prune":
             prunes_30d += 1
             continue

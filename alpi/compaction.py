@@ -38,6 +38,9 @@ DEFAULT_KEEP_HEAD = 2
 
 IMAGE_TOKENS = 1_500
 REQUEST_KEEP_RATIO = 0.15
+SUMMARY_RETRY_STEPS = 5
+SUMMARY_RETRY_GROWTH = 0.25
+SUMMARY_RETRY_CEILING = 0.9
 TODO_NOTE = "[engine] Open todos when the conversation above was summarised (the todo tool has the current list):"
 SUMMARY_ARGUMENT_CHARS = 300
 
@@ -141,6 +144,8 @@ class CompactionResult:
     summarized_messages: int = 0      # number of messages replaced by the summary
     tokens_before: int = 0
     tokens_after: int = 0
+    summary_failed: bool = False      # the summary came back empty, whether or not a model was asked
+    middle_tokens: int = 0            # size of the part it was asked to summarise
 
 
 def estimate_tokens(content: Any) -> int:
@@ -559,6 +564,8 @@ def compact(
             summarized_messages=0,
             tokens_before=tokens_before,
             tokens_after=estimate_messages_tokens(new_messages),
+            summary_failed=True,
+            middle_tokens=estimate_messages_tokens(middle),
         )
 
     summary_msg = {
@@ -694,7 +701,7 @@ def record_event(
     path = event_log_path(home)
     record = {
         "ts": time.time(),
-        "trigger": trigger,                       # "auto" | "manual" | "prune"
+        "trigger": trigger,                       # "auto" | "manual" | "prune" | "summary_failed"
         "session_id": session_id,
         "model": model,
         "ctx_window": ctx_window,

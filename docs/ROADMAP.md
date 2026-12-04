@@ -84,16 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Faults the fleet meets
 
-- **HARN.SUMMARY-BACKOFF** — A failed compaction summary is not asked again on the next step (H4)
-  `bug · alpi · agent · normal`
-  note: when the summariser returns nothing, [engine.py](../alpi/engine.py) (`:2090-2126`) and
-  [compaction.py](../alpi/compaction.py) (`:470-484`) try again on every step with a window-sized prompt. With a
-  fake model on a 112,000-token window, ten steps made ten summary calls of about 83,000 tokens each, against two
-  calls when the summariser works.
-  accept: after an empty or failed summary the next attempt waits until the middle has grown by a quarter or five
-  steps have passed, and a `summary_failed` line is written to `compaction.jsonl`; a fake-model test with an empty
-  summariser makes at most two summary calls in ten steps.
-
 - **SEC.COMPACT-ROLE** — A compaction summary reaches the model as untrusted data, not as a system message (S19)
   `bug · alpi · agent · normal`
   note: suspected, not exercised with a live model. [compaction.py](../alpi/compaction.py) (`:486-489`) inserts the

@@ -423,3 +423,18 @@ def test_the_digest_prints_prunes_when_nothing_compacted(home: Path) -> None:
     cli._render_digest(ops_digest.run_digest(home, window_days=7.0, now=now), console)
     out = console.export_text()
     assert "no compactions in last 7.0d" in out and "1 tool-output prune(s)" in out
+
+
+def test_a_failed_summary_is_not_counted_as_a_compaction(home: Path) -> None:
+    now = 1_700_000_000.0
+    log = home / "logs" / "compaction.jsonl"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    rows = [
+        {"ts": now - 60, "trigger": "auto", "tokens_before": 4000, "tokens_after": 1000, "fired": True},
+        {"ts": now - 30, "trigger": "summary_failed", "tokens_before": 4000, "tokens_after": 4000, "fired": False},
+    ]
+    log.write_text("\n".join(json.dumps(r) for r in rows))
+
+    c = ops_digest.run_digest(home, window_days=7.0, now=now).compaction
+
+    assert c.events_in_window == 1 and c.fired_pct == pytest.approx(1.0) and c.avg_ratio == pytest.approx(0.25)

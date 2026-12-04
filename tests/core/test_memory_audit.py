@@ -399,3 +399,18 @@ def test_the_audit_prints_prunes_when_nothing_compacted(home: Path) -> None:
     cli._render_audit(memory_audit.run_audit(home, now=now), console)
     out = console.export_text()
     assert "no compactions in last 30d" in out and "1 tool-output prune(s) in 30d" in out
+
+
+def test_a_failed_summary_is_not_counted_as_a_compaction(home: Path) -> None:
+    now = 1_700_000_000.0
+    log_dir = home / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    rows = [
+        {"ts": now - 60, "trigger": "auto", "tokens_before": 4000, "tokens_after": 1000, "fired": True},
+        {"ts": now - 30, "trigger": "summary_failed", "tokens_before": 4000, "tokens_after": 4000, "fired": False},
+    ]
+    (log_dir / "compaction.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+
+    report = memory_audit.run_audit(home, now=now)
+
+    assert report.compaction.events_30d == 1 and report.compaction.avg_ratio == pytest.approx(0.25)

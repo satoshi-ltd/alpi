@@ -342,6 +342,7 @@ class Engine:
         from alpi.host.connection_context import ConnectionContext, current
         self.home = home
         self.cfg = cfg
+        self._summary_backoff: dict | None = None
         self.connection_context = current()
         env_connection = os.environ.get("ALPI_CONNECTION_ID", "").strip()
         if env_connection and self.connection_context.connection_id == "host":
@@ -2119,9 +2120,25 @@ class Engine:
                 cost=cost, model=call_kwargs.get("model", ""),
             ))
 
+        backoff = None if force else self._summary_backoff
+        if backoff is not None and backoff["session"] != self.session.id:
+            backoff = self._summary_backoff = None
+        if backoff is not None:
+            backoff["steps"] += 1
+            now = compaction.estimate_messages_tokens(self.session.messages)
+            # Near the window there is nothing left to wait with: a skipped summary there ends in a context-length error.
+            if (
+                backoff["steps"] >= compaction.SUMMARY_RETRY_STEPS
+                or now - backoff["tokens"] >= compaction.SUMMARY_RETRY_GROWTH * backoff["middle"]
+                or now > compaction.SUMMARY_RETRY_CEILING * ctx_window
+            ):
+                backoff = None
+        asked = {"summary": False}
+
         def _summarize(transcript: str, max_tokens: int) -> str:
-            if not _side_budget_ok():
+            if backoff is not None or not _side_budget_ok():
                 return ""
+            asked["summary"] = True
             max_tokens = int(max_tokens)
             if summarizer_ctx > 0:
                 max_tokens = min(
@@ -2166,6 +2183,17 @@ class Engine:
             force=force,
             open_todos=_open_todos_text(self.session.todos),
         )
+        if result.fired:
+            self._summary_backoff = None
+        elif getattr(result, "summary_failed", False) and asked["summary"]:
+            self._summary_backoff = {
+                "steps": 0, "middle": int(getattr(result, "middle_tokens", 0)), "session": self.session.id,
+                "tokens": compaction.estimate_messages_tokens(new_messages),
+            }
+            compaction.record_event(
+                self.home, result=result, trigger="summary_failed", session_id=self.session.id,
+                model=self.session.model or self.cfg.model, ctx_window=ctx_window,
+            )
         if not result.fired and result.tool_truncated == 0:
             return
 
