@@ -1314,7 +1314,7 @@ class Engine:
                 for i, tc in enumerate(tool_calls):
                     reasoning_for_this_tool = batch_reasoning if i == 0 else ""
                     if self.interrupt_requested and not parallel_outcomes:
-                        skip_msg = "[skipped — user interrupted]"
+                        skip_msg = "[engine] skipped — user interrupted"
                         self.session.messages.append({
                             "role": "tool",
                             "tool_call_id": tc["id"],
@@ -1361,12 +1361,12 @@ class Engine:
                         try:
                             if args_error is not None:
                                 result = ToolResult(
-                                    ok=False, output="",
+                                    ok=False, output="", source="engine",
                                     error=tool_args.refusal(name, args_error, cut=i == cut_index),
                                 )
                             elif name in exhausted_tools:
                                 result = ToolResult(
-                                    ok=False, output="",
+                                    ok=False, output="", source="engine",
                                     error=(
                                         f"{name} is exhausted for this turn: its last "
                                         f"{_REPEAT_EXHAUST_AFTER} calls failed the same way. Do not call "
@@ -1375,13 +1375,13 @@ class Engine:
                                 )
                             elif relay_peer and relay_declined:
                                 result = ToolResult(
-                                    ok=False, output="",
+                                    ok=False, output="", source="engine",
                                     error="relay mode: the request was declined; no further tool calls run this turn",
                                 )
                             elif relay_peer and name == "decline":
                                 if relay_forwarded:
                                     result = ToolResult(
-                                        ok=False, output="",
+                                        ok=False, output="", source="engine",
                                         error=(
                                             f"relay mode: decline is not allowed after consulting "
                                             f"'{relay_peer}' in this turn"
@@ -1393,7 +1393,7 @@ class Engine:
                                         relay_declined = result.output.strip()
                             elif name == "decline":
                                 result = ToolResult(
-                                    ok=False, output="",
+                                    ok=False, output="", source="engine",
                                     error="decline is only available in relay mode",
                                 )
                             elif relay_peer and (
@@ -1401,7 +1401,7 @@ class Engine:
                                 or str(args.get("peer_id") or "").strip() != relay_peer
                             ):
                                 result = ToolResult(
-                                    ok=False, output="",
+                                    ok=False, output="", source="engine",
                                     error=f"relay mode: only peer '{relay_peer}' may be consulted",
                                 )
                             else:
@@ -1424,7 +1424,7 @@ class Engine:
                         "tool_call_id": tid,
                         "name": name,
                         "content": sanitize_tool_payload(
-                            name, payload, is_error=not result.ok,
+                            name, payload, is_error=not result.ok, source=getattr(result, "source", ""),
                         ),
                     })
                     turn_tools.append(ToolLog(

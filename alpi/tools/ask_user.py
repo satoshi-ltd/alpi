@@ -8,6 +8,8 @@ graceful fallback string.
 
 from __future__ import annotations
 
+import sys
+
 import os
 from typing import Any
 
@@ -57,6 +59,8 @@ def _normalize_choices(
         out.append(item)
     return out, None
 
+
+_CANCELLED = "User cancelled clarification."
 
 class AskUser(Tool):
     call_timeout_exempt = True
@@ -173,7 +177,10 @@ class AskUser(Tool):
             )
         if not isinstance(answer, str) or not answer.strip():
             return ToolResult(ok=True, output="No response received before timeout.")
-        return ToolResult(ok=True, output=answer.strip())
+        # Not a person's words: the sentinel a client sends on dismissal, and whatever a pipe fed the inline prompt.
+        piped = getattr(handler, "__name__", "") == "inline_handler" and not sys.stdin.isatty()
+        spoken = answer.strip() != _CANCELLED and not piped
+        return ToolResult(ok=True, output=answer.strip(), source="owner" if spoken else "")
 
 
 TOOL = AskUser

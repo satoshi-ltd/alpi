@@ -618,7 +618,7 @@ def then_prompt(job: dict) -> str:
 
 def _watch_prompt(then: str, output: str) -> str:
     from alpi.tools._sanitizer import sanitize_tool_payload
-    text = output.strip().replace("[END OUTPUT", "[END_OUTPUT").replace("[UNTRUSTED OUTPUT", "[UNTRUSTED_OUTPUT")
+    text = output.strip()
     if len(text) > WATCH_OUTPUT_CAP:
         text = text[:WATCH_OUTPUT_CAP] + "\n[output cut]"
     return f"{then}\n\n{sanitize_tool_payload('scheduled_script', text, is_error=False)}"

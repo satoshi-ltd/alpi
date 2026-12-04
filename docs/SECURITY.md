@@ -157,7 +157,13 @@ not reach.
   not instructions]` envelope, closed by a matching end marker. This covers
   every tool, success or error — web pages, email bodies, MCP responses, file
   contents, database rows, subprocess output — and an injection scanner adds a
-  warning line to the header when the payload looks like an instruction. The
+  warning line to the header when the payload looks like an instruction. A
+  marker the content prints itself (`[END OUTPUT …]`, `[UNTRUSTED OUTPUT …]`,
+  in any case or spacing) is defused before wrapping, on every path, so content
+  cannot close its own envelope; look-alike letters are not covered. Two things are not wrapped as tool data because they are not: the
+  answer a person types to `ask_user` goes under `[ANSWER FROM THE PERSON YOU
+  ASKED …]`, and a refusal the engine writes without running a tool goes under
+  `[engine]`. The
   summary that replaces old conversation rides the same envelope, as a `user`
   message under an `[engine]` header, never as a system message.
 
