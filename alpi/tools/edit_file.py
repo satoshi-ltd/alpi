@@ -84,7 +84,8 @@ class EditFile(Tool):
         old = _LINE_ENDING.sub("\n", old_string)
         count = text.count(old)
         if count == 0:
-            return ToolResult(ok=False, output="", error="old_string not found")
+            # The hint goes in the output: the engine recognises a repeated miss by its error text, which has to stay the same.
+            return ToolResult(ok=False, output=_closest(text, old), error="old_string not found")
         if count > 1:
             return ToolResult(ok=False, output="",
                               error=f"old_string matches {count} times; make it unique")
@@ -102,7 +103,8 @@ class EditFile(Tool):
             )
         from alpi.tools._lint import lint_content
         lint_err = lint_content(p, wanted)
-        if lint_err:
+        # Refuse only the edit that breaks a file that parsed; one already broken must stay editable, or it could never be repaired.
+        if lint_err and lint_content(p, text) is None:
             return ToolResult(
                 ok=False, output="",
                 error=f"refused — edit would make {p.name} unparseable: {lint_err}",
@@ -120,9 +122,33 @@ class EditFile(Tool):
             return ToolResult(ok=False, output="", error=f"Cannot write {p}: {e}")
         from alpi.tools import _mutations
         _mutations.record_mutation(_mutations.build_record(p, raw, after, op_hint="edit"))
-        return ToolResult(ok=True, output=f"Edited {p}")
+        still = f" (it still does not parse: {lint_err})" if lint_err else ""
+        return ToolResult(ok=True, output=f"Edited {p}{still}")
 
 
+def _closest(text: str, old: str) -> str:
+    lines = text.split("\n")
+    present = set(lines)
+    # The first line of old_string is usually right; the hint is about the first one the file does not have.
+    wanted = next((line for line in old.split("\n") if line.strip() and line not in present), "")
+    if not wanted:
+        return ""
+    squeezed = "".join(wanted.split())
+    for number, line in enumerate(lines, start=1):
+        if "".join(line.split()) == squeezed:
+            return f"Line {number} differs from {wanted[:_HINT_CHARS]!r} only in whitespace: {line[:_HINT_CHARS]!r}"
+    import difflib
+    clipped = {line[:_MATCH_CHARS]: number for number, line in reversed(list(enumerate(lines[:_HINT_LINES], start=1)))}
+    near = difflib.get_close_matches(wanted[:_MATCH_CHARS], list(clipped), n=1, cutoff=0.6)
+    if not near:
+        return ""
+    number = clipped[near[0]]
+    return f"No line is {wanted[:_HINT_CHARS]!r}; the closest is line {number}: {lines[number - 1][:_HINT_CHARS]!r}"
+
+
+_MATCH_CHARS = 300
+_HINT_CHARS = 160
+_HINT_LINES = 5000
 _LINE_ENDING = re.compile(r"\r\n|\r|\n")
 _WRITTEN_ENDING = re.compile(r"\r\n|\n")
 _NO_NEW_ENTRY = (errno.EACCES, errno.EPERM, errno.EROFS, errno.ENAMETOOLONG)

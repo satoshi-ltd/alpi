@@ -84,13 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Faults the fleet meets
 
-- **EDIT.BROKEN-FILE** — A file that did not parse before can still be edited
-  `bug · alpi · agent · normal`
-  note: the syntax check after `edit_file` judges the result, not the change, so a JSON with comments, a Helm-
-  templated YAML or a `.py` with conflict markers cannot be edited at all. A failed match gives no hint.
-  accept: an edit is refused only when it turns a parsing file into a non-parsing one; a missed `old_string` names
-  the closest line; tests for both.
-
 - **COMPACT.3** — Compaction keeps the request in flight, sees call arguments and counts images fairly
   `bug · alpi · agent · normal`
   note: the anchor kept is the session's first two messages, not the turn's ([compaction.py](../alpi/compaction.py)

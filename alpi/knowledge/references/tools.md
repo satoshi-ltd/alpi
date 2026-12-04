@@ -7,6 +7,9 @@
   `terminal sed/perl -i`.
 - The workspace is the default root for relative paths, not a sandbox.
   Absolute paths can work, but sensitive paths are denied.
+- `edit_file` refuses an edit that would make a parsing `.py`/`.json`/`.yaml`/`.toml`
+  file unparseable; a file that already failed to parse can be edited. A missed
+  `old_string` comes back with the closest line and its number.
 - `read_file` numbers lines from 1 and `offset` is that number. A read that
   does not cover the whole file ends with `[lines a–b of N; continue with
   offset=…]`. Given a folder, it returns the folder's entries (200 at most).
