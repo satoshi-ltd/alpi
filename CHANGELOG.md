@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.19.67 — 2026-12-04 — the agent knows how dictation looks while it transcribes
+
+- The agent's knowledge of the apps covers the new transcribing state of the composer mic, so it can explain what the user sees while a recording turns into text.
+
 ## v0.19.66 — 2026-12-03 — dictation for the apps' composer
 
 - New `host.transcribe` and `host.transcribe.status` turn a recording from the desktop or phone composer into text, on the connected daemon with its local speech model; `alpi transcribe FILE` does the same from the console.

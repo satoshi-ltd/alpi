@@ -325,10 +325,11 @@ def desktop_conversation():
 {row(spec("Composer · idle", d_composer(), 580), spec("Composer · ready to send", d_composer("Open a fix for the lint error", "ready"), 580))}
 {row(spec("Composer · busy (Stop)", d_composer("Open a fix for the lint error", "busy"), 580), spec("Mention popover · peer alias caption, 1 px edge ring · jump to latest", row(d_mention(), d_jump()), 580))}
 {row(spec("Composer · the trigger names only the model, capped with an ellipsis; the effort lives in the open menu", d_composer(model_name="claude-sonnet-4-5-20251001-extended"), 580), spec("Composer · paused: grey only here, with no edge; the input dims and the banner above is the one place that says it and offers Resume", d_composer(name="doc", dim=True, placeholder="Paused — resume to chat"), 580))}
-{row(spec("Composer · dictating: cancel on the left, the level wave scrolling across the whole pill (silence as dots), stop beside a held-off Send", _dictation("desktop_listening"), 580), spec("Composer · transcribing: the daemon turns the recording into text, which lands in the field to edit, never sent; cancel drops it", _dictation("desktop_transcribing"), 580))}
+{row(spec("Composer · dictating: cancel on the left, the level wave scrolling across the whole pill (silence as dots), stop beside a held-off Send", _dictation("desktop_listening"), 580), spec("Composer · transcribing: the recorded wave stays, dimmed, under a band of light sweeping left to right; Send steps away, the spinner takes Stop’s slot, ✕ drops it; after 5 s one quiet line with the recording’s length", _dictation("desktop_transcribing"), 580))}
+{row(spec("Composer · landed: the field returns and the new words sit under the selected fill, which fades out in about a second, the caret after them; never sent", _dictation("desktop_landed"), 580))}
 {row(spec("Composer · offline: the placeholder stays normal, the reason line is the only offline text", d_composer(name="doc", dim=True, reason="Daemon offline — sending paused"), 580), spec("Mention popover · empty rows: no peers, no match", d_mention(empty="No peers yet. Add one in Connections.") + d_mention(empty="No peer matches @zz"), 580))}
 </div>"""
-    return page("System · desktop conversation", 1280, 3200, body)
+    return page("System · desktop conversation", 1280, 3920, body)
 
 
 
@@ -587,12 +588,12 @@ def mobile_conversation():
 {row(spec("Work line · the sentence alpi writes before its next tool call is the running step, never an answer", phone(m_user("How many force reviews in the last 30 days?") + work_line("running", action="Sweeping Bitbucket now", secs="1m 54s", phone=True)), 420, 16))}
 {row(spec("Composer · idle", phone(m_composer()), 420, 0), spec("Composer · ready", phone(m_composer("Open a fix", "ready")), 420, 0))}
 {row(spec("Composer · busy (Stop on the accent)", phone(m_composer("Open a fix", "busy")), 420, 0), spec("Jump to latest · floating, edged in the edge ink", m_jump(), 300))}
-{row(spec("Composer · dictating (the mic shows only when the daemon can transcribe)", phone(_dictation("phone_listening")), 420, 0))}
+{row(spec("Composer · dictating (the mic shows only when the daemon can transcribe)", phone(_dictation("phone_listening")), 420, 0), spec("Composer · transcribing: the recorded wave dims under a moving band; Send steps away; after 5 s the recording’s length", phone(_dictation("phone_transcribing")), 420, 0))}
 {row(spec("Composer · daemon unreachable (controls dim, the reason stays readable on an edged well)", phone(m_composer(state="offline")), 420, 0), spec("Composer · paused (no Resume here; the banner above is the one place that offers it)", phone(m_composer(state="paused")), 420, 0))}
 {row(spec("Mention · 44 pt rows on the composer’s 16 pt edge, scrolls past four", phone(m_mention_popover((("mira", AMBER, True, "deepseek-v4.1"), ("morpheus", BUILDER, False, "sonnet-4"), ("maya", DOC_ACCENT, False, "gpt-5")), "m") + m_composer(workgroup=True, text="@m", mention=True)), 420, 0), spec("Mention · no match says so", phone(m_mention_popover() + m_composer(workgroup=True, text="@zz", mention=True)), 420, 0))}
 {row(spec("Banners and failures · paused is the warning banner with Resume; each failure is one row: icon, sentence, Retry", m_chat_states(), 420, 0), spec("Last agent message · the visible ‘…’ opens the same actions as a long press", phone(m_agent_text("Triglycerides moved most: <strong>142 → 88 mg/dL</strong> since March.", more=True)), 420, 16))}
 </div>"""
-    return page("System · mobile conversation", 1280, 2700, body)
+    return page("System · mobile conversation", 1280, 3020, body)
 
 
 def m_post(name, color, text, seq, side="left"):

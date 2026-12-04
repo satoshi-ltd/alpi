@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./DictationWave.module.css";
 
 export const BAR_PX = 2;
@@ -26,12 +26,17 @@ export function timeLeft(seconds, limit = LIMIT_S) {
   return left <= WARN_S ? `${Math.max(0, left)}s left` : null;
 }
 
+export const SLOW_MS = 5000;
+const MAX_HISTORY = 600;
+
 export default function DictationWave({ level, seconds = 0, state = "listening" }) {
-  const label = state === "transcribing" ? "Transcribing…" : null;
   const box = useRef(null);
   const bars = useRef([]);
   const [count, setCount] = useState(FALLBACK_BARS);
+  const [slow, setSlow] = useState(false);
   const reduced = still();
+  const sampling = state === "listening";
+  const working = state === "transcribing";
 
   useEffect(() => {
     const el = box.current;
@@ -39,11 +44,33 @@ export default function DictationWave({ level, seconds = 0, state = "listening" 
     const ro = new ResizeObserver(([entry]) => setCount(barCount(entry.contentRect.width)));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [label]);
+  }, []);
 
   useEffect(() => {
-    if (label || reduced) return undefined;
-    const history = new Array(count).fill(0);
+    setSlow(false);
+    if (!working) return undefined;
+    const t = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(t);
+  }, [working]);
+
+  // The recording outlives sampling and width changes: the newest bar always sits at the right end.
+  const history = useRef([]);
+  const paint = useCallback(() => {
+    const h = history.current;
+    for (let i = 0; i < count; i++) {
+      const b = bars.current[i];
+      if (b) b.style.height = barHeight(h[h.length - count + i] ?? 0) + "px";
+    }
+  }, [count]);
+
+  useEffect(() => {
+    if (state === "starting") history.current = [];
+  }, [state]);
+
+  useLayoutEffect(paint, [paint]);
+
+  useEffect(() => {
+    if (!sampling || reduced) return undefined;
     let frame = 0;
     let last = 0;
     let peak = 0;
@@ -51,35 +78,27 @@ export default function DictationWave({ level, seconds = 0, state = "listening" 
       peak = Math.max(peak, level?.current ?? 0);
       if (now - last >= SAMPLE_MS) {
         last = now;
-        history.shift();
-        history.push(peak);
+        history.current.push(peak);
+        if (history.current.length > MAX_HISTORY) history.current.splice(0, history.current.length - MAX_HISTORY);
         peak = 0;
-        for (let i = 0; i < count; i++) {
-          const b = bars.current[i];
-          if (b) b.style.height = barHeight(history[i]) + "px";
-        }
+        paint();
       }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [level, label, count, reduced]);
+  }, [level, sampling, reduced, paint]);
 
   const clock = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-  const left = state === "listening" ? timeLeft(seconds) : null;
+  const left = sampling ? timeLeft(seconds) : null;
+  const note = working ? (slow ? "Still transcribing · " + clock + " of audio" : null) : left ?? (reduced ? clock : null);
   return (
-    <div className={styles.wave}>
+    <div className={styles.wave} data-state={state}>
       <span className={styles.announce} role="status" aria-live="polite">{ANNOUNCE[state] ?? ""}</span>
-      {label ? (
-        <span className={styles.label}>{label}</span>
-      ) : (
-        <>
-          <span ref={box} className={styles.bars} aria-hidden="true">
-            {Array.from({ length: count }, (_, i) => <span key={i} ref={(el) => { bars.current[i] = el; }} className={styles.bar} />)}
-          </span>
-          {left ? <span className={"tnum " + styles.label}>{left}</span> : reduced ? <span className={"tnum " + styles.label} aria-hidden="true">{clock}</span> : null}
-        </>
-      )}
+      <span ref={box} className={styles.bars} aria-hidden="true" data-sweep={working || undefined} style={{ "--n": count }}>
+        {Array.from({ length: count }, (_, i) => <span key={i} ref={(el) => { bars.current[i] = el; }} className={styles.bar} style={{ "--i": i }} />)}
+      </span>
+      {note ? <span className={"tnum " + styles.label} data-note="">{note}</span> : null}
     </div>
   );
 }

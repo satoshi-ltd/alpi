@@ -11,6 +11,12 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.34 — 2026-12-04 — the recording stays in view while it turns into text
+
+- After Stop, the wave you recorded stays where it was, dimmed, while a band of light sweeps across it; Send steps away and the spinner takes Stop's place. After five seconds a quiet line says how long the recording is, so a slow daemon never looks stuck.
+- The transcript lands with its new words briefly highlighted and the caret after them, so you see exactly what was added.
+- Needs alpi ≥ 0.19.66 for the mic.
+
 ## v0.10.33 — 2026-12-03 — dictate into the composer, and a model card beside the picker
 
 - A mic beside Send records your voice and the daemon turns it into text in the field, ready to edit and never sent on its own. While it records, the pill shows Cancel, a level wave and Stop; Escape cancels and the last 30 seconds of the five-minute cap count down.

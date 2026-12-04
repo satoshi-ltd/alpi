@@ -21,6 +21,7 @@ export function useDictation({ profile, connectionId = null, onText, onError }) 
   const [available, setAvailable] = useState(false);
   const [state, setState] = useState("idle");
   const [seconds, setSeconds] = useState(0);
+  const [heard, setHeard] = useState(0);
   const session = useRef(null);
   const pending = useRef(null);
   const epoch = useRef(0);
@@ -75,8 +76,10 @@ export function useDictation({ profile, connectionId = null, onText, onError }) 
       const out = await invoke("transcribe_audio", { profile, mime, dataBase64: data, connectionId: connectionId ?? null });
       if (!live()) return;
       const text = String(out?.text ?? "").trim();
-      if (text) latest.current.onText?.(text);
-      else latest.current.onError?.(NO_SPEECH);
+      if (text) {
+        latest.current.onText?.(text);
+        setHeard((n) => n + 1);
+      } else latest.current.onError?.(NO_SPEECH);
     } catch (e) {
       if (live()) latest.current.onError?.(e);
     } finally {
@@ -163,5 +166,5 @@ export function useDictation({ profile, connectionId = null, onText, onError }) 
 
   const toggle = useCallback(() => (state === "listening" ? stop() : start()), [state, start, stop]);
 
-  return { available, state, seconds, level, toggle, cancel: abandon };
+  return { available, state, seconds, level, heard, toggle, cancel: abandon };
 }

@@ -323,6 +323,7 @@ export function Composer({
               <MorphIcon name="mic" size="md" color={colors.ink2} />
             </RoundButton>
           ) : null}
+          {dictation?.state === 'transcribing' && !stoppable ? null : (
           <RoundButton
             label={stoppable ? 'Stop' : 'Send'}
             onPress={stoppable ? stop : canSend && !recording ? submit : undefined}
@@ -336,6 +337,7 @@ export function Composer({
               color={!stoppable && (!canSend || recording) ? colors.ink3 : contrastText(actionBg)}
             />
           </RoundButton>
+          )}
         </View>
       </Animated.View>
     </View>

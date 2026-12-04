@@ -68,7 +68,7 @@
    "x": 0,
    "y": 10660,
    "w": 1280,
-   "h": 3200,
+   "h": 3920,
    "title": "Desktop \u00b7 conversation",
    "page": "system"
   },
@@ -76,13 +76,13 @@
    "x": 1360,
    "y": 10660,
    "w": 1280,
-   "h": 2700,
+   "h": 3020,
    "title": "Mobile \u00b7 conversation",
    "page": "system"
   },
   "System-DesktopWorkgroup.dc.html": {
    "x": 0,
-   "y": 14100,
+   "y": 14820,
    "w": 1280,
    "h": 2260,
    "title": "Desktop \u00b7 workgroups",
@@ -90,7 +90,7 @@
   },
   "System-MobileWorkgroup.dc.html": {
    "x": 1360,
-   "y": 14100,
+   "y": 14820,
    "w": 1280,
    "h": 1560,
    "title": "Mobile \u00b7 workgroups",
@@ -836,7 +836,7 @@
   },
   "s-Workgroups": {
    "x": 0,
-   "y": 13877,
+   "y": 14597,
    "text": "Workgroups",
    "kind": "title1",
    "maxW": 2600,

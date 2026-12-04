@@ -5,6 +5,9 @@ export const WAVE_BAR = 2;
 export const WAVE_GAP = 3;
 export const WAVE_MAX = 24;
 export const WAVE_SAMPLE_MS = 60;
+export const SWEEP_MS = 1400;
+export const SWEEP_BAND = 48;
+export const SLOW_MS = 5000;
 export const WARN_S = 30;
 
 export function timeLeft(seconds, limitMs = MAX_RECORDING_MS) {

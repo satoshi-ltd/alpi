@@ -280,7 +280,8 @@ describe('composer dictation', () => {
   it('offers to cancel a transcription in flight and spins in the stop slot', () => {
     render(<Composer placeholder="Message @doc…" dictation={{ available: true, state: 'transcribing', seconds: 0, level: 0, toggle: vi.fn(), cancel: vi.fn() }} />);
     expect(screen.getByLabelText('Cancel transcription')).toBeTruthy();
-    expect(screen.getByText('Transcribing…')).toBeTruthy();
+    expect(screen.getByLabelText('Transcribing…')).toBeTruthy();
+    expect(screen.queryByLabelText('Send')).toBeNull();
   });
 
   it('cancels a recording when the composer is disabled under it', () => {

@@ -111,8 +111,40 @@
   display: block;
 }
 
-.input[hidden] {
+.input[hidden],
+.field[hidden] {
   display: none;
+}
+
+.field {
+  --dur-landed: 1300ms;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.mirror {
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.landed {
+  color: transparent;
+  border-radius: var(--r-xs);
+  animation: landed var(--dur-landed) linear forwards;
+}
+
+@keyframes landed {
+  0% { background: transparent; }
+  12%, 55% { background: var(--selected); }
+  100% { background: transparent; }
 }
 
 .input:focus,

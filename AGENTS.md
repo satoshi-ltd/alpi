@@ -100,9 +100,7 @@ Rules of the loop:
   the creator reports goes to the top of Queue; a requested feature goes to
   Queue; ideas, including your own, go to Proposed; questions get answered.
 - Anything needing an EAS build, a physical device, the fleet, credentials or
-  a product choice becomes a `Needs creator` task. When a feature needs device
-  evidence, split it: the implementation is an agent task, the device check a
-  creator `verify` task that depends on it.
+  a product choice becomes a `Needs creator` task.
 - Stop and report when Queue is empty or everything is blocked on the creator.
 
 ### Review checklist

@@ -42,9 +42,7 @@ Lanes:
   Never worked on until approved.
 
 When a task ships, delete it and record it in the product's changelog and in the
-ARCHITECTURE section it changes. When a feature needs device evidence, split it:
-the implementation is an agent task; the device check is a creator `verify` task
-that depends on it.
+ARCHITECTURE section it changes.
 
 A purely visual idea is not filed here: its board on the `design/` Proposals page is the
 proposal. Once the creator approves it, it becomes one `ui` entry in Queue that names the

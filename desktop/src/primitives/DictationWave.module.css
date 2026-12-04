@@ -29,7 +29,25 @@
   transition: height 60ms linear;
 }
 
+.bars[data-sweep] .bar {
+  opacity: 0.45;
+  animation: sweep var(--dur-loop) linear infinite;
+  animation-delay: calc(var(--i) * var(--dur-loop) / var(--n));
+}
+
+@keyframes sweep {
+  0%, 30%, 100% {
+    opacity: 0.45;
+    background: var(--ink-3);
+  }
+  12% {
+    opacity: 1;
+    background: var(--ink);
+  }
+}
+
 .label {
+  white-space: nowrap;
   font-size: var(--text-small);
   color: var(--ink-3);
 }

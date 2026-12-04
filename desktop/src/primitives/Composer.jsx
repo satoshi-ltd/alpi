@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useRef, useState } from "react";
+import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, Fold, SendButton } from "./index.js";
 import DictationWave from "./DictationWave.jsx";
 import MorphIcon from "./MorphIcon.jsx";
@@ -37,7 +37,12 @@ export default function Composer({
   const textareaRef = useRef(null);
   const stopRingRef = useRef(null);
   const wasRecording = useRef(false);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const beforeDictation = useRef("");
+  const [landed, setLanded] = useState(null);
   useEffect(() => {
+    if (dictState === "starting") beforeDictation.current = valueRef.current ?? "";
     if (dictState === "listening") stopRingRef.current?.focus();
     if (dictState === "idle" && wasRecording.current) {
       const el = textareaRef.current;
@@ -53,6 +58,30 @@ export default function Composer({
   useEffect(() => {
     if (disabled && recording) dictation.cancel?.();
   }, [disabled, recording, dictation]);
+  const heard = dictation?.heard ?? 0;
+  const lastHeard = useRef(heard);
+  useEffect(() => {
+    if (heard === lastHeard.current) return;
+    lastHeard.current = heard;
+    const range = landedRange(beforeDictation.current, valueRef.current ?? "");
+    if (range) setLanded({ ...range, value: valueRef.current, n: heard });
+  }, [heard]);
+  useEffect(() => {
+    if (!landed) return undefined;
+    const t = setTimeout(() => setLanded(null), LANDED_MS);
+    return () => clearTimeout(t);
+  }, [landed]);
+  const showLanded = landed && landed.value === value ? landed : null;
+  const mirrorRef = useRef(null);
+  // The mirror must wrap exactly like the field: same scrollbar gutter, same scroll offset.
+  const alignMirror = () => {
+    const m = mirrorRef.current;
+    const ta = textareaRef.current;
+    if (!m || !ta) return;
+    m.style.paddingRight = `${Math.max(0, ta.offsetWidth - ta.clientWidth)}px`;
+    m.scrollTop = ta.scrollTop;
+  };
+  useLayoutEffect(alignMirror);
   const popoverRef = useRef(null);
   const popoverId = useId();
   const composingRef = useRef(false);
@@ -273,6 +302,15 @@ export default function Composer({
         {recording ? (
           <DictationWave level={dictation.level} seconds={dictation.seconds} state={dictation.state} />
         ) : null}
+        <div className={styles.field} hidden={recording}>
+        {showLanded ? (
+          <div key={showLanded.n} ref={mirrorRef} className={`${styles.input} ${styles.mirror}`} aria-hidden="true" data-landed="">
+            {value.slice(0, showLanded.start)}
+            <mark className={styles.landed}>{value.slice(showLanded.start, showLanded.end)}</mark>
+            {value.slice(showLanded.end)}
+            {"\u200b"}
+          </div>
+        ) : null}
         <textarea
           ref={textareaRef}
           hidden={recording}
@@ -282,6 +320,7 @@ export default function Composer({
           onChange={(e) => onChange?.(e.target.value)}
           onKeyDown={handleKeyDown}
           onSelect={recomputeMentionContext}
+          onScroll={showLanded ? alignMirror : undefined}
           onCompositionStart={() => {
             composingRef.current = true;
             setMentionState(null);
@@ -300,6 +339,7 @@ export default function Composer({
           aria-controls={isPopoverShown ? popoverId : undefined}
           aria-activedescendant={activeOptionId}
         />
+        </div>
         <div className={styles.row}>
           {recording ? (
             <DictationRing
@@ -323,7 +363,7 @@ export default function Composer({
               onClick={onCancel}
               title={stopping ? "Stopping…" : "Stop generating"}
             />
-          ) : (
+          ) : dictState === "transcribing" ? null : (
             <SendButton
               canSend={canSend && !disabled && !recording}
               accent={accent}
@@ -346,6 +386,15 @@ export default function Composer({
       </div>
     </div>
   );
+}
+
+export const LANDED_MS = 1300;
+
+export function landedRange(before, after) {
+  const base = before.replace(/\s+$/, "");
+  if (after === before || !after.startsWith(base) || after.length <= base.length) return null;
+  const start = base.length + (after.slice(base.length).match(/^\s*/)?.[0].length ?? 0);
+  return start < after.length ? { start, end: after.length } : null;
 }
 
 function getMentionContext(text, caret) {

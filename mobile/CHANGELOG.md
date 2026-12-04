@@ -14,6 +14,11 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.25 — 2026-12-04 — the recording stays in view while it turns into text
+
+- After Stop, the wave you recorded stays where it was, dimmed, while a band of light sweeps across it; Send steps away and the spinner takes Stop's place. After five seconds a quiet line says how long the recording is, so a slow daemon never looks stuck.
+- Needs alpi ≥ 0.19.66 for the mic.
+
 ## v0.10.24 — 2026-12-03 — dictate into the composer, motion that settles
 
 - A mic beside Send records your voice and the daemon turns it into text in the field, ready to edit and never sent on its own. While it records, the pill shows Cancel, a level wave and Stop; leaving the app stops and transcribes what was captured. The app asks for the microphone the first time.

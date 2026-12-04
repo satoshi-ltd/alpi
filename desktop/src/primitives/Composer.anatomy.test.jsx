@@ -13,8 +13,8 @@ describe("Composer anatomy", () => {
     const { container } = render(
       <Composer value="hi" onChange={() => {}} leading={<IconBtn aria-label="Attach files">+</IconBtn>} leftActions={<button type="button">model</button>} />,
     );
-    const line = container.querySelector("textarea").parentElement;
-    const order = [...line.children].map((el) => el.tagName === "TEXTAREA" ? "input" : el.textContent.includes("+") ? "plus" : el.textContent.includes("model") ? "trailing" : el.tagName);
+    const line = container.querySelector("textarea").parentElement.parentElement;
+    const order = [...line.children].map((el) => el.querySelector("textarea") ? "input" : el.textContent.includes("+") ? "plus" : el.textContent.includes("model") ? "trailing" : el.tagName);
     expect(order).toEqual(["plus", "input", "trailing"]);
     expect(screen.getByRole("button", { name: "Send" }).closest("div")).toBe(line.lastElementChild);
   });

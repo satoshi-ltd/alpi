@@ -17,8 +17,9 @@ vi.mock("@tauri-apps/api/core", () => ({
   }),
 }));
 
-import Composer from "../../primitives/Composer.jsx";
-import { barCount, barHeight, timeLeft } from "../../primitives/DictationWave.jsx";
+import React from "react";
+import Composer, { landedRange } from "../../primitives/Composer.jsx";
+import DictationWave, { barCount, barHeight, SLOW_MS, timeLeft } from "../../primitives/DictationWave.jsx";
 import { blobToBase64, recorderType, useDictation } from "./useDictation.js";
 
 class FakeRecorder {
@@ -135,7 +136,7 @@ describe("dictation in the composer", () => {
 
   it("hides the field's placeholder while listening, whatever the field's own display", () => {
     const css = readFileSync(join(import.meta.dirname, "../../primitives/Composer.module.css"), "utf8");
-    expect(css).toMatch(/\.input\[hidden\] \{\s*display: none;/);
+    expect(css).toMatch(/\.input\[hidden\],\s*\.field\[hidden\] \{\s*display: none;/);
   });
 
   it("says so when nothing was heard or the daemon failed, and lands nothing", async () => {
@@ -228,6 +229,110 @@ describe("dictation in the composer", () => {
     expect(track.stop).toHaveBeenCalled();
     expect(onError).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Dictate" })).toBeTruthy();
+  });
+
+  it("keeps the recorded bars while transcribing, sweeps them, hides Send and says so after five seconds", async () => {
+    h.hang = true;
+    render(<Harness />);
+    await flush();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
+    const bars = document.querySelectorAll("[data-sweep], [class*=bars]")[0];
+    const count = bars.children.length;
+    vi.useFakeTimers();
+    try {
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop and transcribe" })); });
+      await act(async () => { await Promise.resolve(); });
+      const wave = document.querySelector("[data-state=transcribing]");
+      expect(wave).not.toBeNull();
+      const swept = wave.querySelector("[data-sweep]");
+      expect(swept.children.length).toBe(count);
+      expect(swept.children[3].style.getPropertyValue("--i")).toBe("3");
+      expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+      expect(wave.querySelector("[data-note]")).toBeNull();
+      act(() => { vi.advanceTimersByTime(SLOW_MS); });
+      expect(wave.querySelector("[data-note]").textContent).toMatch(/^Still transcribing · \d:\d\d of audio$/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("marks only the words that landed, after what was typed, and lets the mark go", () => {
+    expect(landedRange("", "book the lab")).toEqual({ start: 0, end: 12 });
+    expect(landedRange("Hi  ", "Hi book the lab")).toEqual({ start: 3, end: 15 });
+    expect(landedRange("Hi", "Hi")).toBeNull();
+    expect(landedRange("Hi", "Bye")).toBeNull();
+  });
+
+  it("draws the landed words under a fading mark that sits exactly under the field's text", async () => {
+    function Live() {
+      const [text, setText] = React.useState("Check");
+      const d = useDictation({ profile: "doc", connectionId: "casa", onText: (heard) => setText((t) => t + " " + heard), onError: vi.fn() });
+      return <Composer value={text} onChange={setText} dictation={d} />;
+    }
+    render(<Live />);
+    await flush();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop and transcribe" })); });
+    await flush();
+    const mirror = document.querySelector("[data-landed]");
+    expect(mirror.getAttribute("aria-hidden")).toBe("true");
+    expect(mirror.querySelector("mark").textContent).toBe("book the lab");
+    expect(mirror.textContent.replace("\u200b", "")).toBe(document.querySelector("textarea").value);
+    const css = readFileSync(join(import.meta.dirname, "../../primitives/Composer.module.css"), "utf8");
+    expect(css).toMatch(/\.mirror \{[^}]*color: transparent;/);
+    expect(css).toMatch(/@keyframes landed \{[^}]*0% \{ background: transparent; \}/);
+    fireEvent.change(document.querySelector("textarea"), { target: { value: "Check book the lab!" } });
+    expect(document.querySelector("[data-landed]")).toBeNull();
+  });
+
+  it("keeps the newest recorded bar at the right end when the wave changes width", () => {
+    let frameCb = null;
+    let roCb = null;
+    const realRaf = globalThis.requestAnimationFrame;
+    const realRo = globalThis.ResizeObserver;
+    const realMm = window.matchMedia;
+    window.matchMedia = () => ({ matches: false });
+    globalThis.requestAnimationFrame = (cb) => { frameCb = cb; return 1; };
+    globalThis.ResizeObserver = class { constructor(cb) { roCb = cb; } observe() {} disconnect() {} };
+    try {
+      const level = { current: 0 };
+      const { container, rerender } = render(<DictationWave level={level} state="listening" />);
+      act(() => { roCb([{ contentRect: { width: 100 } }]); });
+      let t = 0;
+      const tick = (v) => { level.current = v; t += 100; act(() => { frameCb(t); }); };
+      tick(0.1); tick(0.1); tick(1);
+      const bars = () => [...container.querySelector("[class*=bars]").children];
+      expect(bars().at(-1).style.height).toBe("24px");
+      rerender(<DictationWave level={level} state="transcribing" />);
+      act(() => { roCb([{ contentRect: { width: 160 } }]); });
+      expect(bars().length).toBe(barCount(160));
+      expect(bars().at(-1).style.height).toBe("24px");
+      act(() => { roCb([{ contentRect: { width: 60 } }]); });
+      expect(bars().at(-1).style.height).toBe("24px");
+    } finally {
+      globalThis.requestAnimationFrame = realRaf;
+      globalThis.ResizeObserver = realRo;
+      window.matchMedia = realMm;
+    }
+  });
+
+  it("marks nothing when a profile switch swaps the draft under an unfinished dictation", async () => {
+    function Switching({ profile, draft }) {
+      const d = useDictation({ profile, connectionId: "casa", onText: vi.fn(), onError: vi.fn() });
+      return <Composer value={draft} onChange={() => {}} dictation={d} />;
+    }
+    const { rerender } = render(<Switching profile="doc" draft="" />);
+    await flush();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
+    rerender(<Switching profile="sam" draft="sam's saved draft" />);
+    await flush();
+    expect(document.querySelector("[data-landed]")).toBeNull();
+  });
+
+  it("lays the mirror over the field without sizing it, so a long draft keeps its cap", () => {
+    const css = readFileSync(join(import.meta.dirname, "../../primitives/Composer.module.css"), "utf8");
+    expect(css).toMatch(/\.field \{[^}]*position: relative;/);
+    expect(css).toMatch(/\.mirror \{[^}]*position: absolute;\s*inset: 0;/);
   });
 
   it("counts down the last thirty seconds before the cap", () => {
