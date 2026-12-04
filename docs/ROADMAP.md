@@ -84,15 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Faults the fleet meets
 
-- **SEARCH.HIDDEN** — `search` skips `.git/` and finds hidden files
-  `bug · alpi · agent · high`
-  note: reproduced with ripgrep 15.1.0. `search(target="files", pattern="*")`, the form the `terminal` description
-  recommends over `ls`, lists the inside of `.git/` first because the pattern goes as `--iglob`, which overrides the
-  exclusions ([search.py](../alpi/tools/search.py) `:170`), and the sorted list is cut at 200. Content search
-  never sees `.github/workflows` or `.eslintrc.json`: no `--hidden`.
-  accept: `pattern="*"` lists no `.git/` entry; content search finds a match in a hidden file and still skips
-  `.git/`; context lines and a files-only mode are optional parameters; a cut result says how many were left out.
-
 - **READ.CONTRACT** — `read_file` numbers lines one way and lists a folder
   `bug · alpi · agent · normal`
   note: `offset` counts from 0 while the printed numbers start at 1, nothing says the file goes on after the window,
@@ -684,6 +675,14 @@ The fleet runs one family; most users will run another.
   already refused.
 
 #### Security
+
+- **SEC.DOTFILE-SECRETS** — The sensitive-path denylist covers the credential files of common tools
+  `bug · alpi · agent · normal`
+  note: `is_read_denied` ([_paths.py](../alpi/tools/_paths.py)) does not list `~/.git-credentials`,
+  `~/.docker/config.json`, `~/.kube/config`, shell history files or the token files under `~/.config/` other than
+  `gh` and `gcloud`, so `read_file` returns them when named. `search` skips hidden entries when rooted at the home
+  folder, which only narrows the blind sweep. Found by review on 2026-12-04.
+  accept: those paths are refused by `read_file` and `search`; a test per path.
 
 - **SEC.BG-META** — The agent's file tools cannot write the background-job folder
   `bug · alpi · agent · low`

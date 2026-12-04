@@ -10,6 +10,12 @@
 - Content `search` filters each matched file through the same sensitive-path
   denylist as `read_file`; credential-store filenames may be discoverable in
   filename mode, but their contents are never returned.
+- `search` reads hidden files and folders (`.github/`, dotfiles) and skips noise
+  folders, `.git` included, unless `include_noise=true`. Rooted at the home
+  folder or above, hidden folders are not entered: name the folder to look inside one. In content mode
+  `context=N` adds N lines around each match (`path-line-text`) and
+  `files_only=true` lists `path:count` per file. A result cut at `limit` ends
+  with how many matches or files were left out.
 - Tool availability is dynamic: unavailable tools are hidden from the schema;
   `tools.deny` hides and refuses tools per profile. A probe tests what fails at
   call time, not a proxy: `browser` requires Chromium's system libraries, not

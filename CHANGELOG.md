@@ -5,6 +5,7 @@
 - A shell command that runs out of time no longer comes back empty: the agent gets what the command printed until it was stopped, so it stops relaunching it blind.
 - The agent can wait for a background command with `terminal(action="wait")` instead of asking for its status again and again; the wait returns the new output and the exit code, and `output` reads a log from an offset.
 - Stopping a background command also stops what its shell launched (a dev server started with `cd web && npm run dev` no longer survives), and commands get no stdin, so one that asks a question fails at once instead of sitting until its time limit.
+- `search` finds matches in hidden files and folders (`.github/workflows`, dotfiles) and no longer lists the inside of `.git` when asked for every file. It takes context lines and a files-only mode, and a result cut at its limit says how many were left out.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 
