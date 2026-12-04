@@ -9,6 +9,7 @@ tests/
 ├── conftest.py              # --llm flag, shared fixtures
 ├── alp/                     # ALP transport, workgroups, keys, mention, TCP
 ├── core/                    # config, home, logs, sessions, CLI, engine, status
+├── eval/                    # harness battery: real-model task runs scored per model (see eval/README.md)
 ├── gateway/                 # Telegram / IMAP / Gmail gateway flows
 ├── llm/                     # real model probes, skipped unless --llm is set
 ├── mail/                    # mail auth/setup helpers
@@ -38,6 +39,9 @@ $PY -m pytest tests/llm --llm -q
 
 # Or equivalently:
 ALPI_LLM=1 $PY -m pytest tests/llm --llm -q
+
+# Harness battery: scores a prompt, schema or tool change per model (real calls, costs money)
+$PY -m tests.eval --model <model-id> --baseline HEAD
 
 # A specific file
 $PY -m pytest tests/core/test_memory.py -v

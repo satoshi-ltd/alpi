@@ -82,20 +82,6 @@ heading; the branch merges to `main` as 0.20.0 once the Queue is empty. Urgent 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-### Measure first
-
-- **EVAL.1** — A task battery scores a harness change per model
-  `chore · alpi · agent · high`
-  note: there are a dozen `--llm` tests and nothing that says whether a harness change made the agent better or worse.
-  `ALPI_HOME=<tmp> alpi chat --once --emit-events --no-save` already isolates a run, and the run ledger records
-  model, tokens, cost and tools. Missing: a task set with checkable outcomes (a file written, a value returned, a
-  tool not called), a model argument, repetition, and one table of success, steps and cost per model. It lives
-  beside `tests/manual/` and never runs in `publish.yml`. Seed cases from the fleet: `skill(action="run")` without
-  `name` or `args`, `knowledge(action="search")` after a first search, a value changed with its test, a server
-  started and queried, an edit with different indentation, a search inside a hidden folder, a test that hangs.
-  accept: one command runs the tasks against temporary homes for the models it is given, with a repetition count,
-  and prints the table; with a stub model, a deliberately broken prompt section lowers the score in a test.
-
 ### Faults the fleet meets
 
 - **TERM.WAIT** — A long command is waited for, and its output survives the timeout
@@ -205,7 +191,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 - **SKILL.ACTION-PARAMS** — `skill` shows only the parameters of the actions a profile may call
   `feature · alpi · agent · high`
-  depends: EVAL.1
   note: in a flat schema only `action` can be required. `knowledge` trims its parameters per allowed action
   (`action_parameters`, [knowledge_base.py](../alpi/tools/knowledge_base.py) `:1427`); `skill` does not, so a profile
   that may only run skills still sees `tools`, `subdir`, `requires_env` and `platforms`, and the model sends them
@@ -269,7 +254,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 - **PROMPT.CODE** — A short "Working on code" section, and verification guidance for the fleet's model
   `feature · alpi · agent · normal`
-  depends: EVAL.1
   note: the base prompt has 14 lines on shell and files (`system_prompt.md:273-286`). `tool_discipline` and
   `verify_before_done` reach only the local, `*mini*` and Gemini flash families; `deepseek-v4.1-flash` falls in
   `unknown`, treated as a strong family ([guidance.py](../alpi/prompts/guidance.py) `:22-26`).
@@ -599,7 +583,6 @@ The fleet runs one family; most users will run another.
 
 - **CONT.3** — A chat keeps what its tools returned between messages
   `feature · alpi · agent · normal`
-  depends: EVAL.1
   note: the model answers a follow-up without the files it read or the commands it ran one message earlier, and
   reads them again. Replaying earlier tool results costs prompt size, so the battery measures it first: success and
   cost with and without, per model, with the prune threshold doing its work.

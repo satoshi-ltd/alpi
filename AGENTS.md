@@ -251,6 +251,10 @@ pytest --integration -q  # adds tests that open sockets / use sandbox-exec
 pytest --llm             # adds tests that make real LLM calls
 ```
 
+`uv run python -m tests.eval --model <id> --baseline HEAD` is the harness battery
+([tests/eval/README.md](tests/eval/README.md)): it runs a task set against real models in temporary homes and prints
+success, steps and cost per model for the working tree and for the baseline. It costs money and never runs in CI.
+
 CI (`.github/workflows/pull-request.yml`) runs `unit` and `integration` jobs
 on every PR and on manual dispatch — not on push. The push-to-main gate is
 `publish.yml`, and it only fires for `alpi/**`, `tests/**`, `pyproject.toml`,
