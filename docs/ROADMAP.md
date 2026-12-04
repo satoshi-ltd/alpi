@@ -1,6 +1,6 @@
 # alpi roadmap
 
-Updated 2026-12-02. Current versions live in the changelogs. The Queue runs top to bottom; the creator
+Updated 2026-12-04. Current versions live in the changelogs. The Queue runs top to bottom; the creator
 approves the next tasks from Proposed.
 
 This is the task pool. [ARCHITECTURE.md](ARCHITECTURE.md) owns current state and
@@ -76,6 +76,247 @@ defect, so a helper is extracted only when it removes evidenced duplication.
   belong in Needs creator.
 
 ## Queue
+
+v0.20 is built on the `v0.20` branch, one commit per task with no version bump and a `## Unreleased` changelog
+heading; the branch merges to `main` as 0.20.0 once the Queue is empty. Urgent 0.19.x fixes still ship from `main`
+and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
+journals of 30 days (7,747 runs) and one long coding session.
+
+### Measure first
+
+- **EVAL.1** — A task battery scores a harness change per model
+  `chore · alpi · agent · high`
+  note: there are a dozen `--llm` tests and nothing that says whether a harness change made the agent better or worse.
+  `ALPI_HOME=<tmp> alpi chat --once --emit-events --no-save` already isolates a run, and the run ledger records
+  model, tokens, cost and tools. Missing: a task set with checkable outcomes (a file written, a value returned, a
+  tool not called), a model argument, repetition, and one table of success, steps and cost per model. It lives
+  beside `tests/manual/` and never runs in `publish.yml`. Seed cases from the fleet: `skill(action="run")` without
+  `name` or `args`, `knowledge(action="search")` after a first search, a value changed with its test, a server
+  started and queried, an edit with different indentation, a search inside a hidden folder, a test that hangs.
+  accept: one command runs the tasks against temporary homes for the models it is given, with a repetition count,
+  and prints the table; with a stub model, a deliberately broken prompt section lowers the score in a test.
+
+### Faults the fleet meets
+
+- **TERM.WAIT** — A long command is waited for, and its output survives the timeout
+  `bug · alpi · agent · high`
+  note: a foreground command that hits its timeout returns `output=""` ([terminal.py](../alpi/tools/terminal.py)
+  `:517-523`), so the model relaunches it in the background and polls: in the longest coding session 24 of 61 model
+  calls were `status` or `output` on one process, each resending about 60 K tokens. No `Popen` closes `stdin`, so a
+  command that prompts waits for the limit; `kill` signals the stored pid, not its process group.
+  accept: a timed-out command returns what it printed and says it was stopped; `wait` blocks until a background
+  process ends or N seconds pass and returns its new output; `output` reads from an offset; `kill` ends the group
+  (`cd web && npm run dev` leaves no server); `stdin` is closed; tests for each.
+
+- **SEARCH.HIDDEN** — `search` skips `.git/` and finds hidden files
+  `bug · alpi · agent · high`
+  note: reproduced with ripgrep 15.1.0. `search(target="files", pattern="*")`, the form the `terminal` description
+  recommends over `ls`, lists the inside of `.git/` first because the pattern goes as `--iglob`, which overrides the
+  exclusions ([search.py](../alpi/tools/search.py) `:170`), and the sorted list is cut at 200. Content search
+  never sees `.github/workflows` or `.eslintrc.json`: no `--hidden`.
+  accept: `pattern="*"` lists no `.git/` entry; content search finds a match in a hidden file and still skips
+  `.git/`; context lines and a files-only mode are optional parameters; a cut result says how many were left out.
+
+- **READ.CONTRACT** — `read_file` numbers lines one way and lists a folder
+  `bug · alpi · agent · normal`
+  note: `offset` counts from 0 while the printed numbers start at 1, nothing says the file goes on after the window,
+  and a folder returns `[Errno 21] Is a directory` (37 times in the fleet).
+  accept: `offset` and the printed numbers agree; a partial read ends with `[lines a–b of N]`; a folder returns its
+  listing; tests for the three.
+
+- **EDIT.BROKEN-FILE** — A file that did not parse before can still be edited
+  `bug · alpi · agent · normal`
+  note: the syntax check after `edit_file` judges the result, not the change, so a JSON with comments, a Helm-
+  templated YAML or a `.py` with conflict markers cannot be edited at all. A failed match gives no hint.
+  accept: an edit is refused only when it turns a parsing file into a non-parsing one; a missed `old_string` names
+  the closest line; tests for both.
+
+- **COMPACT.3** — Compaction keeps the request in flight, sees call arguments and counts images fairly
+  `bug · alpi · agent · normal`
+  note: the anchor kept is the session's first two messages, not the turn's ([compaction.py](../alpi/compaction.py)
+  `:35`, `_partition`), so in a chat with history a turn longer than eight messages has its own request summarised.
+  `_flatten_for_summary` writes only tool names (`:399-406`), so paths, IDs and URLs the summary prompt asks to keep
+  are not there. An attached image counts as its base64 text (`:139-156`): a 1 MB screenshot is ~333 K tokens and
+  compacts every step of the turn. Rare on the 1M-window fleet, frequent on any 128–200 K family.
+  accept: the active turn's user message and the live todo list survive a compaction; the summariser sees each call's
+  arguments cut to about 300 characters; an image counts a fixed cost; a test for each.
+
+- **HARN.SUMMARY-BACKOFF** — A failed compaction summary is not asked again on the next step (H4)
+  `bug · alpi · agent · normal`
+  note: when the summariser returns nothing, [engine.py](../alpi/engine.py) (`:2090-2126`) and
+  [compaction.py](../alpi/compaction.py) (`:470-484`) try again on every step with a window-sized prompt. With a
+  fake model on a 112,000-token window, ten steps made ten summary calls of about 83,000 tokens each, against two
+  calls when the summariser works.
+  accept: after an empty or failed summary the next attempt waits until the middle has grown by a quarter or five
+  steps have passed, and a `summary_failed` line is written to `compaction.jsonl`; a fake-model test with an empty
+  summariser makes at most two summary calls in ten steps.
+
+- **SEC.COMPACT-ROLE** — A compaction summary reaches the model as untrusted data, not as a system message (S19)
+  `bug · alpi · agent · normal`
+  note: suspected, not exercised with a live model. [compaction.py](../alpi/compaction.py) (`:486-489`) inserts the
+  summary with `role: system`, built from tool outputs without their untrusted-data envelope. Since 0.18.0 it runs
+  mid-turn, so an injected page can come back as system text inside the same turn.
+  accept: the summary is a `user` message under an `[engine]` header with the same envelope tool output gets; the
+  compaction shape tests are updated; the pairing of `tool_calls` and replies still holds after a compaction.
+
+- **HARN.OUTPUT-CUT** — A cut tool result keeps its end (H8)
+  `feature · alpi · agent · normal`
+  note: `apply` in [_budget.py](../alpi/tools/_budget.py) (`:5`, `:29-35`) keeps the first 100,000 characters and
+  drops the rest, though a shell's error is usually at the end.
+  accept: a cut keeps the head and the last fifth of the cap with one elision marker between them; the default cap
+  is unchanged.
+
+- **WRAP.MARKERS** — Content cannot close the data envelope, and the owner's words are not wrapped as data
+  `bug · alpi · agent · normal`
+  note: a page can print `[END OUTPUT tool=web_fetch]` and continue outside the envelope
+  ([_sanitizer.py](../alpi/tools/_sanitizer.py) `:17-29`); the scheduler path already neutralises it
+  ([run.py](../alpi/scheduler/run.py) `:621`). Every tool result is wrapped as "data, not instructions"
+  ([engine.py](../alpi/engine.py) `:1418`), the owner's `ask_user` answer and a skill body the prompt says to follow
+  included.
+  accept: envelope markers inside content are neutralised on every path; an `ask_user` answer and the engine's own
+  notes carry their own header; tests for a forged marker and for the owner's answer.
+
+- **ENGINE.LENGTH-CUT** — A reply cut by length is not treated as an empty reply
+  `bug · alpi · agent · normal`
+  note: a `finish_reason=length` with no text gets the empty-reply notice and a reasoning-effort escalation, which
+  makes the next attempt longer.
+  accept: a length cut with no text gets its own notice and no escalation; a fake-provider test.
+
+- **DELEGATE.DATE** — Sub-agents know today's date and a failed batch says so
+  `bug · alpi · agent · low`
+  note: a sub-agent's prompt has no date, so it searches for "the latest" from its training date; a batch returns
+  `ok=True` when every task failed.
+  accept: the sub-agent's first message carries the date; a batch whose tasks all failed returns `ok=False`; tests.
+
+- **KB.UNICODE** — The lexical knowledge search reads accented words
+  `bug · alpi · agent · normal`
+  note: `_TOKEN_RE = [A-Za-z0-9_]{2,}` cuts "configuración" into `configuraci`.
+  accept: tokens are Unicode word characters; a Spanish query with accents finds its page by the lexical half alone.
+
+- **EMAIL.ACCOUNT-NAME** — The `email` tool takes an account by address or type
+  `bug · alpi · agent · normal`
+  note: `email` accepts only the account id (`javi_jimenez_partner_mirai_com`); a model that passes the address or
+  `gmail` fails and retries, two lost calls per mail turn seen on a deployed profile on 2026-12-02. The error already
+  lists the configured ids.
+  accept: an exact address, a unique type or a unique domain resolves to its account; an ambiguous one fails naming
+  the candidates; tests.
+
+### Tools a cheap model calls right
+
+- **SKILL.ACTION-PARAMS** — `skill` shows only the parameters of the actions a profile may call
+  `feature · alpi · agent · high`
+  depends: EVAL.1
+  note: in a flat schema only `action` can be required. `knowledge` trims its parameters per allowed action
+  (`action_parameters`, [knowledge_base.py](../alpi/tools/knowledge_base.py) `:1427`); `skill` does not, so a profile
+  that may only run skills still sees `tools`, `subdir`, `requires_env` and `platforms`, and the model sends them
+  instead of `args`: 47 % of one profile's `skill` calls failed, and 11 % of its runs never ran the skill.
+  accept: a profile allowed only `skill:run`, `view` and `list` gets a schema with `action`, `name` and `args`; the
+  battery's skill cases score at least as before; tests on the schema.
+
+- **KB.SEARCH-PATH** — `knowledge(action="search")` with a path opens the page
+  `bug · alpi · agent · normal`
+  note: 434 calls on one profile sent `search` without `query` after a first search, 369 of them with a page `path`:
+  the model wanted to open a result. The error tells it to resend the terms.
+  accept: `search` with `path` and no `query` returns the page, or says to call `read_file(<path>)`; a test.
+
+- **HARN.PROMPT-SECTIONS** — The system prompt describes only the tools the profile has (H1)
+  `feature · alpi · agent · normal`
+  note: [prompt_cache.py](../alpi/prompt_cache.py) (`:142-180`) is deny-aware only for `knowledge_rule` (`:166`). A
+  profile without `skill`, the web tools or `memory` still receives the Skills (861 tokens), Web access (705),
+  Recall (628) and Memory (415) sections of [system_prompt.md](../alpi/prompts/system_prompt.md), and its first
+  sentence promises shell, web and schedule tools to every profile: 53 calls in the fleet went to a tool the profile
+  does not have. The pronoun-routing block is in both the `memory` description and the base prompt, and the "write
+  in English" rule is repeated in `memory`, `skill` and `schedule`.
+  accept: the first sentence names only the tool families in the turn's schema set; each of the four sections is
+  rendered only when a tool it names is there; the pronoun-routing block and the language rule each appear once; a
+  test builds the prompt for a profile that denies `skill`, `memory` and the web tools and finds none of the four
+  headings; the part order stays `PART_ORDER`.
+
+- **TOOL.CHECKS** — `email`, `peer` and the workgroup tools are offered only where they can work
+  `bug · alpi · agent · normal`
+  note: only `browser`, `tts` and `stt` have a `check()`. `email` reached a profile with no account 12 times.
+  accept: `email` without a configured account, `peer` without a pinned peer and the workgroup tools outside a
+  workgroup are left out of the schema; tests.
+
+- **WORKFLOW.OFF** — `workflow` leaves the default tool set
+  `feature · alpi · agent · normal`
+  note: 19 of the fleet's 20 `workflow` calls in 30 days failed, and its schema rides in every profile's prefix.
+  accept: a profile gets `workflow` only when it allows it by name; the docs and the reference say how.
+
+- **TODO.LIST** — `todo` adds several tasks in one call
+  `feature · alpi · agent · low`
+  note: three tasks and starting the first took four model calls.
+  accept: `add` takes a list; a test.
+
+- **SKILL.HOT-PATH** — Running a skill and searching knowledge are tools of their own
+  `feature · alpi · agent · normal`
+  depends: SKILL.ACTION-PARAMS
+  note: `skill_run(name, args)` and `knowledge_search(query, k)` with real `required` lists, the management actions
+  staying in `skill` and `knowledge`. Each schema change costs every profile one uncached prefix, and personas and
+  skills cite the old form, so both forms are accepted for a while.
+  promote when: the battery shows SKILL.ACTION-PARAMS left failures it would remove.
+  accept: the battery's table with and without, in the commit; the old form still runs.
+
+### Coding
+
+- **ENV.PROJECT** — The environment says where the project's rules are
+  `feature · alpi · agent · normal`
+  note: project instructions are not loaded, by design (SECURITY.md, "Closed system prompt"), and the environment
+  gives only workspace, home and Python version.
+  accept: when `<workspace>/AGENTS.md` exists one fixed line says to read it before changing or running code; the
+  environment names the OS and whether the workspace is a git repository and on which branch; the file's content
+  still enters only through `read_file`; tests.
+
+- **PROMPT.CODE** — A short "Working on code" section, and verification guidance for the fleet's model
+  `feature · alpi · agent · normal`
+  depends: EVAL.1
+  note: the base prompt has 14 lines on shell and files (`system_prompt.md:273-286`). `tool_discipline` and
+  `verify_before_done` reach only the local, `*mini*` and Gemini flash families; `deepseek-v4.1-flash` falls in
+  `unknown`, treated as a strong family ([guidance.py](../alpi/prompts/guidance.py) `:22-26`).
+  accept: at most 15 lines, rendered only when the profile has `edit_file` and `terminal` (read before editing,
+  check with the smallest test, no git unless asked); the verification block for `unknown` only if the battery
+  backs it; the battery's table in the commit.
+
+- **CACHE.OPENAI-KEY** — Requests to OpenAI carry a prompt cache key
+  `feature · alpi · agent · low`
+  note: the coding profile on the ChatGPT plan reads 32 % of its input from cache, with consecutive steps jumping
+  from 0 % to 89 %; nothing sends `prompt_cache_key`. A hypothesis until a session measures it.
+  accept: OpenAI requests carry a stable key per session; a session's cache share before and after is in the commit,
+  or the task is dropped if the plan ignores the field.
+
+### Platform
+
+- **SCHED.TZ** — A job runs in its own time zone
+  `feature · alpi · agent · high`
+  note: `_now()` uses the machine's zone ([run.py](../alpi/scheduler/run.py) `:142`); the creator moved a deployed
+  profile's cron by hand on 2026-10-25 and has to undo it before 2027-03-28.
+  accept: a job takes an optional `tz` (IANA name) for its cron and `run_at`; a job without it behaves as today;
+  the apps and the CLI show and set it; a test across a daylight-saving change.
+
+- **SCHED.FIRE-INPUT** — A job fired from outside carries a bounded input
+  `feature · alpi · agent · normal`
+  note: an agent only wakes by polling (cron, once, idle); `host.schedule.fire` takes no data. Webhooks without a
+  gateway: a host client fires the job with a payload.
+  accept: `fire` takes an input capped in size, delivered under the envelope a script job's output gets; a job
+  names which connection may fire it; a job without that name refuses input; console parity; tests.
+
+- **SKILL.OPEN-FORMAT** — A skill written for the open format loads as it is
+  `feature · alpi · agent · normal`
+  note: `category` is required and the header is not parsed as YAML.
+  accept: the header is YAML; `category` is optional; unknown keys are ignored; a `SKILL.md` from the open format
+  loads in a test.
+
+- **MCP.NOTE-ONCE** — An MCP tool's description carries no repeated notice
+  `feature · alpi · agent · low`
+  note: every MCP schema adds about 290 characters of notice that the result envelope already repeats; the two
+  heaviest prefixes in the fleet are MCP-heavy.
+  accept: the notice is gone from the descriptions and still on every result; a test on one schema.
+
+- **DIGEST.TOOL-FAILS** — `alpi digest` shows failed calls per tool
+  `feature · alpi · agent · low`
+  note: computed from the run journals, no new state.
+  accept: the digest lists per tool its calls and failure share over the window, and the most common error; a test
+  over recorded journals.
 
 ## In progress
 
@@ -356,16 +597,6 @@ The fleet runs one family; most users will run another.
   returned them; a moving cache marker on the last message and mid-history notes sent as `user` for those families;
   a fake-provider test for each shape; a live `pytest --llm` case on the family that promoted it.
 
-- **EVAL.1** — A task battery scores a harness change per model
-  `chore · alpi · agent · normal`
-  note: there are a dozen `--llm` tests and nothing that says whether a harness change made the agent better or worse.
-  `ALPI_HOME=<tmp> alpi chat --once --emit-events --no-save` already isolates a run, and the run ledger records
-  model, tokens, cost and tools. Missing: a task set with checkable outcomes (a file written, a value returned, a
-  tool not called), a model argument, repetition, and one table of success, steps and cost per model. It lives
-  beside `tests/manual/` and never runs in `publish.yml`.
-  accept: one command runs the tasks against temporary homes for the models it is given and prints the table; with a
-  stub model, a deliberately broken prompt section lowers the score in a test.
-
 - **CONT.3** — A chat keeps what its tools returned between messages
   `feature · alpi · agent · normal`
   depends: EVAL.1
@@ -374,19 +605,6 @@ The fleet runs one family; most users will run another.
   cost with and without, per model, with the prune threshold doing its work.
   accept: the measured table is in the commit that turns it on or leaves it off; the replay is byte-stable for the
   provider cache; what is replayed is already redacted and capped.
-
-- **HARN.PROMPT-SECTIONS** — The system prompt describes only the tools the profile has (H1)
-  `feature · alpi · agent · normal`
-  note: [prompt_cache.py](../alpi/prompt_cache.py) (`:142-180`) is deny-aware only for `knowledge_rule` (`:166`). A
-  profile without `skill`, the web tools or `memory` still receives the Skills (861 tokens), Web access (705),
-  Recall (628) and Memory (415) sections of [system_prompt.md](../alpi/prompts/system_prompt.md). The
-  pronoun-routing block is in both the `memory` description and the base prompt, and the "write in English" rule is
-  repeated in `memory`, `skill` and `schedule`. Changing the default prompt costs every profile one uncached
-  prefix on deploy.
-  accept: each of the four sections is rendered only when a tool it names is in the turn's schema set; the
-  pronoun-routing block and the language rule each appear once; a test builds the prompt for a profile that denies
-  `skill`, `memory` and the web tools and finds none of the four headings; the part order stays `PART_ORDER`.
-  scope (2026-12-02): Includes describing only the actions a profile may call (former HARN.PREFIX-BY-ACTION).
 
 - **HARN.BATCH-PARALLEL** — Read-only tool calls in one batch overlap (H7)
   `feature · alpi · agent · low`
@@ -421,16 +639,6 @@ The fleet runs one family; most users will run another.
   for it. Found by review on 2026-12-03.
   accept: the flagged board draws the banner on a capped file and the identity file as the apps show it.
 
-- **HARN.SUMMARY-BACKOFF** — A failed compaction summary is not asked again on the next step (H4)
-  `bug · alpi · agent · normal`
-  note: when the summariser returns nothing, [engine.py](../alpi/engine.py) (`:2090-2126`) and
-  [compaction.py](../alpi/compaction.py) (`:470-484`) try again on every step with a window-sized prompt. With a
-  fake model on a 112,000-token window, ten steps made ten summary calls of about 83,000 tokens each, against two
-  calls when the summariser works.
-  accept: after an empty or failed summary the next attempt waits until the middle has grown by a quarter or five
-  steps have passed, and a `summary_failed` line is written to `compaction.jsonl`; a fake-model test with an empty
-  summariser makes at most two summary calls in ten steps.
-
 - **ENGINE.TOOL-FANOUT** — One model reply cannot run hundreds of identical tool calls
   `bug · alpi · agent · normal`
   note: on a deployed daemon on 2026-11-24 13:34–13:42 UTC a single turn of a profile with no tool budget of its own
@@ -459,16 +667,6 @@ The fleet runs one family; most users will run another.
   scope (2026-12-02): Keep the file mode and returning an error result instead of raising; hard links and fsync are
   out.
 
-- **HARN.OUTPUT-CUT** — A cut tool result keeps its end, and the journal records its full size (H8)
-  `feature · alpi · agent · low`
-  note: `apply` in [_budget.py](../alpi/tools/_budget.py) (`:5`, `:29-35`) keeps the first 100,000 characters and
-  drops the rest, though a shell's error is usually at the end. The journal clips output to 12 KB, so the real
-  size distribution cannot be read from it.
-  accept: a cut keeps the head and the last fifth of the cap with one elision marker between them;
-  `tool.finished` carries `output_chars`, the length before the cut, optional for every reader; the default cap is
-  unchanged.
-  scope (2026-12-02): Keep head plus tail; no new journal field.
-
 - **CLI.ONCE-ERROR-EXIT** — `chat --once` says with its exit status that the turn failed
   `bug · alpi · agent · low`
   note: run on 2026-11-26. A turn that ends in an `error` event prints `[error] …` and exits 0, with and without
@@ -494,14 +692,6 @@ The fleet runs one family; most users will run another.
   already refused.
 
 #### Security
-
-- **SEC.COMPACT-ROLE** — A compaction summary reaches the model as untrusted data, not as a system message (S19)
-  `bug · alpi · agent · low`
-  note: suspected, not exercised with a live model. [compaction.py](../alpi/compaction.py) (`:486-489`) inserts the
-  summary with `role: system`, built from tool outputs without their untrusted-data envelope. Since 0.18.0 it runs
-  mid-turn, so an injected page can come back as system text inside the same turn.
-  accept: the summary is a `user` message under an `[engine]` header with the same envelope tool output gets; the
-  compaction shape tests are updated; the pairing of `tool_calls` and replies still holds after a compaction.
 
 - **SEC.REDACT-2** — The redactor runs before every cap and knows the remaining token shapes (S14, S17)
   `bug · alpi · agent · normal`
