@@ -84,13 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Faults the fleet meets
 
-- **HARN.OUTPUT-CUT** — A cut tool result keeps its end (H8)
-  `feature · alpi · agent · normal`
-  note: `apply` in [_budget.py](../alpi/tools/_budget.py) (`:5`, `:29-35`) keeps the first 100,000 characters and
-  drops the rest, though a shell's error is usually at the end.
-  accept: a cut keeps the head and the last fifth of the cap with one elision marker between them; the default cap
-  is unchanged.
-
 - **WRAP.MARKERS** — Content cannot close the data envelope, and the owner's words are not wrapped as data
   `bug · alpi · agent · normal`
   note: a page can print `[END OUTPUT tool=web_fetch]` and continue outside the envelope

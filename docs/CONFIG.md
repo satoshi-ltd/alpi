@@ -148,8 +148,8 @@ to chat: those remain part of the main model's turn.
 `max_steps_per_turn` is a **runaway-loop backstop, not the cost guard** — the cost guard is `budget.daily_usd`. It counts model iterations, and the configured value (default 100) is literal for every provider and budget. Hitting the cap does not discard gathered work: normal chats get one tools-off best-effort wrap-up, while detached workgroup turns get one `workgroup_post`-only handoff. Raise it explicitly only for profiles whose skills legitimately need longer tool chains.
 
 `tools.budget.per_result_chars` caps the size of any tool output the LLM
-sees in-context, with a `… [N chars elided by tool budget]` suffix when
-hit. Prevents a single `read_file` on a 5 MB log from blowing up a turn.
+sees in-context: past it the first four fifths and the last fifth are kept,
+with a `… [N chars elided by tool budget] …` line between them. Prevents a single `read_file` on a 5 MB log from blowing up a turn.
 Per-tool overrides via `tools.<name>.max_result_chars` — set `-1` on
 `read_file` if you want the LLM to get the whole source deliberately,
 or lower a chatty tool's cap.

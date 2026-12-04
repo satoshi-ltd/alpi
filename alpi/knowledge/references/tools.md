@@ -13,6 +13,9 @@
 - `read_file` numbers lines from 1 and `offset` is that number. A read that
   does not cover the whole file ends with `[lines a–b of N; continue with
   offset=…]`. Given a folder, it returns the folder's entries (200 at most).
+- A tool result over its size cap keeps its first four fifths and its last fifth
+  around a line `… [N chars elided by tool budget] …`: the middle is gone, so ask
+  again more narrowly for what it held.
 - Content `search` filters each matched file through the same sensitive-path
   denylist as `read_file`; credential-store filenames may be discoverable in
   filename mode, but their contents are never returned.

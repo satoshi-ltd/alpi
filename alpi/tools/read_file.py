@@ -73,7 +73,7 @@ class ReadFile(Tool):
         limit = max(1, int(limit if limit is not None else 2000))
         if first > len(lines):
             return ToolResult(ok=True, output=f"[no lines from {first}: the file has {len(lines)}]")
-        # The engine cuts a result at this size from the end, which is where the closing line is: stop at a whole line before it does.
+        # Past this size the engine cuts the middle of a result, which would split the numbered lines: stop at a whole line before it does.
         try:
             cap = max_result_chars(self.name)
         except Exception:  # noqa: BLE001

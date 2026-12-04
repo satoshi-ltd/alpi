@@ -31,5 +31,8 @@ def apply(tool_name: str, text: str) -> str:
     cap = max_result_chars(tool_name)
     if cap < 0 or len(text) <= cap:
         return text
+    # The end is kept too: a shell prints its error last, and a head-only cut drops exactly the line that explains the failure.
+    tail = cap // 5
+    head = cap - tail
     elided = len(text) - cap
-    return text[:cap].rstrip() + f"\n… [{elided:,} chars elided by tool budget]"
+    return f"{text[:head].rstrip()}\n… [{elided:,} chars elided by tool budget] …\n{text[len(text) - tail:].lstrip()}"

@@ -639,7 +639,7 @@ class Terminal(Tool):
             except subprocess.TimeoutExpired as expired:
                 _kill_process_group(child)
                 stdout, stderr = _captured(child, expired)
-                # The end is what explains a hang, and the result cap keeps only the head: cut here, from the front.
+                # The end is what explains a hang: cut here, from the front.
                 printed = _tail(_strip_ansi(stdout), _TIMEOUT_TAIL_BYTES)
                 if stderr:
                     printed += "\n[stderr]\n" + _tail(_strip_ansi(stderr), _TIMEOUT_TAIL_BYTES)

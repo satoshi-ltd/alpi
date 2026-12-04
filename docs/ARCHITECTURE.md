@@ -2580,7 +2580,7 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
 ## Non-obvious things to know
 
 - `rich.markup.escape()` any user-controlled substring before passing to `Text.from_markup()`. Several past crashes from `[exit 0]`-style tokens in tool output.
-- Tool results are capped per-tool by `alpi/tools/_budget.py` (default 100,000 chars; override via `tools.<name>.max_result_chars`).
+- Tool results are capped per-tool by `alpi/tools/_budget.py` (default 100,000 chars; override via `tools.<name>.max_result_chars`). A result over the cap keeps its first four fifths and its last fifth around one elision line, because a command's error is usually the last thing it prints.
 - `last_ctx_tokens` (current prompt size) ≠ cumulative `input_tokens`. Header shows the former.
 - `call_from_thread` + Python built-in methods (e.g. `dict.pop`) crashes Textual; always wrap in a regular function.
 - `cfg` must be loaded BEFORE `super().__init__()` on `AlpiApp`. The theme is then registered immediately after, in `__init__` rather than `on_mount`, because child widgets read `self.app.theme_variables` during their own mount (which fires first). `self.get_css_variables()` is called explicitly to rebuild the var dict synchronously — setting `self.theme` alone schedules the refresh for the next event-loop tick.
