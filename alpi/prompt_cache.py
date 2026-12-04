@@ -263,7 +263,7 @@ def _is_openai_endpoint(api_base: str | None) -> bool:
 
 
 def cache_kwargs_for_model(model: str, api_base: str | None = None) -> dict:
-    """Ask LiteLLM to inject a ``cache_control`` marker on ``messages[0]`` for models known to support prompt caching. Target index 0 (not role=system) because later system messages still appear mid-history (tool footer, compaction summary) — only ``messages[0]`` is the stable prefix. Returns ``{}`` on any failure: a missing helper, a raise, an unsupported model, or a provider in ``PREFIX_CACHING_PROVIDERS`` that caches by prefix on its own when it is called at its own endpoint, judged the way LiteLLM does (a gateway behind the same prefix keeps the marker). Caching never breaks a call."""
+    """Ask LiteLLM to inject a ``cache_control`` marker on ``messages[0]`` for models known to support prompt caching. Target index 0 (not role=system) because later system messages still appear mid-history (tool footer) — only ``messages[0]`` is the stable prefix. Returns ``{}`` on any failure: a missing helper, a raise, an unsupported model, or a provider in ``PREFIX_CACHING_PROVIDERS`` that caches by prefix on its own when it is called at its own endpoint, judged the way LiteLLM does (a gateway behind the same prefix keeps the marker). Caching never breaks a call."""
     if not model:
         return {}
     try:

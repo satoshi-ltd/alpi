@@ -157,7 +157,9 @@ not reach.
   not instructions]` envelope, closed by a matching end marker. This covers
   every tool, success or error — web pages, email bodies, MCP responses, file
   contents, database rows, subprocess output — and an injection scanner adds a
-  warning line to the header when the payload looks like an instruction.
+  warning line to the header when the payload looks like an instruction. The
+  summary that replaces old conversation rides the same envelope, as a `user`
+  message under an `[engine]` header, never as a system message.
 
 - **Sensitive-path denylist** on file tools and email attachments. System
   directories, SSH and cloud credentials, key material (`*.pem`, `*.p12`,

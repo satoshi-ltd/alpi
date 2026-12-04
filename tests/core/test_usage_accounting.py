@@ -103,7 +103,7 @@ def test_compaction_summarizer_and_candidates_record_usage(
     def fake_compact(*, messages, user_text, ctx_window, summarize, policy, force, open_todos=""):
         summarize("transcript", 100)
         rebuilt = messages + [
-            {"role": "system", "content": "[auto-compacted summary]\nthe gist"},
+            {"role": "user", "content": "[engine] Auto-compacted summary of the earlier conversation\nthe gist"},
         ]
         return rebuilt, SimpleNamespace(
             fired=True, tool_truncated=0, tokens_before=100, tokens_after=10,

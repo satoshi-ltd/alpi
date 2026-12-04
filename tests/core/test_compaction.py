@@ -131,8 +131,8 @@ def test_compact_preserves_system_head_tail_and_summarizes_middle() -> None:
     assert new_messages[0]["role"] == "system" and "you are alpi" in new_messages[0]["content"]
     assert new_messages[1]["content"].startswith("msg0")     # first head
     summary_msg = new_messages[3]
-    assert summary_msg["role"] == "system"
-    assert "[auto-compacted summary]" in summary_msg["content"]
+    assert summary_msg["role"] == "user"
+    assert "[engine] Auto-compacted summary" in summary_msg["content"]
     assert "[BRIEFING]" in summary_msg["content"]
     # Tail must be the last 4 messages of the original body.
     assert new_messages[-1]["content"].startswith("reply49")
@@ -236,7 +236,7 @@ def test_compact_keeps_history_when_summarizer_returns_empty() -> None:
     assert [m["content"] for m in new_messages] == original_content
     # No summary placeholder leaks in.
     assert not any(
-        "[auto-compacted summary]" in (m.get("content") or "")
+        "[engine] Auto-compacted summary" in (m.get("content") or "")
         for m in new_messages
     )
 
@@ -259,7 +259,7 @@ def test_compact_keeps_history_when_summarizer_raises() -> None:
 
     assert result.fired is False
     assert all(
-        "[auto-compacted summary]" not in (m.get("content") or "")
+        "[engine] Auto-compacted summary" not in (m.get("content") or "")
         for m in new_messages
     )
 

@@ -2202,13 +2202,7 @@ class Engine:
         )
 
         if result.fired:
-            summary_text = ""
-            for msg in new_messages:
-                content = (msg.get("content") or "")
-                if msg.get("role") == "system" and isinstance(content, str) \
-                        and content.startswith("[auto-compacted summary]"):
-                    summary_text = content.split("\n", 1)[1] if "\n" in content else ""
-                    break
+            summary_text = compaction.summary_text_of(new_messages)
 
             def _candidate_call(messages: list[dict], max_tokens: int) -> str:
                 if not _side_budget_ok():

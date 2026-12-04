@@ -10,6 +10,7 @@
 - `edit_file` can change a file that already failed to parse (JSON with comments, a templated YAML, a file with conflict markers); it still refuses an edit that breaks one that parsed. When `old_string` is not found, the error names the closest line.
 - When a long conversation is summarised mid-turn, the request being worked on is kept word for word and the open todos ride with the summary; the summary is written knowing the paths and ids each tool call used. An attached image no longer counts as hundreds of thousands of tokens, which on a 128–200 K model compacted every step.
 - A summary model that fails or answers nothing is no longer called again on every step of the turn with a window-sized prompt: the next attempt waits five steps or a quarter more conversation, and `logs/compaction.jsonl` records the failure as `summary_failed`.
+- The summary that replaces old conversation reaches the model as data from the engine, inside the same envelope as a tool result, instead of as a system message: text planted in a web page can no longer come back with the authority of the system prompt.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

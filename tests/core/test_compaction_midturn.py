@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from alpi import compaction
+from alpi.tools._sanitizer import sanitize_tool_payload
 
 
 def _msg(role: str, content: str, **extra) -> dict:
@@ -84,7 +85,7 @@ def test_compact_summary_never_leaves_an_orphan_tool_reply() -> None:
             known.update(c["id"] for c in (m.get("tool_calls") or []))
         if m.get("role") == "tool":
             assert m["tool_call_id"] in known, m["tool_call_id"]
-    assert any(str(m.get("content") or "").startswith("[auto-compacted summary]") for m in new_messages)
+    assert any(str(m.get("content") or "").startswith("[engine] Auto-compacted summary") for m in new_messages)
 
 
 def test_stub_covers_every_leading_tool_reply() -> None:
@@ -135,7 +136,7 @@ def test_head_end_moves_past_the_replies_of_a_split_batch() -> None:
 
 
 def test_a_middle_that_is_only_the_previous_summary_is_not_summarized_again() -> None:
-    messages = [_msg("system", "sys"), _msg("user", "go"), _msg("system", "[auto-compacted summary]\nold"), _msg("assistant", "a")]
+    messages = [_msg("system", "sys"), _msg("user", "go"), {"role": "user", "content": compaction.SUMMARY_HEADER + "\n" + sanitize_tool_payload("summary", "old", is_error=False)}, _msg("assistant", "a")]
     for i in range(6):
         messages.append(_msg("assistant", None, tool_calls=[_call(f"c{i}")]))
         messages.append(_msg("tool", "x" * 20_000, name="search", tool_call_id=f"c{i}"))
@@ -194,7 +195,7 @@ def test_a_large_middle_is_summarized_even_when_the_tail_alone_is_over_the_trigg
 def test_a_previous_summary_plus_one_large_message_is_summarized_again() -> None:
     messages = [
         _msg("system", "sys"), _msg("user", "go"),
-        _msg("system", "[auto-compacted summary]\nold"),
+        {"role": "user", "content": compaction.SUMMARY_HEADER + "\n" + sanitize_tool_payload("summary", "old", is_error=False)},
         _msg("assistant", "m" * 40_000),
     ]
     for i in range(4):
@@ -212,4 +213,4 @@ def test_a_previous_summary_plus_one_large_message_is_summarized_again() -> None
     )
     assert called["n"] == 1 and result.fired is True
     assert result.tokens_after < 20_000 * compaction.DEFAULT_TRIGGER_RATIO
-    assert sum(1 for m in new_messages if str(m.get("content") or "").startswith("[auto-compacted summary]")) == 1
+    assert sum(1 for m in new_messages if str(m.get("content") or "").startswith("[engine] Auto-compacted summary")) == 1

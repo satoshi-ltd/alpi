@@ -84,14 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Faults the fleet meets
 
-- **SEC.COMPACT-ROLE** — A compaction summary reaches the model as untrusted data, not as a system message (S19)
-  `bug · alpi · agent · normal`
-  note: suspected, not exercised with a live model. [compaction.py](../alpi/compaction.py) (`:486-489`) inserts the
-  summary with `role: system`, built from tool outputs without their untrusted-data envelope. Since 0.18.0 it runs
-  mid-turn, so an injected page can come back as system text inside the same turn.
-  accept: the summary is a `user` message under an `[engine]` header with the same envelope tool output gets; the
-  compaction shape tests are updated; the pairing of `tool_calls` and replies still holds after a compaction.
-
 - **HARN.OUTPUT-CUT** — A cut tool result keeps its end (H8)
   `feature · alpi · agent · normal`
   note: `apply` in [_budget.py](../alpi/tools/_budget.py) (`:5`, `:29-35`) keeps the first 100,000 characters and

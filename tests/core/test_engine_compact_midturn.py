@@ -95,7 +95,7 @@ def test_compaction_summarizes_mid_turn_when_pruning_is_not_enough(monkeypatch, 
 
     assert seen["summaries"] >= 1
     last = seen["messages"][-1]
-    assert any(str(m.get("content") or "").startswith("[auto-compacted summary]") for m in last)
+    assert any(str(m.get("content") or "").startswith("[engine] Auto-compacted summary") for m in last)
     _no_orphans(last)
     assert next(e for e in events if e.kind == "assistant_done" and e.final).text == "final answer"
 
@@ -124,7 +124,7 @@ def test_a_mid_turn_summary_keeps_the_request_and_the_sessions_open_todos(monkey
     engine.run_turn("read everything and report the totals", emit=lambda _e: None)
 
     last = seen["messages"][-1]
-    assert any(str(m.get("content") or "").startswith("[auto-compacted summary]") for m in last)
+    assert any(str(m.get("content") or "").startswith("[engine] Auto-compacted summary") for m in last)
     assert [m for m in last if m.get("role") == "user" and "read everything and report the totals" in str(m.get("content"))]
     assert [m["content"] for m in last if str(m.get("content") or "").startswith(compaction.TODO_NOTE)] == [
         f"{compaction.TODO_NOTE}\n#1 [in_progress] read the last file",
@@ -168,7 +168,7 @@ def test_a_summariser_that_recovers_is_used_again_and_clears_the_wait(monkeypatc
     engine.run_turn("read everything", emit=lambda _e: None)
 
     assert len(calls) >= 2 and engine._summary_backoff is None
-    assert any(str(m.get("content") or "").startswith("[auto-compacted summary]") for m in seen["messages"][-1])
+    assert any(str(m.get("content") or "").startswith("[engine] Auto-compacted summary") for m in seen["messages"][-1])
 
 
 def test_a_manual_compaction_ignores_the_wait(monkeypatch, tmp_path: Path) -> None:

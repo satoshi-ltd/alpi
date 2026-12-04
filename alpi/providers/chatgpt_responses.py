@@ -44,7 +44,7 @@ def _parts(content: Any) -> Any:
 
 
 def _input_items(messages: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
-    # Only the first message is the stable prompt; a later system message (a summary, a note) would rewrite it.
+    # Only the first message is the stable prompt; a later system message (a note) would rewrite it.
     leading = 1 if messages and messages[0].get("role") == "system" else 0
     instructions = _text(messages[0].get("content")) if leading else ""
     items: list[dict[str, Any]] = []
