@@ -329,7 +329,7 @@ def test_compaction_summarizer_routes_to_fast_tier(monkeypatch, tmp_path: Path) 
     })
     seen: dict = {}
 
-    def fake_compact(*, messages, user_text, ctx_window, summarize, policy, force):
+    def fake_compact(*, messages, user_text, ctx_window, summarize, policy, force, open_todos=""):
         summarize("transcript", 100)
         return messages, SimpleNamespace(
             fired=False, tool_truncated=0, tokens_before=0, tokens_after=0,
@@ -464,7 +464,7 @@ def test_cost_trail_covers_compaction_side_calls(monkeypatch, tmp_path: Path) ->
     ))
     summaries: list[str] = []
 
-    def fake_compact(messages, user_text, ctx_window, summarize, policy=None, force=False):
+    def fake_compact(messages, user_text, ctx_window, summarize, policy=None, force=False, open_todos=""):
         summaries.append(summarize("a transcript", 500))
         return list(messages), compaction.CompactionResult(
             fired=False, tool_truncated=0, summarized_messages=0,

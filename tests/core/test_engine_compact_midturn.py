@@ -110,3 +110,23 @@ def test_wrap_up_still_runs_after_a_mid_turn_compaction(monkeypatch, tmp_path: P
     assert len(seen["messages"]) == 13
     done = next(e for e in events if e.kind == "assistant_done" and e.final)
     assert done.text == "wrapped"
+
+
+def test_a_mid_turn_summary_keeps_the_request_and_the_sessions_open_todos(monkeypatch, tmp_path: Path) -> None:
+    from alpi import compaction
+
+    engine = _engine(monkeypatch, tmp_path, max_steps=30)
+    engine.session.todos.extend([
+        {"content": "already done", "status": "completed"},
+        {"content": "read the last file", "status": "in_progress"},
+    ])
+    seen = _tool_loop(monkeypatch, tool_steps=14, output_chars=1_000, text_chars=25_000)
+    engine.run_turn("read everything and report the totals", emit=lambda _e: None)
+
+    last = seen["messages"][-1]
+    assert any(str(m.get("content") or "").startswith("[auto-compacted summary]") for m in last)
+    assert [m for m in last if m.get("role") == "user" and "read everything and report the totals" in str(m.get("content"))]
+    assert [m["content"] for m in last if str(m.get("content") or "").startswith(compaction.TODO_NOTE)] == [
+        f"{compaction.TODO_NOTE}\n#1 [in_progress] read the last file",
+    ]
+    _no_orphans(last)

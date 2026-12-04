@@ -100,7 +100,7 @@ def test_compaction_summarizer_and_candidates_record_usage(
         "alpi.llm.complete", lambda **kw: _completion('{"candidates": []}'),
     )
 
-    def fake_compact(*, messages, user_text, ctx_window, summarize, policy, force):
+    def fake_compact(*, messages, user_text, ctx_window, summarize, policy, force, open_todos=""):
         summarize("transcript", 100)
         rebuilt = messages + [
             {"role": "system", "content": "[auto-compacted summary]\nthe gist"},
@@ -231,7 +231,7 @@ def test_compaction_summarize_skipped_when_budget_exhausted(
         "alpi.llm.complete", lambda **kw: llm_calls.append(1) or _completion(),
     )
 
-    def fake_compact(*, messages, user_text, ctx_window, summarize, policy, force):
+    def fake_compact(*, messages, user_text, ctx_window, summarize, policy, force, open_todos=""):
         assert summarize("transcript", 100) == ""
         return messages, SimpleNamespace(
             fired=False, tool_truncated=0, tokens_before=0, tokens_after=0,

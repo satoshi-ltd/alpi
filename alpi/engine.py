@@ -39,6 +39,13 @@ def _cut_reply(guard: runaway.LoopGuard, emit: Callable, note_alone: bool = Fals
     return [kept, note]
 
 
+def _open_todos_text(todos: list[dict]) -> str:
+    from alpi.tools import todo as todo_mod
+
+    still_open = {id(t) for t in todo_mod.open_todos(todos)}
+    return "\n".join(f"#{n} [{t.get('status')}] {t.get('content')}" for n, t in enumerate(todos) if id(t) in still_open)
+
+
 def _length_cut(text: list[str], emit: Callable) -> list[str]:
     if not "".join(text).strip():
         return text
@@ -2157,6 +2164,7 @@ class Engine:
             summarize=_summarize,
             policy=policy,
             force=force,
+            open_todos=_open_todos_text(self.session.todos),
         )
         if not result.fired and result.tool_truncated == 0:
             return

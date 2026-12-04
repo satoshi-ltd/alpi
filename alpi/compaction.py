@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from alpi._redact import redact
+
 
 # Heuristic: 1 token ≈ 4 characters. Matches the existing approximation
 # in ``cli._continue_specific_session`` / ``tui.app._do_compact``.
@@ -33,6 +35,11 @@ DEFAULT_KEEP_TAIL = 8
 
 # How many of the earliest user/assistant messages stay intact as anchor.
 DEFAULT_KEEP_HEAD = 2
+
+IMAGE_TOKENS = 1_500
+REQUEST_KEEP_RATIO = 0.15
+TODO_NOTE = "[engine] Open todos when the conversation above was summarised (the todo tool has the current list):"
+SUMMARY_ARGUMENT_CHARS = 300
 
 # Tool messages whose content is at least this long are candidates for
 # the cheap first-pass truncation step. 8k tokens = ~32k chars.
@@ -148,6 +155,9 @@ def estimate_tokens(content: Any) -> int:
             total += estimate_tokens(item)
         return total
     if isinstance(content, dict):
+        # An image travels as a base64 data URL; counted as text, one screenshot would read as hundreds of thousands of tokens and compact every step.
+        if content.get("type") == "image_url" or "image_url" in content:
+            return IMAGE_TOKENS
         total = 0
         for v in content.values():
             total += estimate_tokens(v)
@@ -225,7 +235,7 @@ def _head_end(body: list[dict], keep_head: int) -> int:
 
 def _only_a_stale_summary(middle: list[dict]) -> bool:
     """A middle made of the previous summary plus a little new text is not worth another model call; size decides, not count."""
-    rest = [m for m in middle if not str(m.get("content") or "").startswith("[auto-compacted summary]")]
+    rest = [m for m in middle if not str(m.get("content") or "").startswith(("[auto-compacted summary]", TODO_NOTE))]
     return (
         len(rest) < len(middle)
         and estimate_messages_tokens(rest) < 2 * MIN_SUMMARY_OUTPUT_TOKENS
@@ -368,6 +378,35 @@ or contain orphan ``tool_calls`` references that some providers reject.
 """
 
 
+def _clip_arguments(arguments: Any) -> str:
+    text = arguments if isinstance(arguments, str) else json.dumps(arguments, ensure_ascii=False, default=str)
+    text = " ".join(str(redact(text or "")).split())
+    return text if len(text) <= SUMMARY_ARGUMENT_CHARS else text[:SUMMARY_ARGUMENT_CHARS] + "…"
+
+
+def _call_text(function: dict) -> str:
+    arguments = _clip_arguments(function.get("arguments"))
+    name = str(function.get("name") or "?")
+    return name if arguments in ("", "{}", "null") else f"{name}({arguments})"
+
+
+def _is_request(message: dict) -> bool:
+    content = message.get("content")
+    text = content if isinstance(content, str) else ""
+    # An [engine] note is sent with the user role too; a request is a user message that is not one.
+    return message.get("role") == "user" and not text.lstrip().startswith("[engine]")
+
+
+def _request_in_flight(middle: list[dict], tail: list[dict], ctx_window: int) -> dict | None:
+    if any(_is_request(message) for message in tail):
+        return None
+    request = next((message for message in reversed(middle) if _is_request(message)), None)
+    # A request that is itself a large share of the window (a pasted log) is summarised like the rest: kept whole it would leave nothing to free.
+    if request is None or estimate_message_tokens(request) > REQUEST_KEEP_RATIO * ctx_window:
+        return None
+    return request
+
+
 def _flatten_for_summary(middle: list[dict]) -> str:
     """Render the middle block as a provider-agnostic textual transcript.
 
@@ -399,11 +438,8 @@ def _flatten_for_summary(middle: list[dict]) -> str:
         elif role == "assistant":
             tool_calls = msg.get("tool_calls") or []
             if tool_calls:
-                names = ", ".join(
-                    str((tc.get("function") or {}).get("name") or "?")
-                    for tc in tool_calls
-                )
-                header = f"[assistant calls: {names}]"
+                calls = "; ".join(_call_text(tc.get("function") or {}) for tc in tool_calls)
+                header = f"[assistant calls: {calls}]"
             else:
                 header = "[assistant]"
         else:
@@ -423,6 +459,7 @@ def compact(
     summarize: SummarizeFn,
     policy: CompactionPolicy | None = None,
     force: bool = False,
+    open_todos: str = "",
 ) -> tuple[list[dict], CompactionResult]:
     """Run the full compaction pipeline. Returns ``(new_messages, result)``.
 
@@ -468,6 +505,13 @@ def compact(
     system_prefix, head_anchor, middle, tail = _partition(
         new_messages, policy.keep_head, policy.keep_tail,
     )
+    # Kept out of the middle and counted as kept: left in, a large request would be summarised again on every pass and never let the prompt fall under the trigger.
+    request = _request_in_flight(middle, tail, ctx_window)
+    if request is not None:
+        middle = [m for m in middle if m is not request]
+    kept_notes = [request] if request is not None else []
+    if open_todos.strip():
+        kept_notes.append({"role": "user", "content": f"{TODO_NOTE}\n{open_todos.strip()}"})
     if not middle or (not force and _only_a_stale_summary(middle)):
         # Tail/head already cover the body; nothing else we can do.
         return new_messages, CompactionResult(
@@ -482,6 +526,7 @@ def compact(
         estimate_messages_tokens(system_prefix)
         + estimate_messages_tokens(head_anchor)
         + estimate_messages_tokens(tail)
+        + estimate_messages_tokens(kept_notes)
         + estimate_tokens(user_text)
     )
     # Kept part over the trigger and a middle too small to matter: a summary would free almost nothing, so spend nothing on one.
@@ -522,7 +567,7 @@ def compact(
     }
 
     safe_tail = _coalesce_tail_tool_calls(tail)
-    rebuilt = system_prefix + head_anchor + [summary_msg] + safe_tail
+    rebuilt = system_prefix + head_anchor + [summary_msg] + kept_notes + safe_tail
     return rebuilt, CompactionResult(
         fired=True,
         tool_truncated=truncated,

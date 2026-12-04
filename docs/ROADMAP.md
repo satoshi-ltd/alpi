@@ -84,16 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Faults the fleet meets
 
-- **COMPACT.3** — Compaction keeps the request in flight, sees call arguments and counts images fairly
-  `bug · alpi · agent · normal`
-  note: the anchor kept is the session's first two messages, not the turn's ([compaction.py](../alpi/compaction.py)
-  `:35`, `_partition`), so in a chat with history a turn longer than eight messages has its own request summarised.
-  `_flatten_for_summary` writes only tool names (`:399-406`), so paths, IDs and URLs the summary prompt asks to keep
-  are not there. An attached image counts as its base64 text (`:139-156`): a 1 MB screenshot is ~333 K tokens and
-  compacts every step of the turn. Rare on the 1M-window fleet, frequent on any 128–200 K family.
-  accept: the active turn's user message and the live todo list survive a compaction; the summariser sees each call's
-  arguments cut to about 300 characters; an image counts a fixed cost; a test for each.
-
 - **HARN.SUMMARY-BACKOFF** — A failed compaction summary is not asked again on the next step (H4)
   `bug · alpi · agent · normal`
   note: when the summariser returns nothing, [engine.py](../alpi/engine.py) (`:2090-2126`) and

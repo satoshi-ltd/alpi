@@ -8,6 +8,7 @@
 - `search` finds matches in hidden files and folders (`.github/workflows`, dotfiles) and no longer lists the inside of `.git` when asked for every file. It takes context lines and a files-only mode, and a result cut at its limit says how many were left out.
 - `read_file` counts lines the way it prints them (`offset=40` starts at the line numbered 40), ends a partial read with `[lines a–b of N]` and the offset to continue from, and lists a folder instead of failing on it.
 - `edit_file` can change a file that already failed to parse (JSON with comments, a templated YAML, a file with conflict markers); it still refuses an edit that breaks one that parsed. When `old_string` is not found, the error names the closest line.
+- When a long conversation is summarised mid-turn, the request being worked on is kept word for word and the open todos ride with the summary; the summary is written knowing the paths and ids each tool call used. An attached image no longer counts as hundreds of thousands of tokens, which on a 128–200 K model compacted every step.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 
