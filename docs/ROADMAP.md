@@ -84,13 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Faults the fleet meets
 
-- **READ.CONTRACT** — `read_file` numbers lines one way and lists a folder
-  `bug · alpi · agent · normal`
-  note: `offset` counts from 0 while the printed numbers start at 1, nothing says the file goes on after the window,
-  and a folder returns `[Errno 21] Is a directory` (37 times in the fleet).
-  accept: `offset` and the printed numbers agree; a partial read ends with `[lines a–b of N]`; a folder returns its
-  listing; tests for the three.
-
 - **EDIT.BROKEN-FILE** — A file that did not parse before can still be edited
   `bug · alpi · agent · normal`
   note: the syntax check after `edit_file` judges the result, not the change, so a JSON with comments, a Helm-

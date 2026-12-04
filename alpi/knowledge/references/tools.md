@@ -7,6 +7,9 @@
   `terminal sed/perl -i`.
 - The workspace is the default root for relative paths, not a sandbox.
   Absolute paths can work, but sensitive paths are denied.
+- `read_file` numbers lines from 1 and `offset` is that number. A read that
+  does not cover the whole file ends with `[lines a–b of N; continue with
+  offset=…]`. Given a folder, it returns the folder's entries (200 at most).
 - Content `search` filters each matched file through the same sensitive-path
   denylist as `read_file`; credential-store filenames may be discoverable in
   filename mode, but their contents are never returned.
