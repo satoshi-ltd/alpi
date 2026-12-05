@@ -660,6 +660,7 @@ def test_every_gated_heading_exists_in_the_prompt_file() -> None:
     text = resources.files("alpi.prompts").joinpath("system_prompt.md").read_text()
 
     assert all(f"\n{heading}\n" in text for heading in pc._SECTION_TOOLS)
+    assert all(f"\n{heading}\n" in text for heading in pc._SECTION_NEEDS_ALL)
     assert text.count(pc._FAMILIES_MARK) == 1
 
 
@@ -782,3 +783,26 @@ def test_a_fifo_or_a_folder_without_a_real_head_never_hangs_or_reads_as_a_reposi
     (pointed / ".git").write_text("gitdir: ../other/.git\n")
     (other / ".git" / "HEAD").write_text("ref: refs/heads/dev\n")
     assert "on branch `dev`." in pc._env_block(tmp_path / "home", pointed)
+
+
+@pytest.mark.parametrize("deny, shown", [
+    ([], True),
+    (["edit_file"], False),
+    (["terminal"], False),
+    (["write_file"], True),
+])
+def test_the_code_section_needs_both_edit_file_and_terminal(tmp_path: Path, deny, shown) -> None:
+    base = pc.build_parts(tmp_path, _cfg_denying(tmp_path, deny) if deny else _make_cfg(tmp_path))["base_prompt"]
+
+    assert ("## Working on code" in base) is shown
+    assert ("No git unless asked" in base) is shown
+    assert "### Prompt injection" in base
+
+
+def test_the_code_section_stays_short_and_says_the_three_rules() -> None:
+    from importlib import resources
+    text = resources.files("alpi.prompts").joinpath("system_prompt.md").read_text()
+    section = text.split("\n## Working on code\n", 1)[1].split("\n## ", 1)[0].strip()
+
+    assert len(section.splitlines()) <= 15 and max(map(len, section.splitlines())) <= 80
+    assert "Read before you edit" in section and "smallest test" in section and "No git unless asked" in section

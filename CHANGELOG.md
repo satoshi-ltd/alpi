@@ -24,6 +24,7 @@
 - **Breaking:** `workflow` is off by default. A profile that uses it adds `tools: {enable: [workflow]}` to its `config.yaml`; everyone else stops carrying its schema in every request. Almost every `workflow` call seen in real use failed.
 - `todo` adds several tasks in one call (`items`), so a plan of three steps costs one model call instead of three. A list holds at most 50 tasks of 500 characters each.
 - The agent is told the host system, whether the workspace is a git repository and on which branch, and, when the workspace has an `AGENTS.md`, to read it before changing or running code. The file is still read like any other, never loaded into the system prompt.
+- A profile that can edit files and run commands gets a short "Working on code" section: read before editing, check with the smallest test, say what was not verified, and no git commits or branch changes unless asked.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

@@ -82,27 +82,7 @@ heading; the branch merges to `main` as 0.20.0 once the Queue is empty. Urgent 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-### Tools a cheap model calls right
-
-- **SKILL.HOT-PATH** — Running a skill and searching knowledge are tools of their own
-  `feature · alpi · agent · normal`
-  note: `skill_run(name, args)` and `knowledge_search(query, k)` with real `required` lists, the management actions
-  staying in `skill` and `knowledge`. Each schema change costs every profile one uncached prefix, and personas and
-  skills cite the old form, so both forms are accepted for a while.
-  promote when: the battery shows SKILL.ACTION-PARAMS left failures it would remove.
-  blocked on: EVAL.FIRST-RUN (no real-model battery run yet).
-  accept: the battery's table with and without, in the commit; the old form still runs.
-
 ### Coding
-
-- **PROMPT.CODE** — A short "Working on code" section, and verification guidance for the fleet's model
-  `feature · alpi · agent · normal`
-  note: the base prompt has 14 lines on shell and files (`system_prompt.md:273-286`). `tool_discipline` and
-  `verify_before_done` reach only the local, `*mini*` and Gemini flash families; `deepseek-v4.1-flash` falls in
-  `unknown`, treated as a strong family ([guidance.py](../alpi/prompts/guidance.py) `:22-26`).
-  accept: at most 15 lines, rendered only when the profile has `edit_file` and `terminal` (read before editing,
-  check with the smallest test, no git unless asked); the verification block for `unknown` only if the battery
-  backs it; the battery's table in the commit.
 
 - **CACHE.OPENAI-KEY** — Requests to OpenAI carry a prompt cache key
   `feature · alpi · agent · low`
@@ -162,6 +142,25 @@ At most one agent task.
   spend cap.
   accept: one run of the fleet's model with `--baseline` at the commit before the v0.20 branch and `--repeat 3`,
   its table kept with the release notes; a task no model passes on either side is fixed or dropped.
+
+- **SKILL.HOT-PATH** — Running a skill and searching knowledge are tools of their own
+  `feature · alpi · agent · normal`
+  note: `skill_run(name, args)` and `knowledge_search(query, k)` with real `required` lists, the management actions
+  staying in `skill` and `knowledge`. Each schema change costs every profile one uncached prefix, and personas and
+  skills cite the old form, so both forms are accepted for a while.
+  promote when: the battery shows SKILL.ACTION-PARAMS left failures it would remove.
+  depends: EVAL.FIRST-RUN
+  accept: the battery's table with and without, in the commit; the old form still runs.
+
+- **PROMPT.CODE** — Measure the "Working on code" section, and verification guidance for the fleet's model
+  `feature · alpi · agent · normal`
+  note: the section ships (`system_prompt.md`, rendered only with `edit_file` and `terminal`) but was never run
+  against a real model. `tool_discipline` and `verify_before_done` reach only the local, `*mini*` and Gemini flash
+  families; `deepseek-v4.1-flash` falls in `unknown`, treated as a strong family
+  ([guidance.py](../alpi/prompts/guidance.py) `:22-26`).
+  depends: EVAL.FIRST-RUN
+  accept: the battery's table with and without the section, in the commit; the verification block for `unknown`
+  only if the battery backs it.
 
 - **MOB.CLIENT-VERIFY** — Streaming, reconnection and the app lock behave on a phone
   `verify · mobile · creator · normal`
