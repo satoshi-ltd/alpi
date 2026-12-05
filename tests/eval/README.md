@@ -16,6 +16,9 @@ uv run python -m tests.eval --model <model-id>
 # two models, and the same tasks against the alpi package as it is at HEAD
 uv run python -m tests.eval --model <model-id> --model <other-id> --baseline HEAD --repeat 5
 
+# two refs against each other, without the working tree: it can change while this runs
+uv run python -m tests.eval --model <model-id> --baseline main --baseline HEAD --no-tree
+
 uv run python -m tests.eval --list
 ```
 

@@ -538,6 +538,32 @@ def test_the_command_prints_what_finished_when_it_is_interrupted(
     assert len(json.loads(out.read_text())) == 1
 
 
+def test_the_command_scores_two_refs_without_the_working_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(tasks, "TASKS", [_write_task("write-file")])
+    monkeypatch.setattr(battery.tempfile, "tempdir", str(tmp_path))
+    exported: list[tuple[str, Path]] = []
+
+    def export(ref: str, into: Path) -> battery.Variant:
+        exported.append((ref, into))
+        return battery.Variant(ref, battery.REPO)
+
+    monkeypatch.setattr(battery, "export_tree", export)
+
+    code = command.main(
+        ["--model", "stub", "--repeat", "1", "--baseline", "main", "--baseline", "HEAD", "--no-tree"], child=stub.child,
+    )
+
+    printed = capsys.readouterr()
+    assert code == 0 and [ref for ref, _ in exported] == ["main", "HEAD"] and exported[0][1] != exported[1][1]
+    assert "| stub | main |" in printed.out and "| stub | HEAD |" in printed.out and "| tree |" not in printed.out
+    with pytest.raises(SystemExit):
+        command.main(["--model", "stub", "--no-tree"], child=stub.child)
+    with pytest.raises(SystemExit):
+        command.main(["--model", "stub", "--baseline", "main", "--baseline", "main"], child=stub.child)
+
+
 def test_the_command_lists_its_tasks_and_refuses_one_it_does_not_know(capsys: pytest.CaptureFixture[str]) -> None:
     assert command.main(["--list"]) == 0
     listed = capsys.readouterr().out.splitlines()

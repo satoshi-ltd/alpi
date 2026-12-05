@@ -26,7 +26,14 @@ def main(argv: list[str] | None = None, *, child: battery.Child = battery.alpi_c
     parser.add_argument("--model", action="append", default=[], help="model id as config.yaml takes it; repeatable")
     parser.add_argument("--repeat", type=int, default=3, help="runs per task, model and harness (default 3)")
     parser.add_argument("--task", action="append", default=[], help="task id; repeatable (default: every task)")
-    parser.add_argument("--baseline", metavar="REF", help="also score the alpi package as it is at this git ref")
+    parser.add_argument(
+        "--baseline", metavar="REF", action="append", default=[],
+        help="also score the alpi package as it is at this git ref; repeatable",
+    )
+    parser.add_argument(
+        "--no-tree", action="store_true",
+        help="score only the --baseline refs, so the working tree can change while the battery runs",
+    )
     parser.add_argument("--jobs", type=int, default=2, help="runs in parallel (default 2)")
     parser.add_argument("--budget-usd", type=float, default=0.5, help="spend cap of each run (default 0.5)")
     parser.add_argument("--pause", type=float, default=0.0, metavar="S", help="seconds to wait after each run")
@@ -55,6 +62,12 @@ def main(argv: list[str] | None = None, *, child: battery.Child = battery.alpi_c
     if unknown:
         parser.error(f"unknown task {', '.join(unknown)}; known: {', '.join(known)}")
     chosen = [known[task_id] for task_id in args.task] or list(tasks.TASKS)
+    if args.no_tree and not args.baseline:
+        parser.error("--no-tree needs at least one --baseline")
+    if len(set(args.baseline)) != len(args.baseline):
+        parser.error("each --baseline once")
+    if "tree" in args.baseline and not args.no_tree:
+        parser.error("a ref named tree would be scored together with the working tree; add --no-tree")
 
     login = None
     if args.plan_home:
@@ -68,9 +81,11 @@ def main(argv: list[str] | None = None, *, child: battery.Child = battery.alpi_c
             parser.error(f"--plan-home {args.plan_home}: {exc}")
     code = 0
     with tempfile.TemporaryDirectory(prefix="alpi-eval-baseline-") as scratch:
-        variants = [battery.tree()]
-        if args.baseline:
-            variants.insert(0, battery.export_tree(args.baseline, Path(scratch)))
+        variants = [
+            battery.export_tree(ref, Path(scratch) / str(index)) for index, ref in enumerate(args.baseline)
+        ]
+        if not args.no_tree:
+            variants.append(battery.tree())
         try:
             runs = battery.run_battery(
                 chosen, args.model, variants=variants, repeat=args.repeat, jobs=args.jobs, progress=_progress,
