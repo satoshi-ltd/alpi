@@ -494,7 +494,7 @@ Read it knowing what it counts:
 - Only the agent's own calls. Calls made inside `delegate`, `research` or a
   `workflow` are not journaled one by one.
 - A call the engine never ran is left out: one skipped because the user
-  interrupted the turn, or refused because the tool was exhausted for it. A call
+  interrupted the turn, or refused because the call or its tool was exhausted for it. A call
   whose journal record was over the size cap keeps its name and loses its
   result: it is counted as `unknown` and left out of the failure share.
 - An error is grouped by its first line with quoted text, paths, ids and

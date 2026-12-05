@@ -308,9 +308,11 @@ Output attachments (MM.2):
   attachment fetch is scoped to profile home/workspace/temp roots.
 - Long tool loops: `tools.max_steps_per_turn` always bounds model iterations;
   the default is 100 for every provider and budget configuration.
-- `[engine] The last N tool calls … failed with the same error`: change the
-  arguments the error names or take another route; after five identical
-  failures the tool is refused for the rest of the turn.
+- `[engine] The last N calls to <tool> with the same arguments failed with the
+  same error`: change the arguments the error names or take another route; after
+  five identical failures that call is refused for the rest of the turn (`<tool>
+  is exhausted for this turn with these arguments`) while other arguments still
+  run, and five more failures in a row of the tool refuse it whole.
 - `[engine] The last N calls to <tool> failed with the same error although the
   arguments changed`: read what the error names before another variation; if
   it is not about the arguments (a missing token, a permission, a

@@ -368,3 +368,88 @@ def test_every_engine_note_is_emitted_as_an_event(monkeypatch, tmp_path: Path) -
     assert "empty reply" in notes[1]
     injected = [str(m["content"]) for m in calls[-1] if m.get("role") == "user" and str(m.get("content")).startswith("[engine]")]
     assert injected == notes
+
+
+def _with(i: int, arguments: str, name: str = "skill") -> dict:
+    return {"id": f"t{i}", "name": name, "arguments": arguments}
+
+
+def test_a_call_with_other_arguments_runs_after_the_repeated_one_is_exhausted(monkeypatch, tmp_path: Path) -> None:
+    engine = _make_engine(monkeypatch, tmp_path)
+    seen: list[dict] = []
+
+    def _run(name, args, deny=frozenset(), deny_reasons=None):
+        seen.append(args)
+        return ToolResult(ok=True, output="badge 42") if args.get("args") else ToolResult(ok=False, output="", error="rc=2")
+
+    monkeypatch.setattr("alpi.tools.execute", _run)
+    monkeypatch.setattr("alpi.tools._execute_registered", _run)
+    bare, fixed = '{"action": "run", "note": "a|b"}', '{"action": "run", "args": ["--name", "x"]}'
+
+    def script(i):
+        if i < 6:
+            return _final("", tool_calls=[_with(i, bare)])
+        if i == 6:
+            return _final("", tool_calls=[_with(i, fixed)])
+        return _final("done")
+
+    _stream(monkeypatch, script)
+    events: list = []
+    engine.run_turn("go", emit=events.append)
+
+    assert len(seen) == 6 and seen[-1]["args"] == ["--name", "x"]
+    ends = [e for e in events if e.kind == "tool_end"]
+    assert "exhausted for this turn with these arguments" in ends[5].output and ends[6].ok
+
+
+def test_a_tool_that_keeps_failing_past_its_exhausted_call_is_refused_whole(monkeypatch, tmp_path: Path) -> None:
+    engine = _make_engine(monkeypatch, tmp_path)
+    executed = _tools(monkeypatch, lambda name, n: ToolResult(ok=False, output="", error=f"same" if n <= 5 else f"other {n}"))
+
+    def script(i):
+        if i < 5:
+            return _final("", tool_calls=[_with(i, "{}")])
+        if i < 12:
+            return _final("", tool_calls=[_with(i, '{"try": %d}' % i)])
+        return _final("stopping")
+
+    _stream(monkeypatch, script)
+    events: list = []
+    engine.run_turn("go", emit=events.append)
+
+    assert len(executed) == 10
+    last = [e for e in events if e.kind == "tool_end"][-1]
+    assert "exhausted for this turn: it kept failing" in last.output
+
+
+def test_refusals_of_an_exhausted_call_add_no_hint_and_a_success_clears_the_count(monkeypatch, tmp_path: Path) -> None:
+    engine = _make_engine(monkeypatch, tmp_path)
+    seen: list[dict] = []
+
+    def _run(name, args, deny=frozenset(), deny_reasons=None):
+        seen.append(args)
+        return ToolResult(ok=True, output="fine") if args.get("good") else ToolResult(ok=False, output="", error="rc=2")
+
+    monkeypatch.setattr("alpi.tools.execute", _run)
+    monkeypatch.setattr("alpi.tools._execute_registered", _run)
+
+    def script(i):
+        if i < 9:
+            return _final("", tool_calls=[_with(i, "{}")])
+        if i == 9:
+            return _final("", tool_calls=[_with(i, '{"good": 1}')])
+        if i < 14:
+            return _final("", tool_calls=[_with(i, "{}")])
+        if i == 14:
+            return _final("", tool_calls=[_with(i, '{"good": 2}')])
+        return _final("done")
+
+    calls = _stream(monkeypatch, script)
+    events: list = []
+    engine.run_turn("go", emit=events.append)
+
+    assert len(seen) == 7 and seen[-1] == {"good": 2}
+    assert sum(len(_hints(c)) for c in calls[-1:]) == 1
+    assert not [e for e in events if e.kind == "routing"]
+    ends = [e for e in events if e.kind == "tool_end"]
+    assert not [e for e in ends if "it kept failing" in e.output] and ends[-1].ok

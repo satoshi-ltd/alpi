@@ -82,6 +82,91 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
+- **SKILL.HOT-PATH** — Running a skill and searching knowledge are tools of their own
+  `feature · alpi · agent · normal`
+  note: `skill_run(name, args)` and `knowledge_search(query, k)` with real `required` lists, the management actions
+  staying in `skill` and `knowledge`. Each schema change costs every profile one uncached prefix, and personas and
+  skills cite the old form, so both forms are accepted for a while.
+  measured 2026-12-05 on `deepseek-v4.1-flash`, 15 runs a side: with the full schema (`skill-run`) a failed call in
+  8 runs on the branch against 3 on `main`; with the fenced one (`skill-run-fenced`, only `action`, `name`, `args`
+  and `file` visible) 3 against 3 and a full step less. The failing call is `skill(action="run")` without `args` and
+  with `tools: []` or `subdir`, sent five times unchanged; an error text that names `args` did not break the
+  repetition (4 runs of 20 still looped). Every run still passed, through `read_file` and `terminal`; the sixth call,
+  the first with `args`, was refused then and runs since the exhaustion went by arguments.
+  promote when: the battery shows SKILL.ACTION-PARAMS left failures it would remove. It does.
+  accept: the battery's table with and without, in the commit; the old form still runs.
+
+- **EVAL.LONG** — The battery measures long turns
+  `chore · alpi · agent · normal`
+  note: the eight tasks finish in three to eight steps. Nothing measures a turn long enough to compact, a change
+  across several files, or a recovery after a tool fails for a reason the model has to read.
+  accept: three or four tasks added with their `solve` and near-miss tests, one of which compacts on a 128 K model,
+  and a `deepseek-v4.1-flash` run of them for both sides in the commit.
+
+- **ENGINE.TOOL-FANOUT** — One model reply cannot run hundreds of identical tool calls
+  `bug · alpi · agent · normal`
+  note: on a deployed daemon on 2026-11-24 13:34–13:42 UTC a single turn of a profile with no tool budget of its own
+  made 1,425 tool calls in 5 model calls; 1,411 of them were `lobby__lobby_get_knowledge` with the same `channelId`,
+  all but the first emitted by one reply at 13:42, each returning the whole knowledge document again (about 2.8 K
+  tokens each, by the size of the next request); that request asked for ~4.0 M input tokens and failed with
+  `context_length`. `tools.max_steps_per_turn` (100, [config.py](../alpi/config.py)) counts model
+  rounds and `tools.max_parallel_tool_calls` (4) only bounds concurrency in `ToolExecutor`
+  ([engine.py](../alpi/engine.py)), so nothing caps how many calls one reply may carry or folds identical calls with
+  identical arguments. Not measured: how often the fleet sees replies with more than a handful of calls.
+  accept: a reply with more calls than a per-step ceiling runs only up to it and tells the model the rest were not
+  run; identical read-only calls (same name and arguments) in one reply run once and share the result; a test drives
+  a reply with hundreds of identical calls and shows the turn ends without a context-length failure.
+
+- **WRITE.FILE-IDENTITY** — `write_file` keeps what the file is when it overwrites one
+  `bug · alpi · agent · normal`
+  note: `tools/write_file.py` replaces an existing file through a temporary sibling without the care `edit_file`
+  takes since 0.19.51. Measured on macOS: the mode is reset to the umask (0755 and 0600 both become 0644), a
+  read-only file is replaced, another hard link keeps the old content, and nothing is flushed to disk. Read in the
+  code: no fallback when the replacement is refused (a single-file container mount), no owner kept, an
+  `OSError` escapes as an exception, and so does `UnicodeDecodeError` when the file being overwritten is not
+  UTF-8, which makes such a file impossible to overwrite.
+  accept: overwriting keeps owner, mode and the other hard links, refuses a file the process may not write, falls
+  back in place where `edit_file` does, and reports every failure as a tool result; `edit_file` and `write_file`
+  share that write path.
+  scope (2026-12-02): Keep the file mode and returning an error result instead of raising; hard links and fsync are
+  out.
+
+- **FRAME.2** — Other writers still encode agent text with `ensure_ascii=False` and raise on a lone surrogate
+  `bug · alpi · agent · normal`
+  note: found while reviewing FRAME.1, which scrubs the host's Unix and WebSocket frames and the inbox, run ledger,
+  audit, workgroup transcript and file records. Still strict: the ALP wire writers
+  ([alp/server.py](../alpi/alp/server.py) `json.dumps(...).encode("utf-8")` at two sites,
+  [alp/client.py](../alpi/alp/client.py) at four), reached when a `workgroup_post` or `send_message` echoes a
+  binary filename read from a tool; the `--once` event lines (`sys.stdout.write(json.dumps(...))` in
+  [cli.py](../alpi/cli.py)) and a few `click.echo` of event or daemon payloads; and
+  `session.truncate_result`, which sends tool output to the provider unscrubbed. Scrubbing before signing changes
+  the bytes an envelope signs, so the ALP writers need the scrub in `envelope.py` or before the signature.
+  accept: each site either scrubs or is shown not to receive agent or tool text; a post carrying a lone surrogate
+  reaches a peer with a valid signature, and a `--once` turn whose tool output holds one prints its events; tests
+  drive the ALP client and server, the CLI line and a provider-bound message.
+  scope (2026-12-02): What is left is tool output with a lone surrogate reaching the provider; tool arguments are
+  already refused.
+
+- **TERM.ORPHANS** — A background command whose shell has ended can still have its children stopped
+  `bug · alpi · agent · normal`
+  note: `terminal(action="background", command="server &")` returns at once: the shell exits, `status` and `wait`
+  report the job as ended and `kill` answers `not running`, while the server lives on in the job's process group.
+  Nothing stops it when the run closes normally (`runs.finish` only forgets the children, and `kill_child_groups`
+  skips a group with no leader), so in a chat it lives until someone kills it by pid. `kill` signals a group only
+  while its leader is running, because the id of a dead leader may be anyone's
+  ([terminal.py](../alpi/tools/terminal.py), `_kill`). Found by review on 2026-12-04; no run of the fleet shows it.
+  accept: when the starting process sees a job's leader end with the group not empty, it keeps each member's pid and
+  start time, `wait` and `status` say that processes are still running, and `kill` stops those members after checking
+  each identity; a test with a pid that was reused.
+
+- **SEC.JOBS-TERMINAL** — An agent's terminal can rewrite the profile's jobs
+  `bug · alpi · agent · normal`
+  note: the file tools fence `schedule/`, but `terminal` may write anywhere in the profile home (the default macOS
+  sandbox allows all of it), so an injected command can add a job, change a prompt or set `fire_from` in
+  `schedule/jobs.json`, and `alpi schedule fire-from` only refuses inside an unattended run.
+  accept: the sandbox profiles deny writes to `schedule/`, and the console commands that change a job refuse when
+  run by an agent's terminal in any turn; tests.
+
 ## In progress
 
 At most one agent task.
@@ -103,21 +188,6 @@ At most one agent task.
   accept: the five remaining tasks run for `chatgpt-plan/gpt-6.2-sol` on both sides once the plan's limit resets
   (`--plan-home ~/.alpi --pause 60 --jobs 1 --max-requests N`), `server-query` passes for both models on the
   branch, and both tables are kept with the release notes.
-
-- **SKILL.HOT-PATH** — Running a skill and searching knowledge are tools of their own
-  `feature · alpi · agent · normal`
-  note: `skill_run(name, args)` and `knowledge_search(query, k)` with real `required` lists, the management actions
-  staying in `skill` and `knowledge`. Each schema change costs every profile one uncached prefix, and personas and
-  skills cite the old form, so both forms are accepted for a while.
-  measured 2026-12-05 on `deepseek-v4.1-flash`, 15 runs a side: with the full schema (`skill-run`) a failed call in
-  8 runs on the branch against 3 on `main`; with the fenced one (`skill-run-fenced`, only `action`, `name`, `args`
-  and `file` visible) 3 against 3 and a full step less. The failing call is `skill(action="run")` without `args` and
-  with `tools: []` or `subdir`, sent five times unchanged; an error text that names `args` did not break the
-  repetition (4 runs of 20 still looped), and the sixth call, the first with `args`, is refused because the tool is
-  exhausted for the turn. Every run still passed, through `read_file` and `terminal`.
-  promote when: the battery shows SKILL.ACTION-PARAMS left failures it would remove. It does.
-  depends: EVAL.FIRST-RUN
-  accept: the battery's table with and without, in the commit; the old form still runs.
 
 - **PROMPT.CODE** — Measure the "Working on code" section, and verification guidance for the fleet's model
   `feature · alpi · agent · normal`
@@ -457,18 +527,6 @@ The fleet runs one family; most users will run another.
   2026-12-05.
   accept: the description of a trimmed `skill` names only the remaining actions and parameters; a test.
 
-- **TERM.ORPHANS** — A background command whose shell has ended can still have its children stopped
-  `bug · alpi · agent · normal`
-  note: `terminal(action="background", command="server &")` returns at once: the shell exits, `status` and `wait`
-  report the job as ended and `kill` answers `not running`, while the server lives on in the job's process group.
-  Nothing stops it when the run closes normally (`runs.finish` only forgets the children, and `kill_child_groups`
-  skips a group with no leader), so in a chat it lives until someone kills it by pid. `kill` signals a group only
-  while its leader is running, because the id of a dead leader may be anyone's
-  ([terminal.py](../alpi/tools/terminal.py), `_kill`). Found by review on 2026-12-04; no run of the fleet shows it.
-  accept: when the starting process sees a job's leader end with the group not empty, it keeps each member's pid and
-  start time, `wait` and `status` say that processes are still running, and `kill` stops those members after checking
-  each identity; a test with a pid that was reused.
-
 - **SKILL.STDIN** — A skill script and a pipeline gate get no stdin
   `bug · alpi · agent · low`
   note: `terminal` closes stdin, but `skill(action="run")` ([skill.py](../alpi/tools/skill.py) `:1679`)
@@ -492,34 +550,6 @@ The fleet runs one family; most users will run another.
   for it. Found by review on 2026-12-03.
   accept: the flagged board draws the banner on a capped file and the identity file as the apps show it.
 
-- **ENGINE.TOOL-FANOUT** — One model reply cannot run hundreds of identical tool calls
-  `bug · alpi · agent · normal`
-  note: on a deployed daemon on 2026-11-24 13:34–13:42 UTC a single turn of a profile with no tool budget of its own
-  made 1,425 tool calls in 5 model calls; 1,411 of them were `lobby__lobby_get_knowledge` with the same `channelId`,
-  all but the first emitted by one reply at 13:42, each returning the whole knowledge document again (about 2.8 K
-  tokens each, by the size of the next request); that request asked for ~4.0 M input tokens and failed with
-  `context_length`. `tools.max_steps_per_turn` (100, [config.py](../alpi/config.py)) counts model
-  rounds and `tools.max_parallel_tool_calls` (4) only bounds concurrency in `ToolExecutor`
-  ([engine.py](../alpi/engine.py)), so nothing caps how many calls one reply may carry or folds identical calls with
-  identical arguments. Not measured: how often the fleet sees replies with more than a handful of calls.
-  accept: a reply with more calls than a per-step ceiling runs only up to it and tells the model the rest were not
-  run; identical read-only calls (same name and arguments) in one reply run once and share the result; a test drives
-  a reply with hundreds of identical calls and shows the turn ends without a context-length failure.
-
-- **WRITE.FILE-IDENTITY** — `write_file` keeps what the file is when it overwrites one
-  `bug · alpi · agent · normal`
-  note: `tools/write_file.py` replaces an existing file through a temporary sibling without the care `edit_file`
-  takes since 0.19.51. Measured on macOS: the mode is reset to the umask (0755 and 0600 both become 0644), a
-  read-only file is replaced, another hard link keeps the old content, and nothing is flushed to disk. Read in the
-  code: no fallback when the replacement is refused (a single-file container mount), no owner kept, an
-  `OSError` escapes as an exception, and so does `UnicodeDecodeError` when the file being overwritten is not
-  UTF-8, which makes such a file impossible to overwrite.
-  accept: overwriting keeps owner, mode and the other hard links, refuses a file the process may not write, falls
-  back in place where `edit_file` does, and reports every failure as a tool result; `edit_file` and `write_file`
-  share that write path.
-  scope (2026-12-02): Keep the file mode and returning an error result instead of raising; hard links and fsync are
-  out.
-
 - **CLI.ONCE-ERROR-EXIT** — `chat --once` says with its exit status that the turn failed
   `bug · alpi · agent · low`
   note: run on 2026-11-26. A turn that ends in an `error` event prints `[error] …` and exits 0, with and without
@@ -528,31 +558,7 @@ The fleet runs one family; most users will run another.
   accept: a turn whose only outcome is an error exits non-zero on both paths, the scheduler and the dispatcher keep
   reporting the same failures as today, and a test covers each path.
 
-- **FRAME.2** — Other writers still encode agent text with `ensure_ascii=False` and raise on a lone surrogate
-  `bug · alpi · agent · normal`
-  note: found while reviewing FRAME.1, which scrubs the host's Unix and WebSocket frames and the inbox, run ledger,
-  audit, workgroup transcript and file records. Still strict: the ALP wire writers
-  ([alp/server.py](../alpi/alp/server.py) `json.dumps(...).encode("utf-8")` at two sites,
-  [alp/client.py](../alpi/alp/client.py) at four), reached when a `workgroup_post` or `send_message` echoes a
-  binary filename read from a tool; the `--once` event lines (`sys.stdout.write(json.dumps(...))` in
-  [cli.py](../alpi/cli.py)) and a few `click.echo` of event or daemon payloads; and
-  `session.truncate_result`, which sends tool output to the provider unscrubbed. Scrubbing before signing changes
-  the bytes an envelope signs, so the ALP writers need the scrub in `envelope.py` or before the signature.
-  accept: each site either scrubs or is shown not to receive agent or tool text; a post carrying a lone surrogate
-  reaches a peer with a valid signature, and a `--once` turn whose tool output holds one prints its events; tests
-  drive the ALP client and server, the CLI line and a provider-bound message.
-  scope (2026-12-02): What is left is tool output with a lone surrogate reaching the provider; tool arguments are
-  already refused.
-
 #### Security
-
-- **SEC.JOBS-TERMINAL** — An agent's terminal can rewrite the profile's jobs
-  `bug · alpi · agent · normal`
-  note: the file tools fence `schedule/`, but `terminal` may write anywhere in the profile home (the default macOS
-  sandbox allows all of it), so an injected command can add a job, change a prompt or set `fire_from` in
-  `schedule/jobs.json`, and `alpi schedule fire-from` only refuses inside an unattended run.
-  accept: the sandbox profiles deny writes to `schedule/`, and the console commands that change a job refuse when
-  run by an agent's terminal in any turn; tests.
 
 - **WRAP.NONCE** — The data envelope closes only at a marker its content cannot guess
   `bug · alpi · agent · low`

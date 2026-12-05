@@ -531,6 +531,7 @@ def test_a_call_skipped_by_an_interrupt_is_not_a_failure_of_its_tool(home: Path)
         ("terminal", False, "[engine] skipped — user interrupted"),
         ("web_fetch", False, "[engine] skipped — user interrupted"),
         ("search", False, "ERROR: search is exhausted for this turn: its last 3 calls failed the same way"),
+        ("search", False, "ERROR: search is exhausted for this turn with these arguments: 5 identical calls failed"),
     ], now=now)
 
     section = ops_digest.run_digest(home, now=now).tool_calls

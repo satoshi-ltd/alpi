@@ -119,12 +119,15 @@ _WORKGROUP_FINALIZE_SECONDS = 45.0
 
 def _failure_key(name: str, args: dict, error: str) -> str:
     """Same tool, same arguments, same error: the only repeat that proves the model is not changing anything."""
+    return f"{name}|{_args_key(args)}|" + " ".join((error or "").split())[:_FAILURE_KEY_CHARS]
+
+
+def _args_key(args: dict) -> str:
     import json
     try:
-        shown = json.dumps(args or {}, sort_keys=True, ensure_ascii=False, default=str)
+        return json.dumps(args or {}, sort_keys=True, ensure_ascii=False, default=str)
     except Exception:  # noqa: BLE001
-        shown = str(args)
-    return f"{name}|{shown}|" + " ".join((error or "").split())[:_FAILURE_KEY_CHARS]
+        return str(args)
 
 
 def _same_error_run(streak: list[tuple[str, str, str]]) -> int:
@@ -861,6 +864,8 @@ class Engine:
         failure_streak: list[tuple[str, str, str]] = []
         hinted_failures: set[str] = set()
         exhausted_tools: set[str] = set()
+        exhausted_calls: dict[str, set[str]] = {}
+        failures_past_exhaustion: dict[str, int] = {}
         from alpi import prompt_cache as _pc
         call_kwargs.update(_pc.cache_kwargs_for_model(call_kwargs.get("model", ""), call_kwargs.get("api_base")))
         call_kwargs = self._with_affinity(call_kwargs)
@@ -1311,7 +1316,7 @@ class Engine:
                 if (
                     not relay_peer and not self.interrupt_requested and len(tool_calls) > 1
                     and all(error is None for _, error in decoded_args)
-                    and not any(tc["name"] in exhausted_tools for tc in tool_calls)
+                    and not any(tc["name"] in exhausted_tools or tc["name"] in exhausted_calls for tc in tool_calls)
                 ):
                     from alpi.core.tool_executor import ToolCall, current as current_executor
 
@@ -1391,9 +1396,18 @@ class Engine:
                                 result = ToolResult(
                                     ok=False, output="", source="engine",
                                     error=(
-                                        f"{name} is exhausted for this turn: its last "
-                                        f"{_REPEAT_EXHAUST_AFTER} calls failed the same way. Do not call "
-                                        "it again this turn; take another route or report the blocker."
+                                        f"{name} is exhausted for this turn: it kept failing after a "
+                                        "repeated call was refused. Do not call it again this turn; take "
+                                        "another route or report the blocker."
+                                    ),
+                                )
+                            elif _args_key(args) in exhausted_calls.get(name, ()):
+                                result = ToolResult(
+                                    ok=False, output="", source="engine",
+                                    error=(
+                                        f"{name} is exhausted for this turn with these arguments: "
+                                        f"{_REPEAT_EXHAUST_AFTER} identical calls failed the same way. Call it "
+                                        "with different arguments, take another route or report the blocker."
                                     ),
                                 )
                             elif relay_peer and relay_declined:
@@ -1462,7 +1476,14 @@ class Engine:
                     )
                     if result.ok:
                         failure_streak = []
+                        failures_past_exhaustion.pop(name, None)
                     elif name not in exhausted_tools:
+                        if name in exhausted_calls:
+                            failures_past_exhaustion[name] = failures_past_exhaustion.get(name, 0) + 1
+                            if failures_past_exhaustion[name] >= _REPEAT_EXHAUST_AFTER:
+                                exhausted_tools.add(name)
+                    # A refusal of an exhausted call counts toward the whole tool but is no new evidence for a hint or an escalation.
+                    if not result.ok and name not in exhausted_tools and _args_key(args) not in exhausted_calls.get(name, ()):
                         failure_streak.append((
                             name, _failure_key(name, args, result.error or ""),
                             " ".join((result.error or "").split())[:_FAILURE_KEY_CHARS],
@@ -1552,7 +1573,8 @@ class Engine:
                 if identical >= _REPEAT_HINT_AFTER:
                     last_name, key, last_error = failure_streak[-1]
                     if identical >= _REPEAT_EXHAUST_AFTER:
-                        exhausted_tools.add(last_name)
+                        # The key is name|arguments|error and the arguments may hold a bar themselves.
+                        exhausted_calls.setdefault(last_name, set()).add(key[len(last_name) + 1:len(key) - len(last_error) - 1])
                     if key not in hinted_failures:
                         hinted_failures.add(key)
                         self._engine_note(emit, (
@@ -1560,7 +1582,7 @@ class Engine:
                             f"arguments failed with the same error: {last_error}. Repeating the "
                             "call changes nothing: fix what the error names, take another route, "
                             f"or report the blocker. After {_REPEAT_EXHAUST_AFTER} identical "
-                            "failures the tool is refused for the rest of this turn."
+                            "failures that call is refused for the rest of this turn."
                         ))
                 elif (
                     same_error >= _REPEAT_HINT_AFTER
