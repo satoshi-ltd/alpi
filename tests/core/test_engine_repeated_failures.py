@@ -178,15 +178,15 @@ def test_a_batch_with_an_exhausted_tool_runs_serially_and_refuses_it(monkeypatch
         if i < 5:
             return _final("", tool_calls=[_call(i, "search")])
         if i == 5:
-            return _final("", tool_calls=[_call(10, "search"), _call(11, "search")])
+            return _final("", tool_calls=[_call(10, "search"), _with(11, '{"pattern": "other"}', "search")])
         return _final("end")
 
     _stream(monkeypatch, script)
     events: list = []
     engine.run_turn("go", emit=events.append)
-    assert len(executed) == 5
-    refused = [e for e in events if e.kind == "tool_end" and "exhausted" in e.output]
-    assert len(refused) == 2
+    assert len(executed) == 6
+    ends = [e for e in events if e.kind == "tool_end"][-2:]
+    assert "exhausted" in ends[0].output and "exhausted" not in ends[1].output
 
 
 def test_empty_reply_after_a_delivery_tool_closes_the_turn(monkeypatch, tmp_path: Path) -> None:

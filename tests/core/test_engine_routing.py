@@ -57,7 +57,7 @@ def _scripted_stream(monkeypatch, script):
 
 def _failing_tools(n: int):
     return [
-        {"id": f"t{i}", "name": "search", "arguments": "{}"} for i in range(n)
+        {"id": f"t{i}", "name": "search", "arguments": '{"pattern": "p%d"}' % i} for i in range(n)
     ]
 
 

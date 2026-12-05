@@ -141,11 +141,9 @@ def _as_sent(sent: dict, ran: dict, call_args: dict | None) -> dict | None:
 
 
 def _args_key(args: dict) -> str:
-    import json
-    try:
-        return json.dumps(args or {}, sort_keys=True, ensure_ascii=False, default=str)
-    except Exception:  # noqa: BLE001
-        return str(args)
+    from alpi.tools._batch import args_key
+
+    return args_key(args)
 
 
 def _same_error_run(streak: list[tuple[str, str, str]]) -> int:
@@ -1085,11 +1083,17 @@ class Engine:
                 from alpi.tools import _policy as tool_policy
                 # Checks, events and the journal see the tool a shortcut stands for; the history keeps the name the model used.
                 tool_calls = [_canonical_call(tc, tool_args, tool_policy) for tc in sent_calls]
-                cut_index = len(tool_calls) - 1 if final.get("finish_reason") == "length" else -1
                 decoded_args = [
                     tool_args.prepare(tc["name"], tc.get("arguments"))
                     for tc in tool_calls
                 ]
+                from alpi.tools import _batch as tool_batch
+                kept, fanout_note = tool_batch.bounded(tool_calls, decoded_args)
+                cut_last = final.get("finish_reason") == "length" and bool(kept) and kept[-1] == len(tool_calls) - 1
+                sent_calls = [sent_calls[i] for i in kept]
+                tool_calls = [tool_calls[i] for i in kept]
+                decoded_args = [decoded_args[i] for i in kept]
+                cut_index = len(tool_calls) - 1 if cut_last else -1
 
                 _rd = "".join(reasoning_text).strip()
                 if _rd:
@@ -1588,6 +1592,8 @@ class Engine:
                     emit(AgentEvent(kind="done"))
                     return
 
+                if fanout_note:
+                    self._engine_note(emit, fanout_note)
                 identical = _identical_run(failure_streak)
                 same_error = _same_error_run(failure_streak)
                 error_key = f"{failure_streak[-1][0]}|*|{failure_streak[-1][2]}" if failure_streak else ""

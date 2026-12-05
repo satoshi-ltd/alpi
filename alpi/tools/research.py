@@ -295,11 +295,16 @@ class Research(Tool):
             if tool_calls and content.strip():
                 notes.append(content.strip())
 
-            cut_index = len(tool_calls) - 1 if getattr(out, "finish_reason", None) == "length" else -1
             decoded_args = [
                 tool_args.prepare(tc["name"], tc.get("arguments"))
                 for tc in tool_calls
             ]
+            from alpi.tools import _batch as tool_batch
+            kept, batch_note = tool_batch.bounded(tool_calls, decoded_args)
+            cut_last = getattr(out, "finish_reason", None) == "length" and bool(kept) and kept[-1] == len(tool_calls) - 1
+            tool_calls = [tool_calls[i] for i in kept]
+            decoded_args = [decoded_args[i] for i in kept]
+            cut_index = len(tool_calls) - 1 if cut_last else -1
             assistant_msg: dict[str, Any] = {"role": "assistant", "content": content}
             if tool_calls:
                 assistant_msg["tool_calls"] = [
@@ -353,6 +358,8 @@ class Research(Tool):
                     })
             finally:
                 tool_state_mod.set_emit(outer_emit)
+            if batch_note:
+                messages.append({"role": "user", "content": batch_note})
 
         if not final_text:
             synthesis_stop = budget.stop_reason(cfg, synthesis=True)
