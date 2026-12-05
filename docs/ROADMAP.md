@@ -84,12 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Faults the fleet meets
 
-- **ENGINE.LENGTH-CUT** — A reply cut by length is not treated as an empty reply
-  `bug · alpi · agent · normal`
-  note: a `finish_reason=length` with no text gets the empty-reply notice and a reasoning-effort escalation, which
-  makes the next attempt longer.
-  accept: a length cut with no text gets its own notice and no escalation; a fake-provider test.
-
 - **DELEGATE.DATE** — Sub-agents know today's date and a failed batch says so
   `bug · alpi · agent · low`
   note: a sub-agent's prompt has no date, so it searches for "the latest" from its training date; a batch returns

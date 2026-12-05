@@ -83,7 +83,7 @@ Three options:
 | `workspace` | `""` (cwd at launch) | string | next session |
 | `tiers.fast.model` | `""` (use main) | string — cheap/fast model for routine work: compaction summaries, the memory reviewer, bio drafting, `research(depth=fast)`, and `delegate`/`schedule` runs that opt into `tier: fast`. Either tier written by hand as a plain string (`fast: <model>`) has no model until an app sets that tier, which rewrites it as a section that keeps the string as its model; any other non-section value is refused | next turn |
 | `tiers.fast.effort` | `""` | `low` \| `medium` \| `high` \| `xhigh` \| `max` — reasoning effort for the fast tier's own model (never inherits the profile effort) | next turn |
-| `tiers.deep.model` | `""` (use main) | string — stronger model for hard reasoning: `research(depth=deep)`, `delegate(tier=deep)`, and the escalation target when a turn accumulates 3 consecutive tool failures or an empty reply (once per turn, skipped past 80% of `budget.daily_usd`) | next turn |
+| `tiers.deep.model` | `""` (use main) | string — stronger model for hard reasoning: `research(depth=deep)`, `delegate(tier=deep)`, and the escalation target when a turn accumulates 3 consecutive tool failures or an empty reply (once per turn, skipped past 80% of `budget.daily_usd`; never for a reply cut at the output limit before any text) | next turn |
 | `tiers.deep.effort` | `""` | `low` \| `medium` \| `high` \| `xhigh` \| `max` — reasoning effort for the deep tier's own model | next turn |
 | `providers.ollama` | `[]` | list of `{name, url}` — one per Ollama server | next session |
 | `providers.openrouter.models` | `[]` | list of OpenRouter model ids the user has picked | next session |

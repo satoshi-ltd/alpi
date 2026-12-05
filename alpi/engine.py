@@ -1042,6 +1042,10 @@ class Engine:
                     accumulated_text = _cut_reply(loop_guard, emit, note_alone=_empty_retry_done and not dispatch_wg_id)
                 if final.get("finish_reason") == "length" and not final.get("tool_calls") and not loop_guard.tripped:
                     accumulated_text = _length_cut(accumulated_text, emit)
+                    # The one re-prompt is spent: a second cut with no text would close the turn with nothing shown.
+                    if _empty_retry_done and not dispatch_wg_id and not "".join(accumulated_text).strip():
+                        emit(AgentEvent(kind="assistant_delta", text=runaway.LENGTH_NOTE))
+                        accumulated_text = [runaway.LENGTH_NOTE]
                 if (reasoning_guard.tripped and _empty_retry_done and not dispatch_wg_id
                         and not final.get("tool_calls") and not "".join(accumulated_text).strip()):
                     emit(AgentEvent(kind="assistant_delta", text=runaway.LOOP_NOTE))
@@ -1181,8 +1185,10 @@ class Engine:
                         and not empty_reply_is_fine
                     ):
                         _empty_retry_done = True
+                        # A no-text length cut spent the limit on reasoning; escalating spends more.
+                        length_cut = final.get("finish_reason") == "length"
                         # Nobody reads an unattended turn live; only an attended chat earns a stronger model.
-                        if not escalated and os.environ.get("ALPI_PLATFORM") != "cron" and not dispatch_wg_id:
+                        if not length_cut and not escalated and os.environ.get("ALPI_PLATFORM") != "cron" and not dispatch_wg_id:
                             routed = self._escalated_route(turn_model, turn_effort, "empty reply")
                             if routed is not None:
                                 call_kwargs, turn_model, turn_effort, note = routed
@@ -1190,7 +1196,18 @@ class Engine:
                                 turn_routing.append(note)
                                 emit(AgentEvent(kind="routing", model=turn_model, text=note))
                         remaining = max_steps - step_idx - 1
-                        if dispatch_wg_id:
+                        if length_cut:
+                            nudge = (
+                                "[engine] Your reply was cut at the output limit before any of it "
+                                "was written: the limit went on reasoning. Do not think it through "
+                                "again. " + (
+                                    "If the deliverable is complete and verified, call `workgroup_post` once with "
+                                    "the handoff; otherwise keep working with your tools. Assistant text is not delivered. "
+                                    if dispatch_wg_id else
+                                    "Write the answer to the user now, short and direct, in the user's language. "
+                                ) + f"This consumed one of your remaining {remaining} steps."
+                            )
+                        elif dispatch_wg_id:
                             nudge = (
                                 "[engine] You ended this workgroup turn with an empty reply. "
                                 "If the deliverable is complete and verified, call "

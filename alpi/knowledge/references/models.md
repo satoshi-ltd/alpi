@@ -124,7 +124,7 @@ Usable as workers, not the main model for a skill-dependent profile:
 
 ## Production setups
 
-One primary model per profile; split roles across profiles (picks per tier in the tables above). Dynamic routing is opt-in via config: `tiers.fast` runs bounded side-work (compaction, memory reviewer, `research(depth=fast)`, `delegate(tier=fast)`, scheduled jobs with `tier: fast`), `tiers.deep` runs `research(depth=deep)` / `delegate(tier=deep)` plus the once-per-turn reactive escalation (3 consecutive tool failures or an empty reply; effort raised to high on the same model first when it was lower, blocked past 80% of the daily budget). Unconfigured tiers resolve to the main model. Provider dashboards are a weak signal at best (biased by defaults/price/rate limits), and only when they reflect tool-heavy use, not chat benchmarks.
+One primary model per profile; split roles across profiles (picks per tier in the tables above). Dynamic routing is opt-in via config: `tiers.fast` runs bounded side-work (compaction, memory reviewer, `research(depth=fast)`, `delegate(tier=fast)`, scheduled jobs with `tier: fast`), `tiers.deep` runs `research(depth=deep)` / `delegate(tier=deep)` plus the once-per-turn reactive escalation (3 consecutive tool failures or an empty reply; effort raised to high on the same model first when it was lower, blocked past 80% of the daily budget; a reply cut at the output limit before any text does not escalate, it is asked for a short answer). Unconfigured tiers resolve to the main model. Provider dashboards are a weak signal at best (biased by defaults/price/rate limits), and only when they reflect tool-heavy use, not chat benchmarks.
 
 ## Switching model
 

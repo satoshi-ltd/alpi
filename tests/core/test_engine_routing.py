@@ -320,6 +320,40 @@ def test_empty_reply_escalates_before_retry(monkeypatch, tmp_path: Path) -> None
     assert done.text == "hola"
 
 
+def test_a_reply_cut_by_length_with_no_text_gets_its_own_note_and_no_stronger_model(monkeypatch, tmp_path: Path) -> None:
+    engine = _make_engine(monkeypatch, tmp_path, {
+        "model": "base-model",
+        "tiers": {"deep": {"model": "deep-model"}},
+    })
+
+    def script(i, kw):
+        if i == 0:
+            return {**_final_chunk(""), "finish_reason": "length"}
+        return _final_chunk("hola")
+
+    calls = _scripted_stream(monkeypatch, script)
+    events = []
+    engine.run_turn("hi", emit=events.append)
+
+    assert [e for e in events if e.kind == "routing"] == []
+    assert calls[1]["model"] == "base-model"
+    notes = [e.text for e in events if e.kind == "engine_note"]
+    assert len(notes) == 1 and "cut at the output limit" in notes[0] and "empty reply" not in notes[0]
+    assert next(e for e in events if e.kind == "assistant_done" and e.final).text == "hola"
+
+
+def test_a_second_length_cut_ends_the_turn_with_the_cut_note_not_with_nothing(monkeypatch, tmp_path: Path) -> None:
+    from alpi import runaway
+
+    engine = _make_engine(monkeypatch, tmp_path, {"model": "base-model"})
+    calls = _scripted_stream(monkeypatch, lambda i, kw: {**_final_chunk(""), "finish_reason": "length"})
+    events = []
+    engine.run_turn("hi", emit=events.append)
+
+    assert len(calls) == 2
+    assert next(e for e in events if e.kind == "assistant_done" and e.final).text == runaway.LENGTH_NOTE
+
+
 def test_compaction_summarizer_routes_to_fast_tier(monkeypatch, tmp_path: Path) -> None:
     from types import SimpleNamespace
 

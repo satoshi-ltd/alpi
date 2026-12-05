@@ -13,6 +13,7 @@
 - The summary that replaces old conversation reaches the model as data from the engine, inside the same envelope as a tool result, instead of as a system message: text planted in a web page can no longer come back with the authority of the system prompt.
 - A tool result too long for its budget keeps its end as well as its start, with one marker between them, so the error a command prints last is no longer the part that gets dropped.
 - A web page or file can no longer print the marker that closes the "this is data" envelope and continue outside it. The answer you type to a question from the agent reaches it marked as your own words, not as tool data.
+- A reply cut at the output limit before any text was written is told so, and asked to answer briefly, instead of being treated as an empty reply and retried on a stronger model, which made the next attempt longer.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

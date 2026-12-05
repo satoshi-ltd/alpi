@@ -279,7 +279,8 @@ routing around it (see `docs/CONFIG.md` → `tiers`):
   `delegate(tier=deep)`, and reactive escalation: after 3 consecutive
   tool failures or an empty reply the turn escalates once (effort→high
   on the same model first, else the deep tier), never past 80% of
-  `budget.daily_usd`.
+  `budget.daily_usd`. A reply cut at the output limit before any text
+  does not escalate: it is asked for a short answer instead.
 
 Unconfigured tiers always resolve to the main model, so none of this
 changes behavior until you opt in. Profiles still split roles best:
