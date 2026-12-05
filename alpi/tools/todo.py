@@ -43,11 +43,10 @@ class Todo(Tool):
         "Actions: list | add | start | complete | clear.\n"
         "\n"
         "Workflow:\n"
-        "  • `add` every task upfront in ONE call with `items` — they enter as `pending`\n"
-        "  • `start` a task before working on it — moves it to `in_progress`\n"
-        "  • only ONE task may be `in_progress` at a time\n"
-        "  • `complete` immediately when a step is done\n"
-        "  • if a step fails, `complete` it and `add` a revised one\n"
+        "  • `add` every task upfront in ONE call with `items`; the first one starts by itself\n"
+        "  • `complete` a task as soon as it is done; the next pending one starts by itself\n"
+        "  • `start` only to work on another task than the one in progress (ONE at a time)\n"
+        "  • if a step fails, `complete` it, `add` a revised one and `start` that one\n"
         "\n"
         "HARD RULE — open todos are a binding contract: while any task is "
         "`pending` or `in_progress`, the engine treats your turn as "
@@ -99,6 +98,7 @@ class Todo(Tool):
                     error=f"too much for one list: at most {MAX_TASKS} tasks of {MAX_TASK_CHARS} characters each. Nothing was added; keep the plan to its main steps",
                 )
             store.extend({"content": task, "status": _PENDING} for task in tasks)
+            _advance(store, 0)
             return ToolResult(ok=True, output=_format(store))
         if action == "start":
             if index is None or not (0 <= index < len(store)):
@@ -108,22 +108,29 @@ class Todo(Tool):
                 None,
             )
             if active is not None and active != index:
-                return ToolResult(
-                    ok=False,
-                    output="",
-                    error=f"task {active} is already in_progress — complete it first",
-                )
+                store[active]["status"] = _PENDING
             store[index]["status"] = _IN_PROGRESS
             return ToolResult(ok=True, output=_format(store))
         if action == "complete":
             if index is None or not (0 <= index < len(store)):
                 return ToolResult(ok=False, output="", error="valid 'index' required")
             store[index]["status"] = _COMPLETED
+            _advance(store, index + 1)
             return ToolResult(ok=True, output=_format(store))
         if action == "clear":
             store.clear()
             return ToolResult(ok=True, output="(cleared)")
         return ToolResult(ok=False, output="", error=f"unknown action: {action}")
+
+
+def _advance(store: list[dict], start: int) -> None:
+    if any(task["status"] == _IN_PROGRESS for task in store):
+        return
+    order = [*range(start, len(store)), *range(0, min(start, len(store)))]
+    for i in order:
+        if store[i]["status"] == _PENDING:
+            store[i]["status"] = _IN_PROGRESS
+            return
 
 
 def _tasks(content: Any, items: Any) -> list[str]:

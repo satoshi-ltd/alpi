@@ -33,6 +33,7 @@
 - A ChatGPT plan that reaches its usage limit in the middle of a reply now says so and points at ChatGPT's usage settings; the turn used to fail with "the stream reported an error".
 - `web_fetch` and `web_extract` still refuse an address of the machine alpi runs on, and now say why and where a server the agent started itself can be read from (`terminal`).
 - A tool call that fails the same way five times with the same arguments is refused for the rest of the turn, and the tool still runs with other arguments; it used to be refused whole, so the corrected call that came next was thrown away.
+- The todo list moves by itself: the first task starts when the plan is added and finishing one starts the next, so a three-step plan costs four calls instead of seven. `start` now switches task instead of failing while another is in progress.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

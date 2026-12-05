@@ -704,9 +704,8 @@ def test_todo_single_in_progress() -> None:
         t.run(action="add", content="a")
         t.run(action="add", content="b")
         assert t.run(action="start", index=0).ok
-        r = t.run(action="start", index=1)
-        assert not r.ok
-        assert "in_progress" in r.error
+        assert t.run(action="start", index=1).ok
+        assert [task["status"] for task in store] == ["pending", "in_progress"]
     finally:
         reset_store(token)
 

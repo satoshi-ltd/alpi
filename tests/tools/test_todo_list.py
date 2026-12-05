@@ -20,8 +20,8 @@ def test_add_takes_several_tasks_in_one_call_and_keeps_their_order(store) -> Non
     result = tools.execute("todo", {"action": "add", "items": ["read the spec", " write the test ", "ship"]})
 
     assert result.ok and [t["content"] for t in store] == ["read the spec", "write the test", "ship"]
-    assert {t["status"] for t in store} == {"pending"}
-    assert result.output.splitlines() == ["0. [ ] read the spec", "1. [ ] write the test", "2. [ ] ship"]
+    assert [t["status"] for t in store] == ["in_progress", "pending", "pending"]
+    assert result.output.splitlines() == ["0. [·] read the spec", "1. [ ] write the test", "2. [ ] ship"]
     assert tools.execute("todo", {"action": "start", "index": 0}).ok and store[0]["status"] == "in_progress"
 
 
@@ -79,3 +79,23 @@ def test_a_list_too_long_or_a_task_too_big_is_refused_whole(store) -> None:
     store.clear()
     big = tools.execute("todo", {"action": "add", "items": ["fine", "x" * (todo.MAX_TASK_CHARS + 1)]})
     assert not big.ok and store == []
+
+
+def test_finishing_a_task_starts_the_next_one_and_start_switches_task(store) -> None:
+    tools.execute("todo", {"action": "add", "items": ["a", "b", "c"]})
+
+    tools.execute("todo", {"action": "complete", "index": 0})
+    assert [t["status"] for t in store] == ["completed", "in_progress", "pending"]
+
+    switched = tools.execute("todo", {"action": "start", "index": 2})
+    assert switched.ok and [t["status"] for t in store] == ["completed", "pending", "in_progress"]
+
+    tools.execute("todo", {"action": "complete", "index": 2})
+    assert [t["status"] for t in store] == ["completed", "in_progress", "completed"]
+    tools.execute("todo", {"action": "complete", "index": 1})
+    assert {t["status"] for t in store} == {"completed"}
+
+    tools.execute("todo", {"action": "add", "content": "d"})
+    assert store[-1]["status"] == "in_progress"
+    tools.execute("todo", {"action": "add", "content": "e"})
+    assert store[-1]["status"] == "pending"
