@@ -82,36 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **WRITE.FILE-IDENTITY** — `write_file` keeps what the file is when it overwrites one
-  `bug · alpi · agent · normal`
-  note: `tools/write_file.py` replaces an existing file through a temporary sibling without the care `edit_file`
-  takes since 0.19.51. Measured on macOS: the mode is reset to the umask (0755 and 0600 both become 0644), a
-  read-only file is replaced, another hard link keeps the old content, and nothing is flushed to disk. Read in the
-  code: no fallback when the replacement is refused (a single-file container mount), no owner kept, an
-  `OSError` escapes as an exception, and so does `UnicodeDecodeError` when the file being overwritten is not
-  UTF-8, which makes such a file impossible to overwrite.
-  accept: overwriting keeps owner, mode and the other hard links, refuses a file the process may not write, falls
-  back in place where `edit_file` does, and reports every failure as a tool result; `edit_file` and `write_file`
-  share that write path.
-  scope (2026-12-02): Keep the file mode and returning an error result instead of raising; hard links and fsync are
-  out.
-
-- **FRAME.2** — Other writers still encode agent text with `ensure_ascii=False` and raise on a lone surrogate
-  `bug · alpi · agent · normal`
-  note: found while reviewing FRAME.1, which scrubs the host's Unix and WebSocket frames and the inbox, run ledger,
-  audit, workgroup transcript and file records. Still strict: the ALP wire writers
-  ([alp/server.py](../alpi/alp/server.py) `json.dumps(...).encode("utf-8")` at two sites,
-  [alp/client.py](../alpi/alp/client.py) at four), reached when a `workgroup_post` or `send_message` echoes a
-  binary filename read from a tool; the `--once` event lines (`sys.stdout.write(json.dumps(...))` in
-  [cli.py](../alpi/cli.py)) and a few `click.echo` of event or daemon payloads; and
-  `session.truncate_result`, which sends tool output to the provider unscrubbed. Scrubbing before signing changes
-  the bytes an envelope signs, so the ALP writers need the scrub in `envelope.py` or before the signature.
-  accept: each site either scrubs or is shown not to receive agent or tool text; a post carrying a lone surrogate
-  reaches a peer with a valid signature, and a `--once` turn whose tool output holds one prints its events; tests
-  drive the ALP client and server, the CLI line and a provider-bound message.
-  scope (2026-12-02): What is left is tool output with a lone surrogate reaching the provider; tool arguments are
-  already refused.
-
 - **TERM.ORPHANS** — A background command whose shell has ended can still have its children stopped
   `bug · alpi · agent · normal`
   note: `terminal(action="background", command="server &")` returns at once: the shell exits, `status` and `wait`

@@ -730,8 +730,8 @@ def test_write_file_takes_a_name_up_to_the_filesystem_limit(tmp_home_no_env: Pat
 
 def test_write_file_leaves_no_staging_file_when_the_write_fails(tmp_home_no_env: Path) -> None:
     target = tmp_home_no_env / "broken.txt"
-    with pytest.raises(UnicodeEncodeError):
-        WriteFile().run(path=str(target), content="\ud800")
+    refused = WriteFile().run(path=str(target), content="\ud800")
+    assert not refused.ok and "not valid text" in refused.error
     assert not target.exists()
     assert not list(tmp_home_no_env.glob(".*.tmp"))
 

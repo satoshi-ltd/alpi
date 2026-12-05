@@ -62,7 +62,7 @@
 | Knowledge wiki | `knowledge` | Synthesized Markdown pages under `<workspace>/knowledge/`; SQLite is only the derived search index. |
 | Session recall | `session_search`, `session_read`, `recall_sessions`, `index_sessions` | Lexical then semantic search over past local chat sessions; `session_read` lists recent sessions and opens a windowed turn slice (around a phrase or index) with no LLM call. |
 | Workgroup recall | `workgroup_search`, `index_workgroups` | Semantic search over hub-owned workgroup transcripts. |
-| Files | `read_file`, `write_file`, `edit_file`, `delete_file`, `search` | Direct filesystem work; deletion is workspace-only. |
+| Files | `read_file`, `write_file`, `edit_file`, `delete_file`, `search` | Direct filesystem work; deletion is workspace-only. Overwriting with `write_file` keeps the file's mode, owner and hard links (a script stays executable) and refuses a read-only file; a failed write is an error result that names the cause. |
 | Documents | `attach_file`, `pdf` | Attach a file you made; `pdf` makes a PDF from Markdown in `out/` and attaches it. |
 | Terminal | `terminal` | Shell commands when no native tool fits. Approval + guards apply. |
 | Web/browser | `web_search`, `web_fetch`, `web_extract`, `browser`, `research` | Web information; `research` is read-only sub-agent work. |
