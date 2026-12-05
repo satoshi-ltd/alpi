@@ -602,6 +602,39 @@ smaller trusted-input surface. If a project needs its conventions
 taught to the agent, put them in a skill or in `USER.md`; both paths
 pass through explicit user approval.
 
+## Input from outside into a scheduled job
+
+`host.schedule.fire_input` lets one named connection wake one job with up
+to 8,000 characters of data. The trust decisions:
+
+- **The owner grants it, per job, from the console.** `alpi schedule
+  fire-from <id> <connection>` writes `fire_from`. The `schedule` tool has
+  no parameter for it, the command refuses inside an unattended run
+  (scheduled or workgroup), and a prompt the tool rewrites loses the grant.
+  This is not a hard boundary against an agent with an unsandboxed
+  `terminal`: such an agent can edit `schedule/jobs.json` like any other
+  file of its home, which is true of every job field.
+- **The grant is the only way in.** A member connection may call this verb
+  and no other schedule verb. Any caller the job does not name, an admin
+  and the local socket included, gets the same `forbidden`, whether the job
+  exists or not.
+- **The input is data.** It is appended under the job's prompt inside the
+  untrusted-content envelope, with markers neutralised, exactly as a script
+  job's output is. The job's own prompt is still the only instruction, so
+  write it for hostile input: say what the data is and what may be done
+  with it.
+- **Pause stops it.** A paused job refuses input, so pausing is the way to
+  cut an outside trigger off; a plain admin fire still runs a paused job.
+- **It is visible locally while it runs.** The input travels to the turn in
+  the child's arguments, like the job's prompt, so another local user can
+  read it in the process list. Do not send secrets as input.
+- **Refusals are audited at a bounded rate**, so a member that hammers the
+  verb cannot rotate the admin trail away. The input itself is never
+  written to the audit log.
+- **It spends money.** Every accepted fire is a model turn of that profile.
+  One run of a job at a time is the only rate limit; the profile's
+  `budget.daily_usd` is the ceiling.
+
 ## Third-party code
 
 Every runtime dependency is an attack surface. We keep the list

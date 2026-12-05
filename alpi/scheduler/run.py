@@ -628,7 +628,58 @@ def _close_supervised_journal(home: Path, run_id: str) -> None:
         log.debug("could not close journal %s after the child was ended", run_id[:8])
 
 
-def run_job(job: dict, home: Path) -> JobOutcome:
+FIRE_INPUT_CAP = 8000
+_FIRE_INPUT_DROPPED = re.compile("[\x00\ud800-\udfff\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
+
+
+class FireRefused(ValueError):
+    pass
+
+
+def check_fire_input(job: dict, connection_id: str, fire_input: object) -> str:
+    granted = job.get("fire_from")
+    if not isinstance(granted, str) or not granted or granted != connection_id:
+        raise FireRefused("this job takes no input from this connection")
+    if job.get("paused"):
+        raise FireRefused("this job is paused")
+    if not isinstance(fire_input, str):
+        raise FireRefused("'input' must be a non-empty string")
+    if len(fire_input) > FIRE_INPUT_CAP:
+        raise FireRefused(f"'input' is {len(fire_input)} characters; the limit is {FIRE_INPUT_CAP}")
+    # NUL and lone surrogates cannot cross argv; zero-width and bidi controls can hide an envelope marker from the sanitizer.
+    fire_input = _FIRE_INPUT_DROPPED.sub("", fire_input)
+    if not fire_input.strip():
+        raise FireRefused("'input' must be a non-empty string")
+    if job.get("no_agent"):
+        raise FireRefused("a script job takes no input")
+    return fire_input.strip()
+
+
+def set_job_fire_from(home: Path, job_id: str, raw: object) -> str | None:
+    name = raw.strip() if isinstance(raw, str) else ""
+    if name and not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", name):
+        raise FireRefused(f"not a connection id: {name[:80]!r}")
+
+    def _set(jobs: list[dict]) -> list[dict]:
+        for job in jobs:
+            if job.get("id") == job_id:
+                if name:
+                    job["fire_from"] = name
+                else:
+                    job.pop("fire_from", None)
+                return jobs
+        raise KeyError(job_id)
+
+    jobs_store.update(home, _set)
+    return name or None
+
+
+def _fire_prompt(prompt: str, fire_input: str) -> str:
+    from alpi.tools._sanitizer import sanitize_tool_payload
+    return f"{prompt}\n\n{sanitize_tool_payload('schedule_fire_input', fire_input, is_error=False)}"
+
+
+def run_job(job: dict, home: Path, fire_input: str = "") -> JobOutcome:
     # `notify: false` (default) runs silent; `notify: true` pushes the reply to the owner's apps — unless the agent already notified itself, in which case the auto-notify is suppressed to avoid duplicates.
     try:
         secs = job_run_timeout(job)
@@ -671,7 +722,7 @@ def run_job(job: dict, home: Path) -> JobOutcome:
     flags = scan_skill_body(prompt)
     if flags:
         return JobOutcome(False, f"threat scan blocked fire: {', '.join(flags)}")
-    return _run_agent_turn(job, home, secs, prompt)
+    return _run_agent_turn(job, home, secs, _fire_prompt(prompt, fire_input) if fire_input else prompt)
 
 
 WATCH_TURN_FAILED = "the script ran, its follow-up turn failed"
@@ -1071,23 +1122,30 @@ def _emit_agent_messages(home: Path, messages: list[dict], *, job_id: str = "", 
 # Tick + main loop
 
 
-def fire_from_console(home: Path, job_id: str) -> tuple[bool, str]:
+def fire_from_console(home: Path, job_id: str, fire_input: str = "") -> tuple[bool, str]:
     import asyncio
 
     from alpi.home import profile_name
     from alpi.tui import host_client
 
     if not host_client.daemon_present():
-        return fire_by_id(home, job_id)
+        return fire_by_id(home, job_id, fire_input) if fire_input else fire_by_id(home, job_id)
     try:
-        result = asyncio.run(host_client.acall("host.schedule.fire", {
-            "profile": profile_name(home), "id": job_id,
+        # A separate verb for input: an older daemon answers method-not-found instead of firing the job without its data.
+        result = asyncio.run(host_client.acall("host.schedule.fire_input" if fire_input else "host.schedule.fire", {
+            "profile": profile_name(home), "id": job_id, **({"input": fire_input} if fire_input else {}),
         }))
     except host_client.HostNotConnected:
-        return fire_by_id(home, job_id)
+        return fire_by_id(home, job_id, fire_input) if fire_input else fire_by_id(home, job_id)
     except host_client.HostError as exc:
         if getattr(exc, "code", None) == -32009:
             return False, f"job {job_id!r} is already running; wait for that run to finish"
+        if fire_input and exc.missing_verb:
+            return False, "this daemon is older than the console and cannot take input; restart it"
+        if fire_input and getattr(exc, "code", None) == -32001:
+            return False, f"job {job_id!r} takes no input from this console; name it with `alpi schedule fire-from {job_id} host`"
+        if fire_input and getattr(exc, "code", None) == -32602:
+            return False, f"the daemon refused the input: {exc}"
         return False, f"daemon fire failed: {exc}; check Activity before retrying"
     except host_client.HostUnavailable as exc:
         return False, f"daemon fire failed: {exc}; check Activity before retrying"
@@ -1096,7 +1154,7 @@ def fire_from_console(home: Path, job_id: str) -> tuple[bool, str]:
     return True, f"job {job_id} accepted by daemon; follow its result in Activity or outputs"
 
 
-def fire_by_id(home: Path, job_id: str) -> tuple[bool, str]:
+def fire_by_id(home: Path, job_id: str, fire_input: str = "", connection_id: str = "host") -> tuple[bool, str]:
     try:
         jobs = jobs_store.read(home)
     except jobs_store.CorruptJobsFile as e:
@@ -1118,11 +1176,17 @@ def fire_by_id(home: Path, job_id: str) -> tuple[bool, str]:
             return False, f"jobs.json corrupt: {e}"
         if target is None:
             return False, f"job {job_id!r} was removed before it could run"
+        if fire_input:
+            # Checked again under the run lock: the grant may have been withdrawn since the request was accepted.
+            try:
+                fire_input = check_fire_input(target, connection_id, fire_input)
+            except FireRefused as e:
+                return False, str(e)
         # The start time decides test vs real run of a once job: a fire begun before run_at must leave it due.
         stamp_at = _now().isoformat()
         log.info("firing job %s ad-hoc (%s)", job_id, target.get("kind", "?"))
         started = time.time()
-        outcome = _run_guarded(target, home)
+        outcome = _run_guarded(target, home, fire_input)
         elapsed = time.time() - started
         _note_provider_outcome(home, target, outcome)
         log.info("job %s ad-hoc %s — %s", job_id,
@@ -1189,13 +1253,13 @@ def _provider_paused_skip(home: Path, job: dict) -> bool:
     return True
 
 
-def _run_guarded(job: dict, home: Path) -> JobOutcome:
+def _run_guarded(job: dict, home: Path, fire_input: str = "") -> JobOutcome:
     from alpi._redact import redact
     from alpi.host.activity import scheduled_run
     outcome: JobOutcome | None = None
     try:
         with scheduled_run(home, job):
-            outcome = run_job(job, home)
+            outcome = run_job(job, home, fire_input) if fire_input else run_job(job, home)
     except Exception as exc:  # noqa: BLE001
         import traceback
         log.error("job %s raised: %s", job.get("id", "?"), redact(traceback.format_exc()))

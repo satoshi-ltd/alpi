@@ -166,6 +166,8 @@ it**; `launchctl limit maxfiles` shows the old default but the unit's own
 alpi schedule run-once          # tick the scheduler once, in-process
 alpi schedule fire <job-id>     # ad-hoc run of a specific job
 alpi schedule tz <job-id> <zone> # the IANA zone the job follows (no zone: back to this machine's)
+alpi schedule fire-from <job-id> <connection>  # the one connection that may fire it with input (`host` = this console)
+alpi schedule fire <job-id> --input TEXT       # hand the job data; also --input-file FILE or - for stdin
 ```
 
 ### Linux: lingering

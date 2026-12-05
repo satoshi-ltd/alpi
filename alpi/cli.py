@@ -1513,6 +1513,8 @@ def schedule_list(ctx: click.Context, as_json: bool) -> None:
             flags.append(f"timeout:{run_timeout}s")
         if j.get("tz") is not None:
             flags.append("tz:invalid" if scheduler_run.describe_tz(j) else f"tz:{j['tz']}")
+        if j.get("fire_from"):
+            flags.append(f"fire_from:{j['fire_from']}")
         last = j.get("last_run_status") or "never ran"
         nxt_text = _next_fire(j)
         click.echo(f"{jid}  [{kind}] {when}  → {nxt_text if nxt_text in ('failed', 'done') else 'next ' + nxt_text}")
@@ -1624,16 +1626,53 @@ def schedule_tz(ctx: click.Context, job_id: str, zone: str | None) -> None:
     click.echo(f"OK  job {job_id} follows {tz or 'the time zone of this machine'}")
 
 
+@schedule.command("fire-from")
+@click.argument("job_id")
+@click.argument("connection", required=False)
+@click.pass_context
+def schedule_fire_from(ctx: click.Context, job_id: str, connection: str | None) -> None:
+    """Name the one connection that may fire a job with input (`host` is this machine's console); without CONNECTION the job takes no input."""
+    from alpi.scheduler import jobs_store
+    from alpi.scheduler.run import FireRefused, set_job_fire_from
+
+    h: Path = ctx.obj["home"]
+    if any(os.environ.get(name) for name in ("ALPI_RUN_ID", "ALPI_SCHEDULE_CHILD", "ALPI_WORKGROUP_DISPATCH")):
+        click.echo("FAIL  an unattended run cannot open a job to outside input; the owner does it from a console", err=True)
+        ctx.exit(1)
+    _bootstrap(h)
+    try:
+        name = set_job_fire_from(h, job_id, connection)
+    except FireRefused as e:
+        click.echo(f"FAIL  {e}", err=True)
+        ctx.exit(1)
+    except KeyError:
+        click.echo(f"FAIL  no job with id {job_id!r}", err=True)
+        ctx.exit(1)
+    except jobs_store.CorruptJobsFile as e:
+        click.echo(f"jobs.json corrupt: {e}", err=True)
+        ctx.exit(1)
+    click.echo(f"OK  job {job_id} takes input from {name}" if name else f"OK  job {job_id} takes no input")
+
+
 @schedule.command("fire")
 @click.argument("job_id")
+@click.option("--input", "fire_input", default=None, help="Text handed to the job as data; the job must name this console with `fire-from`.")
+@click.option("--input-file", type=click.File("r"), default=None, help="Read the input from a file (`-` is stdin).")
 @click.pass_context
-def schedule_fire(ctx: click.Context, job_id: str) -> None:
+def schedule_fire(ctx: click.Context, job_id: str, fire_input: str | None, input_file) -> None:
     """Fire one specific job ad-hoc; bypasses schedule checks but does not delete ``once`` jobs."""
     from alpi.scheduler.run import fire_from_console
 
     h: Path = ctx.obj["home"]
     _bootstrap(h)
-    ok, msg = fire_from_console(h, job_id)
+    if fire_input is not None and input_file is not None:
+        click.echo("FAIL  give --input or --input-file, not both", err=True)
+        ctx.exit(1)
+    text = input_file.read() if input_file is not None else fire_input
+    if text is not None and not text.strip():
+        click.echo("FAIL  the input is empty", err=True)
+        ctx.exit(1)
+    ok, msg = fire_from_console(h, job_id, text) if text is not None else fire_from_console(h, job_id)
     click.echo(f"{'OK' if ok else 'FAIL'}  {msg}")
     if not ok:
         ctx.exit(1)

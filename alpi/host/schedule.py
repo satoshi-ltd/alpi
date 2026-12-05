@@ -20,6 +20,7 @@ def register(server: host_server.Server) -> None:
     server.register("host.schedule.set_paused", _schedule_set_paused)
     server.register("host.schedule.set_tz", _schedule_set_tz)
     server.register("host.schedule.fire", _schedule_fire)
+    server.register("host.schedule.fire_input", _schedule_fire_input)
 
 
 def _resolve_home(profile: str):
@@ -156,15 +157,28 @@ async def _schedule_set_tz(
 async def _schedule_fire(
     params: dict[str, Any], _server: host_server.Server,
 ) -> dict[str, Any]:
+    return await _fire(params, with_input=False)
+
+
+async def _schedule_fire_input(
+    params: dict[str, Any], _server: host_server.Server,
+) -> dict[str, Any]:
+    return await _fire(params, with_input=True)
+
+
+async def _fire(params: dict[str, Any], *, with_input: bool) -> dict[str, Any]:
     import logging
 
+    from alpi.host.connection_context import current
     from alpi.host.handlers import _check_id
-    from alpi.scheduler.run import fire_by_id
+    from alpi.scheduler.run import FireRefused, check_fire_input, fire_by_id
 
     profile = str((params or {}).get("profile") or "")
     job_id = str((params or {}).get("id") or "").strip()
     _check_id(job_id, "id")
     home = _resolve_home(profile)
+    connection_id = current().connection_id
+    fire_input = ""
 
     try:
         jobs = await asyncio.to_thread(jobs_store.read, home)
@@ -172,7 +186,19 @@ async def _schedule_fire(
         raise host_server.HandlerError(
             -32603, "internal-error", data={"detail": f"jobs.json corrupt: {e}"},
         )
-    if not any(isinstance(j, dict) and j.get("id") == job_id for j in jobs):
+    target = next((j for j in jobs if isinstance(j, dict) and j.get("id") == job_id), None)
+    if with_input:
+        # One answer for a job that is missing, not granted or another connection's: a caller that is no admin learns nothing about the profile's jobs.
+        granted = (target or {}).get("fire_from")
+        if not isinstance(granted, str) or not granted or granted != connection_id:
+            raise host_server.HandlerError(
+                -32001, "forbidden", data={"detail": "this job takes no input from this connection"},
+            )
+        try:
+            fire_input = check_fire_input(target, connection_id, (params or {}).get("input"))
+        except FireRefused as e:
+            raise host_server.HandlerError(-32602, "invalid-params", data={"detail": str(e)})
+    if target is None:
         raise host_server.HandlerError(
             -32004, "fire-failed", data={"detail": f"no job with id {job_id!r}"},
         )
@@ -191,7 +217,8 @@ async def _schedule_fire(
     async def _run() -> None:
         from alpi.host import workers
         try:
-            result = await workers.submit("turn", fire_by_id, home, job_id)
+            extra = (fire_input, connection_id) if fire_input else ()
+            result = await workers.submit("turn", fire_by_id, home, job_id, *extra)
             if isinstance(result, tuple) and not result[0]:
                 logging.getLogger("alpi.host.schedule").info("fire of %s/%s did not run: %s", home, job_id, result[1])
         except Exception as exc:  # noqa: BLE001

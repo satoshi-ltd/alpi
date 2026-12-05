@@ -192,6 +192,7 @@ Three trust tiers:
 
 Per-connection profile scope:
 
+- A member connection may call no schedule verb except `host.schedule.fire_input`, and that one only for a job whose `fire_from` names it (set by the owner with `alpi schedule fire-from`); anything else answers `-32001 forbidden`.
 - A scoped member must pass `params.profile` in `connection.profile_scope`;
   out-of-scope returns `-32001 forbidden`.
 - Profile-agnostic verbs exempt from the per-call `profile` requirement:

@@ -84,13 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Platform
 
-- **SCHED.FIRE-INPUT** — A job fired from outside carries a bounded input
-  `feature · alpi · agent · normal`
-  note: an agent only wakes by polling (cron, once, idle); `host.schedule.fire` takes no data. Webhooks without a
-  gateway: a host client fires the job with a payload.
-  accept: `fire` takes an input capped in size, delivered under the envelope a script job's output gets; a job
-  names which connection may fire it; a job without that name refuses input; console parity; tests.
-
 - **SKILL.OPEN-FORMAT** — A skill written for the open format loads as it is
   `feature · alpi · agent · normal`
   note: `category` is required and the header is not parsed as YAML.
@@ -562,6 +555,14 @@ The fleet runs one family; most users will run another.
   already refused.
 
 #### Security
+
+- **SEC.JOBS-TERMINAL** — An agent's terminal can rewrite the profile's jobs
+  `bug · alpi · agent · normal`
+  note: the file tools fence `schedule/`, but `terminal` may write anywhere in the profile home (the default macOS
+  sandbox allows all of it), so an injected command can add a job, change a prompt or set `fire_from` in
+  `schedule/jobs.json`, and `alpi schedule fire-from` only refuses inside an unattended run.
+  accept: the sandbox profiles deny writes to `schedule/`, and the console commands that change a job refuse when
+  run by an agent's terminal in any turn; tests.
 
 - **WRAP.NONCE** — The data envelope closes only at a marker its content cannot guess
   `bug · alpi · agent · low`

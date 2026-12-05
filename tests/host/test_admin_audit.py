@@ -510,10 +510,13 @@ def test_audited_methods_are_admin_local_pairing_or_destructive_self_service() -
         "host.connections.exchange_pairing",
         "host.connections.register_device",
         "host.sessions.delete",
+        "host.schedule.fire_input",
     }
     assert admin_audit.AUDITED_METHODS <= allowed
     assert "host.sessions.delete" not in host_server._ADMIN_METHODS
     assert "host.sessions.delete" in admin_audit.AUDITED_METHODS
+    assert "host.schedule.fire_input" not in host_server._ADMIN_METHODS
+    assert "host.schedule.fire_input" in admin_audit.AUDITED_METHODS
 
 
 def _registering_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, handler) -> tuple:

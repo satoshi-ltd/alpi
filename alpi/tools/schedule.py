@@ -413,6 +413,9 @@ class Schedule(Tool):
                             return None
                     job["prompt"] = prompt
                     changes.append("prompt")
+                    # The owner opened the job to outside input for the prompt it had; a rewritten prompt needs the owner again.
+                    if job.pop("fire_from", None):
+                        changes.append("fire_from withdrawn")
                 if notify is not None:
                     job["notify"] = bool(notify)
                     changes.append("notify")

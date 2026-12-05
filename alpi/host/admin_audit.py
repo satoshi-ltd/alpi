@@ -72,6 +72,7 @@ AUDITED_METHODS = frozenset({
     "host.sandbox.network",
     "host.sandbox.set",
     "host.schedule.fire",
+    "host.schedule.fire_input",
     "host.schedule.remove",
     "host.schedule.set_paused",
     "host.schedule.set_tz",
@@ -367,6 +368,10 @@ def record_request(
             if not _allow_rate_limited(
                 home, context.connection_id, context.device_id or "", method,
             ):
+                return False
+        # The one audited verb a member may call: its refusals must not be a way to rotate the admin trail away.
+        if method == "host.schedule.fire_input" and isinstance((response or {}).get("error"), dict):
+            if not _allow_rate_limited(home, context.connection_id, context.device_id or "", method):
                 return False
         return _record(home, method, params, response, context=context)
     except Exception:  # noqa: BLE001
