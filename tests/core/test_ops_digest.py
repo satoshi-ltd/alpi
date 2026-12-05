@@ -454,3 +454,183 @@ def test_a_tool_that_only_lacks_setup_is_not_reported_as_unavailable(home: Path,
     report = ops_digest.run_digest(home, now=1_700_000_000.0)
 
     assert report.tools.unavailable == [("browser", "playwright not installed")]
+
+
+def _recorded_run(home: Path, calls: list[tuple[str, bool, str]], *, age_days: float = 0.0, now: float = 1_700_000_000.0) -> Path:
+    import os
+
+    from alpi import runs
+    from alpi.core.run_context import RunContext
+    from alpi.engine import AgentEvent
+
+    context = RunContext.create(
+        home=home, workspace=home, profile="default", source="user", session_id="s1", connection_id="host",
+    )
+    runs.start(context, model="model", input_text="do the thing")
+    for index, (name, ok, output, *rest) in enumerate(calls):
+        args = rest[0] if rest else {"q": "x"}
+        runs.record_agent_event(context, AgentEvent(kind="tool_start", name=name, args={"q": "x"}, tool_id=f"t{index}"))
+        runs.record_agent_event(context, AgentEvent(kind="tool_end", name=name, args=args, output=output, ok=ok, tool_id=f"t{index}"))
+    runs.finish(context, "completed")
+    path = runs.run_path(home, context.run_id)
+    stamp = now - age_days * 86400.0
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    path.write_text("".join(json.dumps({**row, "at": stamp}) + "\n" for row in rows))
+    os.utime(path, (stamp, stamp))
+    return path
+
+
+def test_the_digest_counts_calls_and_failures_per_tool_from_the_journals(home: Path) -> None:
+    now = 1_700_000_000.0
+    _recorded_run(home, [
+        ("knowledge", True, '{"results": []}'),
+        ("knowledge", False, "ERROR: Empty query: only `query` is searched"),
+        ("knowledge", False, "ERROR: Empty query: only `query` is searched"),
+        ("knowledge", False, "ERROR: k must be in [1, 50]."),
+        ("read_file", True, "contents"),
+    ], age_days=1, now=now)
+    _recorded_run(home, [
+        ("read_file", False, "ERROR: not found: /Users/someone/notes-2026-12-04.md\npartial output"),
+        ("read_file", False, "ERROR: not found: /tmp/other/file-7.md"),
+        ("terminal", True, "ok"),
+    ], age_days=2, now=now)
+    _recorded_run(home, [("workflow", False, "ERROR: boom")] * 5, age_days=30, now=now)
+
+    section = ops_digest.run_digest(home, window_days=7.0, now=now).tool_calls
+
+    assert (section.calls, section.failed, section.unknown, section.journals, section.journals_skipped) == (8, 5, 0, 2, 0)
+    assert section.by_tool == [
+        {"name": "knowledge", "calls": 4, "failed": 3, "unknown": 0, "failed_pct": 75.0,
+         "top_error": "Empty query: only <…> is searched", "top_error_count": 2},
+        {"name": "read_file", "calls": 3, "failed": 2, "unknown": 0, "failed_pct": 66.7,
+         "top_error": "not found: <path>", "top_error_count": 2},
+        {"name": "terminal", "calls": 1, "failed": 0, "unknown": 0, "failed_pct": 0.0, "top_error": "", "top_error_count": 0},
+    ]
+
+
+def test_a_call_too_large_for_its_record_is_counted_with_an_unknown_outcome(home: Path) -> None:
+    from alpi import runs
+
+    now = 1_700_000_000.0
+    big = {"path": "a.py", "old_string": "x\"\n" * (runs.MAX_EVENT_BYTES // 4), "new_string": "y\"\n" * (runs.MAX_EVENT_BYTES // 4)}
+    path = _recorded_run(home, [("edit_file", True, "ok", big), ("edit_file", False, "ERROR: old_string not found"), ("edit_file", True, "ok")], now=now)
+    assert '"truncated": true' in path.read_text()
+
+    section = ops_digest.run_digest(home, now=now).tool_calls
+
+    assert section.by_tool == [{
+        "name": "edit_file", "calls": 3, "failed": 1, "unknown": 1, "failed_pct": 50.0,
+        "top_error": "old_string not found", "top_error_count": 1,
+    }]
+
+
+def test_a_call_skipped_by_an_interrupt_is_not_a_failure_of_its_tool(home: Path) -> None:
+    now = 1_700_000_000.0
+    _recorded_run(home, [
+        ("terminal", True, "ok"),
+        ("terminal", False, "[engine] skipped — user interrupted"),
+        ("web_fetch", False, "[engine] skipped — user interrupted"),
+        ("search", False, "ERROR: search is exhausted for this turn: its last 3 calls failed the same way"),
+    ], now=now)
+
+    section = ops_digest.run_digest(home, now=now).tool_calls
+
+    assert [(row["name"], row["calls"], row["failed"]) for row in section.by_tool] == [("terminal", 1, 0)]
+
+
+def test_a_malformed_journal_never_stops_the_digest_and_old_events_stay_out(home: Path) -> None:
+    import os
+
+    now = 1_700_000_000.0
+    good = _recorded_run(home, [("search", False, "ERROR: rg exited 2")], now=now)
+    for name, lines in {
+        "odd.jsonl": ['{"kind": "agent.tool_end", "data": {"name": ["x"], "ok": false}}', '["agent.tool_end"]', "not json agent.tool_end", '{"kind": "agent.tool_end", "data": "x"}'],
+        "binary.jsonl": ["\udcff agent.tool_end \x00"],
+    }.items():
+        (home / "runs" / name).write_bytes("\n".join(lines).encode("utf-8", "surrogateescape"))
+        os.utime(home / "runs" / name, (now, now))
+    with good.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"seq": 900, "at": now - 30 * 86400, "kind": "agent.tool_end", "data": {"name": "search", "ok": False, "output": "ERROR: ancient"}}) + "\n")
+        handle.write(json.dumps({"seq": 901, "at": now + 3600, "kind": "agent.tool_end", "data": {"name": "search", "ok": True, "output": "from the future"}}) + "\n")
+    os.utime(good, (now, now))
+
+    section = ops_digest.run_digest(home, now=now).tool_calls
+
+    assert section.by_tool == [{
+        "name": "search", "calls": 1, "failed": 1, "unknown": 0, "failed_pct": 100.0,
+        "top_error": "rg exited N", "top_error_count": 1,
+    }]
+
+
+def test_the_tool_calls_section_reads_nothing_without_journals(home: Path, tmp_path: Path) -> None:
+    assert ops_digest.run_digest(home, now=1_700_000_000.0).tool_calls == ops_digest.ToolCallsSection(calls=0)
+
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (home / "runs").symlink_to(elsewhere)
+    assert ops_digest.run_digest(home, now=1_700_000_000.0).tool_calls.calls == 0
+
+
+def test_a_window_with_more_journals_than_the_reader_takes_says_so(home: Path, monkeypatch) -> None:
+    now = 1_700_000_000.0
+    for day in (1, 2, 3):
+        _recorded_run(home, [("search", False, f"ERROR: failed on day {day}")], age_days=day, now=now)
+    monkeypatch.setattr(ops_digest, "TOOL_CALL_JOURNALS_MAX", 2)
+
+    section = ops_digest.run_digest(home, now=now).tool_calls
+
+    assert (section.journals, section.journals_skipped, section.calls) == (2, 1, 2)
+
+
+def test_the_digest_prints_failures_per_tool_and_keeps_them_in_json(home: Path) -> None:
+    import io
+
+    from rich.console import Console
+
+    from alpi import cli, runs
+
+    now = 1_700_000_000.0
+    _recorded_run(home, [
+        ("email", False, "ERROR: [red]no account[/red] 'work'"), ("email", True, "sent"), ("todo", True, "ok"),
+        ("edit_file", True, "ok", {"path": "a.py", "old_string": "y\"\n" * (runs.MAX_EVENT_BYTES // 4), "new_string": "z\"\n" * (runs.MAX_EVENT_BYTES // 4)}),
+    ], now=now)
+    report = ops_digest.run_digest(home, now=now)
+    out = io.StringIO()
+
+    cli._render_digest(report, Console(file=out, width=200, color_system=None))
+
+    text = out.getvalue()
+    assert "4 calls in 1 run · 1 failed (33.3%) · 1 too large to tell" in text
+    assert "email — 1 of 2 failed (50.0%) · most common (1): [red]no account[/red] <…>" in text
+    assert "todo —" not in text
+    assert json.loads(cli._digest_to_json(report))["tool_calls"]["by_tool"][0]["name"] == "email"
+
+
+@pytest.mark.parametrize("text, shape", [
+    ("", ""),
+    ("\n\n  second line is first \n third", "second line is first"),
+    ("ERROR: timeout after 120s (pid 48211)\nstdout tail", "timeout after Ns (pid N)"),
+    ("ERROR: cannot write ~/out/a.pdf: denied", "cannot write <path>: denied"),
+    ("no session 3f9a1c2e-77aa-4c1b-9e0d-0a1b2c3d4e5f for run 9f8e7d6c5b4a", "no session <id> for run <id>"),
+    ("took 1.5s, deadbeef is a word and decade too", "took Ns, deadbeef is a word and decade too"),
+    ("x" * 300, "x" * 119 + "…"),
+    ("build decade2024 failed on 2026-12-04", "build <id> failed on N-N-N"),
+])
+def test_an_error_is_reduced_to_a_shape_that_groups_its_repeats(text, shape) -> None:
+    assert ops_digest.error_shape(text) == shape
+
+
+def test_a_tie_between_error_shapes_is_broken_the_same_way_every_time(home: Path) -> None:
+    now = 1_700_000_000.0
+    _recorded_run(home, [("db", False, "ERROR: zebra"), ("db", False, "ERROR: alpha")], now=now)
+
+    assert ops_digest.run_digest(home, now=now).tool_calls.by_tool[0]["top_error"] == "alpha"
+
+
+def test_a_very_long_error_line_costs_no_time_to_reduce() -> None:
+    import time
+
+    started = time.monotonic()
+    shapes = [ops_digest.error_shape("ERROR: " + unit * 6000) for unit in ("a-", "-1", "aaaa-")]
+
+    assert time.monotonic() - started < 0.2 and all(len(shape) <= 120 for shape in shapes)

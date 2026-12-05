@@ -5689,6 +5689,29 @@ def _render_digest(report, console) -> None:
         console.print(f"  [green]{t.total} tools available[/green]")
     console.print("")
 
+    tc = report.tool_calls
+    console.print("[dim]Tool calls[/dim]")
+    if tc.calls == 0:
+        console.print(f"  [dim]no tool calls in the run journals of the last {report.window_days:.1f}d[/dim]")
+    else:
+        from rich.markup import escape
+        runs_word = "run" if tc.journals == 1 else "runs"
+        known = tc.calls - tc.unknown
+        share = f" ({100.0 * tc.failed / known:.1f}%)" if known else ""
+        unknown = f" · {tc.unknown:,} too large to tell" if tc.unknown else ""
+        console.print(f"  {tc.calls:,} calls in {tc.journals:,} {runs_word} · {tc.failed:,} failed{share}{unknown}")
+        failing = [row for row in tc.by_tool if row["failed"]]
+        for row in failing[:10]:
+            console.print(
+                f"  [yellow]·[/yellow] {escape(row['name'])} — {row['failed']:,} of {row['calls'] - row['unknown']:,} failed ({row['failed_pct']:.1f}%)"
+                f" · most common ({row['top_error_count']:,}): {escape(row['top_error'])}"
+            )
+        if len(failing) > 10:
+            console.print(f"  [dim]… and {len(failing) - 10} more tools with failures (`--json` lists every tool)[/dim]")
+        if tc.journals_skipped:
+            console.print(f"  [dim]{tc.journals_skipped:,} older runs of the window were not read[/dim]")
+    console.print("")
+
     # Skills
     s = report.skills
     console.print("[dim]Skills[/dim]")

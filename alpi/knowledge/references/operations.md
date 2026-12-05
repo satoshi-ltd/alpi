@@ -31,7 +31,7 @@ alpi -p <profile> digest --since 7d
   to the acting connection/device. Supports connection, device, result, limit
   and JSON filters; it contains no chat messages or credential/config values.
   Direct CLI/setup writes are not covered yet.
-- `digest`: read-only evidence — tool availability, skill telemetry, memory promotion backlog/pressure, compaction rate, run outcomes, and prompt-cache hit/discount/cost-source evidence for the selected calendar-day window. Cache rates use raw provider-reported `cached / measured input`; no provider data is unknown, not a miss.
+- `digest`: read-only evidence — tool availability, failed tool calls per tool (from the run journals: calls, failures, failure share and the most common error of each tool; only the agent's own calls, not those inside `delegate`, `research` or `workflow`; a call the engine never ran (an interrupt, a tool exhausted for the turn) is left out and one too large for its record is `unknown`; `--json` lists every tool under `tool_calls.by_tool`), skill telemetry, memory promotion backlog/pressure, compaction rate, run outcomes, and prompt-cache hit/discount/cost-source evidence for the selected calendar-day window. Cache rates use raw provider-reported `cached / measured input`; no provider data is unknown, not a miss.
 
 ## Daemon
 

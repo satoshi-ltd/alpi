@@ -484,9 +484,28 @@ alpi -p work digest --json
 The report covers unavailable tools, skill usage
 telemetry, memory promotion backlog / pressure, compaction rate over the
 window, and a **Runs** section folding the run ledger (`runs.jsonl`) — totals
-by kind/outcome, recent failures and timeouts, and the slowest recent runs. It
-does not run an LLM, write new state, make recommendations, or send telemetry
-anywhere.
+by kind/outcome, recent failures and timeouts, and the slowest recent runs. A **Tool calls**
+section counts, from the run journals (`runs/*.jsonl`), the calls of each tool
+in the window, how many failed and the most common error: the ten tools with
+most failures in the human output, every tool in `--json` (`tool_calls.by_tool`:
+`calls`, `failed`, `unknown`, `failed_pct`, `top_error`, `top_error_count`).
+Read it knowing what it counts:
+
+- Only the agent's own calls. Calls made inside `delegate`, `research` or a
+  `workflow` are not journaled one by one.
+- A call the engine never ran is left out: one skipped because the user
+  interrupted the turn, or refused because the tool was exhausted for it. A call
+  whose journal record was over the size cap keeps its name and loses its
+  result: it is counted as `unknown` and left out of the failure share.
+- An error is grouped by its first line with quoted text, paths, ids and
+  numbers masked and cut at 120 characters, so repeats of one error add up.
+- Events are placed in the window by their own time. The newest 3,000
+  journals are read; when the window holds more, the report says how many
+  were skipped. On a profile with thousands of large journals the command
+  takes a few seconds.
+
+It does not run an LLM, write new state, make recommendations, or send
+telemetry anywhere.
 
 Use it before roadmap or ops decisions: if a proposed improvement has no
 evidence in the digest, it probably belongs in "listening first" until a

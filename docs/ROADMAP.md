@@ -78,17 +78,9 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 ## Queue
 
 v0.20 is built on the `v0.20` branch, one commit per task with no version bump and a `## Unreleased` changelog
-heading; the branch merges to `main` as 0.20.0 once the Queue is empty. Urgent 0.19.x fixes still ship from `main`
+heading; the branch stays open after the Queue empties and merges to `main` as 0.20.0 when the creator says so. Urgent 0.19.x fixes still ship from `main`
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
-
-### Platform
-
-- **DIGEST.TOOL-FAILS** — `alpi digest` shows failed calls per tool
-  `feature · alpi · agent · low`
-  note: computed from the run journals, no new state.
-  accept: the digest lists per tool its calls and failure share over the window, and the most common error; a test
-  over recorded journals.
 
 ## In progress
 

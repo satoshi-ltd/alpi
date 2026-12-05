@@ -120,6 +120,17 @@ class CacheSection:
 
 
 @dataclass
+class ToolCallsSection:
+    calls: int
+    failed: int = 0
+    # Calls whose journal record was over the size cap: counted, outcome not known, left out of every failure share.
+    unknown: int = 0
+    journals: int = 0
+    journals_skipped: int = 0
+    by_tool: list[dict[str, Any]] = field(default_factory=list)
+
+
+@dataclass
 class DigestReport:
     window_days: float
     generated_at: float
@@ -129,6 +140,7 @@ class DigestReport:
     compaction: CompactionSection
     runs: RunsSection
     cache: CacheSection
+    tool_calls: ToolCallsSection = field(default_factory=lambda: ToolCallsSection(calls=0))
 
 
 # ---------- entry point ----------
@@ -151,6 +163,7 @@ def run_digest(
         compaction=_compaction_section(home, nowt, window_days),
         runs=_runs_section(home),
         cache=_cache_section(home, nowt, window_days),
+        tool_calls=_tool_calls_section(home, nowt, window_days),
     )
 
 
@@ -211,6 +224,113 @@ def _tools_section() -> ToolsSection:
     gated = tools_mod.setup_gated()
     unavailable = [(name, reason) for name, ok, reason in report if not ok and name not in gated]
     return ToolsSection(total=len(report), unavailable=unavailable)
+
+
+TOOL_CALL_JOURNALS_MAX = 3_000
+TOOL_CALL_ERROR_MAX = 120
+_ERROR_ID_RE = re.compile(r"\b(?=[0-9a-f-]*\d)[0-9a-f]{8,}(?:-[0-9a-f]{4,})*\b", re.IGNORECASE)
+_ERROR_NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
+_ERROR_QUOTED_RE = re.compile(r"'[^']*'|\"[^\"]*\"|`[^`]*`")
+_ERROR_PATH_RE = re.compile(r"(?<![\w\[<])(?:~|\.{1,2})?/[\w.\-/]+")
+# The engine writes these as failed calls of a tool it never ran (a user interrupt, a tool it stopped offering this turn): not failures of the tool.
+_SKIPPED_PREFIX = "[engine] skipped"
+_EXHAUSTED_MARK = " is exhausted for this turn"
+_ERROR_LINE_MAX = 400
+
+
+def error_shape(text: str) -> str:
+    first = next((line.strip() for line in str(text or "").splitlines() if line.strip()), "")
+    if first.startswith("ERROR:"):
+        first = first[len("ERROR:"):].strip()
+    # Cut before masking: the id pattern is quadratic on a long dash-joined line.
+    shape = _ERROR_QUOTED_RE.sub("<…>", first[:_ERROR_LINE_MAX])
+    shape = _ERROR_PATH_RE.sub("<path>", shape)
+    shape = _ERROR_NUMBER_RE.sub("N", _ERROR_ID_RE.sub("<id>", shape))
+    return shape if len(shape) <= TOOL_CALL_ERROR_MAX else shape[: TOOL_CALL_ERROR_MAX - 1] + "…"
+
+
+def _journal_tool_calls(path: Path, since: float, until: float) -> list[tuple[str, bool | None, str]]:
+    calls: list[tuple[str, bool | None, str]] = []
+    with path.open("r", encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            if "agent.tool_end" not in line:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(row, dict) or row.get("kind") != "agent.tool_end":
+                continue
+            data = row.get("data")
+            if not isinstance(data, dict) or not isinstance(data.get("name"), str) or not data["name"]:
+                continue
+            at = row.get("at")
+            if isinstance(at, (int, float)) and not isinstance(at, bool) and not since <= at <= until:
+                continue
+            ok = data.get("ok")
+            if isinstance(ok, bool):
+                output = data.get("output") if isinstance(data.get("output"), str) else ""
+                if not ok and (output.startswith(_SKIPPED_PREFIX) or _EXHAUSTED_MARK in output[:200]):
+                    continue
+                calls.append((data["name"], ok, "" if ok else output))
+            elif data.get("truncated") is True:
+                calls.append((data["name"], None, ""))
+    return calls
+
+
+def _tool_calls_section(home: Path, now_ts: float, window_days: float) -> ToolCallsSection:
+    directory = home / "runs"
+    cutoff = now_ts - window_days * 86400.0
+    dated: list[tuple[float, Path]] = []
+    try:
+        if directory.is_symlink() or not directory.is_dir():
+            return ToolCallsSection(calls=0)
+        for path in directory.glob("*.jsonl"):
+            try:
+                mtime = path.stat().st_mtime
+                if not path.is_symlink() and mtime >= cutoff:
+                    dated.append((mtime, path))
+            except OSError:
+                continue
+    except OSError:
+        return ToolCallsSection(calls=0)
+    dated.sort(key=lambda item: (item[0], item[1].name), reverse=True)
+    taken = dated[:TOOL_CALL_JOURNALS_MAX]
+    totals: dict[str, list[Any]] = {}
+    read = 0
+    for _mtime, path in taken:
+        try:
+            calls = _journal_tool_calls(path, cutoff, now_ts)
+        except Exception:  # noqa: BLE001
+            continue
+        read += 1 if calls else 0
+        for name, ok, output in calls:
+            row = totals.setdefault(name, [0, 0, 0, {}])
+            row[0] += 1
+            if ok is None:
+                row[2] += 1
+            elif not ok:
+                row[1] += 1
+                shape = error_shape(output) or "(no error text)"
+                row[3][shape] = row[3].get(shape, 0) + 1
+    by_tool = []
+    for name, (calls_n, failed_n, unknown_n, shapes) in totals.items():
+        top = min(shapes.items(), key=lambda item: (-item[1], item[0])) if shapes else ("", 0)
+        known = calls_n - unknown_n
+        by_tool.append({
+            "name": name, "calls": calls_n, "failed": failed_n, "unknown": unknown_n,
+            "failed_pct": round(100.0 * failed_n / known, 1) if known else 0.0,
+            "top_error": top[0], "top_error_count": top[1],
+        })
+    by_tool.sort(key=lambda row: (-row["failed"], -row["calls"], row["name"]))
+    return ToolCallsSection(
+        calls=sum(row["calls"] for row in by_tool),
+        failed=sum(row["failed"] for row in by_tool),
+        unknown=sum(row["unknown"] for row in by_tool),
+        journals=read,
+        journals_skipped=len(dated) - len(taken),
+        by_tool=by_tool,
+    )
 
 
 # ---------- section: skills ----------
