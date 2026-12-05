@@ -84,12 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Tools a cheap model calls right
 
-- **KB.SEARCH-PATH** — `knowledge(action="search")` with a path opens the page
-  `bug · alpi · agent · normal`
-  note: 434 calls on one profile sent `search` without `query` after a first search, 369 of them with a page `path`:
-  the model wanted to open a result. The error tells it to resend the terms.
-  accept: `search` with `path` and no `query` returns the page, or says to call `read_file(<path>)`; a test.
-
 - **HARN.PROMPT-SECTIONS** — The system prompt describes only the tools the profile has (H1)
   `feature · alpi · agent · normal`
   note: [prompt_cache.py](../alpi/prompt_cache.py) (`:142-180`) is deny-aware only for `knowledge_rule` (`:166`). A

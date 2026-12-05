@@ -18,6 +18,7 @@
 - Knowledge search matches words with accents and other non-ASCII letters by their text, not only by meaning: "configuración" used to be cut to "configuraci" and match nothing.
 - The `email` tool finds an account named by its type (`gmail`) or its domain, when only one account fits, as well as by address or id; a name that fits several says which.
 - A profile, peer or member device that cannot author skills (the profile denies `terminal`, `write_file` or the authoring actions, or sets `tools.write_paths`; a peer's tool list names only some actions) no longer sees the authoring parameters of the `skill` tool, only `action`, `name`, `args` and `file`: models were sending those other parameters instead of `args`, and the call failed.
+- `knowledge(action="search")` with the `path` of a result and no `query` opens that page instead of answering `Empty query`: that was how models tried to read a result, and each attempt cost a failed call.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

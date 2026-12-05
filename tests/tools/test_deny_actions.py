@@ -45,9 +45,9 @@ def test_denied_actions_helper() -> None:
     assert _policy.denied_actions("knowledge", ["knowledge"]) == frozenset()
 
 
-def test_a_search_only_knowledge_profile_sees_only_action_query_and_k() -> None:
+def test_a_search_only_knowledge_profile_sees_only_the_search_parameters() -> None:
     trimmed = _schema("knowledge", ["knowledge:ingest", "knowledge:maintain", "knowledge:lint", "knowledge:index"])
-    assert sorted(trimmed["function"]["parameters"]["properties"]) == ["action", "k", "query"]
+    assert sorted(trimmed["function"]["parameters"]["properties"]) == ["action", "k", "path", "query"]
     assert trimmed["function"]["parameters"]["properties"]["action"]["enum"] == ["search"]
 
 

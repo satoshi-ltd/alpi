@@ -2842,3 +2842,62 @@ def test_a_query_with_accents_finds_its_page_by_the_lexical_half_alone(tmp_home_
     for query in ("configuración año", unicodedata.normalize("NFD", "configuración año")):
         found = kb.search_knowledge(tmp_home_no_env, query, embedder=blind, root=root)
         assert found[0]["path"] == "concepts/zz-ajustes.md" and found[0]["score"] > found[1]["score"]
+
+
+def _default_bundle(tmp_home: Path) -> Path:
+    root = kb._knowledge_root(tmp_home)
+    root.parent.mkdir(parents=True, exist_ok=True)
+    return _bundle(root.parent)
+
+
+@pytest.mark.parametrize("form", ["relative", "workspace", "absolute"])
+def test_search_with_a_page_path_and_no_query_opens_the_page(tmp_home: Path, stub_embedder, form) -> None:
+    root = _default_bundle(tmp_home)
+    path = {
+        "relative": "concepts/polaris.md",
+        "workspace": "knowledge/concepts/polaris.md",
+        "absolute": str(root / "concepts" / "polaris.md"),
+    }[form]
+
+    result = kb.Knowledge().run(action="search", path=path)
+
+    assert result.ok, result.error
+    body = json.loads(result.output)
+    assert body["path"] == "concepts/polaris.md"
+    assert "Polaris is the durable launch knowledge page" in body["content"]
+
+
+def test_search_with_a_page_path_and_a_query_searches_the_bundle(tmp_home: Path, stub_embedder) -> None:
+    root = _default_bundle(tmp_home)
+    kb.index_knowledge(tmp_home, root)
+
+    result = kb.Knowledge().run(action="search", query="Polaris", path="concepts/polaris.md")
+
+    assert json.loads(result.output)["results"][0]["path"] == "concepts/polaris.md"
+
+
+def test_search_opens_no_file_outside_the_bundle(tmp_home: Path, tmp_path: Path, stub_embedder) -> None:
+    root = _default_bundle(tmp_home)
+    outside = root.parent / "private.md"
+    outside.write_text("secret plan")
+    (root / "concepts" / "leak.md").symlink_to(outside)
+    (root / "concepts" / "notes.txt").write_text("not a page")
+
+    for path in ("../private.md", str(outside), "concepts/leak.md", "concepts/notes.txt", "concepts/missing.md", "concepts"):
+        result = kb.Knowledge().run(action="search", path=path)
+        assert "secret plan" not in result.output and "not a page" not in result.output, path
+        assert not result.ok and result.error.startswith("Empty query"), path
+
+
+def test_search_opens_a_page_of_the_bundle_the_index_holds(tmp_home: Path, tmp_path: Path, stub_embedder) -> None:
+    default = _default_bundle(tmp_home)
+    (default / "concepts" / "polaris.md").write_text(_page("Polaris", "# Polaris\n\nThe default bundle's page."))
+    other = _bundle(tmp_path / "elsewhere")
+    kb.index_knowledge(tmp_home, other)
+
+    for path in ("concepts/polaris.md", str(other / "concepts" / "polaris.md")):
+        body = json.loads(kb.Knowledge().run(action="search", path=path).output)
+        assert "durable launch knowledge page" in body["content"], path
+
+    refused = kb.Knowledge().run(action="search", path=str(default / "concepts" / "polaris.md"))
+    assert not refused.ok and refused.error.startswith("Empty query")

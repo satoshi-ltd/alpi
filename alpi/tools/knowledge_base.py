@@ -134,6 +134,33 @@ def _knowledge_root(home: Path, path: str = "") -> Path:
     return _workspace_root_for(home).joinpath(*_KNOWLEDGE_REL).resolve()
 
 
+def _indexed_root(home: Path) -> Path:
+    conn = open_store(home)
+    try:
+        stored = _stored_root(conn)
+    finally:
+        conn.close()
+    if stored and Path(stored).is_dir():
+        return Path(stored).resolve()
+    return _knowledge_root(home)
+
+
+def _page_at(home: Path, path: str) -> tuple[Path, Path] | None:
+    if not isinstance(path, str) or not path.strip().lower().endswith(".md"):
+        return None
+    root = _indexed_root(home)
+    raw = Path(path.strip()).expanduser()
+    candidates = [raw] if raw.is_absolute() else [root / raw, raw]
+    for candidate in candidates:
+        try:
+            page = resolve_path(str(candidate))
+        except ValueError:
+            continue
+        if page.is_file() and page.is_relative_to(root):
+            return root, page
+    return None
+
+
 def _rel(root: Path, path: Path) -> str:
     return path.resolve().relative_to(root.resolve()).as_posix()
 
@@ -1428,7 +1455,7 @@ class Knowledge(Tool):
         "instead for questions about alpi itself."
     )
     action_parameters = {
-        "search": frozenset({"query", "k"}),
+        "search": frozenset({"query", "k", "path"}),
         "ingest": frozenset({"name", "source_path", "topic", "path", "apply", "ocr"}),
         "maintain": frozenset({"source_path", "topic", "path", "apply", "ocr"}),
         "lint": frozenset({"path"}),
@@ -1448,7 +1475,7 @@ class Knowledge(Tool):
             },
             "k": {
                 "type": "integer",
-                "description": "How many pages to return for action='search'.",
+                "description": "Pages to return for action='search'.",
                 "default": _DEFAULT_K,
             },
             "name": {
@@ -1457,7 +1484,7 @@ class Knowledge(Tool):
             },
             "source_path": {
                 "type": "string",
-                "description": "Source file to synthesize for action='ingest' or action='maintain'. The raw file is read, not copied.",
+                "description": "Source file to synthesize for action='ingest' or action='maintain'.",
             },
             "topic": {
                 "type": "string",
@@ -1465,11 +1492,11 @@ class Knowledge(Tool):
             },
             "path": {
                 "type": "string",
-                "description": "Knowledge root. Defaults to <workspace>/knowledge.",
+                "description": "Knowledge root, default <workspace>/knowledge. Search without query: a result's path opens that page.",
             },
             "force": {
                 "type": "boolean",
-                "description": "Drop and rebuild the knowledge index for action='index'. Omit otherwise.",
+                "description": "Drop and rebuild the index for action='index'. Omit otherwise.",
             },
             "apply": {
                 "type": "boolean",
@@ -1497,10 +1524,16 @@ class Knowledge(Tool):
         ocr: bool = False,
     ) -> ToolResult:
         action = (action or "").strip().lower()
-        root = _knowledge_root(get_home(), path)
+        opened = _page_at(get_home(), path) if action == "search" else None
+        root = opened[0] if opened else _knowledge_root(get_home(), path)
         try:
             if action == "search":
                 query = query.strip() if isinstance(query, str) else ""
+                if not query and opened:
+                    return ToolResult(ok=True, output=json.dumps({
+                        "path": _rel(*opened),
+                        "content": opened[1].read_text(encoding="utf-8", errors="replace"),
+                    }))
                 if not query:
                     return ToolResult(ok=False, output="", error=_EMPTY_QUERY)
                 if k < 1 or k > 50:
@@ -1564,7 +1597,7 @@ class Knowledge(Tool):
             return ToolResult(ok=False, output="", error=str(e))
         except KnowledgeRootMismatch as e:
             return ToolResult(ok=False, output="", error=str(e))
-        except ValueError as e:
+        except (ValueError, OSError) as e:
             return ToolResult(ok=False, output="", error=str(e))
 
 
