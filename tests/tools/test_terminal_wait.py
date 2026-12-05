@@ -482,3 +482,111 @@ def test_a_job_that_leads_no_group_is_still_forced_when_it_ignores_sigterm(
         if legacy.poll() is None:
             legacy.kill()
             legacy.wait()
+
+
+def _survivor(pid: int, within: float = 10.0) -> int:
+    deadline = time.monotonic() + within
+    while time.monotonic() < deadline:
+        left = [member for member in terminal._group_members(pid) if member != pid]
+        if left:
+            return left[0]
+        time.sleep(0.05)
+    raise AssertionError("the job left nothing running")
+
+
+def test_what_a_job_left_running_after_its_shell_ended_is_reported_and_can_be_stopped(tmp_home_no_env: Path, jobs) -> None:
+    pid = jobs(f"{PYTHON} -c 'import time; time.sleep(300)' &")
+    child = _survivor(pid)
+
+    waited = Terminal().run(action="wait", pid=pid, timeout=20)
+    status = Terminal().run(action="status", pid=pid)
+
+    assert waited.ok and f"pid={pid} ended exit=0" in waited.output
+    for seen in (waited.output, status.output):
+        assert f"its shell has ended, but 1 process it started is still running (pid {child})" in seen
+    assert "running=False" in status.output and terminal._pid_alive(child)
+
+    killed = Terminal().run(action="kill", pid=pid)
+
+    assert killed.ok and f"stopped what it left running (pid {child}) with SIGTERM" in killed.output
+    assert _gone(child)
+    assert "still running" not in Terminal().run(action="status", pid=pid).output
+    assert Terminal().run(action="kill", pid=pid).output == f"pid {pid} not running"
+
+
+def test_a_process_that_took_over_a_recorded_pid_is_never_signalled(tmp_home_no_env: Path, jobs) -> None:
+    import subprocess
+
+    pid = jobs("true")
+    assert Terminal().run(action="wait", pid=pid, timeout=20).ok
+    stranger = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)"], start_new_session=True)
+    try:
+        key = (str(terminal._bg_dir()), pid)
+        terminal._SURVIVORS[key] = [(stranger.pid, "Thu Jan  1 00:00:00 1970")]
+
+        status = Terminal().run(action="status", pid=pid)
+        killed = Terminal().run(action="kill", pid=pid)
+
+        assert "still running" not in status.output and killed.output == f"pid {pid} not running"
+        time.sleep(0.3)
+        assert stranger.poll() is None and key not in terminal._SURVIVORS
+    finally:
+        stranger.kill()
+        stranger.wait(timeout=10)
+
+
+def test_what_a_job_left_running_is_forced_when_it_ignores_sigterm(tmp_home_no_env: Path, jobs, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(terminal, "_KILL_GRACE_SECONDS", 1)
+    stubborn = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print(1, flush=True); time.sleep(300)"
+    pid = jobs(f"{PYTHON} -c {shlex.quote(stubborn)} &")
+    child = _survivor(pid)
+    _logged(pid, r"1")
+    assert Terminal().run(action="wait", pid=pid, timeout=20).ok
+
+    killed = Terminal().run(action="kill", pid=pid)
+
+    assert killed.ok and "SIGKILL after SIGTERM was ignored" in killed.output and _gone(child)
+
+
+def test_what_joined_the_group_after_the_shell_ended_is_stopped_too(tmp_home_no_env: Path, jobs) -> None:
+    go = tmp_home_no_env / "go"
+    late = (
+        "import os, subprocess, sys, time\n"
+        f"while not os.path.exists({str(go)!r}): time.sleep(0.05)\n"
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(300)'])\n"
+        "time.sleep(300)\n"
+    )
+    pid = jobs(f"{PYTHON} -c {shlex.quote(late)} &")
+    launcher = _survivor(pid)
+    assert Terminal().run(action="wait", pid=pid, timeout=20).ok
+    assert [member for member, _ in terminal._SURVIVORS[(str(terminal._bg_dir()), pid)]] == [launcher]
+    go.write_text("")
+    deadline = time.monotonic() + 15
+    while len(terminal._group_members(pid)) < 2 and time.monotonic() < deadline:
+        time.sleep(0.1)
+    server = next(member for member in terminal._group_members(pid) if member not in (pid, launcher))
+
+    status = Terminal().run(action="status", pid=pid)
+    killed = Terminal().run(action="kill", pid=pid)
+
+    assert "2 processes it started are still running" in status.output and str(server) in status.output
+    assert killed.ok and _gone(launcher) and _gone(server)
+
+
+def test_a_new_job_does_not_inherit_what_an_earlier_one_with_its_pid_left(tmp_home_no_env: Path, jobs) -> None:
+    import subprocess
+
+    earlier = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)"], start_new_session=True)
+    try:
+        real = terminal._process_identity(earlier.pid)
+        pid = jobs("true")
+        key = (str(terminal._bg_dir()), pid)
+        terminal._SURVIVORS[key] = [(earlier.pid, real)]
+        assert Terminal().run(action="wait", pid=pid, timeout=20).ok
+
+        assert key not in terminal._SURVIVORS
+        assert Terminal().run(action="kill", pid=pid).output == f"pid {pid} not running"
+        assert earlier.poll() is None
+    finally:
+        earlier.kill()
+        earlier.wait(timeout=10)

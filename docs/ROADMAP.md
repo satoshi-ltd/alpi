@@ -82,18 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **TERM.ORPHANS** — A background command whose shell has ended can still have its children stopped
-  `bug · alpi · agent · normal`
-  note: `terminal(action="background", command="server &")` returns at once: the shell exits, `status` and `wait`
-  report the job as ended and `kill` answers `not running`, while the server lives on in the job's process group.
-  Nothing stops it when the run closes normally (`runs.finish` only forgets the children, and `kill_child_groups`
-  skips a group with no leader), so in a chat it lives until someone kills it by pid. `kill` signals a group only
-  while its leader is running, because the id of a dead leader may be anyone's
-  ([terminal.py](../alpi/tools/terminal.py), `_kill`). Found by review on 2026-12-04; no run of the fleet shows it.
-  accept: when the starting process sees a job's leader end with the group not empty, it keeps each member's pid and
-  start time, `wait` and `status` say that processes are still running, and `kill` stops those members after checking
-  each identity; a test with a pid that was reused.
-
 - **SEC.JOBS-TERMINAL** — An agent's terminal can rewrite the profile's jobs
   `bug · alpi · agent · normal`
   note: the file tools fence `schedule/`, but `terminal` may write anywhere in the profile home (the default macOS

@@ -33,6 +33,8 @@ _OUTPUT_CAP_BYTES = 8000
 _TIMEOUT_TAIL_BYTES = 8000
 # A background child this process started, keyed by the job folder as well as the pid (one daemon serves several homes): only its parent can read its exit code, and until poll() reaps it a finished child still answers kill(pid, 0) as alive.
 _LIVE: dict[tuple[str, int], subprocess.Popen] = {}
+# What a job's shell left running when it ended, as (pid, identity): in memory only, so the job's own meta file cannot name a stranger's process.
+_SURVIVORS: dict[tuple[str, int], list[tuple[int, str]]] = {}
 _NOTE_LOCK = threading.Lock()
 
 
@@ -445,6 +447,94 @@ def _zombie(pid: int) -> bool:
     return state.strip().startswith("Z")
 
 
+def _group_members(pgid: int) -> list[int]:
+    found: list[int] = []
+    proc_dir = Path("/proc")
+    if (proc_dir / "self" / "stat").is_file():
+        for entry in proc_dir.iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                fields = (entry / "stat").read_text(encoding="utf-8").rpartition(")")[2].split()
+            except OSError:
+                continue
+            if len(fields) > 2 and fields[0] != "Z" and fields[2] == str(pgid):
+                found.append(int(entry.name))
+        return found
+    try:
+        listed = subprocess.run(
+            ["ps", "-axo", "pid=,pgid=,stat="], capture_output=True, text=True, timeout=10,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return found
+    for line in listed.splitlines():
+        fields = line.split()
+        if len(fields) >= 3 and fields[1] == str(pgid) and not fields[2].startswith("Z") and fields[0].isdigit():
+            found.append(int(fields[0]))
+    return found
+
+
+def _keep_survivors(folder: str, pid: int) -> None:
+    # Called the moment this process reaps the leader: while a member lives the group keeps its id, so what carries it now is the job's.
+    key = (folder, pid)
+    _SURVIVORS.pop(key, None)
+    if os.name != "posix":
+        return
+    try:
+        # In the group again after its identity was read: the pair pins the process, a pid alone could have changed hands in between.
+        kept = [
+            (member, ident) for member in _group_members(pid)
+            if member != pid and (ident := _process_identity(member)) and _in_group(member, pid)
+        ]
+    except Exception:  # noqa: BLE001
+        # Bookkeeping about what a finished job left behind must never fail the call that noticed it had finished.
+        return
+    if kept:
+        _SURVIVORS[key] = kept
+
+
+def _still(member: int, ident: str) -> bool:
+    return _pid_alive(member) and not _zombie(member) and _process_identity(member) == ident
+
+
+def _in_group(member: int, pgid: int) -> bool:
+    try:
+        return os.getpgid(member) == pgid
+    except OSError:
+        return False
+
+
+def _left_running(folder: str, pid: int) -> list[tuple[int, str]]:
+    key = (folder, pid)
+    alive = [(member, ident) for member, ident in _SURVIVORS.get(key, []) if _still(member, ident)]
+    anchors = [member for member, _ in alive if _in_group(member, pid)]
+    if anchors:
+        # A recorded member still in the group proves the group id is still the job's, so what joined it since (a server its launcher started late) is the job's too.
+        known = {member for member, _ in alive}
+        try:
+            joined = [m for m in _group_members(pid) if m != pid and m not in known]
+        except Exception:  # noqa: BLE001
+            joined = []
+        if joined and any(_in_group(member, pid) and _pid_alive(member) for member in anchors):
+            alive += [
+                (member, ident) for member in joined if (ident := _process_identity(member)) and _in_group(member, pid)
+            ]
+    if alive:
+        _SURVIVORS[key] = alive
+    else:
+        _SURVIVORS.pop(key, None)
+    return alive
+
+
+def _left_line(pid: int, left: list[tuple[int, str]]) -> str:
+    pids = ", ".join(str(member) for member, _ in left)
+    return (
+        f"its shell has ended, but {len(left)} process{'' if len(left) == 1 else 'es'} it started "
+        f"{'is' if len(left) == 1 else 'are'} still running (pid {pids}); action='kill' with pid={pid} stops "
+        f"{'it' if len(left) == 1 else 'them'}"
+    )
+
+
 def _note(meta_path: Path, key: str, value: object) -> None:
     # Replaced whole, and one writer at a time: a reader that met a half-written meta would take the job for a stranger's pid, and two writers would drop each other's key.
     scratch = meta_path.with_name(f"{meta_path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
@@ -462,6 +552,7 @@ def _reap_finished() -> None:
     for (folder, pid), proc in list(_LIVE.items()):
         code = proc.poll()
         if code is not None:
+            _keep_survivors(folder, pid)
             _LIVE.pop((folder, pid), None)
             _note(Path(folder) / f"{pid}.meta", "exit", code)
 
@@ -700,7 +791,6 @@ class Terminal(Tool):
                     "a job that outlives the phase would write after its gate audit"
                 ),
             )
-        _reap_finished()
         effective_cwd = cwd or _default_cwd()
         fenced_args = None
         if _is_member():
@@ -718,6 +808,8 @@ class Terminal(Tool):
             popen_args = _pinned(fenced_args if fenced_args is not None else _resolve_popen_args(command, effective_cwd))
         except SandboxUnavailable as e:
             return ToolResult(ok=False, output="", error=str(e))
+        # After every refusal: a call that starts nothing must spawn nothing, and reaping lists what a finished job left behind.
+        _reap_finished()
         use_shell = isinstance(popen_args, str)
         log = tempfile.NamedTemporaryFile(
             prefix="alpi-bg-", suffix=".log", dir=_bg_dir(), delete=False,
@@ -737,6 +829,7 @@ class Terminal(Tool):
             f"ident={_process_identity(proc.pid) or ''}\n"
         )
         # After the meta exists: a sweep that reaped a job with no meta yet would have nowhere to leave its exit code.
+        _SURVIVORS.pop((str(_bg_dir()), proc.pid), None)
         _LIVE[(str(_bg_dir()), proc.pid)] = proc
         _record_terminal_run(
             outcome="ok", at=time.time(), elapsed=0.0, pid=proc.pid,
@@ -773,6 +866,7 @@ class Terminal(Tool):
             code = proc.poll()
             if code is None:
                 return None
+            _keep_survivors(*key)
             _LIVE.pop(key, None)
             meta["exit"] = str(code)
             _note(_bg_dir() / f"{pid}.meta", "exit", code)
@@ -821,9 +915,10 @@ class Terminal(Tool):
         code = None if alive else self._exit_code(pid, meta)
         started = int(meta.get("started", "0"))
         elapsed = int(time.time()) - started if started else 0
+        left = [] if alive else _left_running(str(_bg_dir()), pid)
         return ToolResult(ok=True, output=(
             f"pid={pid} running={alive}{'' if code is None else f' exit={code}'} elapsed={elapsed}s\n"
-            f"log={meta.get('log', '')}"
+            f"log={meta.get('log', '')}" + (f"\n{_left_line(pid, left)}" if left else "")
         ))
 
     def _wait(self, pid: int, timeout: int) -> ToolResult:
@@ -845,6 +940,8 @@ class Terminal(Tool):
                         owned.wait(timeout=0.2)
                     except subprocess.TimeoutExpired:
                         continue
+                    # At once: what the group holds is only provably the job's at the moment its leader is reaped.
+                    self._exit_code(pid, meta)
                     alive = False
                 else:
                     time.sleep(0.5)
@@ -873,6 +970,9 @@ class Terminal(Tool):
         else:
             head = f"pid={pid} ended exit={code}"
         parts = [head]
+        left = [] if alive else _left_running(str(_bg_dir()), pid)
+        if left:
+            parts.append(_left_line(pid, left))
         if skipped:
             parts.append(f"[{skipped} earlier bytes not shown: action='output', offset={cursor}]")
         parts.append(text.rstrip("\n") or "(no new output)")
@@ -909,7 +1009,11 @@ class Terminal(Tool):
             return ToolResult(ok=True, output=f"sent SIGTERM to pid {pid}")
         # A group is signalled only on proof that its leader is this job: still running, and either this process's own child or of matching identity. A leader that has ended proves nothing, its id may be anyone's by now.
         if not self._running(pid, meta):
-            return ToolResult(ok=True, output=f"pid {pid} not running")
+            self._exit_code(pid, meta)
+            left = _left_running(str(_bg_dir()), pid)
+            if not left:
+                return ToolResult(ok=True, output=f"pid {pid} not running")
+            return self._stop_left(pid, left)
         owned = _LIVE.get((str(_bg_dir()), pid))
 
         def _over() -> bool:
@@ -934,6 +1038,33 @@ class Terminal(Tool):
             return ToolResult(ok=False, output="", error=f"pid {pid} is still running after SIGKILL")
         how = "SIGKILL after it ignored SIGTERM" if forced else "SIGTERM"
         return ToolResult(ok=True, output=f"stopped pid {pid} and its process group ({how})")
+
+    def _stop_left(self, pid: int, left: list[tuple[int, str]]) -> ToolResult:
+        # The leader is gone, so its id proves nothing: each process is signalled by its own pid, and only while it is still the one that was recorded.
+        folder = str(_bg_dir())
+        stopped: list[int] = []
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            targets = _left_running(folder, pid)
+            for member, ident in targets:
+                if _process_identity(member) != ident:
+                    continue
+                stopped.append(member)
+                try:
+                    # A member still in the group proves the group is the job's at this instant: signalling it reaches what was started since the listing.
+                    if _in_group(member, pid):
+                        os.killpg(pid, sig)
+                    os.kill(member, sig)
+                except OSError:
+                    pass
+            deadline = time.monotonic() + _KILL_GRACE_SECONDS
+            while any(_pid_alive(m) and not _zombie(m) for m, _ in targets) and time.monotonic() < deadline:
+                time.sleep(0.1)
+            if not _left_running(folder, pid):
+                how = "SIGTERM" if sig == signal.SIGTERM else "SIGKILL after SIGTERM was ignored"
+                listed = ", ".join(map(str, dict.fromkeys(stopped)))
+                return ToolResult(ok=True, output=f"pid {pid} had ended; stopped what it left running (pid {listed}) with {how}")
+        still = ", ".join(str(member) for member, _ in _left_running(folder, pid))
+        return ToolResult(ok=False, output="", error=f"pid {still} still running after SIGKILL")
 
 
 TOOL = Terminal
