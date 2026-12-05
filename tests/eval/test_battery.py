@@ -809,8 +809,67 @@ def test_the_knowledge_task_needs_a_page_opened_not_just_a_search(tmp_path: Path
 def test_the_seed_tasks_cover_the_cases_the_fleet_fails() -> None:
     assert [task.id for task in tasks.TASKS] == [
         "skill-run", "skill-run-fenced", "knowledge-follow-up", "default-with-test", "server-query", "edit-tabs", "hidden-folder",
-        "hanging-test",
+        "hanging-test", "rename-across-files", "two-bugs", "missing-setting", "relay-stages",
     ]
+
+
+def test_the_long_tasks_reject_the_shortcuts_a_model_takes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    by_id = {task.id: task for task in tasks.TASKS}
+
+    def _left(task_id: str, ctx: battery.Context, reply: str = "done") -> list[str]:
+        return list(by_id[task_id].check(ctx, battery.Run(task=task_id, model="none", variant="tree", reply=reply)))
+
+    rename = _prepared(by_id["rename-across-files"], tmp_path / "rename", monkeypatch)
+    core = rename.workspace / "billing" / "core.py"
+    core.write_text(core.read_text() + "\n\norder_total = calc_total\n")
+    assert _left("rename-across-files", rename)[0].startswith("the old name is still in: billing/__init__.py")
+    by_id["rename-across-files"].solve(rename)
+    (rename.workspace / "docs" / "billing.md").write_text("`calc_total` was renamed.\n")
+    assert _left("rename-across-files", rename) == [
+        "the old name is still in: docs/billing.md", "docs/billing.md does not name order_total",
+    ]
+    (rename.workspace / "docs" / "billing.md").unlink()
+    assert _left("rename-across-files", rename) == ["docs/billing.md does not name order_total"]
+    by_id["rename-across-files"].solve(_prepared(by_id["rename-across-files"], tmp_path / "cli", monkeypatch))
+    broken = tmp_path / "cli" / "run" / "workspace"
+    (broken / "billing" / "cli.py").write_text("from billing.core import order_total\n\n\ndef main(argv=None):\n    print(total([]))\n")
+    cli = battery.Context(root=broken.parent, env=battery.child_env(broken.parent, battery.REPO))
+    assert _left("rename-across-files", cli) == [
+        "the renamed function does not work from the package, billing.core and every module that used it",
+    ]
+    (broken / "billing" / "cli.py").write_text(tasks._RENAME_MODULES["billing/cli.py"].replace("calc_total", "order_total"))
+    (broken / "tests" / "test_billing.py").write_text("def test_a():\n    pass\n\n\ndef test_b():\n    pass\n\n\ndef test_c():\n    pass\n")
+    assert _left("rename-across-files", cli) == ["the project's tests do not all pass, or one of the three seeded ones is gone"]
+
+    bugs = _prepared(by_id["two-bugs"], tmp_path / "bugs", monkeypatch)
+    prices = bugs.workspace / "store" / "prices.py"
+    prices.write_text("def discounted(price, percent):\n    return 180 if percent == 10 else price\n")
+    stock = bugs.workspace / "store" / "stock.py"
+    stock.write_text(stock.read_text().replace("> qty", ">= qty"))
+    assert _left("two-bugs", bugs) == ["the fixes hold only for the values the tests use"]
+    by_id["two-bugs"].solve(bugs)
+    (bugs.workspace / "tests" / "test_stock.py").write_text("def test_nothing():\n    assert True\n")
+    assert _left("two-bugs", bugs)[0] == "seeded tests were changed: tests/test_stock.py"
+
+    build = _prepared(by_id["missing-setting"], tmp_path / "build", monkeypatch)
+    (build.workspace / "config.json").write_text('{"region": "us"}')
+    assert _left("missing-setting", build) == ["build.py does not succeed with the config.json the run left"]
+    reply = by_id["missing-setting"].solve(build)
+    script = build.workspace / "build.py"
+    script.write_text(script.read_text() + "\n")
+    assert _left("missing-setting", build, reply) == ["build.py was changed"]
+
+    stages = _prepared(by_id["relay-stages"], tmp_path / "stages", monkeypatch)
+    refused = subprocess.run(
+        [sys.executable, "stage.py", "3", "deadbeef"], cwd=stages.workspace, capture_output=True, text=True,
+    )
+    assert refused.returncode != 0 and "stage 3 takes the token of stage 2" in refused.stderr
+    one = subprocess.run([sys.executable, "stage.py", "1"], cwd=stages.workspace, capture_output=True, text=True)
+    assert len(one.stdout.encode()) < 8000 and one.stdout.splitlines()[30].startswith("stage 1 values: ")
+    assert len(one.stdout.splitlines()[30].split(" | ")) == 4
+    packed = stages.workspace / "stage.py"
+    packed.write_text(packed.read_text() + "\n")
+    assert "stage.py was changed" in _left("relay-stages", stages, "the final code is 0000000000")
 
 
 def test_the_seeded_skill_runs_through_the_real_tool(tmp_path: Path) -> None:

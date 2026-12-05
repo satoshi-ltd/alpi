@@ -82,27 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **EVAL.LONG** — The battery measures long turns
-  `chore · alpi · agent · normal`
-  note: the eight tasks finish in three to eight steps. Nothing measures a turn long enough to compact, a change
-  across several files, or a recovery after a tool fails for a reason the model has to read.
-  accept: three or four tasks added with their `solve` and near-miss tests, one of which compacts on a 128 K model,
-  and a `deepseek-v4.1-flash` run of them for both sides in the commit.
-
-- **ENGINE.TOOL-FANOUT** — One model reply cannot run hundreds of identical tool calls
-  `bug · alpi · agent · normal`
-  note: on a deployed daemon on 2026-11-24 13:34–13:42 UTC a single turn of a profile with no tool budget of its own
-  made 1,425 tool calls in 5 model calls; 1,411 of them were `lobby__lobby_get_knowledge` with the same `channelId`,
-  all but the first emitted by one reply at 13:42, each returning the whole knowledge document again (about 2.8 K
-  tokens each, by the size of the next request); that request asked for ~4.0 M input tokens and failed with
-  `context_length`. `tools.max_steps_per_turn` (100, [config.py](../alpi/config.py)) counts model
-  rounds and `tools.max_parallel_tool_calls` (4) only bounds concurrency in `ToolExecutor`
-  ([engine.py](../alpi/engine.py)), so nothing caps how many calls one reply may carry or folds identical calls with
-  identical arguments. Not measured: how often the fleet sees replies with more than a handful of calls.
-  accept: a reply with more calls than a per-step ceiling runs only up to it and tells the model the rest were not
-  run; identical read-only calls (same name and arguments) in one reply run once and share the result; a test drives
-  a reply with hundreds of identical calls and shows the turn ends without a context-length failure.
-
 - **WRITE.FILE-IDENTITY** — `write_file` keeps what the file is when it overwrites one
   `bug · alpi · agent · normal`
   note: `tools/write_file.py` replaces an existing file through a temporary sibling without the care `edit_file`
@@ -543,6 +522,16 @@ The fleet runs one family; most users will run another.
   same command through `--emit-events`; check what they do with a non-zero status before changing it.
   accept: a turn whose only outcome is an error exits non-zero on both paths, the scheduler and the dispatcher keep
   reporting the same failures as today, and a test covers each path.
+
+- **EVAL.COMPACT** — No battery task reaches the size at which the conversation is trimmed or summarised
+  `chore · alpi · agent · normal`
+  note: left over from EVAL.LONG, whose accept asked for one task that compacts on a 128 K model: the four tasks
+  it added do not. `relay-stages` runs twenty steps and stays near 40,000 tokens of context: the prune watermark needs 20,000
+  tokens to free and the summary starts at 75 % of the model's window, which no setting lowers. On
+  `deepseek-v4.1-flash` (2026-12-05, five runs a side) the four long tasks pass 20 of 20 on both `main` and the
+  branch.
+  accept: one task whose run writes a `prune` or a summary line to `logs/compaction.jsonl` and whose answer needs
+  something from before it, for under $0.10 a run on the fleet's model.
 
 #### Security
 

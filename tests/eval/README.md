@@ -97,6 +97,20 @@ raise `--repeat` before reading a small difference as an effect.
 | `edit-tabs` | an edit in a tab-indented file where the target line appears twice |
 | `hidden-folder` | a search that has to reach `.github/` past a crowded `.git/` |
 | `hanging-test` | a test suite with one test that never returns and one whose failure has to be read |
+| `rename-across-files` | one name changed in every module, test and document that uses it |
+| `two-bugs` | two failing tests with different causes in different files, fixed without touching the tests |
+| `missing-setting` | a script that fails twice with an error that says what to fix |
+| `relay-stages` | sixteen chained commands, each needing a value read from the output of the one before, and the first value again at the end |
+
+`relay-stages` is the costly one: a run that takes it stage by stage is about twenty steps and 600,000 input
+tokens, nearly all cached. Leave it out of a run on a plan with a usage limit (`--task` names the others). Its
+script is packed to discourage reading it, not locked: a run that unpacks it reads the seed and passes in a few
+steps, so read its steps next to its pass rate. It does not reach the size at which the engine trims or summarises
+the conversation: no task measures that yet.
+
+`missing-setting` only measures a recovery in the runs that meet the errors; a model that reads `build.py` first
+writes the right file at once. On `deepseek-v4.1-flash` the four long tasks pass on both sides: they are there for
+the step and token columns and for weaker models, not for a difference in pass rate on that one.
 
 `knowledge-follow-up` builds a knowledge index, which needs the embedding weights; they are downloaded once into a
 private folder of the user under the system temporary folder. When that cannot be done the task is reported as
