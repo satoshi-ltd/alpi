@@ -210,7 +210,12 @@ def _converted(response: httpx.Response) -> Iterator[SimpleNamespace]:
             error = (event.get("response") or {}).get("error") or {}
             raise _plan_error(str(error.get("code") or ""), str(error.get("message") or "the response failed"), None)
         elif kind == "error":
-            raise _plan_error(str(event.get("code") or ""), str(event.get("message") or "the stream reported an error"), None)
+            # The plan nests the code and the message of a stream error in an `error` object; other senders put them at the top.
+            error = event["error"] if isinstance(event.get("error"), dict) else {}
+            raise _plan_error(
+                str(error.get("code") or event.get("code") or ""),
+                str(error.get("message") or event.get("message") or "the stream reported an error"), None,
+            )
     if not completed:
         raise PlanError("the ChatGPT plan stream ended before the response completed", code="stream_interrupted", retryable=True)
 

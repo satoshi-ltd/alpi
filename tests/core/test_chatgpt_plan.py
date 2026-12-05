@@ -400,6 +400,27 @@ def test_a_limit_that_arrives_mid_stream_fails_the_same_way(tmp_home: Path, web)
     assert llm_errors.classify(failed.value) == "insufficient_credit"
 
 
+@pytest.mark.parametrize("event", [
+    {"type": "error", "sequence_number": 3, "error": {
+        "message": "reached their Subscription Sharing usage limit", "type": "invalid_request_error", "param": None,
+        "code": "subscription_sharing_usage_limit_exceeded",
+    }},
+    {"type": "error", "code": "subscription_sharing_usage_limit_exceeded", "message": "reached their Subscription Sharing usage limit"},
+])
+def test_a_limit_reported_as_a_stream_error_keeps_its_code_and_its_message(tmp_home: Path, web, event: dict) -> None:
+    calls, answers = web
+    _sign_in(tmp_home, web)
+    answers[chatgpt.RESPONSES_URL] = (200, _sse(event))
+
+    with pytest.raises(chatgpt.PlanError) as failed:
+        list(llm.stream(messages=_HISTORY, tools=_TOOLS, rt=_Runtime, **_plan_kwargs(tmp_home)))
+
+    assert len([c for c in calls if c[1] == chatgpt.RESPONSES_URL]) == 1
+    explained = llm_errors.explain(failed.value)
+    assert explained.code == "insufficient_credit" and "https://chatgpt.com/settings/usage" in explained.message
+    assert "Subscription Sharing usage limit" in str(failed.value)
+
+
 def test_a_stream_cut_before_completion_is_retried_and_a_refused_sign_in_is_not(tmp_home: Path, web) -> None:
     calls, answers = web
     _sign_in(tmp_home, web)

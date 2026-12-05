@@ -30,6 +30,7 @@
 - A skill written for the open `SKILL.md` format loads as it is: the header is read as YAML (folded descriptions, lists one item per line, quoted values), `category` is optional in it and unknown keys are ignored. Existing headers read as before.
 - MCP tool descriptions no longer repeat the "third-party content" warning, about 290 characters per tool in every request; each result still arrives marked as untrusted data.
 - `alpi digest` shows failed tool calls: per tool, its calls in the window, how many failed and the most common error, computed from the run journals. `--json` lists every tool.
+- A ChatGPT plan that reaches its usage limit in the middle of a reply now says so and points at ChatGPT's usage settings; the turn used to fail with "the stream reported an error".
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 
