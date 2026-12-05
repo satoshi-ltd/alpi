@@ -37,6 +37,7 @@
 - Running a skill and searching the knowledge wiki are tools of their own, `skill_run(name, args)` and `knowledge_search(query, k, path)`, with only their own parameters in view. `skill(action="run")` and `knowledge(action="search")` keep working, and denies, fences and journals still name `skill` and `knowledge`. Every profile's first turn after the update is uncached.
 - One model reply can no longer run hundreds of tool calls: it runs the first 32, a read-only call repeated with the same arguments runs once, any other identical call runs three times at most, and the model is told what was left out. A reply of 1,400 identical calls used to return the same document 1,400 times and end the turn on a context-length error.
 - `write_file` keeps what a file is when it overwrites one: its mode (a script stays executable, a private file stays private), its owner and its other hard links. It refuses a read-only file instead of replacing it, can overwrite a file that is not text, and reports a failed write as an error instead of ending the turn.
+- A character no encoding accepts (half of a pair, as in a file name read off a disk) in a tool result, in an error the engine quotes or in a folder name no longer ends the turn when it is sent to the model: the character is replaced.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

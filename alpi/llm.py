@@ -11,6 +11,8 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
+from alpi._redact import scrub_surrogates
+
 # RT.1 provider stale-call hardening — defaults, overridable via cfg.runtime.
 DEFAULT_FIRST_BYTE_TIMEOUT_S = 300.0
 DEFAULT_STREAM_IDLE_TIMEOUT_S = 120.0
@@ -212,6 +214,22 @@ def _takes_effort(model: str) -> bool:
         return "reasoning_effort" in (litellm.get_supported_openai_params(model=name, custom_llm_provider=provider) or [])
     except Exception:  # noqa: BLE001
         return True
+
+
+def _sendable(value: Any) -> Any:
+    # A lone surrogate cannot be encoded and fails the request, whatever brought it: a file name in an error, a folder in the system prompt, an MCP description.
+    if isinstance(value, str):
+        if value.isascii():
+            return value
+        cleaned = scrub_surrogates(value)
+        return value if cleaned == value else cleaned
+    if isinstance(value, list):
+        cleaned = [_sendable(item) for item in value]
+        return value if all(a is b for a, b in zip(cleaned, value)) else cleaned
+    if isinstance(value, dict):
+        cleaned = {key: _sendable(item) for key, item in value.items()}
+        return value if all(cleaned[key] is value[key] for key in value) else cleaned
+    return value
 
 
 def _provider_bound(kwargs: dict[str, Any]) -> dict[str, Any]:
@@ -705,13 +723,13 @@ def stream(
     """Yield streaming chunks, with first-byte / idle watchdogs and jittered retries (RT.1)."""
     kwargs: dict[str, Any] = {
         "model": model,
-        "messages": messages,
+        "messages": _sendable(messages),
         "stream": True,
         "stream_options": {"include_usage": True},
     }
     kwargs = _with_openrouter_extras(kwargs, model)
     if tools:
-        kwargs["tools"] = tools
+        kwargs["tools"] = _sendable(tools)
         kwargs["tool_choice"] = "auto"
     if api_base:
         kwargs["api_base"] = api_base
@@ -862,11 +880,11 @@ def complete(
 
     kwargs: dict[str, Any] = {
         "model": model,
-        "messages": messages,
+        "messages": _sendable(messages),
     }
     kwargs = _with_openrouter_extras(kwargs, model)
     if tools:
-        kwargs["tools"] = tools
+        kwargs["tools"] = _sendable(tools)
         kwargs["tool_choice"] = "auto"
     if api_base:
         kwargs["api_base"] = api_base
