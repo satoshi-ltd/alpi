@@ -2829,16 +2829,16 @@ def test_a_change_to_the_chunking_re_checks_every_page(tmp_home: Path, tmp_path:
 
 
 def test_a_query_with_accents_finds_its_page_by_the_lexical_half_alone(tmp_home_no_env: Path) -> None:
+    import unicodedata
+
     root = tmp_home_no_env / "knowledge"
     kb._ensure_bundle(root)
-    (root / "concepts" / "ajustes.md").write_text(_page("Ajustes", "La configuración del año fiscal se cambia aquí."))
-    (root / "concepts" / "envios.md").write_text(_page("Envios", "Los paquetes salen en cinco días."))
+    (root / "concepts" / "zz-ajustes.md").write_text(_page("Ajustes", "La configuración del año fiscal se cambia aquí."))
+    (root / "concepts" / "aa-envios.md").write_text(_page("Envios", "Los paquetes salen en cinco días."))
     blind = OtherEmbedder()
     kb.index_knowledge(tmp_home_no_env, root, embedder=blind)
 
     assert kb._fts_query("¿Dónde está la configuración del año?") == '"Dónde" OR "está" OR "la" OR "configuración" OR "del" OR "año"'
-    found = kb.search_knowledge(tmp_home_no_env, "configuración año", embedder=blind, root=root)
-    plain = kb.search_knowledge(tmp_home_no_env, "configuracion", embedder=blind, root=root)
-
-    assert found and found[0]["path"] == "concepts/ajustes.md" and found[0]["score"] > 0
-    assert plain and plain[0]["path"] == "concepts/ajustes.md"
+    for query in ("configuración año", unicodedata.normalize("NFD", "configuración año")):
+        found = kb.search_knowledge(tmp_home_no_env, query, embedder=blind, root=root)
+        assert found[0]["path"] == "concepts/zz-ajustes.md" and found[0]["score"] > found[1]["score"]

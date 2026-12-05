@@ -5,6 +5,7 @@ import json
 import posixpath
 import re
 import sqlite3
+import unicodedata
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -62,7 +63,7 @@ _REF_DEF_RE = re.compile(
 )
 _LABEL_WS_RE = re.compile(r"\s+")
 _REF_USE_RE = re.compile(r"(?<!!)\[(" + _LINK_TEXT + r")\](?:\[([^\]]*)\])?")
-# Unicode word characters: an ASCII-only class cuts "configuración" into "configuraci", a token no page holds.
+# \w, not an ASCII class: an accented word must stay whole.
 _TOKEN_RE = re.compile(r"\w{2,}")
 _INVISIBLE_RE = re.compile("[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]")
 _SECRET_FINDING_TERMS = (
@@ -758,7 +759,8 @@ def index_knowledge(
 
 
 def _fts_query(query: str) -> str:
-    tokens = _TOKEN_RE.findall(query)
+    # Composed first: \w does not match a combining mark, so "configuración" typed as letter plus accent would split at each one.
+    tokens = _TOKEN_RE.findall(unicodedata.normalize("NFC", query))
     return " OR ".join(f'"{token}"' for token in tokens[:12])
 
 
