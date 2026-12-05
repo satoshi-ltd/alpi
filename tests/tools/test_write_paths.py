@@ -228,8 +228,9 @@ def test_delegate_sub_agents_inherit_the_skill_authoring_deny(tmp_home_no_env: P
 
 def test_write_paths_denies_skill_authoring_but_not_running(tmp_home_no_env: Path, monkeypatch) -> None:
     denies = _policy.effective_denies([], write_limited=True)
-    schema = next(s for s in tools_mod.schemas(deny=denies) if s["function"]["name"] == "skill")
-    enum = schema["function"]["parameters"]["properties"]["action"]["enum"]
+    from tests.offered import actions
+
+    enum = actions(tools_mod.schemas(deny=denies), "skill")
     assert not set(enum) & _policy.SKILL_AUTHORING_ACTIONS
     assert {"run", "view", "list"} <= set(enum)
     result = tools_mod._execute_registered(

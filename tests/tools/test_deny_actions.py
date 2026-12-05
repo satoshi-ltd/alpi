@@ -4,6 +4,12 @@ from alpi import tools as tools_mod
 from alpi.tools import _policy
 
 
+def _actions(name: str, deny) -> set[str]:
+    from tests.offered import actions
+
+    return actions(tools_mod.schemas(deny=frozenset(deny)), name)
+
+
 def _schema(name: str, deny):
     return next((s for s in tools_mod.schemas(deny=frozenset(deny)) if s["function"]["name"] == name), None)
 
@@ -13,7 +19,8 @@ def test_denied_actions_leave_the_enum_and_the_tool_stays() -> None:
     trimmed = _schema("knowledge", ["knowledge:ingest", "knowledge:maintain"])
     assert "ingest" in full["function"]["parameters"]["properties"]["action"]["enum"]
     enum = trimmed["function"]["parameters"]["properties"]["action"]["enum"]
-    assert "ingest" not in enum and "maintain" not in enum and "search" in enum
+    assert "ingest" not in enum and "maintain" not in enum
+    assert _actions("knowledge", ["knowledge:ingest", "knowledge:maintain"]) == {"search", "lint", "index"}
     assert "action" in trimmed["function"]["parameters"]["required"]
 
 
@@ -46,9 +53,9 @@ def test_denied_actions_helper() -> None:
 
 
 def test_a_search_only_knowledge_profile_sees_only_the_search_parameters() -> None:
-    trimmed = _schema("knowledge", ["knowledge:ingest", "knowledge:maintain", "knowledge:lint", "knowledge:index"])
-    assert sorted(trimmed["function"]["parameters"]["properties"]) == ["action", "k", "path", "query"]
-    assert trimmed["function"]["parameters"]["properties"]["action"]["enum"] == ["search"]
+    denies = ["knowledge:ingest", "knowledge:maintain", "knowledge:lint", "knowledge:index"]
+    assert _schema("knowledge", denies) is None
+    assert sorted(_schema("knowledge_search", denies)["function"]["parameters"]["properties"]) == ["k", "path", "query"]
 
 
 def test_a_denied_action_cannot_be_reached_by_case_or_spacing() -> None:
@@ -63,9 +70,9 @@ def test_a_denied_action_cannot_be_reached_by_case_or_spacing() -> None:
 def test_denying_write_file_or_terminal_denies_skill_authoring_but_not_running() -> None:
     for guard in ("write_file", "terminal", "write_*", "term*", "*_file"):
         denies = _policy.effective_denies([guard])
-        enum = _schema("skill", denies)["function"]["parameters"]["properties"]["action"]["enum"]
-        assert not set(enum) & _policy.SKILL_AUTHORING_ACTIONS, guard
-        assert {"run", "view", "list", "validate", "test", "invoke"} <= set(enum), guard
+        enum = _actions("skill", denies)
+        assert not enum & _policy.SKILL_AUTHORING_ACTIONS, guard
+        assert {"run", "view", "list", "validate", "test", "invoke"} <= enum, guard
 
 
 def test_a_profile_without_those_denies_keeps_skill_authoring() -> None:
@@ -109,8 +116,9 @@ def test_a_profile_that_may_only_run_view_and_list_skills_sees_action_name_args_
     others = [f"skill:{a}" for a in Skill.action_parameters if a not in ("run", "view", "list")]
     trimmed = _schema("skill", others)["function"]["parameters"]
 
-    assert trimmed["properties"]["action"]["enum"] == ["list", "view", "run"]
-    assert sorted(trimmed["properties"]) == ["action", "args", "file", "name"]
+    assert trimmed["properties"]["action"]["enum"] == ["list", "view"]
+    assert sorted(trimmed["properties"]) == ["action", "file", "name"]
+    assert sorted(_schema("skill_run", others)["function"]["parameters"]["properties"]) == ["args", "name"]
 
 
 def test_a_profile_that_may_only_run_skills_sees_action_name_and_args() -> None:
@@ -118,7 +126,9 @@ def test_a_profile_that_may_only_run_skills_sees_action_name_and_args() -> None:
 
     others = [f"skill:{a}" for a in Skill.action_parameters if a != "run"]
 
-    assert sorted(_schema("skill", others)["function"]["parameters"]["properties"]) == ["action", "args", "name"]
+    assert _schema("skill", others) is None
+    run = _schema("skill_run", others)["function"]["parameters"]
+    assert sorted(run["properties"]) == ["args", "name"] and run["required"] == ["name"]
 
 
 def test_denying_terminal_takes_the_authoring_parameters_out_of_the_skill_schema() -> None:
@@ -143,9 +153,10 @@ def test_every_skill_action_and_parameter_is_accounted_for() -> None:
 def test_a_peer_whose_tool_list_names_skill_actions_gets_the_same_trimmed_schema() -> None:
     with _policy.use(["skill:run", "skill:view", "skill:list"], "peer 'carol'"):
         properties = _schema("skill", [])["function"]["parameters"]["properties"]
+        runs = _schema("skill_run", []) is not None
 
-    assert properties["action"]["enum"] == ["list", "view", "run"]
-    assert sorted(properties) == ["action", "args", "file", "name"]
+    assert properties["action"]["enum"] == ["list", "view"] and runs
+    assert sorted(properties) == ["action", "file", "name"]
 
 
 def test_a_member_device_does_not_see_the_authoring_parameters_either(tmp_home_no_env) -> None:

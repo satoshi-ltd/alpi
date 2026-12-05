@@ -125,16 +125,78 @@ def schemas(deny: frozenset[str] | set[str] | None = None) -> list[dict]:
     )
     from alpi.tools._paths import private_areas_fenced
     if not private_areas_fenced():
-        return schemas
+        return _with_shortcuts(schemas)
     peer = _policy.fences_private_areas()
     tools = _current_tools()
-    return [
+    return _with_shortcuts([
         _policy.pruned_parameters(
             _member_schema(schema), getattr(tools.get(_schema_name(schema)), "action_parameters", None),
         )
         for schema in schemas
         if not (peer and _schema_name(schema) in _FENCED_OUT_TOOLS)
-    ]
+    ])
+
+
+_SHORTCUT_SCHEMAS: dict[str, dict] = {
+    "skill_run": {
+        "description": (
+            "Run a skill: executes its scripts/run.py and returns what it prints. `args` are the script's "
+            "command-line arguments, as the skill's SKILL.md documents its call; a skill without a script "
+            "returns its instructions to follow."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "The skill's name."},
+                "args": {
+                    "type": "array", "items": {"type": "string"},
+                    "description": 'Command-line arguments for the script, one string each: ["--name", "value"].',
+                },
+            },
+            "required": ["name"],
+        },
+    },
+    "knowledge_search": {
+        "description": (
+            "Search the user's workspace knowledge wiki, or open one of its pages. A result's `updated_at` is "
+            "the page's date (a synced or imported page carries its source's); say it when an answer rests on "
+            "an old page."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "The search text, in the language of the indexed knowledge.",
+                },
+                "k": {"type": "integer", "description": "Pages to return."},
+                "path": {"type": "string", "description": "A result's path, without `query`: opens that page."},
+            },
+        },
+    },
+}
+
+
+def _with_shortcuts(schemas: list[dict]) -> list[dict]:
+    tools = _current_tools()
+    out = list(schemas)
+    for short, (target, action) in _policy.SHORTCUTS.items():
+        at = next((i for i, schema in enumerate(out) if _schema_name(schema) == target), None)
+        if at is None or short in tools:
+            continue
+        prop = _policy._action_property(out[at])
+        enum = prop.get("enum") if prop is not None else None
+        if not isinstance(enum, list) or action not in enum:
+            continue
+        rest = frozenset(a for a in enum if a != action)
+        if rest:
+            out[at] = _policy.pruned_parameters(
+                _policy._trim_actions(out[at], rest), getattr(tools.get(target), "action_parameters", None),
+            )
+        else:
+            del out[at]
+        out.append({"type": "function", "function": {"name": short, **_SHORTCUT_SCHEMAS[short]}})
+    return sorted(out, key=_schema_name)
 
 
 def _schema_name(schema: dict) -> str:
@@ -178,6 +240,8 @@ def _execute_registered(
 ) -> ToolResult:
     """Execute a tool by name. Unknown or currently-unavailable names return an error result instead of calling .run(). When ``deny`` includes ``name``, the call is refused — defence in depth against a stale LLM context or prompt injection that names a tool the schema no longer advertises."""
     current_tools = _current_tools()
+    if name not in current_tools:
+        name, arguments = _policy.canonical(name, arguments)
     cls = current_tools.get(name)
     if cls is None:
         available = ", ".join(sorted(current_tools.keys()))

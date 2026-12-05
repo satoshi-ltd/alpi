@@ -307,8 +307,9 @@ def test_write_paths_drops_skill_authoring_and_follows_the_file_each_turn(
     enums: list[set[str]] = []
 
     def capturing_stream(messages, tools, **kwargs):
-        skill = next(s for s in tools if s["function"]["name"] == "skill")
-        enums.append(set(skill["function"]["parameters"]["properties"]["action"]["enum"]))
+        from tests.offered import actions
+
+        enums.append(actions(tools, "skill"))
         yield from _stream_one("ok")
 
     monkeypatch.setattr("alpi.llm.stream", capturing_stream)

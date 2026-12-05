@@ -122,6 +122,24 @@ def _failure_key(name: str, args: dict, error: str) -> str:
     return f"{name}|{_args_key(args)}|" + " ".join((error or "").split())[:_FAILURE_KEY_CHARS]
 
 
+def _canonical_call(tc: dict, tool_args, tool_policy) -> dict:
+    from alpi import tools
+
+    if tc.get("name") not in tool_policy.SHORTCUTS or tools.get(tc["name"]) is not None:
+        return tc
+    args, _error = tool_args.decode(tc.get("arguments"))
+    if args is None:
+        return {**tc, "name": tool_policy.SHORTCUTS[tc["name"]][0]}
+    name, arguments = tool_policy.canonical(tc["name"], args)
+    return {**tc, "name": name, "arguments": arguments}
+
+
+def _as_sent(sent: dict, ran: dict, call_args: dict | None) -> dict | None:
+    if call_args is None or sent.get("name") == ran.get("name"):
+        return call_args
+    return {k: v for k, v in call_args.items() if k != "action"}
+
+
 def _args_key(args: dict) -> str:
     import json
     try:
@@ -1062,8 +1080,11 @@ class Engine:
                     emit(AgentEvent(kind="assistant_delta", text=runaway.LOOP_NOTE))
                     accumulated_text = [runaway.LOOP_NOTE]
                 content = _strip_cache_noise("".join(accumulated_text))
-                tool_calls = final.get("tool_calls", [])
+                sent_calls = final.get("tool_calls", [])
                 from alpi.tools import _args as tool_args
+                from alpi.tools import _policy as tool_policy
+                # Checks, events and the journal see the tool a shortcut stands for; the history keeps the name the model used.
+                tool_calls = [_canonical_call(tc, tool_args, tool_policy) for tc in sent_calls]
                 cut_index = len(tool_calls) - 1 if final.get("finish_reason") == "length" else -1
                 decoded_args = [
                     tool_args.prepare(tc["name"], tc.get("arguments"))
@@ -1139,9 +1160,9 @@ class Engine:
                         {
                             "id": tc["id"], "type": "function",
                             "function": {"name": tc["name"],
-                                         "arguments": tool_args.wire(tc.get("arguments"), call_args)},
+                                         "arguments": tool_args.wire(tc.get("arguments"), _as_sent(tc, ran, call_args))},
                         }
-                        for tc, (call_args, _) in zip(tool_calls, decoded_args)
+                        for tc, ran, (call_args, _) in zip(sent_calls, tool_calls, decoded_args)
                     ]
                 self.session.messages.append(assistant_msg)
 

@@ -81,6 +81,8 @@ class Workflow(Tool):
                 return ToolResult(False, "", f"invalid or duplicate workflow step: {sid or '(missing id)'}")
             if not isinstance(args, dict):
                 return ToolResult(False, "", f"arguments of workflow step {sid} must be a JSON object")
+            if tools.get(name) is None:
+                name, args = tools._policy.canonical(name, args)
             target = tools.get(name)
             if target is not None:
                 args = coerce_arguments(args, target.parameters)

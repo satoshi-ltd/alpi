@@ -241,9 +241,9 @@ def _profile_tools(cfg) -> frozenset[str]:
     from alpi import tools
     from alpi.tools import _policy
 
-    return frozenset(
-        schema["function"]["name"] for schema in tools.schemas(deny=_policy.profile_denies(cfg))
-    )
+    names = {schema["function"]["name"] for schema in tools.schemas(deny=_policy.profile_denies(cfg))}
+    # A shortcut stands for its tool: the sections written for `skill` and `knowledge` follow it.
+    return frozenset(names | {tool for short, (tool, _action) in _policy.SHORTCUTS.items() if short in names})
 
 
 def _families_sentence(available: frozenset[str]) -> str:

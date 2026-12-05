@@ -673,10 +673,8 @@ class Skill(Tool):
         "  validate    — cheap checks on scripts/*.py (syntax, imports, OAuth "
         "race, port coherence); reports only.\n"
         "  reset_state — wipe <skill>/state/.\n"
-        "  run         — execute end to end: scripts/run.py under the skill's "
-        "env (cwd, env and timeout handled; `args` passes CLI arguments), "
-        "else returns SKILL.md to follow step by step. Never recreate a "
-        "run.py by hand through `terminal`.\n"
+        "  (to run a skill use the `skill_run` tool; never recreate a run.py "
+        "by hand through `terminal`)\n"
         "  test        — run scripts/run.py and check stdout against "
         "`output_schema`; scripted skills only.\n"
         "  invoke      — skill-to-skill call; scripted skills with "
@@ -684,7 +682,7 @@ class Skill(Tool):
         "\n"
         "Write scripts/run.py only for deterministic local Python. A skill "
         "that needs agent tools or MCP methods (`memory`, `schedule`, "
-        "`email`, `bitbucket__…`) stays prose-only: `run` returns its "
+        "`email`, `bitbucket__…`) stays prose-only: `skill_run` returns its "
         "SKILL.md and you call the real tools. Structured state goes through "
         "the `db` tool.\n"
         "\n"
@@ -860,8 +858,7 @@ class Skill(Tool):
                 "items": {"type": "string"},
                 "description": (
                     "CLI arguments forwarded to scripts/run.py (run / test / "
-                    "invoke). These actions take only `name` and `args`; send "
-                    "`args` whenever the skill's documented call has them."
+                    "invoke), which take only `name` and `args`."
                 ),
                 "default": [],
             },

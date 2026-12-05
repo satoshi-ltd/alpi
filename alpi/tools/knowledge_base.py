@@ -42,8 +42,7 @@ _MAX_RELATED_TOTAL = 30_000
 _DEFAULT_K = 5
 _EMPTY_QUERY = (
     "Empty query: only `query` is searched, and it was empty or missing. Resend the terms as "
-    "knowledge(action=\"search\", query=\"<terms>\"), adding k or path only if needed; "
-    "leave out the ingest flags."
+    "knowledge_search(query=\"<terms>\"), adding k or path only if needed."
 )
 _LINK_TEXT = r"(?:[^\[\]\\]|\\.|\[(?:[^\[\]\\]|\\.)*\])*"
 _LINK_RE = re.compile(
@@ -1449,9 +1448,7 @@ class Knowledge(Tool):
         "Work with the user's workspace knowledge wiki. Actions: search durable "
         "Markdown pages, ingest a source file into synthesized Markdown "
         "without saving the raw source, maintain pages explicitly, lint the "
-        "bundle, or rebuild the derived SQLite index. A search result's "
-        "`updated_at` is the page's date (a synced or imported page carries its "
-        "source's); say it when an answer rests on an old page. Use alpi_knowledge "
+        "bundle, or rebuild the derived SQLite index. Use alpi_knowledge "
         "instead for questions about alpi itself."
     )
     action_parameters = {
@@ -1492,7 +1489,7 @@ class Knowledge(Tool):
             },
             "path": {
                 "type": "string",
-                "description": "Knowledge root, default <workspace>/knowledge. Search without query: a result's path opens that page.",
+                "description": "Knowledge root, default <workspace>/knowledge.",
             },
             "force": {
                 "type": "boolean",

@@ -118,9 +118,15 @@ def test_each_caller_class_reaches_exactly_the_tool_actions_the_table_lists(stub
 @pytest.mark.parametrize("key", CALLERS)
 def test_each_caller_class_is_offered_exactly_the_tool_actions_it_may_call(stubbed, home, monkeypatch, key: str) -> None:
     def probe():
+        from tests.offered import actions
+
+        schemas = tools.schemas()
         return {
-            item["function"]["name"]: item["function"]["parameters"]["properties"].get("action")
-            for item in tools.schemas()
+            name: {"enum": sorted(actions(schemas, name))} if name in ACTION_TOOLS else {}
+            for name in {item["function"]["name"] for item in schemas} | {
+                target for short, (target, _a) in tools._policy.SHORTCUTS.items()
+                if any(item["function"]["name"] == short for item in schemas)
+            }
         }
 
     offered = run_as(key, home, monkeypatch, probe)

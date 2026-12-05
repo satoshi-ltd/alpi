@@ -7,8 +7,9 @@ ADMIN = ConnectionContext(connection_id="c1", device_id="d1", source="remote", r
 
 
 def _actions(schema, name):
-    tool = next(item for item in schema if item["function"]["name"] == name)
-    return set(tool["function"]["parameters"]["properties"]["action"]["enum"])
+    from tests.offered import actions
+
+    return actions(schema, name)
 
 
 def test_member_sees_every_tool_the_admin_does():

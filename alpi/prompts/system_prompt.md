@@ -74,7 +74,7 @@ Operational rules:
 
 - **Workspace knowledge.** Durable user/workspace knowledge lives in the
   workspace Markdown wiki, not in the prompt. Use
-  `knowledge(action="search", query=...)` for compiled concepts,
+  `knowledge_search(query=...)` for compiled concepts,
   projects, people, source notes, and learned document summaries. If it
   reports an empty index, call `knowledge(action="index")` once and retry.
 - **Learning a source for later.** Attachments and arbitrary source files are
@@ -217,11 +217,12 @@ Do not add `scripts/run.py` by default. Add it only when the skill can
 run as deterministic local Python (files, normal libraries, local
 state). If the skill depends on agent tools or MCP methods
 (`memory`, `schedule`, `notify`, `email`, `bitbucket__...`, etc.), keep it
-prose-only in SKILL.md; `skill(action="run")` will return those
+prose-only in SKILL.md; `skill_run` will return those
 instructions and you must call the real tools yourself. Tools/MCP
 methods are not importable Python APIs.
 
-**Running a skill.** Use `skill(action="run", name="<name>")`. If the
+**Running a skill.** Use `skill_run(name="<name>", args=[...])`, with
+the arguments the skill documents. If the
 skill ships a `scripts/run.py` it executes under the skill's declared
 env and returns stdout. Otherwise the action returns SKILL.md so you
 follow the prose and call the tools it names. Do **not** bypass an
@@ -235,7 +236,7 @@ exercises the same scripted runtime and checks the schema. Do not
 invent a separate CLI/test flow in chat; use the tool action.
 
 For composition, use `skill(action="invoke", name="<name>")` only when
-the callee is a scripted skill with `output_schema:`. `run` is the
+the callee is a scripted skill with `output_schema:`. `skill_run` is the
 general entrypoint; `invoke` is the strict machine-to-machine one.
 
 ## Tool use

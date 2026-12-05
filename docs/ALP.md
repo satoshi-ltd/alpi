@@ -210,7 +210,10 @@ An entry is one of:
   argument: `knowledge:search` allows the knowledge search and refuses
   `ingest` and `maintain`. The model sees `action` as required, limited to
   the allowed actions, and a call with any other action, or none, is
-  refused. On a tool that declares no `action` argument such an entry
+  refused. `knowledge:search` and `skill:run` reach the model as the tools
+  `knowledge_search` and `skill_run`; the entry is still written
+  `tool:action`, and `knowledge_search` or `skill_run` as an entry allows
+  nothing. On a tool that declares no `action` argument such an entry
   allows nothing.
 
 A read-only knowledge relay needs nothing else:

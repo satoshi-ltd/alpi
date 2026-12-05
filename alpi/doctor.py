@@ -257,7 +257,9 @@ def _check_tools(cfg=None) -> list[Check]:
     unavailable = [(name, reason) for name, ok, reason in report if not ok]
     out: list[Check] = []
     if cfg is not None:
-        registered = {name for name, _, _ in report}
+        from alpi.tools._policy import SHORTCUTS
+
+        registered = {name for name, _, _ in report} | set(SHORTCUTS)
         unknown = [
             name for name in cfg.tools.deny
             if name.partition(":")[0] not in registered and "__" not in name

@@ -48,7 +48,7 @@ created_at: 2026-04-20
 - Prefer the Python stdlib (`urllib.request`, `http.server`, `json`, `threading`, `socketserver`). A third-party library needs a `## Setup` section in `SKILL.md` with the install command.
 - `state/` conventions (not enforced): `.jsonl` for append-only logs, `.json` for snapshots, `.db` for SQLite; describe what lives there under a `## State` section so the agent sees it without reading the scripts.
 - Filenames match `[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}`; every subdirectory is flat.
-- `scripts/run.py` only for deterministic local code. A skill that depends on agent tools or MCP methods (`memory`, `schedule`, `email`, `bitbucket__…`) stays prose-only: `skill(action="run")` returns its `SKILL.md` and the agent calls the real tools. Tools and MCP methods are not importable Python APIs.
+- `scripts/run.py` only for deterministic local code. A skill that depends on agent tools or MCP methods (`memory`, `schedule`, `email`, `bitbucket__…`) stays prose-only: `skill_run(name, args)` (the same as `skill(action="run")`, which still runs) returns its `SKILL.md` and the agent calls the real tools. Tools and MCP methods are not importable Python APIs.
 - A scripted skill with `output_schema:` in its frontmatter treats that schema as the contract for stdout; `skill(action="test")` checks it and `invoke` requires it.
 - `run`, `test` and `invoke` take only `name` and `args`. A call to a scripted skill that carries another action's keys (`subdir`, `tools`, …) and no `args`, when its SKILL.md documents a call with `args` and none without, runs nothing and answers with that documented call: resend exactly that shape.
 

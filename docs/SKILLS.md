@@ -388,7 +388,7 @@ apply` archives the non-pinned ones after a preview.
 
 ### Running a skill
 
-`skill(action="run", name=…)` is the canonical way to execute a skill. With
+`skill_run(name=…, args=[…])` is the canonical way to execute a skill; `skill(action="run", name=…)` is the same call in its older form and still runs. With
 a `scripts/run.py`, alpi spawns it with the skill directory as `cwd` and
 `ALPI_HOME`, `ALPI_WORKSPACE`, `ALPI_SKILL_NAME`, `ALPI_SKILL_DIR` in the
 environment — use `$ALPI_WORKSPACE` for project files and `$ALPI_SKILL_DIR`

@@ -192,7 +192,7 @@ Output attachments (MM.2):
 
 - Knowledge pages live under `<workspace>/knowledge/`; Markdown is the source of
   truth and `<home>/knowledge.sqlite` is a rebuildable derived index.
-- `knowledge(action="search", query, k=5)` returns synthesized pages for
+- `knowledge_search(query, k=5)` (the same as `knowledge(action="search", …)`, which still runs; `path` without `query` opens a page) returns synthesized pages for
   compiled durable concepts/projects/people/sources. Each result's `updated_at`
   (`YYYY-MM-DD`, empty when the page's date is not ISO) is the page's frontmatter
   date: when the page was last written, or the source's date when a sync or an

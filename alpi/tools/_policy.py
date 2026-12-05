@@ -62,6 +62,20 @@ def _authoring_guard(deny: Iterable[str] | None) -> str | None:
     return next((tool for tool in _AUTHORING_GUARDS if is_denied(tool, deny)), None)
 
 
+# One-action tools the model sees in place of `tool(action=...)`; a call to one is rewritten to its target before any check.
+SHORTCUTS: dict[str, tuple[str, str]] = {
+    "skill_run": ("skill", "run"),
+    "knowledge_search": ("knowledge", "search"),
+}
+
+
+def canonical(name: str, arguments: object) -> tuple[str, object]:
+    target = SHORTCUTS.get(name)
+    if target is None or not isinstance(arguments, dict):
+        return name, arguments
+    return target[0], {**arguments, "action": target[1]}
+
+
 def write_limited(cfg) -> bool:
     return cfg.tools.write_paths != []
 
@@ -74,6 +88,8 @@ def effective_denies(profile_denies: Iterable[str], *, write_limited: bool = Fal
     from alpi.tools._paths import dispatch_tool_denies
     profile_denies = frozenset(profile_denies) | ({WRITE_PATHS_GUARD} if write_limited else frozenset())
     denies = profile_denies | dispatch_tool_denies()
+    # By its exact name only: a pattern written for `web_search` must not take the knowledge search with it.
+    denies |= {f"{tool}:{action}" for short, (tool, action) in SHORTCUTS.items() if short in profile_denies}
     if is_denied("write_file", profile_denies):
         denies |= {"pdf"}
     if _authoring_guard(profile_denies) is None:

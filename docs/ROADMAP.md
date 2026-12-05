@@ -82,20 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **SKILL.HOT-PATH** — Running a skill and searching knowledge are tools of their own
-  `feature · alpi · agent · normal`
-  note: `skill_run(name, args)` and `knowledge_search(query, k)` with real `required` lists, the management actions
-  staying in `skill` and `knowledge`. Each schema change costs every profile one uncached prefix, and personas and
-  skills cite the old form, so both forms are accepted for a while.
-  measured 2026-12-05 on `deepseek-v4.1-flash`, 15 runs a side: with the full schema (`skill-run`) a failed call in
-  8 runs on the branch against 3 on `main`; with the fenced one (`skill-run-fenced`, only `action`, `name`, `args`
-  and `file` visible) 3 against 3 and a full step less. The failing call is `skill(action="run")` without `args` and
-  with `tools: []` or `subdir`, sent five times unchanged; an error text that names `args` did not break the
-  repetition (4 runs of 20 still looped). Every run still passed, through `read_file` and `terminal`; the sixth call,
-  the first with `args`, was refused then and runs since the exhaustion went by arguments.
-  promote when: the battery shows SKILL.ACTION-PARAMS left failures it would remove. It does.
-  accept: the battery's table with and without, in the commit; the old form still runs.
-
 - **EVAL.LONG** — The battery measures long turns
   `chore · alpi · agent · normal`
   note: the eight tasks finish in three to eight steps. Nothing measures a turn long enough to compact, a change

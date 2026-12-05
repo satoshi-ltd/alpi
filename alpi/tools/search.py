@@ -98,7 +98,7 @@ class Search(Tool):
         "DO NOT use this when the user asks about the *content* of "
         "their notes, documents, labs, history, protocols, or any "
         "personal files described conceptually — that is "
-        "`knowledge(action=\"search\")` when the content has been compiled "
+        "`knowledge_search` when the content has been compiled "
         "into durable knowledge. Use this tool for: locating "
         "a known identifier in code, finding files by glob, "
         "literal regex matches.\n"

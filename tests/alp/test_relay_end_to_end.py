@@ -144,7 +144,7 @@ def test_target_rejects_a_forbidden_operation_from_a_policed_peer(monkeypatch, t
     assert result["text"] == "I cannot change files for you."
     assert offered
     for names in offered:
-        assert names == {"knowledge", "alpi_knowledge"}
+        assert names == {"knowledge_search", "alpi_knowledge"}
     tool_msgs = [
         m for m in made[0].session.messages
         if m.get("role") == "tool" and m.get("name") == "write_file"
@@ -178,10 +178,9 @@ def test_a_policed_peer_can_search_the_knowledge_but_never_ingest(monkeypatch, t
     calls = {"n": 0}
 
     def fake_stream(messages, tools, **kwargs):
-        for t in tools:
-            fn = t.get("function") or {}
-            if fn.get("name") == "knowledge":
-                enums.append(fn["parameters"]["properties"]["action"]["enum"])
+        from tests.offered import actions
+
+        enums.append(sorted(actions(tools, "knowledge")))
         calls["n"] += 1
         if calls["n"] == 1:
             yield _final("", tool_calls=[

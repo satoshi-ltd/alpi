@@ -238,8 +238,10 @@ enum, a call to it is refused naming the actions still allowed, and a
 tool with no action left is dropped like a whole-tool deny. A profile that
 only searches its knowledge lists `knowledge:ingest`, `knowledge:maintain`,
 `knowledge:lint` and `knowledge:index`, and the model then sees only
-`action`, `query` and `k`: a tool that declares which parameters each action
-reads drops the ones no remaining action needs. An `action` spelled outside
+`knowledge_search(query, k, path)`: a tool that declares which parameters each action
+reads drops the ones no remaining action needs. Running a skill and searching knowledge are
+offered to the model as `skill_run` and `knowledge_search`; deny them as `skill:run` and
+`knowledge:search`, or by those two names written out (a `*` pattern never reaches them). An `action` spelled outside
 the trimmed enum (another case, extra spaces) is refused as well. Denying
 `write_file` also denies `pdf`, and denying
 `write_file` or `terminal` denies the `skill` actions that write skill
