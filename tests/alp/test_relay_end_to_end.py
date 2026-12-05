@@ -14,6 +14,8 @@ def _real_engine_env(monkeypatch, home: Path, relay_peer: str | None = None) -> 
     yaml = "model: gpt-5.4-mini\n"
     if relay_peer:
         yaml += f"relay:\n  peer: {relay_peer}\n"
+        from alpi.alp import peers
+        peers.save(home, [peers.Peer(id=relay_peer, pubkey="cGlubmVk")])
     (home / "config.yaml").write_text(yaml)
     monkeypatch.setattr("alpi.engine._maybe_load_mcps", lambda _cfg: [])
     monkeypatch.setattr(Engine, "_build_system_prompt", lambda self: "you are alpi")

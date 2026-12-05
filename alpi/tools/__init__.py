@@ -150,6 +150,10 @@ def availability_report() -> list[tuple[str, bool, str]]:
     return [(cls.name, *is_available(cls)) for cls in _TOOLS.values()]
 
 
+def setup_gated() -> frozenset[str]:
+    return frozenset(cls.name for cls in _TOOLS.values() if getattr(cls, "setup_gated", False))
+
+
 def execute(
     name: str,
     arguments: dict,

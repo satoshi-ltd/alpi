@@ -359,8 +359,14 @@ class Engine:
         from alpi import _timing
         self._mcp_tools = _maybe_load_mcps(cfg)
         _timing.mark_current("mcp_ready")
-        with tools.use_mcp_tools(self._mcp_tools):
-            self._system_prompt = self._build_system_prompt()
+        from alpi.home import reset_active_home, set_active_home
+        # Tool availability is per profile: the prompt must be rendered against this engine's home, not the daemon's.
+        home_token = set_active_home(self.home)
+        try:
+            with tools.use_mcp_tools(self._mcp_tools):
+                self._system_prompt = self._build_system_prompt()
+        finally:
+            reset_active_home(home_token)
         _timing.mark_current("prompt_ready")
         self.session.messages.append({"role": "system", "content": self._system_prompt})
         # UI flips this on new input while a turn is still running.

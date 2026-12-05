@@ -28,6 +28,13 @@
   `context=N` adds N lines around each match (`path-line-text`) and
   `files_only=true` lists `path:count` per file. A result cut at `limit` ends
   with how many matches or files were left out.
+- A tool that has nothing to work with is not offered: `email` without a
+  configured account, `peer` without a pinned peer, and the workgroup tools
+  (`workgroup_post`, `workgroup_file`, `workgroup_search`, `index_workgroups`)
+  in a profile that is in no workgroup. A call to one answers `tool
+  unavailable: <name> (<reason>)`; tell the user what to set up (`alpi setup →
+  Email`, `alpi peers add`, create or join a workgroup). It appears within a
+  minute of the setup. `alpi doctor` lists these as information, not warnings.
 - Tool availability is dynamic: unavailable tools are hidden from the schema;
   `tools.deny` hides and refuses tools per profile; a denied action also takes
   the parameters only it reads out of the schema (`knowledge`, `skill`). A probe tests what fails at

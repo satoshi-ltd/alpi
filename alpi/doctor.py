@@ -268,8 +268,9 @@ def _check_tools(cfg=None) -> list[Check]:
                 f"unknown tool name(s): {', '.join(unknown)}",
             ))
     if unavailable:
+        gated = tools_mod.setup_gated()
         for name, reason in unavailable:
-            out.append(Check("Tools", name, "warn", reason or "unavailable"))
+            out.append(Check("Tools", name, "info" if name in gated else "warn", reason or "unavailable"))
         ok_count = len(report) - len(unavailable)
         out.append(Check("Tools", "registry", "info", f"{ok_count} other tools available"))
     else:

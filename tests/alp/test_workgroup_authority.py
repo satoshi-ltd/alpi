@@ -355,7 +355,8 @@ def test_a_claim_cannot_carry_oversized_tool_names() -> None:
     assert authority.sanitize(claim) == {"fence": "allow", "allow": ["read_file", "y" * 128]}
 
 
-def test_a_turn_under_a_tool_list_can_still_hand_off(home: Path) -> None:
+def test_a_turn_under_a_tool_list_can_still_hand_off(home: Path, monkeypatch) -> None:
+    monkeypatch.setattr("alpi.tools._availability.in_workgroup", lambda _home: True)
     with authority.apply({"fence": "allow", "allow": ["read_file", "search"]}):
         offered = {item["function"]["name"] for item in tools.schemas()}
         assert {"read_file", "search", "workgroup_post"} <= offered
@@ -486,7 +487,8 @@ def test_a_list_mixed_with_a_member_origin_keeps_both_restrictions(home: Path) -
     assert not target.exists()
 
 
-def test_a_list_mixed_with_a_peer_origin_still_fences_the_private_areas(home: Path) -> None:
+def test_a_list_mixed_with_a_peer_origin_still_fences_the_private_areas(home: Path, monkeypatch) -> None:
+    monkeypatch.setattr("alpi.tools._availability.in_workgroup", lambda _home: True)
     listed = {"fence": "allow", "allow": ["read_file"]}
     with authority.apply(listed):
         assert SECRET in _read_session(home)
@@ -519,7 +521,8 @@ def test_the_authority_reaches_a_docker_command(tmp_path: Path, monkeypatch) -> 
     assert authority.ENV in [carried[i + 1] for i, v in enumerate(carried[:-1]) if v == "--env"]
 
 
-def test_a_peer_fence_mixed_with_a_list_keeps_the_history_tools_withheld(home: Path) -> None:
+def test_a_peer_fence_mixed_with_a_list_keeps_the_history_tools_withheld(home: Path, monkeypatch) -> None:
+    monkeypatch.setattr("alpi.tools._availability.in_workgroup", lambda _home: True)
     listed = {"fence": "allow", "allow": ["*"]}
     history = ("workgroup_search", "index_workgroups", "session_read")
     with authority.apply(authority.fold([PEER_ORIGIN, listed])):

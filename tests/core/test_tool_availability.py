@@ -208,3 +208,131 @@ def test_heavy_dep_tools_report_available_on_full_install(tool_name: str) -> Non
     assert cls is not None
     ok, _ = cls.check()
     assert ok is True
+
+
+_WORKGROUP_TOOLS = {"workgroup_post", "workgroup_file", "workgroup_search", "index_workgroups"}
+
+
+def _offered() -> set[str]:
+    invalidate()
+    return {schema["function"]["name"] for schema in tools.schemas()}
+
+
+def test_a_bare_profile_is_not_offered_email_peer_or_the_workgroup_tools(tmp_home, monkeypatch) -> None:
+    monkeypatch.delenv("ALPI_WORKGROUP_DISPATCH", raising=False)
+    monkeypatch.delenv("ALPI_WORKGROUP_MEMBER_TURN", raising=False)
+
+    offered = _offered()
+
+    assert not offered & ({"email", "peer"} | _WORKGROUP_TOOLS)
+    assert {"read_file", "terminal", "knowledge"} <= offered
+    refused = tools.execute("email", {"action": "list"})
+    assert not refused.ok and refused.error == "tool unavailable: email (no email account configured)"
+
+
+def test_email_is_offered_once_an_account_is_configured(tmp_home, monkeypatch) -> None:
+    from alpi.mail import accounts
+
+    monkeypatch.setattr(accounts, "list_accounts", lambda home: [{"id": "work", "configured": False}])
+    assert "email" not in _offered()
+    monkeypatch.setattr(accounts, "list_accounts", lambda home: [{"id": "work", "configured": True}])
+    assert "email" in _offered()
+
+
+def test_peer_is_offered_once_a_peer_is_pinned(tmp_home) -> None:
+    from alpi.alp import peers
+
+    assert "peer" not in _offered()
+    peers.save(tmp_home, [peers.Peer(id="agora", pubkey="cGlubmVk")])
+    assert "peer" in {schema["function"]["name"] for schema in tools.schemas()}
+
+
+@pytest.mark.parametrize("membership", ["hosts", "subscribed", "dispatched", "member_turn"])
+def test_the_workgroup_tools_are_offered_inside_a_workgroup(tmp_home, monkeypatch, membership) -> None:
+    from alpi.alp import subscription
+
+    monkeypatch.delenv("ALPI_WORKGROUP_DISPATCH", raising=False)
+    monkeypatch.delenv("ALPI_WORKGROUP_MEMBER_TURN", raising=False)
+    assert not _offered() & _WORKGROUP_TOOLS
+    if membership == "hosts":
+        (tmp_home / "alp" / "workgroups" / "wg_1").mkdir(parents=True)
+        (tmp_home / "alp" / "workgroups" / "wg_1" / "meta.yaml").write_text("id: wg_1\n")
+    elif membership == "subscribed":
+        monkeypatch.setattr(subscription, "load", lambda home: [object()])
+    elif membership == "dispatched":
+        monkeypatch.setenv("ALPI_WORKGROUP_DISPATCH", "wg_1")
+    else:
+        monkeypatch.setenv("ALPI_WORKGROUP_MEMBER_TURN", "1")
+
+    assert _WORKGROUP_TOOLS <= _offered()
+
+
+def test_one_profile_never_inherits_the_answer_of_another(tmp_path, monkeypatch) -> None:
+    from alpi.alp import peers
+    from alpi.home import reset_active_home, set_active_home
+
+    with_peer, bare = tmp_path / "a", tmp_path / "b"
+    with_peer.mkdir()
+    bare.mkdir()
+    peers.save(with_peer, [peers.Peer(id="agora", pubkey="cGlubmVk")])
+    invalidate()
+
+    seen = []
+    for home in (with_peer, bare, with_peer):
+        token = set_active_home(home)
+        try:
+            seen.append("peer" in {schema["function"]["name"] for schema in tools.schemas()})
+        finally:
+            reset_active_home(token)
+
+    assert seen == [True, False, True]
+
+
+def test_doctor_does_not_warn_about_a_tool_that_only_lacks_setup(tmp_home, monkeypatch) -> None:
+    from alpi import doctor
+
+    monkeypatch.setattr(
+        tools, "availability_report",
+        lambda: [("email", False, "no email account configured"), ("browser", False, "playwright not installed")],
+    )
+
+    status = {check.name: check.status for check in doctor._check_tools()}
+
+    assert status["email"] == "info" and status["browser"] == "warn"
+    assert tools.setup_gated() == {"email", "peer"} | _WORKGROUP_TOOLS
+
+
+def test_an_unreadable_workgroup_does_not_hide_the_tools_from_the_others(tmp_home, monkeypatch) -> None:
+    from alpi.alp import subscription, workgroup
+
+    monkeypatch.delenv("ALPI_WORKGROUP_DISPATCH", raising=False)
+    monkeypatch.delenv("ALPI_WORKGROUP_MEMBER_TURN", raising=False)
+    broken = tmp_home / "alp" / "workgroups" / "wg_broken"
+    broken.mkdir(parents=True)
+    (broken / "meta.yaml").write_text("id: [unclosed\n")
+    with pytest.raises(Exception):
+        workgroup.list_workgroups(tmp_home)
+
+    assert _WORKGROUP_TOOLS <= _offered()
+
+    (broken / "meta.yaml").unlink()
+    monkeypatch.setattr(subscription, "load", lambda home: (_ for _ in ()).throw(ValueError("bad file")))
+    assert not _offered() & _WORKGROUP_TOOLS
+
+
+def test_the_system_prompt_is_built_against_the_home_of_its_engine(tmp_path, monkeypatch) -> None:
+    from alpi import config as config_mod
+    from alpi.engine import Engine
+    from alpi.home import get_home
+
+    home = tmp_path / "profile"
+    home.mkdir()
+    (home / "config.yaml").write_text("model: gpt-5.4-mini\n")
+    monkeypatch.setenv("ALPI_HOME", str(tmp_path / "daemon"))
+    monkeypatch.setattr("alpi.engine._maybe_load_mcps", lambda _cfg: [])
+    seen = []
+    monkeypatch.setattr(Engine, "_build_system_prompt", lambda self: seen.append(get_home()) or "prompt")
+
+    Engine(home=home, cfg=config_mod.load(home))
+
+    assert seen == [home] and get_home() != home

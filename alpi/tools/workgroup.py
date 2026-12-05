@@ -57,6 +57,7 @@ def _append_dispatch_recheck(text: str) -> str:
 class WorkgroupPostTool(Tool):
     call_timeout_exempt = True
     name = "workgroup_post"
+    setup_gated = True
     description = (
         "Post a message into a shared ALP workgroup transcript. Use this "
         "when the user asks for a workgroup broadcast or when the poller "
@@ -78,6 +79,15 @@ class WorkgroupPostTool(Tool):
         },
         "required": ["text"],
     }
+
+    @classmethod
+    def check(cls) -> tuple[bool, str]:
+        from alpi.home import get_home
+        from alpi.tools._availability import in_workgroup
+
+        if in_workgroup(get_home()):
+            return True, ""
+        return False, "this profile is in no workgroup"
 
     def run(self, **kwargs: Any) -> ToolResult:  # noqa: C901
         wg_id = kwargs.get("wg_id")

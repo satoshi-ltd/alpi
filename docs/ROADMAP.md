@@ -84,12 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Tools a cheap model calls right
 
-- **TOOL.CHECKS** — `email`, `peer` and the workgroup tools are offered only where they can work
-  `bug · alpi · agent · normal`
-  note: only `browser`, `tts` and `stt` have a `check()`. `email` reached a profile with no account 12 times.
-  accept: `email` without a configured account, `peer` without a pinned peer and the workgroup tools outside a
-  workgroup are left out of the schema; tests.
-
 - **WORKFLOW.OFF** — `workflow` leaves the default tool set
   `feature · alpi · agent · normal`
   note: 19 of the fleet's 20 `workflow` calls in 30 days failed, and its schema rides in every profile's prefix.

@@ -43,6 +43,15 @@ _SESSION_CTX: ContextVar[Optional[str]] = ContextVar(
 )
 
 
+def forget_tool_availability() -> None:
+    # Called by whatever writes accounts, peers or workgroups; through sys.modules so a CLI write never imports the tool registry.
+    import sys
+
+    module = sys.modules.get("alpi.tools._availability")
+    if module is not None:
+        module.invalidate()
+
+
 def set_active_home(home: Optional[Path]) -> object:
     """Bind ``home`` to the current context and return the reset token."""
     return _HOME_CTX.set(home)

@@ -412,6 +412,8 @@ def _save_meta(d: Path, meta: Meta) -> None:
     if meta.launch:
         payload["launch"] = dict(meta.launch)
     _atomic_yaml(d / _META, payload)
+    from alpi.home import forget_tool_availability
+    forget_tool_availability()
 
 
 def _load_members(d: Path) -> list[Member]:

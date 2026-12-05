@@ -208,7 +208,8 @@ def _tools_section() -> ToolsSection:
         report = tools_mod.availability_report()
     except Exception:  # noqa: BLE001
         return ToolsSection(total=0)
-    unavailable = [(name, reason) for name, ok, reason in report if not ok]
+    gated = tools_mod.setup_gated()
+    unavailable = [(name, reason) for name, ok, reason in report if not ok and name not in gated]
     return ToolsSection(total=len(report), unavailable=unavailable)
 
 

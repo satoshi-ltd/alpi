@@ -187,6 +187,8 @@ def save_unsafe(home: Path, peers: list[Peer]) -> None:
         if entry.get("tools") == {}:
             entry.pop("tools", None)
     atomic_write_yaml(p, data)
+    from alpi.home import forget_tool_availability
+    forget_tool_availability()
 
 
 def save(home: Path, peers: list[Peer]) -> None:

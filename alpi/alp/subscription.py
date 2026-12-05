@@ -586,6 +586,8 @@ def _save_unsafe(home: Path, subs: list[Subscription]) -> None:
     atomic_write_yaml(p, data)
     # Correctness rests on the caller holding _locked(home): an unlocked foreign write landing between the replace and the stat would stamp our data with their file.
     _cache_after_write(p, data)
+    from alpi.home import forget_tool_availability
+    forget_tool_availability()
 
 
 def save(home: Path, subs: list[Subscription]) -> None:

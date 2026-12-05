@@ -20,6 +20,8 @@ def _engine(home: Path, monkeypatch, relay_peer: str | None, max_steps: int | No
     yaml = "model: gpt-5.4-mini\n"
     if relay_peer:
         yaml += f"relay:\n  peer: {relay_peer}\n"
+        from alpi.alp import peers
+        peers.save(home, [peers.Peer(id=relay_peer, pubkey="cGlubmVk")])
     if max_steps is not None:
         yaml += f"tools:\n  max_steps_per_turn: {max_steps}\n"
     (home / "config.yaml").write_text(yaml)

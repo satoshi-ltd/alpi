@@ -65,6 +65,7 @@ def _resolve_client(account: str = ""):
 
 class Email(Tool):
     name = "email"
+    setup_gated = True
     description = (
         "Read, search, send, or move email. Use when the user asks to "
         "check their inbox, send a message by mail, or act on a specific "
@@ -154,6 +155,12 @@ class Email(Tool):
         },
         "required": ["action"],
     }
+
+    @classmethod
+    def check(cls) -> tuple[bool, str]:
+        if _available_accounts():
+            return True, ""
+        return False, "no email account configured"
 
     def run(self, action: str, **kw: object) -> ToolResult:
         from alpi.tools._sandbox import require_network

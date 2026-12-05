@@ -71,9 +71,10 @@ def test_wire_order_is_sorted_and_stable_across_mcp_map_order() -> None:
     assert "aaa_fake" in forward and "zzz_fake" in forward
 
 
-def test_schema_weight_stays_bounded() -> None:
+def test_schema_weight_stays_bounded(monkeypatch) -> None:
     """Every call carries every schema: a description that grows into a manual is paid on each cold prefix. Manuals belong in `alpi_knowledge`."""
     from alpi.tools.skill import Skill
+    monkeypatch.setattr(tools_mod, "is_available", lambda cls: (True, ""))
     total = sum(len(json.dumps(s)) for s in tools_mod.schemas())
     assert total <= 70_000, total
     assert len(Skill.description) <= 3_500, len(Skill.description)

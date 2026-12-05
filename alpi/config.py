@@ -661,6 +661,8 @@ def save(cfg: Config) -> None:
 
     _carry_unmanaged(data, cfg.raw if isinstance(cfg.raw, dict) else {})
     atomic_write_yaml(cfg.config_path, data)
+    from alpi.home import forget_tool_availability
+    forget_tool_availability()
 
 
 _SAVED_KEYS = frozenset({

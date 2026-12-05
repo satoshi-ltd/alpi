@@ -375,6 +375,7 @@ def forget_workgroup(home: Path, workgroup_id: str) -> None:
 
 class IndexWorkgroups(Tool):
     name = "index_workgroups"
+    setup_gated = True
     description = (
         "Build (or refresh) the semantic index over hub-owned workgroup "
         "transcripts so `workgroup_search` can answer free-form questions about "
@@ -402,6 +403,14 @@ class IndexWorkgroups(Tool):
         },
     }
 
+    @classmethod
+    def check(cls) -> tuple[bool, str]:
+        from alpi.tools._availability import in_workgroup
+
+        if in_workgroup(get_home()):
+            return True, ""
+        return False, "this profile is in no workgroup"
+
     def run(self, workgroup_id: str = "", force: bool = False) -> ToolResult:
         try:
             summary = index_workgroups(get_home(), workgroup_id, force=force)
@@ -414,6 +423,7 @@ class IndexWorkgroups(Tool):
 
 class WorkgroupSearch(Tool):
     name = "workgroup_search"
+    setup_gated = True
     description = (
         "Semantic search over a workgroup's past transcript — finds posts by "
         "MEANING. Use when the user asks to recall what happened or what was "
@@ -434,6 +444,14 @@ class WorkgroupSearch(Tool):
         },
         "required": ["workgroup_id", "query"],
     }
+
+    @classmethod
+    def check(cls) -> tuple[bool, str]:
+        from alpi.tools._availability import in_workgroup
+
+        if in_workgroup(get_home()):
+            return True, ""
+        return False, "this profile is in no workgroup"
 
     def run(self, workgroup_id: str, query: str, k: int = 5) -> ToolResult:
         if not workgroup_id or not workgroup_id.strip():

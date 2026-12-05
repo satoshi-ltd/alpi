@@ -438,3 +438,19 @@ def test_a_failed_summary_is_not_counted_as_a_compaction(home: Path) -> None:
     c = ops_digest.run_digest(home, window_days=7.0, now=now).compaction
 
     assert c.events_in_window == 1 and c.fired_pct == pytest.approx(1.0) and c.avg_ratio == pytest.approx(0.25)
+
+
+def test_a_tool_that_only_lacks_setup_is_not_reported_as_unavailable(home: Path, monkeypatch) -> None:
+    from alpi import tools as tools_mod
+    monkeypatch.setattr(
+        tools_mod, "availability_report",
+        lambda: [
+            ("email", False, "no email account configured"),
+            ("peer", False, "no peer pinned in peers.yaml"),
+            ("browser", False, "playwright not installed"),
+        ],
+    )
+
+    report = ops_digest.run_digest(home, now=1_700_000_000.0)
+
+    assert report.tools.unavailable == [("browser", "playwright not installed")]

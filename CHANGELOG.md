@@ -20,6 +20,7 @@
 - A profile, peer or member device that cannot author skills (the profile denies `terminal`, `write_file` or the authoring actions, or sets `tools.write_paths`; a peer's tool list names only some actions) no longer sees the authoring parameters of the `skill` tool, only `action`, `name`, `args` and `file`: models were sending those other parameters instead of `args`, and the call failed.
 - `knowledge(action="search")` with the `path` of a result and no `query` opens that page instead of answering `Empty query`: that was how models tried to read a result, and each attempt cost a failed call.
 - The system prompt describes only the tools a profile has: a profile that denies `skill`, `memory` or the web tools no longer receives their guidance sections (about 2,600 tokens in all) or the skills index, and the opening sentence stops promising shell, web and schedule tools it lacks. The pronoun rule for `AGENT.md` versus `USER.md` and the "persisted content is written in English" rule are each stated once instead of in the prompt and in three tool descriptions.
+- A profile is offered `email` only with a configured account, `peer` only with a pinned peer, and the workgroup tools only when it is in a workgroup: models were calling them where they could only fail, and their schemas rode in every request. `alpi doctor` lists them as information, not as warnings.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

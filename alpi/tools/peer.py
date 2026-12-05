@@ -23,6 +23,7 @@ from alpi.tools.base import Tool, ToolResult
 class PeerTool(Tool):
     call_timeout_exempt = True
     name = "peer"
+    setup_gated = True
     description = (
         "Ask another alpi peer a question and return its reply. Works "
         "for both local profiles on this machine and remote peers "
@@ -60,6 +61,15 @@ class PeerTool(Tool):
         },
         "required": ["peer_id", "prompt"],
     }
+
+    @classmethod
+    def check(cls) -> tuple[bool, str]:
+        from alpi.alp import peers
+        from alpi.home import get_home
+
+        if peers.load(get_home()):
+            return True, ""
+        return False, "no peer pinned in peers.yaml"
 
     def run(self, **kwargs: Any) -> ToolResult:
         peer_id = kwargs.get("peer_id")

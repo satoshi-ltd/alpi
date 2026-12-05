@@ -18,12 +18,15 @@ if TYPE_CHECKING:
 
 _TTL_SECONDS = 60.0
 
-_cache: dict[str, tuple[float, bool, str]] = {}
+_cache: dict[tuple[str, str], tuple[float, bool, str]] = {}
 _lock = Lock()
 
 
 def is_available(cls: type["Tool"]) -> tuple[bool, str]:
-    name = cls.name
+    from alpi.home import get_home
+
+    # A check may read the active profile (accounts, peers, workgroups): one daemon serves several homes, so the answer is cached per home.
+    name = (cls.name, str(get_home()))
     now = time.time()
     with _lock:
         entry = _cache.get(name)
@@ -44,4 +47,23 @@ def invalidate() -> None:
         _cache.clear()
 
 
-__all__ = ["is_available", "invalidate"]
+def in_workgroup(home) -> bool:
+    import os
+
+    if os.environ.get("ALPI_WORKGROUP_DISPATCH") or os.environ.get("ALPI_WORKGROUP_MEMBER_TURN") == "1":
+        return True
+    from alpi.alp import subscription, workgroup
+
+    # Existence only: one unreadable workgroup must not hide the tools from the healthy ones.
+    try:
+        if any(workgroup._root(home).glob(f"*/{workgroup._META}")):
+            return True
+    except OSError:
+        pass
+    try:
+        return bool(subscription.load(home))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+__all__ = ["in_workgroup", "is_available", "invalidate"]

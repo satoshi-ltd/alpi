@@ -36,6 +36,7 @@ def _available_destination(path: Path) -> Path:
 
 class WorkgroupFileTool(Tool):
     name = "workgroup_file"
+    setup_gated = True
     description = (
         "List, send, or fetch encrypted files in an ALP workgroup. Transcript "
         "announcements start with `#file` and include the full sha256; fetch "
@@ -58,6 +59,15 @@ class WorkgroupFileTool(Tool):
         },
         "required": ["action", "wg_id"],
     }
+
+    @classmethod
+    def check(cls) -> tuple[bool, str]:
+        from alpi.home import get_home
+        from alpi.tools._availability import in_workgroup
+
+        if in_workgroup(get_home()):
+            return True, ""
+        return False, "this profile is in no workgroup"
 
     def run(self, **kwargs: Any) -> ToolResult:
         action = str(kwargs.get("action") or "")
