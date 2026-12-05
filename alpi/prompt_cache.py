@@ -19,6 +19,7 @@ user turn's host-context suffix (CL.4) and are NOT parts.
 from __future__ import annotations
 
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -138,6 +139,52 @@ def _env_block(home: Path, workspace) -> str:
     return "\n".join(parts)
 
 
+_FAMILIES_MARK = "{{TOOL_FAMILIES}}"
+_TOOL_FAMILIES: tuple[tuple[str, frozenset[str]], ...] = (
+    ("read/write files", frozenset({"read_file", "write_file", "edit_file", "search"})),
+    ("run shell commands", frozenset({"terminal"})),
+    ("search the web", frozenset({"web_search", "web_fetch", "web_extract", "browser", "research"})),
+    ("manage scheduled jobs", frozenset({"schedule"})),
+)
+# Keys are the exact `## ` headings of system_prompt.md; a section is rendered only when the turn's schema set holds one of its tools.
+_SECTION_TOOLS: dict[str, frozenset[str]] = {
+    "## Memory — learn in the moment": frozenset({"memory"}),
+    "## Recall / retrieval": frozenset({
+        "knowledge", "alpi_knowledge", "session_search", "session_read", "recall_sessions",
+        "index_sessions", "workgroup_search", "index_workgroups",
+    }),
+    "## Web access — three tools, one decision": frozenset({"web_search", "web_fetch", "web_extract"}),
+    "## Deep research — use `research`": frozenset({"research"}),
+    "## Skills": frozenset({"skill"}),
+}
+
+
+def _profile_tools(cfg) -> frozenset[str]:
+    from alpi import tools
+    from alpi.tools import _policy
+
+    return frozenset(
+        schema["function"]["name"] for schema in tools.schemas(deny=_policy.profile_denies(cfg))
+    )
+
+
+def _families_sentence(available: frozenset[str]) -> str:
+    families = [label for label, names in _TOOL_FAMILIES if names & available]
+    if not families:
+        return "Your tools are the ones this request lists."
+    listed = families[0] if len(families) == 1 else ", ".join(families[:-1]) + ", and " + families[-1]
+    return f"You have tools to {listed}."
+
+
+def render_base_prompt(text: str, available: frozenset[str]) -> str:
+    kept: list[str] = []
+    for section in re.split(r"(?m)^(?=## )", text):
+        needed = _SECTION_TOOLS.get(section.split("\n", 1)[0].strip())
+        if needed is None or needed & available:
+            kept.append(section)
+    return "".join(kept).replace(_FAMILIES_MARK, _families_sentence(available)).strip()
+
+
 _ROSTER_CAP = 40
 _BIO_CAP = 200
 
@@ -207,19 +254,16 @@ def build_parts(home: Path, cfg, profile_scope: tuple[str, ...] = ()) -> dict[st
         _agent if _agent is not None
         else resources.files("alpi.prompts").joinpath("default_agent.md").read_text()
     ).strip()
-    parts["base_prompt"] = (
-        resources.files("alpi.prompts").joinpath("system_prompt.md").read_text().strip()
+    available = _profile_tools(cfg)
+    parts["base_prompt"] = render_base_prompt(
+        resources.files("alpi.prompts").joinpath("system_prompt.md").read_text(), available,
     )
     parts["env"] = _env_block(home, cfg.workspace_path)
     parts["system_time"] = clock.system_time_section()
     parts["surface"] = _platform_hint()
     parts["guidance"] = guidance.render_guidance(cfg.model, cfg.providers)
-    parts["knowledge_rule"] = (
-        "" if "alpi_knowledge" in (cfg.tools.deny or []) else _ALPI_KNOWLEDGE_RULE
-    )
-
-    skills_block = skills_index_block(home, cfg_raw=cfg.raw)
-    parts["skills_index"] = skills_block or ""
+    parts["knowledge_rule"] = _ALPI_KNOWLEDGE_RULE if "alpi_knowledge" in available else ""
+    parts["skills_index"] = (skills_index_block(home, cfg_raw=cfg.raw) or "") if "skill" in available else ""
     parts["profiles"] = _profiles_block(home, profile_scope)
 
     # Read-only by contract: pruning lives in memory.run_maintenance (post-turn), so building a prompt can never mutate its own input mid-build.

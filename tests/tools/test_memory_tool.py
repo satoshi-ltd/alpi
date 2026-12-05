@@ -56,17 +56,11 @@ def test_content_param_description_reinforces_neutral_voice() -> None:
     assert "name" in hint.lower()
 
 
-def test_tool_description_pins_pronoun_routing_block() -> None:
-    """v0.5.3 fix: \"tu nombre es Clara\" was landing in USER.md as a
-    user preference instead of AGENT.md as the assistant's own
-    identity. The description must carry an explicit pronoun-routing
-    block + the anti-pattern-match warning so the model decides by
-    *who* the fact is about, not by the noun \"name\"."""
+def test_tool_description_keeps_the_routing_examples_and_leaves_the_rule_to_the_prompt() -> None:
     desc = Memory.description
-    assert "Pronoun routing" in desc
-    assert "YOU are X" in desc or "YOU (the assistant)" in desc
-    assert "Do not pattern-match" in desc
-    assert '"name"' in desc
+    assert "Pronoun routing" not in desc
+    assert '"Your name is Clara" → AGENT.md' in desc and '"My name is Javi" → USER.md' in desc
+    assert '"User prefers concise replies" → AGENT.md' in desc
 
 
 def test_tool_description_pins_seven_disambiguation_examples() -> None:
@@ -110,9 +104,6 @@ def test_user_md_bullet_does_not_route_assistant_preferences_to_user() -> None:
 
 
 def test_system_prompt_pins_pronoun_routing_rule() -> None:
-    """The Memory section of the system prompt reinforces the same
-    pronoun rule. If the rule lives only in the tool description, weak
-    models can skim past it; the system prompt is read every turn."""
     from pathlib import Path
     prompt_path = Path(__file__).resolve().parents[2] / "alpi" / "prompts" / "system_prompt.md"
     prompt = prompt_path.read_text()

@@ -578,3 +578,95 @@ def test_the_engine_scopes_the_roster_to_the_connection(tmp_path: Path, role: st
     prompt = Engine._build_system_prompt(fake)
     assert "- **iris**: Comms" in prompt
     assert ("- **themis**: Contracts" in prompt) is seen
+
+
+_GATED_HEADINGS = ("## Memory —", "## Recall / retrieval", "## Web access", "## Deep research", "## Skills")
+
+
+def _cfg_denying(home: Path, deny: list[str]) -> cfg_mod.Config:
+    (home / "config.yaml").write_text(
+        "model: openrouter/anthropic/claude-3.5-sonnet\ntools:\n  deny: [" + ", ".join(f'"{d}"' for d in deny) + "]\n"
+    )
+    return cfg_mod.load(home)
+
+
+def test_a_full_profile_gets_every_section_and_every_tool_family(tmp_path: Path) -> None:
+    base = pc.build_parts(tmp_path, _make_cfg(tmp_path))["base_prompt"]
+
+    assert all(f"\n{heading}" in base for heading in _GATED_HEADINGS)
+    assert "You have tools to read/write files, run shell commands, search the web, and manage scheduled jobs." in base
+    assert "{{" not in base
+
+
+def test_a_profile_without_skill_memory_and_web_gets_none_of_their_sections(tmp_path: Path) -> None:
+    cfg = _cfg_denying(tmp_path, [
+        "skill", "memory", "web_*", "browser", "research", "knowledge", "alpi_knowledge",
+        "session_*", "recall_sessions", "index_*", "workgroup_search",
+    ])
+    (tmp_path / "skills" / "general" / "demo").mkdir(parents=True)
+    (tmp_path / "skills" / "general" / "demo" / "SKILL.md").write_text(
+        "---\nname: demo\ndescription: a demo skill\n---\nbody\n"
+    )
+
+    parts = pc.build_parts(tmp_path, cfg)
+    base = parts["base_prompt"]
+
+    assert not [heading for heading in _GATED_HEADINGS if heading in base]
+    assert "Pronoun routing" not in base and "skill(action=" not in base.split("## Tool use")[0]
+    assert "You have tools to read/write files, run shell commands, and manage scheduled jobs." in base
+    assert "## Conversation" in base and "## Tool use" in base and "### Prompt injection" in base
+    assert parts["skills_index"] == "" and parts["knowledge_rule"] == ""
+    assert list(parts) == list(pc.PART_ORDER)
+
+
+@pytest.mark.parametrize("deny, kept, dropped", [
+    (["memory"], "## Skills", "## Memory —"),
+    (["skill"], "## Memory —", "## Skills"),
+    (["web_search", "web_fetch", "web_extract"], "## Deep research", "## Web access"),
+    (["research", "web_search", "web_extract"], "## Web access", "## Deep research"),
+    (["knowledge", "alpi_knowledge", "recall_sessions", "index_*", "workgroup_search", "session_read"], "## Recall / retrieval", "## Skipped"),
+])
+def test_a_section_stays_while_one_of_its_tools_is_there(tmp_path: Path, deny, kept, dropped) -> None:
+    base = pc.build_parts(tmp_path, _cfg_denying(tmp_path, deny))["base_prompt"]
+
+    assert kept in base and dropped not in base
+
+
+def test_a_profile_left_with_research_alone_is_not_steered_to_the_web_tools_it_lacks(tmp_path: Path) -> None:
+    base = pc.build_parts(tmp_path, _cfg_denying(tmp_path, ["web_*", "browser"]))["base_prompt"]
+
+    assert "research(brief=" in base and "search the web" in base
+    assert "web_search(" not in base and "You have three web tools" not in base
+
+
+def test_the_attached_files_rule_needs_no_tool(tmp_path: Path) -> None:
+    cfg = _cfg_denying(tmp_path, ["knowledge", "alpi_knowledge", "session_*", "recall_sessions", "index_*", "workgroup_search"])
+    base = pc.build_parts(tmp_path, cfg)["base_prompt"]
+
+    assert "## Recall / retrieval" not in base and "Attached files are already in the message" in base
+
+
+@pytest.mark.parametrize("available, sentence", [
+    (frozenset(), "Your tools are the ones this request lists."),
+    (frozenset({"terminal"}), "You have tools to run shell commands."),
+    (frozenset({"read_file", "schedule"}), "You have tools to read/write files, and manage scheduled jobs."),
+])
+def test_the_first_sentence_names_only_the_families_present(available, sentence) -> None:
+    assert pc.render_base_prompt("# G\n\n{{TOOL_FAMILIES}} Next.\n", available) == f"# G\n\n{sentence} Next."
+
+
+def test_every_gated_heading_exists_in_the_prompt_file() -> None:
+    from importlib import resources
+    text = resources.files("alpi.prompts").joinpath("system_prompt.md").read_text()
+
+    assert all(f"\n{heading}\n" in text for heading in pc._SECTION_TOOLS)
+    assert text.count(pc._FAMILIES_MARK) == 1
+
+
+def test_the_pronoun_routing_and_the_language_rule_are_stated_once(tmp_path: Path) -> None:
+    from alpi import tools
+    prompt = pc.render_cacheable(pc.build_parts(tmp_path, _make_cfg(tmp_path)))
+    everything = prompt + "".join(s["function"]["description"] for s in tools.schemas())
+
+    assert everything.count("Pronoun routing") == 1
+    assert everything.count("ENGLISH") == 1

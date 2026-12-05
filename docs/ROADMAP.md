@@ -84,19 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Tools a cheap model calls right
 
-- **HARN.PROMPT-SECTIONS** — The system prompt describes only the tools the profile has (H1)
-  `feature · alpi · agent · normal`
-  note: [prompt_cache.py](../alpi/prompt_cache.py) (`:142-180`) is deny-aware only for `knowledge_rule` (`:166`). A
-  profile without `skill`, the web tools or `memory` still receives the Skills (861 tokens), Web access (705),
-  Recall (628) and Memory (415) sections of [system_prompt.md](../alpi/prompts/system_prompt.md), and its first
-  sentence promises shell, web and schedule tools to every profile: 53 calls in the fleet went to a tool the profile
-  does not have. The pronoun-routing block is in both the `memory` description and the base prompt, and the "write
-  in English" rule is repeated in `memory`, `skill` and `schedule`.
-  accept: the first sentence names only the tool families in the turn's schema set; each of the four sections is
-  rendered only when a tool it names is there; the pronoun-routing block and the language rule each appear once; a
-  test builds the prompt for a profile that denies `skill`, `memory` and the web tools and finds none of the four
-  headings; the part order stays `PART_ORDER`.
-
 - **TOOL.CHECKS** — `email`, `peer` and the workgroup tools are offered only where they can work
   `bug · alpi · agent · normal`
   note: only `browser`, `tts` and `stt` have a `check()`. `email` reached a profile with no account 12 times.
@@ -494,6 +481,14 @@ The fleet runs one family; most users will run another.
 ### Faults
 
 #### Unattended runs
+
+- **PROMPT.PEER-SCOPE** — A peer or relay turn reads the system prompt of the whole profile
+  `bug · alpi · agent · low`
+  note: [handlers.py](../alpi/alp/handlers.py) builds the `Engine`, and with it the system prompt, before
+  `tool_policy.use(tool_allow, …)` narrows the turn's tools, so a peer allowed only `knowledge` still gets the
+  families sentence and the Memory, Web access and Skills sections; a relay turn (only `peer` and `decline`) too.
+  The prompt over-includes, it never drops a section whose tool is offered.
+  accept: the prompt of a peer turn is rendered against that turn's schema set; a test.
 
 - **SKILL.DESC-TRIM** — The `skill` description speaks only of the actions a profile has
   `bug · alpi · agent · low`
