@@ -1477,7 +1477,7 @@ before the model sees them.
 **Multi-account.** A profile holds N accounts — any mix of IMAP and
 Gmail — modelled in `alpi/mail/accounts.py`; each account's identity is
 its address and its id is a slug of that address. The `email` tool's
-`account` parameter picks which one (by address or id); with one
+`account` parameter picks which one (by address or id, or by type or domain, a parent domain included, when exactly one declared account fits; a name that fits several fails naming them, and only a configured account is ever chosen); with one
 account it defaults to that account. Accounts are declared in
 `config.yaml` under `email.accounts` (non-secret shape only). Secrets
 live in `<home>/.env` namespaced per account — an IMAP account's

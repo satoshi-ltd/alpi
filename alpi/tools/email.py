@@ -17,17 +17,37 @@ def _available_accounts() -> list[str]:
     return [r["id"] for r in accounts_mod.list_accounts(home) if r["configured"]]
 
 
+def _named_account(account: str, rows: dict, available: list[str]) -> tuple[str | None, str | None]:
+    wanted = account.strip().lower()
+    missing = f"account {account!r} not configured. Configured: {available or 'none'}"
+    if not wanted:
+        return None, missing
+    for candidate in (account, accounts_mod.slug(account)):
+        if candidate in available:
+            return candidate, None
+    domain = wanted.lstrip("@")
+    by_address = [aid for aid, row in rows.items() if row["address"].lower() == wanted]
+    by_type = [aid for aid, row in rows.items() if row["type"].lower() == wanted]
+    hosts = {aid: row["address"].lower().rpartition("@")[2] for aid, row in rows.items()}
+    by_domain = [aid for aid, host in hosts.items() if "." in domain and (host == domain or host.endswith("." + domain))]
+    # Counted over every declared account, chosen only among the configured ones: mail must not leave from the one account that works when the name also fits another.
+    for matches in (by_address, by_type, by_domain):
+        usable = [aid for aid in matches if aid in available]
+        if len(matches) == 1 and usable:
+            return usable[0], None
+        if len(matches) > 1:
+            return None, f"account {account!r} matches several accounts: {sorted(matches)}. Pass one of these ids."
+    return None, missing
+
+
 def _resolve_client(account: str = ""):
     home = get_home()
     rows = {r["id"]: r for r in accounts_mod.list_accounts(home)}
     available = [aid for aid, r in rows.items() if r["configured"]]
     if account:
-        target = account if account in rows else accounts_mod.slug(account)
-        if target not in available:
-            return None, (
-                f"account {account!r} not configured. "
-                f"Configured: {available or 'none'}"
-            )
+        target, problem = _named_account(account, rows, available)
+        if target is None:
+            return None, problem
     elif len(available) == 1:
         target = available[0]
     elif not available:

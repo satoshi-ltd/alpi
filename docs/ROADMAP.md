@@ -82,16 +82,6 @@ heading; the branch merges to `main` as 0.20.0 once the Queue is empty. Urgent 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-### Faults the fleet meets
-
-- **EMAIL.ACCOUNT-NAME** — The `email` tool takes an account by address or type
-  `bug · alpi · agent · normal`
-  note: `email` accepts only the account id (`javi_jimenez_partner_mirai_com`); a model that passes the address or
-  `gmail` fails and retries, two lost calls per mail turn seen on a deployed profile on 2026-12-02. The error already
-  lists the configured ids.
-  accept: an exact address, a unique type or a unique domain resolves to its account; an ambiguous one fails naming
-  the candidates; tests.
-
 ### Tools a cheap model calls right
 
 - **SKILL.ACTION-PARAMS** — `skill` shows only the parameters of the actions a profile may call

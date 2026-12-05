@@ -111,7 +111,7 @@ model actually sees.
   (`list/search/read/send/reply/forward/move/delete`) over IMAP/Gmail to send
   to someone other than the owner. Email is on-demand only — nothing polls the
   inbox. A profile can hold N accounts (any mix of IMAP and Gmail); the
-  `account` param picks one by address or id (defaults to the only account when
+  `account` param picks one by address or id, or by type (`gmail`, `imap`) or domain when only one account fits (defaults to the only account when
   there is one). Sending email is NOT notifying the owner, and it has no `type`
   axis. To reach the owner, use `notify`.
 - **Scheduled delivery**: a job pushes to the owner's apps when `notify: true`

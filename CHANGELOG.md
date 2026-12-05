@@ -16,6 +16,7 @@
 - A reply cut at the output limit before any text was written is told so, and asked to answer briefly, instead of being treated as an empty reply and retried on a stronger model, which made the next attempt longer.
 - Sub-agents started with `delegate` or `research` are told today's date, so "the latest" no longer means their training date; a `delegate` or `research` batch in which every task failed is reported as failed.
 - Knowledge search matches words with accents and other non-ASCII letters by their text, not only by meaning: "configuración" used to be cut to "configuraci" and match nothing.
+- The `email` tool finds an account named by its type (`gmail`) or its domain, when only one account fits, as well as by address or id; a name that fits several says which.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

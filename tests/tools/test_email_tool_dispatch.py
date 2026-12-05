@@ -107,3 +107,72 @@ def test_unknown_account_errors(monkeypatch, tmp_path: Path) -> None:
     client, err = email_tool._resolve_client("nobody@elsewhere.com")
     assert client is None
     assert "not configured" in err.lower()
+
+
+def test_an_account_is_found_by_address_type_or_domain_when_only_one_fits(monkeypatch, tmp_path: Path) -> None:
+    _isolate(monkeypatch, tmp_path)
+    work = _add_imap(tmp_path, "ana@acme.example")
+    home = _add_imap(tmp_path, "ana@home.example")
+    rows = {r["id"]: r for r in accounts_mod.list_accounts(tmp_path)}
+    available = sorted(rows)
+
+    for named, expected in (
+        ("ana@acme.example", work), ("ANA@Acme.Example", work), (work, work),
+        ("acme.example", work), ("@home.example", home),
+    ):
+        assert email_tool._named_account(named, rows, available) == (expected, None), named
+
+    client, err = email_tool._resolve_client("acme.example")
+    assert err is None and client is not None
+
+
+def test_a_name_that_fits_several_accounts_fails_naming_them(monkeypatch, tmp_path: Path) -> None:
+    _isolate(monkeypatch, tmp_path)
+    first = _add_imap(tmp_path, "ana@acme.example")
+    second = _add_imap(tmp_path, "bo@acme.example")
+    rows = {r["id"]: r for r in accounts_mod.list_accounts(tmp_path)}
+
+    for named in ("imap", "acme.example"):
+        target, problem = email_tool._named_account(named, rows, sorted(rows))
+        assert target is None and "matches several accounts" in problem and first in problem and second in problem
+    assert email_tool._named_account("gmail", rows, sorted(rows)) == (
+        None, f"account 'gmail' not configured. Configured: {sorted(rows)}",
+    )
+
+
+def test_a_unique_type_names_its_account(monkeypatch, tmp_path: Path) -> None:
+    _isolate(monkeypatch, tmp_path)
+    only = _add_imap(tmp_path, "ana@acme.example")
+    rows = {r["id"]: r for r in accounts_mod.list_accounts(tmp_path)}
+
+    assert email_tool._named_account("imap", rows, sorted(rows)) == (only, None)
+    assert email_tool._named_account("IMAP", rows, sorted(rows)) == (only, None)
+
+
+def test_a_parent_domain_and_a_gmail_type_find_their_account_and_a_bare_tld_does_not(monkeypatch, tmp_path: Path) -> None:
+    _isolate(monkeypatch, tmp_path)
+    work = _add_imap(tmp_path, "ana@partner.acme.example")
+    gmail = accounts_mod.add_gmail(tmp_path, address="me@gmail.com")
+    _seed_gmail_token(tmp_path, gmail)
+    rows = {r["id"]: r for r in accounts_mod.list_accounts(tmp_path)}
+    available = sorted(aid for aid, r in rows.items() if r["configured"])
+
+    assert email_tool._named_account("acme.example", rows, available) == (work, None)
+    assert email_tool._named_account("gmail", rows, available) == (gmail, None)
+    for loose in ("example", "com", " ", "@", "cme.example"):
+        target, problem = email_tool._named_account(loose, rows, available)
+        assert target is None and "not configured" in problem, loose
+
+
+def test_an_account_that_is_declared_but_not_set_up_still_makes_a_name_ambiguous(monkeypatch, tmp_path: Path) -> None:
+    _isolate(monkeypatch, tmp_path)
+    ready = _add_imap(tmp_path, "ana@acme.example")
+    pending = accounts_mod.add_gmail(tmp_path, address="bo@acme.example")
+    rows = {r["id"]: r for r in accounts_mod.list_accounts(tmp_path)}
+    available = [aid for aid, r in rows.items() if r["configured"]]
+    assert available == [ready]
+
+    target, problem = email_tool._named_account("acme.example", rows, available)
+
+    assert target is None and ready in problem and pending in problem
+    assert email_tool._named_account("gmail", rows, available)[0] is None
