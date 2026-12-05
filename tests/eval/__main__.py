@@ -29,6 +29,11 @@ def main(argv: list[str] | None = None, *, child: battery.Child = battery.alpi_c
     parser.add_argument("--baseline", metavar="REF", help="also score the alpi package as it is at this git ref")
     parser.add_argument("--jobs", type=int, default=2, help="runs in parallel (default 2)")
     parser.add_argument("--budget-usd", type=float, default=0.5, help="spend cap of each run (default 0.5)")
+    parser.add_argument("--pause", type=float, default=0.0, metavar="S", help="seconds to wait after each run")
+    parser.add_argument(
+        "--max-requests", type=int, default=0, metavar="N",
+        help="stop starting runs of a model once it has answered N requests (default: no cap)",
+    )
     parser.add_argument("--env-file", type=Path, help="read provider keys (*_API_KEY) from this file")
     parser.add_argument(
         "--plan-home", type=Path, metavar="DIR",
@@ -69,6 +74,7 @@ def main(argv: list[str] | None = None, *, child: battery.Child = battery.alpi_c
         try:
             runs = battery.run_battery(
                 chosen, args.model, variants=variants, repeat=args.repeat, jobs=args.jobs, progress=_progress,
+                pause_s=args.pause, max_requests=args.max_requests,
                 child=child, keys=battery.provider_keys(args.env_file), login=login, budget_usd=args.budget_usd,
                 keep=args.keep,
             )

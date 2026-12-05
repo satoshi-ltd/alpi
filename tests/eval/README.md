@@ -31,7 +31,8 @@ Nothing alpi does in a run can sign that home out, but the model's shell can rea
 lasts, as it can a provider key. The runs count against the plan and report no cost. POSIX only.
 
 Other options: `--task ID` (repeatable), `--jobs N`, `--budget-usd X` (spend cap of each run, 0.5 by default),
-`--json FILE` (every run, with its calls), `--keep` (leave each run's folder in place and print where). Ctrl-C stops
+`--pause S` (seconds to wait after each run), `--max-requests N` (no new run of a model once it has answered N
+requests, sub-agent and summary calls included; runs in flight finish), `--json FILE` (every run, with its calls), `--keep` (leave each run's folder in place and print where). Ctrl-C stops
 the runs in flight and still prints the table of the ones that finished.
 
 ## What a run is
@@ -69,6 +70,11 @@ has changed into a run's folder while the run is alive is killed with it.
 | cost | total spend of the row, skipped runs included |
 | errors | scored runs in which the turn reported an error or alpi exited with one |
 | skipped | runs left out of every column but cost: the task could not be prepared, or the provider was not there |
+
+The runs alternate between harnesses inside each task, so a battery cut short has measured both sides of what it
+reached. When an account runs out (no credit, a plan's usage limit, a refused key) the run is skipped, and no
+further run of that model on that harness starts. A turn cut after it had taken steps is listed under the tables
+with the number of steps: a harness that loops until the account runs out shows there, on one side only.
 
 A run with no reply at all because of the provider or the account (an outage, a rate limit, a wrong key, no
 credit) is skipped, with the reason under the tables, so that it does not read as a regression of the harness. A

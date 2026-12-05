@@ -332,6 +332,77 @@ def test_an_outage_is_set_apart_but_a_rejected_request_and_a_crash_are_failures(
     assert lines[2].startswith("| m | tree | 0/2 0% | 0/2 0% |") and lines[2].endswith("| 2 | 1 |")
 
 
+def test_an_account_that_runs_out_stops_the_runs_of_its_model_and_no_other(tmp_path: Path) -> None:
+    started: list[str] = []
+
+    def child(argv: list[str]) -> list[str]:
+        started.append("run")
+        return _error_child("insufficient_credit")(argv)
+
+    task = battery.Task(id="t", prompt="x", check=lambda _ctx, _run: [])
+
+    runs = battery.run_battery(
+        [task], ["plan", "other"], repeat=3, jobs=1, child=lambda argv: child(argv), base=tmp_path,
+    )
+
+    by_model = {m: [r.skipped for r in runs if r.model == m] for m in ("plan", "other")}
+    assert len(started) == 2
+    for skipped in by_model.values():
+        assert skipped == ["the account stopped answering: insufficient_credit: refused"] * 3
+
+    started.clear()
+    sides = [battery.Variant("main", battery.REPO), battery.tree()]
+    runs = battery.run_battery([task], ["plan"], variants=sides, repeat=2, jobs=1, child=lambda argv: child(argv), base=tmp_path)
+    assert len(started) == 2 and {r.variant for r in runs if r.skipped} == {"main", "tree"}
+    assert battery.score(runs) == 0.0 and not [r for r in runs if r.failures]
+
+
+def test_a_turn_the_account_cut_half_way_is_set_apart(tmp_path: Path) -> None:
+    events = [
+        {"kind": "reply", "text": "half an answer"}, {"kind": "error", "code": "insufficient_credit", "text": "limit"},
+    ]
+    script = "import json; [print(json.dumps(e)) for e in %r]" % (events,)
+    task = battery.Task(id="t", prompt="x", check=lambda _ctx, _run: ["never checked"])
+
+    run = battery.run_one(task, "m", battery.tree(), child=lambda _argv: [sys.executable, "-c", script], base=tmp_path)
+
+    assert run.skipped == "the account stopped answering: insufficient_credit: limit" and run.failures == []
+
+
+def test_a_request_cap_stops_new_runs_of_that_model_and_a_pause_follows_each_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr(battery.threading.Event, "wait", lambda self, timeout=None: waits.append(timeout) or False)
+
+    runs = battery.run_battery(
+        [_write_task()], ["stub"], repeat=4, jobs=1, pause_s=7.0, max_requests=3, child=stub.child, base=tmp_path,
+    )
+
+    assert [r.steps for r in runs] == [2, 2, 0, 0] and [r.passed for r in runs] == [True, True, False, False]
+    assert {r.skipped for r in runs[2:]} == {"the cap of 3 requests to this model was reached"}
+    assert [w for w in waits if w is not None] == [7.0, 7.0]
+
+
+def test_harnesses_alternate_so_a_battery_cut_short_leaves_both_sides(tmp_path: Path) -> None:
+    order: list[tuple[str, str, str]] = []
+    first, second = battery.Task(id="a", prompt="x", check=lambda *_: []), battery.Task(id="b", prompt="x", check=lambda *_: [])
+
+    def fake(task, model, variant, **_options):
+        order.append((task.id, model, variant.label))
+        return battery.Run(task=task.id, model=model, variant=variant.label, steps=1)
+
+    import unittest.mock
+
+    with unittest.mock.patch.object(battery, "run_one", fake):
+        battery.run_battery(
+            [first, second], ["m", "n"], variants=[battery.Variant("main", tmp_path), battery.tree()], jobs=1,
+        )
+
+    assert order[:4] == [("a", "m", "main"), ("a", "m", "tree"), ("a", "n", "main"), ("a", "n", "tree")]
+    assert [o[0] for o in order] == ["a"] * 4 + ["b"] * 4
+
+
 def test_a_harness_none_of_whose_runs_could_be_scored_is_called_out() -> None:
     runs = [
         battery.Run(task="a", model="m", variant="HEAD", steps=2),

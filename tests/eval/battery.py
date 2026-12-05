@@ -31,6 +31,9 @@ _OUTAGE = frozenset({
     "auth", "insufficient_credit", "forbidden", "model_unavailable", "rate_limited", "timeout", "provider_unavailable",
 })
 
+# An account that ran out answers nothing more: the runs after it would only fail the same way and spend what is left.
+_ACCOUNT = frozenset({"insufficient_credit", "auth"})
+_ACCOUNT_CUT = "the account stopped answering"
 _PLAN_MIN_LEFT_S = 1500
 _PLAN_LOCK = threading.Lock()
 _PLAN_FIELDS = ("access_token", "token_type", "saved_at", "expires_in", "scopes", "models")
@@ -97,6 +100,7 @@ class Run:
     reply: str = ""
     calls: list[Call] = field(default_factory=list)
     steps: int = 0
+    requests: int = 0
     tokens_in: int = 0
     cached_in: int = 0
     tokens_out: int = 0
@@ -444,6 +448,7 @@ def read_journal(home: Path, run: Run, ends: list[bool] | None = None) -> None:
                         data.get("output") or data.get("preview") or "",
                     ),
                 ))
+    run.requests = completions
     if not run.steps:
         # A provider that reports no usage leaves context_tokens at 0 on every completion.
         run.steps = completions
@@ -489,6 +494,12 @@ def run_one(
         read_journal(ctx.home, run, ends)
         if run.skipped:
             return run
+        account = next((code for code in run.error_codes if code in _ACCOUNT), "")
+        if account:
+            index = run.error_codes.index(account)
+            done = f" after {run.steps} steps" if run.steps else ""
+            run.skipped = f"{_ACCOUNT_CUT}{done}: {run.errors[index]}"
+            return run
         if run.errors and not (run.steps or run.calls or run.reply) and not run.timed_out and not run.failures:
             # An outage or a bad key says nothing about the harness, so the run is set apart; a request the provider rejects is the harness's own doing and must count.
             if run.error_codes and run.error_codes[0] in _OUTAGE:
@@ -519,20 +530,40 @@ def run_battery(
     variants: list[Variant] | None = None,
     repeat: int = 1,
     jobs: int = 1,
+    pause_s: float = 0.0,
+    max_requests: int = 0,
     progress: Callable[[Run], None] | None = None,
     **options: Any,
 ) -> list[Run]:
     plan = [
         (task, model, variant)
-        for variant in (variants or [tree()])
-        for model in models
         for task in tasks
         for _ in range(max(1, repeat))
+        for model in models
+        for variant in (variants or [tree()])
     ]
     stop = threading.Event()
+    guard = threading.Lock()
+    requests: dict[str, int] = {}
+    halted: dict[tuple[str, str], str] = {}
 
     def _one(item: tuple[Task, str, Variant]) -> Run:
-        run = run_one(*item, stop=stop, **options)
+        task, model, variant = item
+        with guard:
+            why = halted.get((model, variant.label), "")
+            if not why and max_requests and requests.get(model, 0) >= max_requests:
+                why = f"the cap of {max_requests} requests to this model was reached"
+        if why:
+            run = Run(task=task.id, model=model, variant=variant.label, skipped=why)
+        else:
+            run = run_one(*item, stop=stop, **options)
+            with guard:
+                requests[model] = requests.get(model, 0) + max(run.requests, run.steps)
+                if run.skipped.startswith(_ACCOUNT_CUT):
+                    # Per harness: a baseline that cannot use the login must not stop the tree from being measured.
+                    halted.setdefault((model, variant.label), run.skipped)
+            if pause_s > 0:
+                stop.wait(pause_s)
         if progress is not None:
             progress(run)
         return run

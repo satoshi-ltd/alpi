@@ -97,17 +97,25 @@ At most one agent task.
   failed calls and 129K to 100K input tokens per run. `skill-run-fenced` is where the branch gains (3.2 to 0.2
   failed calls); in one `skill-run` run of five the model sent `skill(action="run")` without `args` five times.
   `chatgpt-plan/gpt-6.2-sol` scored 35/40 on `main` and 15/15 on the first three tasks of the branch, then the plan
-  reached its subscription-sharing usage limit and the other 25 runs never got a reply (PLAN.STREAM-ERROR is why
-  they read as failures). Its `server-query` is 0/5 on `main` (WEB.LOCAL-FETCH).
+  reached its subscription-sharing usage limit and the other 25 runs never got a reply. Its `server-query` is 0/5
+  on `main`: it asks `web_extract` for the page of the server it started and stops at the refusal of `127.0.0.1`;
+  the refusal now names `terminal`, unmeasured.
   accept: the five remaining tasks run for `chatgpt-plan/gpt-6.2-sol` on both sides once the plan's limit resets
-  (`--plan-home ~/.alpi`), and both tables are kept with the release notes.
+  (`--plan-home ~/.alpi --pause 60 --jobs 1 --max-requests N`), `server-query` passes for both models on the
+  branch, and both tables are kept with the release notes.
 
 - **SKILL.HOT-PATH** — Running a skill and searching knowledge are tools of their own
   `feature · alpi · agent · normal`
   note: `skill_run(name, args)` and `knowledge_search(query, k)` with real `required` lists, the management actions
   staying in `skill` and `knowledge`. Each schema change costs every profile one uncached prefix, and personas and
   skills cite the old form, so both forms are accepted for a while.
-  promote when: the battery shows SKILL.ACTION-PARAMS left failures it would remove.
+  measured 2026-12-05 on `deepseek-v4.1-flash`, 15 runs a side: with the full schema (`skill-run`) a failed call in
+  8 runs on the branch against 3 on `main`; with the fenced one (`skill-run-fenced`, only `action`, `name`, `args`
+  and `file` visible) 3 against 3 and a full step less. The failing call is `skill(action="run")` without `args` and
+  with `tools: []` or `subdir`, sent five times unchanged; an error text that names `args` did not break the
+  repetition (4 runs of 20 still looped), and the sixth call, the first with `args`, is refused because the tool is
+  exhausted for the turn. Every run still passed, through `read_file` and `terminal`.
+  promote when: the battery shows SKILL.ACTION-PARAMS left failures it would remove. It does.
   depends: EVAL.FIRST-RUN
   accept: the battery's table with and without, in the commit; the old form still runs.
 
@@ -535,26 +543,6 @@ The fleet runs one family; most users will run another.
   drive the ALP client and server, the CLI line and a provider-bound message.
   scope (2026-12-02): What is left is tool output with a lone surrogate reaching the provider; tool arguments are
   already refused.
-
-- **PLAN.STREAM-ERROR** — A ChatGPT plan error that arrives inside the stream loses its code and its message
-  `bug · alpi · agent · normal`
-  note: the plan reports a usage limit as an `error` event whose `code` and `message` sit in a nested `error`
-  object; [chatgpt_responses.py](../alpi/providers/chatgpt_responses.py) `_converted` reads them from the top level,
-  so the turn fails with `unknown: … the stream reported an error` instead of saying the plan's limit was reached.
-  `response.failed` reads the nested object already. The battery counts those runs as harness failures because the
-  code is not one of its outage codes.
-  accept: a stream `error` event with a nested `error` gives its message and a classified code
-  (`subscription_sharing_usage_limit_exceeded` as a credit or rate-limit error); the battery skips such a run.
-
-- **WEB.LOCAL-FETCH** — An agent that started a local server cannot read it with the web tools
-  `bug · alpi · agent · normal`
-  note: `web_fetch` and `web_extract` refuse `127.0.0.1` ("private/link-local ip"). In the battery's `server-query`
-  task `chatgpt-plan/gpt-6.2-sol` asked `web_extract` for the status page of the server it had just started, took
-  the refusal as the end of the road and failed 5 runs of 5 on `main`; `deepseek-v4.1-flash` fell back to `curl`
-  in the terminal and passed. The refusal protects against a page steering the agent at local services, so the
-  fix is in what the refusal says, not in lifting it.
-  accept: the refusal names the route that works (a `terminal` request) when the profile has `terminal`;
-  `server-query` passes for both models.
 
 #### Security
 
