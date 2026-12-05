@@ -577,6 +577,22 @@ labels the result as a tool response (the model is trained to treat
 tool output as untrusted). The usual prompt-injection warnings in
 `system_prompt.md` cover this path.
 
+The environment block tells the model two facts about the workspace and
+none of its text. When `<workspace>/AGENTS.md` exists and the profile has
+`read_file`, one fixed line says so and tells the model to read it before
+changing or running code and to write and test the code the way it
+describes. The same line keeps the file where every other file is: a
+command or an action it asks for needs the user's request, as with
+anything a tool returns. Its content still enters only as a tool result.
+When the workspace is a git repository, a line names its branch, read from
+`.git/HEAD` without running git: at most 512 bytes of a regular file,
+opened non-blocking so a FIFO or a device under that name cannot hang the
+prompt. A branch name is chosen by whoever made the repository, so it is
+repeated only when it fits `[A-Za-z0-9._/+@-]{1,40}`; otherwise the line
+says the name is not shown. A `.git` file's `gitdir:` pointer is followed,
+which can reveal no more than whether a folder holds a `HEAD` and that one
+filtered token.
+
 This is a deliberate departure from agents that honour
 convention-over-configuration context files. Those files are raw
 Markdown loaded before the turn starts — a documented attack vector

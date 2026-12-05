@@ -90,17 +90,10 @@ journals of 30 days (7,747 runs) and one long coding session.
   staying in `skill` and `knowledge`. Each schema change costs every profile one uncached prefix, and personas and
   skills cite the old form, so both forms are accepted for a while.
   promote when: the battery shows SKILL.ACTION-PARAMS left failures it would remove.
+  blocked on: EVAL.FIRST-RUN (no real-model battery run yet).
   accept: the battery's table with and without, in the commit; the old form still runs.
 
 ### Coding
-
-- **ENV.PROJECT** — The environment says where the project's rules are
-  `feature · alpi · agent · normal`
-  note: project instructions are not loaded, by design (SECURITY.md, "Closed system prompt"), and the environment
-  gives only workspace, home and Python version.
-  accept: when `<workspace>/AGENTS.md` exists one fixed line says to read it before changing or running code; the
-  environment names the OS and whether the workspace is a git repository and on which branch; the file's content
-  still enters only through `read_file`; tests.
 
 - **PROMPT.CODE** — A short "Working on code" section, and verification guidance for the fleet's model
   `feature · alpi · agent · normal`

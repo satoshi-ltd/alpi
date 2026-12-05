@@ -23,6 +23,7 @@
 - A profile is offered `email` only with a configured account, `peer` only with a pinned peer, and the workgroup tools only when it is in a workgroup: models were calling them where they could only fail, and their schemas rode in every request. `alpi doctor` lists them as information, not as warnings.
 - **Breaking:** `workflow` is off by default. A profile that uses it adds `tools: {enable: [workflow]}` to its `config.yaml`; everyone else stops carrying its schema in every request. Almost every `workflow` call seen in real use failed.
 - `todo` adds several tasks in one call (`items`), so a plan of three steps costs one model call instead of three. A list holds at most 50 tasks of 500 characters each.
+- The agent is told the host system, whether the workspace is a git repository and on which branch, and, when the workspace has an `AGENTS.md`, to read it before changing or running code. The file is still read like any other, never loaded into the system prompt.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 
