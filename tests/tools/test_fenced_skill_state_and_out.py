@@ -36,7 +36,7 @@ def home(tmp_path: Path, monkeypatch) -> Path:
     workspace.mkdir()
     monkeypatch.setenv("ALPI_HOME", str(root))
     monkeypatch.chdir(workspace)
-    (root / "config.yaml").write_text(f"workspace: {workspace}\n")
+    (root / "config.yaml").write_text(f"workspace: {workspace}\ntools:\n  enable: [workflow]\n")
     (root / "out" / "theirs.md").write_text(OTHER)
     (root / "out" / "theirs.json").write_text(json.dumps({"v": OTHER}))
     return root

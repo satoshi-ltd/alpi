@@ -31,7 +31,7 @@ def home(tmp_path: Path, monkeypatch) -> Path:
     ws.mkdir()
     monkeypatch.setenv("ALPI_HOME", str(root))
     monkeypatch.chdir(ws)
-    (root / "config.yaml").write_text(f"workspace: {ws}\n")
+    (root / "config.yaml").write_text(f"workspace: {ws}\ntools:\n  enable: [workflow]\n")
     (root / "sessions" / "s1.json").write_text(json.dumps({"text": SECRET}))
     (ws / "notes.md").write_text("public notes")
     return root
@@ -72,7 +72,7 @@ def test_the_fence_follows_nested_execution(home: Path) -> None:
     context = RunContext("run", home, home.parent / "ws", "default", "peer", "s", "peer:carol")
     with use_connection(PEER), _as_peer(None), use_executor(ToolExecutor(context)):
         result = tools.execute("workflow", {"steps": [{"id": "a", "tool": "read_file", "arguments": {"path": session}}]})
-        assert SECRET not in _text(result)
+        assert SECRET not in _text(result) and "tool unavailable" not in _text(result)
         seen: list[bool] = []
         copied = contextvars.copy_context()
         thread = threading.Thread(target=lambda: seen.append(copied.run(private_areas_fenced)))

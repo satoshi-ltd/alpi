@@ -81,12 +81,14 @@ def test_a_member_under_a_tool_list_runs_skills_and_still_changes_none(tmp_home)
 
 
 def test_a_member_cannot_reach_a_skill_script_through_a_workflow_or_a_nested_call(tmp_home):
+    (tmp_home / "config.yaml").write_text("tools:\n  enable: [workflow]\n")
     with use(MEMBER):
         result = execute("workflow", {"steps": [{"id": "a", "tool": "skill", "arguments": {"action": "test", "name": "x"}}]})
     assert "cannot use" in f"{result.output}{result.error}"
 
 
 def test_a_fenced_peer_never_runs_skill_scripts_or_changes_skills_and_jobs(tmp_home):
+    (tmp_home / "config.yaml").write_text("tools:\n  enable: [workflow]\n")
     from alpi.tools import _policy
     from alpi.tools._paths import PEER_HISTORY_TOOLS
 

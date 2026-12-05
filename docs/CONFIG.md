@@ -99,6 +99,7 @@ Three options:
 | `tools.max_parallel_tool_calls` | `4` | int — maximum concurrent calls in an all-parallel-safe tool batch | next turn |
 | `tools.call_timeout_s` | `600` | seconds one tool call may run before the engine moves on without it (`0` = off; tools with their own bound are exempt) | next turn |
 | `tools.deny` | `[]` | list of tool names or `tool:action` entries | next turn |
+| `tools.enable` | `[]` | list of the off-by-default tools this profile turns on; today only `workflow` | within a minute (next turn when written through the daemon) |
 | `tools.write_paths` | `[]` | list of folders the file tools may write in; relative entries root at the profile home; empty = no limit | next file write (skill authoring: next turn) |
 | `tools.execution.backend` | `"local"` | `local` \| `docker` — terminal shell backend; background jobs are refused in Docker | next turn |
 | `tools.execution.docker_image` | `"python:3.12-slim"` | Docker image used when the execution backend is `docker` | next turn |
@@ -218,6 +219,8 @@ in `config.yaml`; `host.config.set_field` does not edit this map.
 Precedence: `tools.<name>.max_result_chars` (if set) → `tools.budget.per_result_chars` → hardcoded `100_000`.
 
 Not implemented (tracked, not planned): per-turn aggregate cap and inline preview. Comparable agents carry both, but alpi only ships them if real turns start burning through several large tool results.
+
+`tools.enable` turns on the tools that are off by default. Today that is only `workflow`, a dependency graph of tool calls in one call: `tools: {enable: [workflow]}`. A profile that does not name it never sees its schema, and `tools.deny` still wins over `tools.enable`. Other names are ignored.
 
 `tools.deny` is a per-profile denylist of tool names. Denied tools are
 **absent from the schema the LLM sees** (it can't reach for what it

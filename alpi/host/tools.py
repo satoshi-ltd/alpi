@@ -55,15 +55,17 @@ async def _tools_list(
 
     profile = str((params or {}).get("profile") or "").strip() or "default"
     deny: frozenset[str] = frozenset()
+    enabled: frozenset[str] = frozenset()
     try:
         cfg = cfg_mod.load(home_mod.home_for(profile))
         deny = _tool_policy.profile_denies(cfg)
+        enabled = frozenset(cfg.tools.enable)
     except Exception:  # noqa: BLE001 — config absent / malformed → no deny filter, list everything
         deny = frozenset()
 
     items: list[dict[str, Any]] = []
     for cls in tools_mod.all_tools():
-        if ":" in cls.name:
+        if ":" in cls.name or (cls.off_by_default and cls.name not in enabled):
             continue
         items.append({
             "name": cls.name,

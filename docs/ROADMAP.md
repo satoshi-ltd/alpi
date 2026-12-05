@@ -84,11 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Tools a cheap model calls right
 
-- **WORKFLOW.OFF** — `workflow` leaves the default tool set
-  `feature · alpi · agent · normal`
-  note: 19 of the fleet's 20 `workflow` calls in 30 days failed, and its schema rides in every profile's prefix.
-  accept: a profile gets `workflow` only when it allows it by name; the docs and the reference say how.
-
 - **TODO.LIST** — `todo` adds several tasks in one call
   `feature · alpi · agent · low`
   note: three tasks and starting the first took four model calls.

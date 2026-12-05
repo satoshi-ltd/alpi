@@ -35,6 +35,7 @@ def _expand(value: Any, results: dict[str, dict[str, Any]]) -> Any:
 class Workflow(Tool):
     call_timeout_exempt = True
     name = "workflow"
+    off_by_default = True
     description = (
         "Run a small dependency graph of existing tools under the current run's "
         "policy, permissions, execution world, and audit journal. Independent "

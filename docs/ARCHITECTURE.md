@@ -291,7 +291,7 @@ terminal jobs are refused so a detached container cannot outlive its run.
 Dedicated workers such as skill scripts and speech transcription remain
 host-side; this backend is not a whole-agent filesystem sandbox.
 
-The `workflow` tool executes a bounded dependency graph of registered tools.
+The `workflow` tool is off by default (`Tool.off_by_default`): a profile gets it only by naming it in `tools.enable`, the availability layer answers for the others with `off by default: add `workflow` to tools.enable in config.yaml`, and `host.tools.list` leaves it out until then. It executes a bounded dependency graph of registered tools.
 References such as `${step.output}` feed prior results into later arguments;
 independent safe steps can overlap. Recursion is refused, failures stop the
 graph unless explicitly marked `continue_on_error`, and every nested call

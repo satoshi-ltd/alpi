@@ -35,6 +35,10 @@
   unavailable: <name> (<reason>)`; tell the user what to set up (`alpi setup →
   Email`, `alpi peers add`, create or join a workgroup). It appears within a
   minute of the setup. `alpi doctor` lists these as information, not warnings.
+- `workflow` (a dependency graph of tool calls in one call) is off by default.
+  A profile turns it on with `tools: {enable: [workflow]}` in its
+  `config.yaml`; until then it is not in the schema. Make the calls one by one
+  instead, and tell the user about the setting only if they ask for `workflow`.
 - Tool availability is dynamic: unavailable tools are hidden from the schema;
   `tools.deny` hides and refuses tools per profile; a denied action also takes
   the parameters only it reads out of the schema (`knowledge`, `skill`). A probe tests what fails at

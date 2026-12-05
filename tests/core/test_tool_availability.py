@@ -299,7 +299,7 @@ def test_doctor_does_not_warn_about_a_tool_that_only_lacks_setup(tmp_home, monke
     status = {check.name: check.status for check in doctor._check_tools()}
 
     assert status["email"] == "info" and status["browser"] == "warn"
-    assert tools.setup_gated() == {"email", "peer"} | _WORKGROUP_TOOLS
+    assert tools.setup_gated() == {"email", "peer", "workflow"} | _WORKGROUP_TOOLS
 
 
 def test_an_unreadable_workgroup_does_not_hide_the_tools_from_the_others(tmp_home, monkeypatch) -> None:
@@ -336,3 +336,39 @@ def test_the_system_prompt_is_built_against_the_home_of_its_engine(tmp_path, mon
     Engine(home=home, cfg=config_mod.load(home))
 
     assert seen == [home] and get_home() != home
+
+
+def test_workflow_is_offered_only_to_a_profile_that_enables_it(tmp_home) -> None:
+    from alpi import config as config_mod
+
+    assert "workflow" not in _offered()
+    refused = tools.execute("workflow", {"steps": []})
+    assert refused.error == "tool unavailable: workflow (off by default: add `workflow` to tools.enable in config.yaml)"
+
+    (tmp_home / "config.yaml").write_text("model: gpt-5.4-mini\ntools:\n  enable: [workflow, terminal, nonsense]\n")
+    assert "workflow" in _offered()
+
+    cfg = config_mod.load(tmp_home)
+    config_mod.save(cfg)
+    assert config_mod.load(tmp_home).tools.enable == ["workflow", "terminal", "nonsense"]
+    assert "workflow" in {schema["function"]["name"] for schema in tools.schemas()}
+
+
+def test_one_profile_never_gets_the_workflow_another_enabled(tmp_path) -> None:
+    from alpi.home import reset_active_home, set_active_home
+
+    enabled, plain = tmp_path / "a", tmp_path / "b"
+    enabled.mkdir()
+    plain.mkdir()
+    (enabled / "config.yaml").write_text("tools:\n  enable: [workflow]\n")
+    invalidate()
+
+    seen = []
+    for home in (enabled, plain, enabled):
+        token = set_active_home(home)
+        try:
+            seen.append("workflow" in {schema["function"]["name"] for schema in tools.schemas()})
+        finally:
+            reset_active_home(token)
+
+    assert seen == [True, False, True]
