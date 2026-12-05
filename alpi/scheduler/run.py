@@ -107,6 +107,61 @@ def describe_run_timeout(job: dict) -> dict:
         return {"run_timeout": None, "timeout_error": str(e)}
 
 
+class InvalidZone(ValueError):
+    pass
+
+
+def parse_tz(raw: object) -> str:
+    from zoneinfo import ZoneInfo
+
+    name = raw.strip() if isinstance(raw, str) else ""
+    try:
+        if not name or len(name) > 64:
+            raise ValueError(name)
+        ZoneInfo(name)
+    except Exception:  # noqa: BLE001
+        raise InvalidZone(
+            f"'tz' must be an IANA time zone such as 'Europe/Madrid' or 'UTC', got {repr(raw)[:80]}"
+        ) from None
+    return name
+
+
+def job_zone(job: dict):
+    from zoneinfo import ZoneInfo
+
+    raw = job.get("tz")
+    return None if raw is None else ZoneInfo(parse_tz(raw))
+
+
+def clears_tz(raw: object) -> bool:
+    return raw is None or (isinstance(raw, str) and raw.strip().lower() in ("", "local"))
+
+
+def set_job_tz(home: Path, job_id: str, raw: object) -> str | None:
+    tz = None if clears_tz(raw) else parse_tz(raw)
+
+    def _set(jobs: list[dict]) -> list[dict]:
+        for job in jobs:
+            if job.get("id") == job_id:
+                if tz is None:
+                    job.pop("tz", None)
+                else:
+                    job["tz"] = tz
+                return jobs
+        raise KeyError(job_id)
+
+    jobs_store.update(home, _set)
+    return tz
+
+
+def describe_tz(job: dict) -> dict:
+    try:
+        job_zone(job)
+    except InvalidZone as e:
+        return {"tz_error": str(e)}
+    return {}
+
+
 def soft_turn_budget(secs: int) -> int | None:
     reserve = max(60, secs // 10)
     soft = secs - reserve
@@ -156,7 +211,19 @@ def _cron_anchor(job: dict, now: datetime) -> datetime | None:
     at = _parse_iso(job.get("last_run_at")) or _parse_iso(job.get("first_seen_at"))
     if at is None:
         return None
-    return at.astimezone(now.tzinfo) if at.tzinfo else at.replace(tzinfo=now.tzinfo)
+    at = at.astimezone(now.tzinfo) if at.tzinfo else at.replace(tzinfo=now.tzinfo)
+    zone = job_zone(job)
+    return at.astimezone(zone) if zone else at
+
+
+def _cron_next(job: dict, anchor: datetime, now: datetime) -> datetime:
+    zone = job_zone(job)
+    expr = job.get("expression", "")
+    nxt = croniter(expr, anchor.astimezone(zone) if zone else anchor).get_next(datetime)
+    # When clocks go back an hour repeats: a job pinned to an hour runs on its first pass only; one with `*` in the hour field follows elapsed time.
+    if zone and nxt.fold and "*" not in (expr.split() + ["", ""])[1] and nxt.utcoffset() != nxt.replace(fold=0).utcoffset():
+        nxt = croniter(expr, nxt).get_next(datetime)
+    return nxt.replace(tzinfo=zone or now.tzinfo) if nxt.tzinfo is None else nxt
 
 
 def _needs_first_seen(job: dict) -> bool:
@@ -188,13 +255,12 @@ def is_due(job: dict, now: datetime | None = None, home: Path | None = None) -> 
         except Exception as e:  # noqa: BLE001
             log.warning("bad cron expression for %s: %s", job.get("id"), e)
             return False
-        anchor = _cron_anchor(job, now)
-        if anchor is None:
+        try:
+            anchor = _cron_anchor(job, now)
+            return anchor is not None and _cron_next(job, anchor, now) <= now
+        except InvalidZone as e:
+            log.warning("job %s never fires: %s", job.get("id"), e)
             return False
-        next_run = croniter(expr, anchor).get_next(datetime)
-        if next_run.tzinfo is None:
-            next_run = next_run.replace(tzinfo=now.tzinfo)
-        return next_run <= now
 
     if kind == "once":
         if _once_spent(job):
@@ -230,14 +296,10 @@ def next_fire(job: dict, now: datetime | None = None, home: Path | None = None) 
         expr = job.get("expression", "")
         if not expr:
             return None
-        anchor = _cron_anchor(job, now) or now
         try:
-            nxt = croniter(expr, anchor).get_next(datetime)
+            return _cron_next(job, _cron_anchor(job, now) or now, now)
         except Exception:  # noqa: BLE001
             return None
-        if nxt.tzinfo is None:
-            nxt = nxt.replace(tzinfo=now.tzinfo)
-        return nxt
     if kind == "once":
         return None if _once_spent(job) else _once_run_at(job)
     return None
@@ -246,14 +308,19 @@ def next_fire(job: dict, now: datetime | None = None, home: Path | None = None) 
 def _once_run_at(job: dict) -> datetime | None:
     run_at = _parse_iso(job.get("run_at"))
     if run_at is not None and run_at.tzinfo is None:
-        run_at = run_at.astimezone()
+        try:
+            zone = job_zone(job)
+        except InvalidZone as e:
+            log.warning("job %s never fires: %s", job.get("id"), e)
+            return None
+        run_at = run_at.replace(tzinfo=zone) if zone else run_at.astimezone()
     return run_at
 
 
 def _once_spent(job: dict) -> bool:
     # An ad-hoc fire before run_at is a test and leaves the job due; a run at or after run_at is its one run.
     last = _parse_iso(job.get("last_run_at"))
-    if last is None:
+    if last is None or describe_tz(job):
         return False
     if last.tzinfo is None:
         last = last.astimezone()

@@ -18,6 +18,7 @@ def register(server: host_server.Server) -> None:
     server.register("host.schedule.list", _schedule_list)
     server.register("host.schedule.remove", _schedule_remove)
     server.register("host.schedule.set_paused", _schedule_set_paused)
+    server.register("host.schedule.set_tz", _schedule_set_tz)
     server.register("host.schedule.fire", _schedule_fire)
 
 
@@ -48,12 +49,13 @@ async def _schedule_list(
         raise host_server.HandlerError(
             -32603, "internal-error", data={"detail": f"jobs.json corrupt: {e}"},
         )
-    from alpi.scheduler.run import describe_run_timeout, job_state
+    from alpi.scheduler.run import describe_run_timeout, describe_tz, job_state
     for j in jobs:
         if isinstance(j, dict):
             j["status"], nf = job_state(j, home=home)
             j["next_fire"] = nf.isoformat() if nf else None
             j.update(describe_run_timeout(j))
+            j.update(describe_tz(j))
     return {"jobs": jobs}
 
 
@@ -121,6 +123,34 @@ async def _schedule_set_paused(
         )
     _emit_schedule_changed(home, job_id, "paused" if paused else "resumed")
     return {"ok": True, "paused": paused}
+
+
+async def _schedule_set_tz(
+    params: dict[str, Any], _server: host_server.Server,
+) -> dict[str, Any]:
+    from alpi.host.handlers import _check_id
+    from alpi.scheduler.run import InvalidZone, set_job_tz
+
+    profile = str((params or {}).get("profile") or "")
+    job_id = str((params or {}).get("id") or "").strip()
+    _check_id(job_id, "id")
+    home = _resolve_home(profile)
+    if not jobs_store.jobs_path(home).exists():
+        raise host_server.HandlerError(
+            -32004, "not-found", data={"detail": "no jobs.json"},
+        )
+    try:
+        tz = await asyncio.to_thread(set_job_tz, home, job_id, (params or {}).get("tz"))
+    except InvalidZone as e:
+        raise host_server.HandlerError(-32602, "invalid-params", data={"detail": str(e)})
+    except KeyError:
+        raise host_server.HandlerError(-32004, "not-found", data={"detail": f"no job {job_id!r}"})
+    except jobs_store.CorruptJobsFile as e:
+        raise host_server.HandlerError(
+            -32603, "internal-error", data={"detail": f"jobs.json corrupt: {e}"},
+        )
+    _emit_schedule_changed(home, job_id, "updated")
+    return {"ok": True, "tz": tz}
 
 
 async def _schedule_fire(

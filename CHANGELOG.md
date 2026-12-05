@@ -25,6 +25,7 @@
 - `todo` adds several tasks in one call (`items`), so a plan of three steps costs one model call instead of three. A list holds at most 50 tasks of 500 characters each.
 - The agent is told the host system, whether the workspace is a git repository and on which branch, and, when the workspace has an `AGENTS.md`, to read it before changing or running code. The file is still read like any other, never loaded into the system prompt.
 - A profile that can edit files and run commands gets a short "Working on code" section: read before editing, check with the smallest test, say what was not verified, and no git commits or branch changes unless asked.
+- A scheduled job can follow its own time zone: `tz` (an IANA name such as `Europe/Madrid`) keeps a cron job at the same wall-clock hour through daylight-saving changes, wherever the machine is. Set it from chat, with `alpi schedule tz <id> <zone>` or through `host.schedule.set_tz`; a job without it behaves as before. The apps do not show or edit it yet.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

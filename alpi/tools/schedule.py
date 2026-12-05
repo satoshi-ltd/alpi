@@ -12,8 +12,12 @@ from alpi.scheduler.run import (
     DEFAULT_RUN_TIMEOUT_SECONDS,
     MAX_RUN_TIMEOUT_SECONDS,
     InvalidTimeout,
+    InvalidZone,
+    clears_tz,
     describe_run_timeout,
+    describe_tz,
     parse_run_timeout,
+    parse_tz,
 )
 from alpi.tools.base import Tool, ToolResult
 
@@ -51,7 +55,9 @@ class Schedule(Tool):
         "\n"
         "Times are evaluated in the machine's local timezone. When the "
         "user says \"at 2pm\" write `0 14 * * *` for cron or "
-        "`...T14:00:00` for once — do NOT convert to UTC.\n"
+        "`...T14:00:00` for once — do NOT convert to UTC. When they name "
+        "another place or zone, set `tz` to it and still write the wall-clock "
+        "time: the job follows that zone through daylight saving.\n"
         "\n"
         "`prompt` is what alpi should do when the job fires. Give every job "
         "a short `title` and a one-sentence `description` of what it does; "
@@ -98,11 +104,15 @@ class Schedule(Tool):
             },
             "run_at": {
                 "type": "string",
-                "description": "ISO 8601 datetime for kind=once, e.g. '2026-04-21T09:00:00'. Interpreted in the machine's local tz if naive.",
+                "description": "ISO 8601 datetime for kind=once, e.g. '2026-04-21T09:00:00'. Without an offset it is read in the job's `tz`, else the machine's.",
             },
             "expression": {
                 "type": "string",
                 "description": "Cron expression for kind=cron, e.g. '0 9 * * *'.",
+            },
+            "tz": {
+                "type": "string",
+                "description": "IANA time zone the cron or `run_at` follows, e.g. 'Europe/Madrid'. Omit for the machine's; on update, '' goes back to it.",
             },
             "after_hours": {
                 "type": "number",
@@ -222,7 +232,8 @@ class Schedule(Tool):
             timeout: int | None = None,
             tier: str | None = None,
             then: str | None = None,
-            thread: bool | None = None) -> ToolResult:
+            thread: bool | None = None,
+            tz: str | None = None) -> ToolResult:
         home = get_home()
 
         if tier is not None:
@@ -240,7 +251,7 @@ class Schedule(Tool):
                 return ToolResult(ok=False, output="", error=f"jobs.json corrupt: {e}")
             from alpi.scheduler.run import job_status
             listed = [
-                {**j, **describe_run_timeout(j), "status": job_status(j, home=home)} if isinstance(j, dict) else j
+                {**j, **describe_run_timeout(j), **describe_tz(j), "status": job_status(j, home=home)} if isinstance(j, dict) else j
                 for j in jobs
             ]
             return ToolResult(ok=True, output=json.dumps(listed, indent=2))
@@ -297,6 +308,11 @@ class Schedule(Tool):
                 if err:
                     return ToolResult(ok=False, output="", error=err)
                 job["timeout"] = parse_run_timeout(timeout)
+            if not clears_tz(tz):
+                try:
+                    job["tz"] = parse_tz(tz)
+                except InvalidZone as e:
+                    return ToolResult(ok=False, output="", error=str(e))
             if job["kind"] == "cron":
                 if not expression:
                     return ToolResult(
@@ -333,7 +349,7 @@ class Schedule(Tool):
             def _add(jobs: list[dict]) -> list[dict] | None:
                 if not force:
                     dup = _find_duplicate(jobs, kind or "cron", expression,
-                                           run_at, after_hours, prompt)
+                                           run_at, after_hours, prompt, job.get("tz"))
                     if dup is not None:
                         outcome.append(ToolResult(
                             ok=False, output="",
@@ -500,6 +516,16 @@ class Schedule(Tool):
                         return None
                     job["timeout"] = parse_run_timeout(timeout)
                     changes.append("timeout")
+                if tz is not None:
+                    if clears_tz(tz):
+                        job.pop("tz", None)
+                    else:
+                        try:
+                            job["tz"] = parse_tz(tz)
+                        except InvalidZone as e:
+                            outcome.append(ToolResult(ok=False, output="", error=str(e)))
+                            return None
+                    changes.append("tz")
 
                 err = _validate_job_shape(job)
                 if err:
@@ -622,7 +648,7 @@ def _validate_job_shape(job: dict) -> str | None:
 
 def _find_duplicate(
     jobs: list[dict], kind: str, expression: str, run_at: str,
-    after_hours: float | None, prompt: str,
+    after_hours: float | None, prompt: str, tz: str | None = None,
 ) -> dict | None:
     fp = _prompt_fingerprint(prompt)
     for j in jobs:
@@ -631,6 +657,8 @@ def _find_duplicate(
         if _prompt_fingerprint(j.get("prompt", "")) != fp:
             continue
         if kind == "cron" and j.get("expression") != expression:
+            continue
+        if kind != "inactivity" and j.get("tz") != tz:
             continue
         if kind == "once" and j.get("run_at") != run_at:
             continue

@@ -74,6 +74,7 @@ AUDITED_METHODS = frozenset({
     "host.schedule.fire",
     "host.schedule.remove",
     "host.schedule.set_paused",
+    "host.schedule.set_tz",
     "host.sessions.delete",
     "host.voice.set_auto_read",
     "host.voice.set_voice",

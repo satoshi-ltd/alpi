@@ -167,6 +167,7 @@ _ADMIN_METHODS = frozenset({
     "host.schedule.fire",
     "host.schedule.remove",
     "host.schedule.set_paused",
+    "host.schedule.set_tz",
     "host.workgroup.create",
     "host.workgroup.update",
     "host.workgroup.add_member",

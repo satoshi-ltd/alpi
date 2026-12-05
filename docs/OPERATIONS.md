@@ -165,6 +165,7 @@ it**; `launchctl limit maxfiles` shows the old default but the unit's own
 ```bash
 alpi schedule run-once          # tick the scheduler once, in-process
 alpi schedule fire <job-id>     # ad-hoc run of a specific job
+alpi schedule tz <job-id> <zone> # the IANA zone the job follows (no zone: back to this machine's)
 ```
 
 ### Linux: lingering

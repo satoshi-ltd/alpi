@@ -1469,7 +1469,7 @@ def schedule_list(ctx: click.Context, as_json: bool) -> None:
             return f"after {job.get('after_hours')}h idle"
         if nxt is None:
             return "—"
-        return nxt.strftime("%Y-%m-%d %H:%M")
+        return nxt.astimezone().strftime("%Y-%m-%d %H:%M")
 
     if as_json:
         rows = []
@@ -1478,6 +1478,7 @@ def schedule_list(ctx: click.Context, as_json: bool) -> None:
             rows.append({
                 **j,
                 **scheduler_run.describe_run_timeout(j),
+                **scheduler_run.describe_tz(j),
                 "status": status,
                 "next_fire": nxt.isoformat() if nxt is not None else None,
             })
@@ -1510,6 +1511,8 @@ def schedule_list(ctx: click.Context, as_json: bool) -> None:
             flags.append("timeout:invalid")
         elif j.get("timeout") is not None:
             flags.append(f"timeout:{run_timeout}s")
+        if j.get("tz") is not None:
+            flags.append("tz:invalid" if scheduler_run.describe_tz(j) else f"tz:{j['tz']}")
         last = j.get("last_run_status") or "never ran"
         nxt_text = _next_fire(j)
         click.echo(f"{jid}  [{kind}] {when}  → {nxt_text if nxt_text in ('failed', 'done') else 'next ' + nxt_text}")
@@ -1594,6 +1597,31 @@ def schedule_answer(ctx: click.Context, request_id: str, choice: str) -> None:
         click.echo("OK  answer recorded; the job is busy or paused, so its follow-up run starts on a later scheduler tick")
     else:
         click.echo("OK  answer recorded; the follow-up run of the job carries it")
+
+
+@schedule.command("tz")
+@click.argument("job_id")
+@click.argument("zone", required=False)
+@click.pass_context
+def schedule_tz(ctx: click.Context, job_id: str, zone: str | None) -> None:
+    """Set the IANA time zone a job's cron or run_at follows; without ZONE (or with `local`) it goes back to the machine's."""
+    from alpi.scheduler import jobs_store
+    from alpi.scheduler.run import InvalidZone, set_job_tz
+
+    h: Path = ctx.obj["home"]
+    _bootstrap(h)
+    try:
+        tz = set_job_tz(h, job_id, zone)
+    except InvalidZone as e:
+        click.echo(f"FAIL  {e}", err=True)
+        ctx.exit(1)
+    except KeyError:
+        click.echo(f"FAIL  no job with id {job_id!r}", err=True)
+        ctx.exit(1)
+    except jobs_store.CorruptJobsFile as e:
+        click.echo(f"jobs.json corrupt: {e}", err=True)
+        ctx.exit(1)
+    click.echo(f"OK  job {job_id} follows {tz or 'the time zone of this machine'}")
 
 
 @schedule.command("fire")

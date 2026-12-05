@@ -82,23 +82,7 @@ heading; the branch merges to `main` as 0.20.0 once the Queue is empty. Urgent 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-### Coding
-
-- **CACHE.OPENAI-KEY** — Requests to OpenAI carry a prompt cache key
-  `feature · alpi · agent · low`
-  note: the coding profile on the ChatGPT plan reads 32 % of its input from cache, with consecutive steps jumping
-  from 0 % to 89 %; nothing sends `prompt_cache_key`. A hypothesis until a session measures it.
-  accept: OpenAI requests carry a stable key per session; a session's cache share before and after is in the commit,
-  or the task is dropped if the plan ignores the field.
-
 ### Platform
-
-- **SCHED.TZ** — A job runs in its own time zone
-  `feature · alpi · agent · high`
-  note: `_now()` uses the machine's zone ([run.py](../alpi/scheduler/run.py) `:142`); the creator moved a deployed
-  profile's cron by hand on 2026-10-25 and has to undo it before 2027-03-28.
-  accept: a job takes an optional `tz` (IANA name) for its cron and `run_at`; a job without it behaves as today;
-  the apps and the CLI show and set it; a test across a daylight-saving change.
 
 - **SCHED.FIRE-INPUT** — A job fired from outside carries a bounded input
   `feature · alpi · agent · normal`
@@ -201,6 +185,22 @@ At most one agent task.
   depends: MOB.SDK-58
   accept: an EAS build of each platform installs over the SDK 55 build, keeps the pairing, and the chat, its marks'
   motion, notifications, the camera pairing and the fold layout behave as before.
+
+- **CACHE.OPENAI-KEY** — Requests to OpenAI carry a prompt cache key
+  `feature · alpi · agent · low`
+  note: the coding profile on the ChatGPT plan reads 32 % of its input from cache, with consecutive steps jumping
+  from 0 % to 89 %; nothing sends `prompt_cache_key`. A hypothesis until a session measures it.
+  depends: a session on the creator's ChatGPT plan, to prove the plan route accepts the field and to measure it
+  accept: OpenAI requests carry a stable key per session; a session's cache share before and after is in the commit,
+  or the task is dropped if the plan ignores the field.
+
+- **SCHED.TZ-APPS** — Decide how the apps show and set a job's time zone
+  `decision · desktop, mobile · creator · normal`
+  note: the daemon, the `schedule` tool and the console carry `tz` (`host.schedule.set_tz`, `alpi schedule tz`),
+  and `host.schedule.list` returns it. The job detail of both apps does not show or edit it yet; a control there
+  starts as a drawing on the Proposals page.
+  accept: the creator draws or approves the job-detail control; it then enters Queue as its own interface task,
+  set through `host.schedule.set_tz` and hidden on `-32601`.
 
 ### Deployments and settings
 
