@@ -1579,6 +1579,23 @@ def _documented_run_call(skill_dir: Path, name: str) -> str | None:
     return found.group(0) if found else None
 
 
+_USAGE_MANUAL_CHARS = 2000
+
+
+def _usage_manual(skill_dir: Path, skill_md: Path) -> str:
+    if _protected_target(skill_dir, skill_md, "SKILL.md"):
+        return ""
+    try:
+        text = skill_md.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+    body = text.split("\n---", 1)[1].lstrip("-").strip() if text.startswith("---") and "\n---" in text else text.strip()
+    if not body:
+        return ""
+    cut = "\n[…]" if len(body) > _USAGE_MANUAL_CHARS else ""
+    return f"[SKILL.md of {skill_dir.name}]\n{body[:_USAGE_MANUAL_CHARS]}{cut}"
+
+
 def _stray_run_refusal(home: Path, action: str, name: str, stray: list[str]) -> ToolResult | None:
     skill_dir = _find_skill(home, name) if isinstance(name, str) and name.strip() else None
     if skill_dir is None or not (skill_dir / "scripts" / "run.py").is_file():
@@ -1777,9 +1794,11 @@ def _run_or_test(home: Path, name: str, args: list[str], *, mode: str) -> ToolRe
         combined = f"{out}\n[stderr]\n{err}" if out else err
 
     if proc.returncode != 0:
+        # A model that runs a skill it has not read guesses the arguments, and a usage line rarely says enough to fix the guess: hand it the instructions.
+        manual = _usage_manual(skill_dir, skill_md) if proc.returncode == 2 else ""
         return ToolResult(
-            ok=False, output=combined,
-            error=f"script exited rc={proc.returncode}",
+            ok=False, output=f"{combined}\n\n{manual}" if manual else combined,
+            error=f"script exited rc={proc.returncode}" + ("; the skill's own instructions follow the output" if manual else ""),
         )
 
     if output_schema is not None:

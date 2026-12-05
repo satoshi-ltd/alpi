@@ -401,6 +401,8 @@ in its prose and let the agent make the call. Without a script, `run` returns
 SKILL.md with a directive so the agent follows the prose with the real tools
 instead of improvising. Pass `args=[…]` to forward CLI arguments.
 
+A run whose script rejects its arguments (exit status 2, what `argparse` uses) comes back with the body of the skill's `SKILL.md`, up to 2,000 characters, after the script's output, so the next call can be the documented one.
+
 A call on an existing skill that leaves `name` out is refused with the names it
 can take: the profile's only skill, or its skills with the most recent first,
 limited to the ones the prompt's skills index shows. `run`, `view`, `validate`,

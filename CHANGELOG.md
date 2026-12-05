@@ -39,6 +39,7 @@
 - `write_file` keeps what a file is when it overwrites one: its mode (a script stays executable, a private file stays private), its owner and its other hard links. It refuses a read-only file instead of replacing it, can overwrite a file that is not text, and reports a failed write as an error instead of ending the turn.
 - A character no encoding accepts (half of a pair, as in a file name read off a disk) in a tool result, in an error the engine quotes or in a folder name no longer ends the turn when it is sent to the model: the character is replaced.
 - A background command that hands its work to another process and returns (`server &`) no longer loses track of it: `wait` and `status` say what is still running, and `kill` stops it, after checking that each pid is still the same process.
+- A skill run with the wrong arguments answers with the skill's own instructions next to the script's error, so the agent's next call is the documented one instead of another guess.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

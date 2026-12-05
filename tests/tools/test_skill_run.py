@@ -491,3 +491,20 @@ def test_an_unknown_skill_with_stray_keys_keeps_the_not_found_error(isolated_hom
     r = Skill().run(action="run", name="ghost", subdir="scripts")
     assert not r.ok
     assert "not found" in r.error.lower()
+
+
+def test_a_run_that_fails_on_its_arguments_points_at_the_skills_own_instructions(isolated_home: Path) -> None:
+    _create(name="needy", body="Run with args `[\"--name\", \"<full name>\"]`.")
+    Skill().run(
+        action="add_file", name="needy", subdir="scripts", filename="run.py",
+        content="import argparse, sys\np = argparse.ArgumentParser()\np.add_argument('--name', required=True)\nn = p.parse_args().name\nsys.exit(0 if n == 'ok' else 1)\n",
+    )
+
+    guessed = Skill().run(action="run", name="needy", args=["Grace Hopper"])
+    failed = Skill().run(action="run", name="needy", args=["--name", "other"])
+
+    assert not guessed.ok and guessed.error == "script exited rc=2; the skill's own instructions follow the output"
+    assert "[SKILL.md of needy]" in guessed.output and '["--name", "<full name>"]' in guessed.output
+    assert "description:" not in guessed.output.split("[SKILL.md of needy]")[1]
+    assert not failed.ok and failed.error == "script exited rc=1" and "SKILL.md" not in failed.output
+    assert Skill().run(action="run", name="needy", args=["--name", "ok"]).ok
