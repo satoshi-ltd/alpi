@@ -84,11 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Faults the fleet meets
 
-- **KB.UNICODE** — The lexical knowledge search reads accented words
-  `bug · alpi · agent · normal`
-  note: `_TOKEN_RE = [A-Za-z0-9_]{2,}` cuts "configuración" into `configuraci`.
-  accept: tokens are Unicode word characters; a Spanish query with accents finds its page by the lexical half alone.
-
 - **EMAIL.ACCOUNT-NAME** — The `email` tool takes an account by address or type
   `bug · alpi · agent · normal`
   note: `email` accepts only the account id (`javi_jimenez_partner_mirai_com`); a model that passes the address or

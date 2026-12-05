@@ -62,7 +62,8 @@ _REF_DEF_RE = re.compile(
 )
 _LABEL_WS_RE = re.compile(r"\s+")
 _REF_USE_RE = re.compile(r"(?<!!)\[(" + _LINK_TEXT + r")\](?:\[([^\]]*)\])?")
-_TOKEN_RE = re.compile(r"[A-Za-z0-9_]{2,}")
+# Unicode word characters: an ASCII-only class cuts "configuración" into "configuraci", a token no page holds.
+_TOKEN_RE = re.compile(r"\w{2,}")
 _INVISIBLE_RE = re.compile("[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]")
 _SECRET_FINDING_TERMS = (
     "hardcoded",
