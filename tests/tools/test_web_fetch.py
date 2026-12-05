@@ -43,3 +43,25 @@ def test_collapses_blank_lines() -> None:
     html = "<p>a</p><br/><br/><br/><br/><p>b</p>"
     md = _html_to_markdown(html)
     assert "\n\n\n" not in md
+
+
+def test_a_local_address_the_agent_asked_for_is_refused_with_the_route_that_works() -> None:
+    from alpi.tools.web_extract import WebExtract
+    from alpi.tools.web_fetch import WebFetch
+
+    local = (
+        "http://127.0.0.1:8123/status.json", "http://localhost:8123/", "http://[::1]:8123/",
+        "http://[::ffff:127.0.0.1]:8123/", "http://someone@127.0.0.1/",
+    )
+    for url in local:
+        refused = WebFetch().run(url=url)
+        assert not refused.ok and refused.error.startswith("refused: ") and "`terminal` request" in refused.error, url
+    assert "`terminal` request" in WebExtract().run(url="http://127.0.0.1:8123/status.json", question="build?").error
+
+    elsewhere = (
+        "http://10.0.0.5/", "http://169.254.169.254/latest/meta-data/", "ftp://127.0.0.1/",
+        "http://127.0.0.1@10.0.0.5/",
+    )
+    for url in elsewhere:
+        refused = WebFetch().run(url=url)
+        assert not refused.ok and "terminal" not in refused.error, url

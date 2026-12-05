@@ -31,6 +31,7 @@
 - MCP tool descriptions no longer repeat the "third-party content" warning, about 290 characters per tool in every request; each result still arrives marked as untrusted data.
 - `alpi digest` shows failed tool calls: per tool, its calls in the window, how many failed and the most common error, computed from the run journals. `--json` lists every tool.
 - A ChatGPT plan that reaches its usage limit in the middle of a reply now says so and points at ChatGPT's usage settings; the turn used to fail with "the stream reported an error".
+- `web_fetch` and `web_extract` still refuse an address of the machine alpi runs on, and now say why and where a server the agent started itself can be read from (`terminal`).
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 
