@@ -66,7 +66,7 @@
 | Documents | `attach_file`, `pdf` | Attach a file you made; `pdf` makes a PDF from Markdown in `out/` and attaches it. |
 | Terminal | `terminal` | Shell commands when no native tool fits. Approval + guards apply. |
 | Web/browser | `web_search`, `web_fetch`, `web_extract`, `browser`, `research` | Web information; `research` is read-only sub-agent work. |
-| Memory | `memory`, `todo` | Durable profile memory and per-turn task tracking. |
+| Memory | `memory`, `todo` | Durable profile memory and per-turn task tracking. `todo(action="add", items=[…])` adds a whole plan in one call; `content` adds one task; a line break starts another task. A list holds at most 50 tasks of 500 characters; an `add` past that is refused whole. |
 | Skills/state | `skill`, `db` | Create/run reusable skills; skill-local SQLite state (`db` is withheld from peers without `tools.allow`; member devices keep it). |
 | Communication | `notify`, `email`, `schedule`, `peer`, `workgroup`, `ask_user` | Push to the owner's apps, reach third parties by email, schedules, ALP peers/workgroups, clarification UI. |
 | Media | `read_image`, `tts`, `stt` | Vision, speech synthesis, speech transcription. |

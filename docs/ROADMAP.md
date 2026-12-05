@@ -84,11 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Tools a cheap model calls right
 
-- **TODO.LIST** — `todo` adds several tasks in one call
-  `feature · alpi · agent · low`
-  note: three tasks and starting the first took four model calls.
-  accept: `add` takes a list; a test.
-
 - **SKILL.HOT-PATH** — Running a skill and searching knowledge are tools of their own
   `feature · alpi · agent · normal`
   note: `skill_run(name, args)` and `knowledge_search(query, k)` with real `required` lists, the management actions

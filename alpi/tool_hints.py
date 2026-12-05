@@ -94,8 +94,11 @@ def arg_hint(tool_name: str, args: dict) -> str:
         return action
     if tool_name == "todo":
         action = args.get("action", "")
-        content = str(args.get("content", ""))
-        return f"{action} {truncate(content, 30)}" if content else action
+        from alpi.tools.todo import _tasks
+        tasks = _tasks(args.get("content"), args.get("items"))
+        if len(tasks) > 1:
+            return f"{action} {len(tasks)} tasks · {truncate(tasks[0], 30)}"
+        return f"{action} {truncate(tasks[0], 30)}" if tasks else action
     if tool_name == "schedule":
         action = str(args.get("action", ""))
         if action == "add":

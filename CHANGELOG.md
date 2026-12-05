@@ -22,6 +22,7 @@
 - The system prompt describes only the tools a profile has: a profile that denies `skill`, `memory` or the web tools no longer receives their guidance sections (about 2,600 tokens in all) or the skills index, and the opening sentence stops promising shell, web and schedule tools it lacks. The pronoun rule for `AGENT.md` versus `USER.md` and the "persisted content is written in English" rule are each stated once instead of in the prompt and in three tool descriptions.
 - A profile is offered `email` only with a configured account, `peer` only with a pinned peer, and the workgroup tools only when it is in a workgroup: models were calling them where they could only fail, and their schemas rode in every request. `alpi doctor` lists them as information, not as warnings.
 - **Breaking:** `workflow` is off by default. A profile that uses it adds `tools: {enable: [workflow]}` to its `config.yaml`; everyone else stops carrying its schema in every request. Almost every `workflow` call seen in real use failed.
+- `todo` adds several tasks in one call (`items`), so a plan of three steps costs one model call instead of three. A list holds at most 50 tasks of 500 characters each.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

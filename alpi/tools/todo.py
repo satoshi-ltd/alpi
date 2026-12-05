@@ -10,6 +10,9 @@ from alpi.tools.base import Tool, ToolResult
 _PENDING = "pending"
 _IN_PROGRESS = "in_progress"
 _COMPLETED = "completed"
+# The whole list returns on every call and open tasks ride in engine notes that compaction keeps.
+MAX_TASKS = 50
+MAX_TASK_CHARS = 500
 
 # Engine binds this around tool calls so each tool sees its own session's list.
 _active_store: ContextVar[list[dict[str, Any]] | None] = ContextVar(
@@ -40,7 +43,7 @@ class Todo(Tool):
         "Actions: list | add | start | complete | clear.\n"
         "\n"
         "Workflow:\n"
-        "  • `add` new tasks upfront — they enter as `pending`\n"
+        "  • `add` every task upfront in ONE call with `items` — they enter as `pending`\n"
         "  • `start` a task before working on it — moves it to `in_progress`\n"
         "  • only ONE task may be `in_progress` at a time\n"
         "  • `complete` immediately when a step is done\n"
@@ -64,7 +67,11 @@ class Todo(Tool):
                 "type": "string",
                 "enum": ["list", "add", "start", "complete", "clear"],
             },
-            "content": {"type": "string", "description": "Task content for 'add'."},
+            "content": {"type": "string", "description": "One task for 'add'."},
+            "items": {
+                "type": "array", "items": {"type": "string"},
+                "description": "Several tasks for 'add', in order.",
+            },
             "index": {
                 "type": "integer",
                 "description": "Task index for 'start' or 'complete'.",
@@ -73,7 +80,7 @@ class Todo(Tool):
         "required": ["action"],
     }
 
-    def run(self, action: str, content: str = "", index: int | None = None) -> ToolResult:
+    def run(self, action: str, content: Any = "", index: int | None = None, items: Any = None) -> ToolResult:
         store = _active_store.get()
         if store is None:
             # No binding → ephemeral list (non-engine callers, isolated tests).
@@ -83,9 +90,15 @@ class Todo(Tool):
                 return ToolResult(ok=True, output="(no todos)")
             return ToolResult(ok=True, output=_format(store))
         if action == "add":
-            if not content:
-                return ToolResult(ok=False, output="", error="'content' required for add")
-            store.append({"content": content, "status": _PENDING})
+            tasks = _tasks(content, items)
+            if not tasks:
+                return ToolResult(ok=False, output="", error="'items' (a list of tasks) or 'content' (one task) required for add")
+            if len(store) + len(tasks) > MAX_TASKS or any(len(task) > MAX_TASK_CHARS for task in tasks):
+                return ToolResult(
+                    ok=False, output="",
+                    error=f"too much for one list: at most {MAX_TASKS} tasks of {MAX_TASK_CHARS} characters each. Nothing was added; keep the plan to its main steps",
+                )
+            store.extend({"content": task, "status": _PENDING} for task in tasks)
             return ToolResult(ok=True, output=_format(store))
         if action == "start":
             if index is None or not (0 <= index < len(store)):
@@ -111,6 +124,13 @@ class Todo(Tool):
             store.clear()
             return ToolResult(ok=True, output="(cleared)")
         return ToolResult(ok=False, output="", error=f"unknown action: {action}")
+
+
+def _tasks(content: Any, items: Any) -> list[str]:
+    given = [content, *items] if isinstance(items, list) else [content, items]
+    flat = [task for entry in given for task in (entry if isinstance(entry, list) else [entry])]
+    lines = [line for task in flat if isinstance(task, str) for line in task.splitlines()]
+    return [line.strip() for line in lines if line.strip()]
 
 
 _MARK = {_PENDING: "[ ]", _IN_PROGRESS: "[·]", _COMPLETED: "[x]"}
