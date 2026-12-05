@@ -117,7 +117,7 @@ def skills_index_block(home: Path, cfg_raw: dict[str, Any] | None = None) -> str
         desc = meta.get("description") or ""
         if len(desc) > _INDEX_DESC_MAX:
             desc = desc[: _INDEX_DESC_MAX - 1].rstrip() + "…"
-        cat = meta.get("category") or "miscellaneous"
+        cat = meta.get("category") or p.parent.name
         by_cat.setdefault(cat, []).append((name, desc))
     for cat in sorted(by_cat):
         lines.append(f"  {cat}:")
@@ -192,6 +192,54 @@ def _is_pinned(skill_dir: Path) -> bool:
     return (meta.get("pinned") or "").strip().lower() == "true"
 
 
+_HEADER_YAML_MAX = 16_384
+_META_VALUE_MAX = 2_000
+_META_NODES_MAX = 200
+
+
+def _frontmatter_lines(raw: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for line in raw.strip("\n").splitlines():
+        # Column 0 only: an indented line belongs to the value above it and must never set a field of its own.
+        if ":" in line and line[:1] not in " \t":
+            k, v = line.split(":", 1)
+            out[k.strip()] = "" if v.strip().startswith("#") else v.strip()
+    return out
+
+
+def _meta_nodes(value: object, depth: int = 0) -> int:
+    if not isinstance(value, (list, dict)):
+        return 1
+    if depth >= 6:
+        return _META_NODES_MAX + 1
+    total = 1
+    for item in (value.values() if isinstance(value, dict) else value):
+        total += _meta_nodes(item, depth + 1)
+        if total > _META_NODES_MAX:
+            break
+    return total
+
+
+def _flat_meta_value(value: object) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return " ".join(value.split())[:_META_VALUE_MAX]
+    # Counted before it is expanded: YAML aliases share one object, so a few lines can describe billions of items.
+    if _meta_nodes(value) > _META_NODES_MAX:
+        return ""
+    if isinstance(value, list) and all(not isinstance(item, (list, dict)) for item in value):
+        return ("[" + ", ".join(_flat_meta_value(item) for item in value) + "]")[:_META_VALUE_MAX]
+    if isinstance(value, (list, dict)):
+        try:
+            return json.dumps(value, ensure_ascii=False, default=str)[:_META_VALUE_MAX]
+        except (TypeError, ValueError, RecursionError):
+            return ""
+    return str(value)[:_META_VALUE_MAX]
+
+
 def _frontmatter_from_text(text: str) -> dict[str, str]:
     if not text.startswith("---"):
         return {}
@@ -199,11 +247,27 @@ def _frontmatter_from_text(text: str) -> dict[str, str]:
         _, raw, _ = text.split("---", 2)
     except ValueError:
         return {}
+    plain = _frontmatter_lines(raw)
+    if len(raw) > _HEADER_YAML_MAX:
+        return plain
+    try:
+        from alpi import yamlfast
+        parsed = yamlfast.safe_load(raw)
+    except Exception:  # noqa: BLE001
+        return plain
+    if not isinstance(parsed, dict):
+        return plain
     out: dict[str, str] = {}
-    for line in raw.strip().splitlines():
-        if ":" in line:
-            k, v = line.split(":", 1)
-            out[k.strip()] = v.strip()
+    for key, value in parsed.items():
+        if not isinstance(key, str):
+            continue
+        written = plain.get(key, "")
+        quoted = len(written) >= 2 and written[0] == written[-1] and written[0] in "'\""
+        # A value on its key's line stays verbatim (YAML would cut `C# code` and read `1.10` as 1.1); YAML only for quoted, block or below-line values.
+        if not written or quoted or (written[0] in "|>" and not isinstance(value, (list, dict))):
+            out[key] = _flat_meta_value(value)
+        else:
+            out[key] = written
     return out
 
 
@@ -1071,6 +1135,9 @@ def _create(
     if len(body) > MAX_BODY_CHARS:
         return ToolResult(ok=False, output="",
                           error=f"body too long ({len(body)}); limit is {MAX_BODY_CHARS}")
+    # The header may leave `category` out, but a new skill needs the folder it is created in.
+    if not (category or "").strip():
+        return ToolResult(ok=False, output="", error=f"category: required to create a skill; one of: {sorted(CATEGORIES)}")
 
     pseudo_meta = {
         "name": name,
@@ -1854,6 +1921,12 @@ def _set_meta(
         _, raw_front, body = text.split("---", 2)
     except ValueError:
         return ToolResult(ok=False, output="", error="malformed frontmatter")
+
+    if any(line[:1] in " \t-" or (line.split(":", 1)[-1].strip()[:1] in ("|", ">")) for line in raw_front.strip().splitlines() if line.strip()):
+        return ToolResult(
+            ok=False, output="",
+            error="this header holds values that span several lines; set_meta rewrites one line per field. Edit SKILL.md with read_file and edit_file",
+        )
 
     # Preserve file order; only changed keys move.
     lines: list[tuple[str, str]] = []

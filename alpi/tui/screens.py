@@ -740,22 +740,8 @@ class SkillsPanel(FloatingPanel):
 
 
 def _read_frontmatter(path: Path) -> dict:
-    if not path.exists():
-        return {}
-    text = path.read_text()
-    if not text.startswith("---"):
-        return {}
-    try:
-        _, raw, _ = text.split("---", 2)
-    except ValueError:
-        return {}
-    meta: dict = {}
-    for line in raw.strip().splitlines():
-        if ":" not in line:
-            continue
-        k, v = line.split(":", 1)
-        meta[k.strip()] = v.strip()
-    return meta
+    from alpi.tools.skill import _frontmatter
+    return _frontmatter(path)
 
 
 def fmt_remaining(seconds: float) -> str:

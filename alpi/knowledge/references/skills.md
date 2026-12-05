@@ -14,6 +14,8 @@
 
 ## Frontmatter
 
+The header is YAML. Only `name` and `description` are required; `category` may be left out of the header (the skill is listed under its folder, and `create` still needs it to pick that folder). A skill written for the open `SKILL.md` format loads unchanged: unknown keys (`license`, `metadata`, `allowed-tools`) are ignored and nested keys are never read as alpi fields. Only a line starting in the first column sets a field. Lists may be inline (`[a, b]`) or one item per line. `set_meta` refuses a header whose values span several lines; change such a file with `read_file` and `edit_file`.
+
 ```yaml
 ---
 name: whoop-integration

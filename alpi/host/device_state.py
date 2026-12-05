@@ -1640,16 +1640,8 @@ def _skill_row(
 
 
 def _skill_description_from_text(text: str) -> str | None:
-    if not text.startswith("---"):
-        return None
-    for line in text.splitlines()[1:]:
-        line = line.strip()
-        if line == "---":
-            break
-        if line.startswith("description:"):
-            value = line.split(":", 1)[1].strip().strip('"').strip("'")
-            return value or None
-    return None
+    from alpi.tools.skill import _frontmatter_from_text
+    return _frontmatter_from_text(text).get("description") or None
 
 
 def _skill_body_from_text(text: str) -> str:

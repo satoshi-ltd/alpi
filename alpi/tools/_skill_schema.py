@@ -109,7 +109,7 @@ def _check_category(meta: dict[str, str], categories: set[str]) -> list[Issue]:
     cat = (meta.get("category") or "").strip()
     valid = sorted(categories)
     if not cat:
-        return [Issue("category", "error", f"required; one of: {valid}")]
+        return []
     if cat not in categories:
         return [Issue(
             "category", "error",

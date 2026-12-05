@@ -81,7 +81,7 @@ about alpi. See [ARCHITECTURE.md](ARCHITECTURE.md) for the tool layer.
 
 ## Frontmatter
 
-`SKILL.md` begins with YAML-like frontmatter:
+`SKILL.md` begins with a YAML header. Only `name` and `description` are required, so a skill written for the open `SKILL.md` format (a folded `description: >-`, `license`, `metadata:`, `allowed-tools`) loads as it is once its folder sits under a category directory: keys alpi does not know are ignored, nested maps never count as alpi fields, and a header without `category` is listed under the folder it lives in. A value written on its key's line is read exactly as written, so `Use C# code` and `version: 1.10` keep their text; quoted strings, block scalars and lists written one item per line are read as YAML. A header that is not valid YAML, or longer than 16 KB, is read line by line. Only a line that starts in the first column sets a field, so nothing nested or inside a block can override `pinned`, `origin` or `description`; a value that would expand past 200 items (YAML aliases) or 2,000 characters is dropped or cut. `set_meta` rewrites one line per field and refuses a header whose values span several lines.
 
 ```yaml
 ---
@@ -505,6 +505,5 @@ Skills from other agents usually map cleanly for the simple case
 | Caches, counters, runtime SQLite at skill root | Move to `state/` |
 | `DESCRIPTION.md` at category level | Drop; redundant |
 
-The frontmatter also needs adapting: alpi uses flat fields (`name`,
-`description`, `category`, etc.) instead of nested tool-specific
-metadata.
+The frontmatter needs no adapting to load: `name` and `description` are enough. alpi's own fields (`category`,
+`requires_env`, `keywords`, …) are flat top-level keys; add the ones the skill needs.

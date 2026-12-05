@@ -84,12 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Platform
 
-- **SKILL.OPEN-FORMAT** — A skill written for the open format loads as it is
-  `feature · alpi · agent · normal`
-  note: `category` is required and the header is not parsed as YAML.
-  accept: the header is YAML; `category` is optional; unknown keys are ignored; a `SKILL.md` from the open format
-  loads in a test.
-
 - **MCP.NOTE-ONCE** — An MCP tool's description carries no repeated notice
   `feature · alpi · agent · low`
   note: every MCP schema adds about 290 characters of notice that the result envelope already repeats; the two
@@ -648,6 +642,13 @@ The fleet runs one family; most users will run another.
   contains no `_backdrop_x`; the table, code, figure and chart tests are unchanged.
 
 #### Release chain
+
+- **TEST.BROWSER-SELFSTART** — A real-browser download test fails once in a while
+  `bug · alpi · agent · low`
+  note: `tests/tools/test_browser_real.py::test_a_navigate_to_a_file_does_not_leave_the_page_free_to_save_more`
+  failed once inside the full `--integration` run of 2026-12-05 (the snapshot came back before the page's own
+  download was refused) and passed three times alone. It stops `validate.py` at the alpi suite.
+  accept: the test waits for the refusal it asserts instead of racing the page; 50 runs in a row pass.
 
 - **SEC.ACTIONS-PIN** — Every GitHub action is pinned to a commit
   `chore · alpi · agent · normal`

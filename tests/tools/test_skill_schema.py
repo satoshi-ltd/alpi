@@ -91,9 +91,8 @@ def test_description_trailing_period_warns() -> None:
 
 # category
 
-def test_category_required() -> None:
-    issues = _validate(category="")
-    assert any(i.field == "category" and i.severity == "error" for i in issues)
+def test_category_is_optional_in_a_header() -> None:
+    assert not [i for i in _validate(category="") if i.field == "category"]
 
 
 def test_category_unknown_is_error() -> None:
