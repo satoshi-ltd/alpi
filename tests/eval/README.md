@@ -77,6 +77,7 @@ raise `--repeat` before reading a small difference as an effect.
 | Task | What it exercises |
 |---|---|
 | `skill-run` | `skill(action="run")` needs both `name` and `args` |
+| `skill-run-fenced` | the same, for a profile that denies `terminal` and so sees only `action`, `name`, `args` and `file` |
 | `knowledge-follow-up` | a second look-up after `knowledge(action="search")` |
 | `default-with-test` | a value changed together with the test that pins it |
 | `server-query` | a server started in the background, queried and stopped |

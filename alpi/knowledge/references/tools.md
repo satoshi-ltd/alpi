@@ -29,7 +29,8 @@
   `files_only=true` lists `path:count` per file. A result cut at `limit` ends
   with how many matches or files were left out.
 - Tool availability is dynamic: unavailable tools are hidden from the schema;
-  `tools.deny` hides and refuses tools per profile. A probe tests what fails at
+  `tools.deny` hides and refuses tools per profile; a denied action also takes
+  the parameters only it reads out of the schema (`knowledge`, `skill`). A probe tests what fails at
   call time, not a proxy: `browser` requires Chromium's system libraries, not
   just an importable `playwright`.
 - Attachments are turn input unless explicitly learned. Output attachments are

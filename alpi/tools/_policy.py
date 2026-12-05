@@ -117,17 +117,26 @@ def denied_schema(
     keep = frozenset() if "*" in denied else frozenset(a for a in enum if a not in denied)
     if not keep:
         return None
-    trimmed = _trim_actions(schema, keep)
-    if action_parameters:
-        needed = {p for action in keep for p in action_parameters.get(action, frozenset())}
-        owned = {p for params in action_parameters.values() for p in params}
-        properties = trimmed["function"]["parameters"]["properties"]
-        for param in list(properties):
-            if param in owned and param not in needed:
-                properties.pop(param)
-        required = trimmed["function"]["parameters"].get("required")
-        if isinstance(required, list):
-            trimmed["function"]["parameters"]["required"] = [r for r in required if r in properties]
+    return pruned_parameters(_trim_actions(schema, keep), action_parameters)
+
+
+def pruned_parameters(schema: dict, action_parameters: dict[str, frozenset[str]] | None) -> dict:
+    # Whatever narrowed the action enum (a profile deny, a peer's tools.allow, the member fence), the parameters only the missing actions read go with them.
+    prop = _action_property(schema)
+    enum = prop.get("enum") if prop is not None else None
+    if not action_parameters or not isinstance(enum, list):
+        return schema
+    needed = {p for action in enum for p in action_parameters.get(action, frozenset())}
+    owned = {p for params in action_parameters.values() for p in params}
+    properties = schema["function"]["parameters"]["properties"]
+    if not any(param in owned and param not in needed for param in properties):
+        return schema
+    trimmed = copy.deepcopy(schema)
+    parameters = trimmed["function"]["parameters"]
+    parameters["properties"] = {k: v for k, v in parameters["properties"].items() if k not in owned or k in needed}
+    required = parameters.get("required")
+    if isinstance(required, list):
+        parameters["required"] = [r for r in required if r in parameters["properties"]]
     return trimmed
 
 

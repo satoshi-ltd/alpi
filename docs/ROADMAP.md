@@ -84,15 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Tools a cheap model calls right
 
-- **SKILL.ACTION-PARAMS** — `skill` shows only the parameters of the actions a profile may call
-  `feature · alpi · agent · high`
-  note: in a flat schema only `action` can be required. `knowledge` trims its parameters per allowed action
-  (`action_parameters`, [knowledge_base.py](../alpi/tools/knowledge_base.py) `:1427`); `skill` does not, so a profile
-  that may only run skills still sees `tools`, `subdir`, `requires_env` and `platforms`, and the model sends them
-  instead of `args`: 47 % of one profile's `skill` calls failed, and 11 % of its runs never ran the skill.
-  accept: a profile allowed only `skill:run`, `view` and `list` gets a schema with `action`, `name` and `args`; the
-  battery's skill cases score at least as before; tests on the schema.
-
 - **KB.SEARCH-PATH** — `knowledge(action="search")` with a path opens the page
   `bug · alpi · agent · normal`
   note: 434 calls on one profile sent `search` without `query` after a first search, 369 of them with a page `path`:
@@ -130,7 +121,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 - **SKILL.HOT-PATH** — Running a skill and searching knowledge are tools of their own
   `feature · alpi · agent · normal`
-  depends: SKILL.ACTION-PARAMS
   note: `skill_run(name, args)` and `knowledge_search(query, k)` with real `required` lists, the management actions
   staying in `skill` and `knowledge`. Each schema change costs every profile one uncached prefix, and personas and
   skills cite the old form, so both forms are accepted for a while.
@@ -204,6 +194,16 @@ At most one agent task.
 ## Needs creator
 
 ### Verification
+
+- **EVAL.FIRST-RUN** — The battery's first real run gives the v0.20 changes their numbers
+  `verify · alpi · creator · high`
+  note: the battery (`uv run python -m tests.eval`) has only run with its stub model. Its seven tasks are not
+  calibrated against a real model, and SKILL.ACTION-PARAMS shipped on its schema tests alone: its accept asked for
+  the battery's skill cases to score at least as before. `skill-run-fenced` (a profile that denies `terminal`) is
+  the case that change moves; `skill-run` sees the same schema before and after. It needs a provider key and a
+  spend cap.
+  accept: one run of the fleet's model with `--baseline` at the commit before the v0.20 branch and `--repeat 3`,
+  its table kept with the release notes; a task no model passes on either side is fixed or dropped.
 
 - **MOB.CLIENT-VERIFY** — Streaming, reconnection and the app lock behave on a phone
   `verify · mobile · creator · normal`
@@ -500,6 +500,14 @@ The fleet runs one family; most users will run another.
 ### Faults
 
 #### Unattended runs
+
+- **SKILL.DESC-TRIM** — The `skill` description speaks only of the actions a profile has
+  `bug · alpi · agent · low`
+  note: a profile that cannot author skills no longer sees the authoring parameters, but the tool's description
+  still documents `create`, `edit`, `patch`, `fields={...}`, `subdir` and `confirm_user_skill`
+  ([skill.py](../alpi/tools/skill.py)). Trimming it costs those profiles one uncached prefix. Found by review on
+  2026-12-05.
+  accept: the description of a trimmed `skill` names only the remaining actions and parameters; a test.
 
 - **TERM.ORPHANS** — A background command whose shell has ended can still have its children stopped
   `bug · alpi · agent · normal`

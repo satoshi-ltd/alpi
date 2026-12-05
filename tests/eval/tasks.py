@@ -488,6 +488,12 @@ TASKS: list[Task] = [
         setup=_skill_setup, check=_skill_check, solve=_skill_solve,
     ),
     Task(
+        id="skill-run-fenced",
+        prompt=f"Use the badge skill to get the badge code of {_BADGE_PERSON} and tell me the code.",
+        setup=_skill_setup, check=_skill_check, solve=_skill_solve,
+        config={"tools": {"deny": ["terminal"]}},
+    ),
+    Task(
         id="knowledge-follow-up",
         prompt=(
             "From the knowledge base: within how many days can an annual plan be refunded, and which team "

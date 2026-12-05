@@ -632,6 +632,23 @@ class Skill(Tool):
         "user) need confirm_user_skill=true for edit, patch, add_file, "
         "remove_file and delete."
     )
+    # In a flat schema only `action` can be required, so a profile that may only run skills must not see the authoring parameters: a cheap model fills them in place of `args`.
+    action_parameters = {
+        "list": frozenset(),
+        "view": frozenset({"name", "file"}),
+        "create": frozenset({"name", "body", "category", "description", "requires_env", "requires_bins", "requires_config", "platforms", "tools", "keywords", "output_schema"}),
+        "edit": frozenset({"name", "body", "confirm_user_skill"}),
+        "patch": frozenset({"name", "subdir", "filename", "old_string", "new_string", "confirm_user_skill"}),
+        "add_file": frozenset({"name", "subdir", "filename", "content", "confirm_user_skill"}),
+        "remove_file": frozenset({"name", "subdir", "filename", "confirm_user_skill"}),
+        "delete": frozenset({"name", "confirm_user_skill"}),
+        "validate": frozenset({"name"}),
+        "reset_state": frozenset({"name", "confirm_user_skill"}),
+        "set_meta": frozenset({"name", "fields", "confirm_user_skill", "category", "description", "requires_env", "requires_bins", "requires_config", "platforms", "tools", "keywords", "output_schema"}),
+        "run": frozenset({"name", "args"}),
+        "test": frozenset({"name", "args"}),
+        "invoke": frozenset({"name", "args"}),
+    }
     parameters = {
         "type": "object",
         "properties": {

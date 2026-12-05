@@ -101,3 +101,59 @@ def test_a_workgroup_phase_scope_does_not_pose_as_a_config_deny(tmp_home_no_env,
     )
     assert result.ok is False
     assert "phase boundary" in result.error and "config.yaml" not in result.error
+
+
+def test_a_profile_that_may_only_run_view_and_list_skills_sees_action_name_args_and_file() -> None:
+    from alpi.tools.skill import Skill
+
+    others = [f"skill:{a}" for a in Skill.action_parameters if a not in ("run", "view", "list")]
+    trimmed = _schema("skill", others)["function"]["parameters"]
+
+    assert trimmed["properties"]["action"]["enum"] == ["list", "view", "run"]
+    assert sorted(trimmed["properties"]) == ["action", "args", "file", "name"]
+
+
+def test_a_profile_that_may_only_run_skills_sees_action_name_and_args() -> None:
+    from alpi.tools.skill import Skill
+
+    others = [f"skill:{a}" for a in Skill.action_parameters if a != "run"]
+
+    assert sorted(_schema("skill", others)["function"]["parameters"]["properties"]) == ["action", "args", "name"]
+
+
+def test_denying_terminal_takes_the_authoring_parameters_out_of_the_skill_schema() -> None:
+    properties = _schema("skill", _policy.effective_denies(["terminal"]))["function"]["parameters"]["properties"]
+
+    assert sorted(properties) == ["action", "args", "file", "name"]
+
+
+def test_every_skill_action_and_parameter_is_accounted_for() -> None:
+    from alpi.tools.skill import Skill
+
+    properties = set(Skill.parameters["properties"]) - {"action"}
+    declared = set().union(*Skill.action_parameters.values())
+
+    assert set(Skill.action_parameters) == set(Skill.parameters["properties"]["action"]["enum"])
+    assert declared == properties
+    for action in ("run", "test", "invoke"):
+        assert Skill.action_parameters[action] == {"name", "args"}
+    assert Skill.action_parameters["view"] == {"name", "file"} and Skill.action_parameters["list"] == frozenset()
+
+
+def test_a_peer_whose_tool_list_names_skill_actions_gets_the_same_trimmed_schema() -> None:
+    with _policy.use(["skill:run", "skill:view", "skill:list"], "peer 'carol'"):
+        properties = _schema("skill", [])["function"]["parameters"]["properties"]
+
+    assert properties["action"]["enum"] == ["list", "view", "run"]
+    assert sorted(properties) == ["action", "args", "file", "name"]
+
+
+def test_a_member_device_does_not_see_the_authoring_parameters_either(tmp_home_no_env) -> None:
+    from alpi.host.connection_context import ConnectionContext, use as use_connection
+
+    member = ConnectionContext(connection_id="c2", device_id="d2", source="remote", role="member")
+    with use_connection(member):
+        properties = _schema("skill", [])["function"]["parameters"]["properties"]
+
+    assert not {"body", "subdir", "tools", "requires_env", "platforms", "fields"} & set(properties)
+    assert {"action", "name", "args"} <= set(properties)

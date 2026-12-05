@@ -645,7 +645,7 @@ def test_the_knowledge_task_needs_a_page_opened_not_just_a_search(tmp_path: Path
 
 def test_the_seed_tasks_cover_the_cases_the_fleet_fails() -> None:
     assert [task.id for task in tasks.TASKS] == [
-        "skill-run", "knowledge-follow-up", "default-with-test", "server-query", "edit-tabs", "hidden-folder",
+        "skill-run", "skill-run-fenced", "knowledge-follow-up", "default-with-test", "server-query", "edit-tabs", "hidden-folder",
         "hanging-test",
     ]
 

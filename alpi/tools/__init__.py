@@ -109,8 +109,11 @@ def schemas(deny: frozenset[str] | set[str] | None = None) -> list[dict]:
     schemas = sorted(
         (
             schema for schema in (
-                _policy.denied_schema(
-                    _policy.allowed_schema(cls.schema()) or {}, deny,
+                _policy.pruned_parameters(
+                    _policy.denied_schema(
+                        _policy.allowed_schema(cls.schema()) or {}, deny,
+                        getattr(cls, "action_parameters", None),
+                    ) or {},
                     getattr(cls, "action_parameters", None),
                 ) or None
                 for cls in _current_tools().values()
@@ -124,8 +127,12 @@ def schemas(deny: frozenset[str] | set[str] | None = None) -> list[dict]:
     if not private_areas_fenced():
         return schemas
     peer = _policy.fences_private_areas()
+    tools = _current_tools()
     return [
-        _member_schema(schema) for schema in schemas
+        _policy.pruned_parameters(
+            _member_schema(schema), getattr(tools.get(_schema_name(schema)), "action_parameters", None),
+        )
+        for schema in schemas
         if not (peer and _schema_name(schema) in _FENCED_OUT_TOOLS)
     ]
 
