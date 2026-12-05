@@ -16,6 +16,9 @@
 - A tool result over its size cap keeps its first four fifths and its last fifth
   around a line `… [N chars elided by tool budget] …`: the middle is gone, so ask
   again more narrowly for what it held.
+- `delegate` and `research` sub-agents are given today's date. A `delegate` or
+  `research` batch whose tasks all failed comes back as a failed call, with each
+  failure listed.
 - Content `search` filters each matched file through the same sensitive-path
   denylist as `read_file`; credential-store filenames may be discoverable in
   filename mode, but their contents are never returned.

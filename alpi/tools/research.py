@@ -9,6 +9,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from alpi import clock
 from alpi import config as cfg_mod
 from alpi import llm
 from alpi.home import get_home
@@ -228,7 +229,10 @@ class Research(Tool):
         for i, (task, r) in enumerate(zip(tasks, results)):
             body = r.output if r.ok else f"[failed: {r.error}]"
             parts.append(f"## Task {i + 1}: {task['brief']}\n\n{body}")
-        return ToolResult(ok=True, output="\n\n---\n\n".join(parts))
+        output = "\n\n---\n\n".join(parts)
+        if not any(r.ok for r in results):
+            return ToolResult(ok=False, output=output, error=f"all {total} research tasks failed: {results[0].error}")
+        return ToolResult(ok=True, output=output)
 
     def _run_single(self, brief: str, depth: str = "normal") -> ToolResult:
         budget = _call_budget.get() or _CallBudget(max_usd(cfg_mod.load(get_home())))
@@ -257,7 +261,7 @@ class Research(Tool):
 
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": brief},
+            {"role": "user", "content": f"{brief}\n\n{clock.now_block()}"},
         ]
 
         iteration = 0

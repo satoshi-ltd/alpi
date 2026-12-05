@@ -14,6 +14,7 @@
 - A tool result too long for its budget keeps its end as well as its start, with one marker between them, so the error a command prints last is no longer the part that gets dropped.
 - A web page or file can no longer print the marker that closes the "this is data" envelope and continue outside it. The answer you type to a question from the agent reaches it marked as your own words, not as tool data.
 - A reply cut at the output limit before any text was written is told so, and asked to answer briefly, instead of being treated as an empty reply and retried on a stronger model, which made the next attempt longer.
+- Sub-agents started with `delegate` or `research` are told today's date, so "the latest" no longer means their training date; a `delegate` or `research` batch in which every task failed is reported as failed.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

@@ -84,12 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Faults the fleet meets
 
-- **DELEGATE.DATE** — Sub-agents know today's date and a failed batch says so
-  `bug · alpi · agent · low`
-  note: a sub-agent's prompt has no date, so it searches for "the latest" from its training date; a batch returns
-  `ok=True` when every task failed.
-  accept: the sub-agent's first message carries the date; a batch whose tasks all failed returns `ok=False`; tests.
-
 - **KB.UNICODE** — The lexical knowledge search reads accented words
   `bug · alpi · agent · normal`
   note: `_TOKEN_RE = [A-Za-z0-9_]{2,}` cuts "configuración" into `configuraci`.

@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+from alpi import clock
 from alpi import config as cfg_mod
 from alpi import llm
 from alpi.home import get_home
@@ -289,7 +290,10 @@ class Delegate(Tool):
         for i, (task, r) in enumerate(zip(tasks, results)):
             body = r.output if r.ok else f"[failed: {r.error}]"
             parts.append(f"## Task {i + 1}: {task['goal']}\n\n{body}")
-        return ToolResult(ok=True, output="\n\n---\n\n".join(parts))
+        output = "\n\n---\n\n".join(parts)
+        if not any(r.ok for r in results):
+            return ToolResult(ok=False, output=output, error=f"all {total} delegated tasks failed: {results[0].error}")
+        return ToolResult(ok=True, output=output)
 
     def _run_single(
         self,
@@ -331,6 +335,8 @@ class Delegate(Tool):
         ]
 
         user_content = goal if not context else f"{goal}\n\n# Context\n\n{context}"
+        # In the user message, not the system prompt: the date changes daily and the system text is the cached prefix.
+        user_content = f"{user_content}\n\n{clock.now_block()}"
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": _system_prompt(cfg.workspace_path)},
             {"role": "user", "content": user_content},

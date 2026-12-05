@@ -569,7 +569,7 @@ Frontmatter (auto-populated on `create`): `name`, `description`, `category`, `ve
 
 ### Research (read-only sub-agent, `alpi/tools/research.py`)
 
-Spawns a sub-agent with a read-only toolset (`web_search`, `web_fetch`, `web_extract`, `read_file`, `search`). Returns a single synthesised report; the main agent never sees the intermediate tool trace.
+Spawns a sub-agent with a read-only toolset (`web_search`, `web_fetch`, `web_extract`, `read_file`, `search`). Returns a single synthesised report; the main agent never sees the intermediate tool trace. Its first message, like a `delegate` sub-agent's, ends with the same date-and-time block a user turn carries (never the system prompt, which is the cached prefix).
 
 **Depth tiers** instead of a numeric `max_steps`: `depth="fast"|"normal"|"deep"`. The step ceilings are product constants (`DEPTH_STEPS_DEFAULTS`, 8 / 15 / 30). Locks the model to three buckets (fast = single-answer, normal = comparative, deep = exhaustive); `fast` and `deep` double as the model-tier names, so a depth also picks the matching tier when the profile configures one.
 
@@ -637,7 +637,7 @@ providers receive no OpenRouter-only fields. `prefix_diag.py` compares bounded
 request-shape hashes per conversation and records causes, never prompt text.
 Caching and diagnostics are best-effort and cannot fail a provider call.
 
-**Batch parallel mode.** Both `research` and `delegate` accept `tasks: [...]` (up to 3) and run them concurrently via `ThreadPoolExecutor(max_workers=3)`. Isolation is provided by `_state.py`: `_emit`, `_interrupt_getter`, `_usage_sink` are `contextvars.ContextVar`, so each worker thread sees its own values without racing on module globals. Workers re-seed `interrupt_getter` + `usage_sink` from the parent context (Python's `ThreadPoolExecutor` doesn't propagate ContextVars automatically) and install a per-task prefixed `emit` so TUI progress lines read `[i/N] <tag> · <msg>`. Results aggregate into one markdown report with per-task sections; per-task failures are captured inline as `[failed: <error>]` instead of aborting the batch. Cap is hardcoded at 3 — bumping would need a config knob *and* would multiply LLM cost linearly; not a default worth moving.
+**Batch parallel mode.** Both `research` and `delegate` accept `tasks: [...]` (up to 3) and run them concurrently via `ThreadPoolExecutor(max_workers=3)`. Isolation is provided by `_state.py`: `_emit`, `_interrupt_getter`, `_usage_sink` are `contextvars.ContextVar`, so each worker thread sees its own values without racing on module globals. Workers re-seed `interrupt_getter` + `usage_sink` from the parent context (Python's `ThreadPoolExecutor` doesn't propagate ContextVars automatically) and install a per-task prefixed `emit` so TUI progress lines read `[i/N] <tag> · <msg>`. Results aggregate into one markdown report with per-task sections; per-task failures are captured inline as `[failed: <error>]` instead of aborting the batch. Cap is hardcoded at 3 — bumping would need a config knob *and* would multiply LLM cost linearly; not a default worth moving. A batch in which every task failed is a failed call for both tools: `ok=False`, the first task's error in the error text and every task's failure in the output; one success is enough for `ok=True`.
 
 ### TUI (`alpi/tui/`)
 
