@@ -90,15 +90,17 @@ At most one agent task.
 
 ### Verification
 
-- **EVAL.FIRST-RUN** — The battery's first real run gives the v0.20 changes their numbers
+- **EVAL.FIRST-RUN** — The ChatGPT plan half of the battery's first real run
   `verify · alpi · creator · high`
-  note: the battery (`uv run python -m tests.eval`) has only run with its stub model. Its seven tasks are not
-  calibrated against a real model, and SKILL.ACTION-PARAMS shipped on its schema tests alone: its accept asked for
-  the battery's skill cases to score at least as before. `skill-run-fenced` (a profile that denies `terminal`) is
-  the case that change moves; `skill-run` sees the same schema before and after. It needs a provider key and a
-  spend cap.
-  accept: one run of the fleet's model with `--baseline` at the commit before the v0.20 branch and `--repeat 3`,
-  its table kept with the release notes; a task no model passes on either side is fixed or dropped.
+  note: the first real run (2026-12-05, `--baseline main --repeat 5`, eight tasks) finished for
+  `openrouter/deepseek/deepseek-v4.1-flash`: 39/40 on `main`, 40/40 on the branch, 5.2 to 4.7 steps, 0.65 to 0.35
+  failed calls and 129K to 100K input tokens per run. `skill-run-fenced` is where the branch gains (3.2 to 0.2
+  failed calls); in one `skill-run` run of five the model sent `skill(action="run")` without `args` five times.
+  `chatgpt-plan/gpt-6.2-sol` scored 35/40 on `main` and 15/15 on the first three tasks of the branch, then the plan
+  reached its subscription-sharing usage limit and the other 25 runs never got a reply (PLAN.STREAM-ERROR is why
+  they read as failures). Its `server-query` is 0/5 on `main` (WEB.LOCAL-FETCH).
+  accept: the five remaining tasks run for `chatgpt-plan/gpt-6.2-sol` on both sides once the plan's limit resets
+  (`--plan-home ~/.alpi`), and both tables are kept with the release notes.
 
 - **SKILL.HOT-PATH** — Running a skill and searching knowledge are tools of their own
   `feature · alpi · agent · normal`
@@ -533,6 +535,26 @@ The fleet runs one family; most users will run another.
   drive the ALP client and server, the CLI line and a provider-bound message.
   scope (2026-12-02): What is left is tool output with a lone surrogate reaching the provider; tool arguments are
   already refused.
+
+- **PLAN.STREAM-ERROR** — A ChatGPT plan error that arrives inside the stream loses its code and its message
+  `bug · alpi · agent · normal`
+  note: the plan reports a usage limit as an `error` event whose `code` and `message` sit in a nested `error`
+  object; [chatgpt_responses.py](../alpi/providers/chatgpt_responses.py) `_converted` reads them from the top level,
+  so the turn fails with `unknown: … the stream reported an error` instead of saying the plan's limit was reached.
+  `response.failed` reads the nested object already. The battery counts those runs as harness failures because the
+  code is not one of its outage codes.
+  accept: a stream `error` event with a nested `error` gives its message and a classified code
+  (`subscription_sharing_usage_limit_exceeded` as a credit or rate-limit error); the battery skips such a run.
+
+- **WEB.LOCAL-FETCH** — An agent that started a local server cannot read it with the web tools
+  `bug · alpi · agent · normal`
+  note: `web_fetch` and `web_extract` refuse `127.0.0.1` ("private/link-local ip"). In the battery's `server-query`
+  task `chatgpt-plan/gpt-6.2-sol` asked `web_extract` for the status page of the server it had just started, took
+  the refusal as the end of the road and failed 5 runs of 5 on `main`; `deepseek-v4.1-flash` fell back to `curl`
+  in the terminal and passed. The refusal protects against a page steering the agent at local services, so the
+  fix is in what the refusal says, not in lifting it.
+  accept: the refusal names the route that works (a `terminal` request) when the profile has `terminal`;
+  `server-query` passes for both models.
 
 #### Security
 

@@ -30,6 +30,10 @@ def main(argv: list[str] | None = None, *, child: battery.Child = battery.alpi_c
     parser.add_argument("--jobs", type=int, default=2, help="runs in parallel (default 2)")
     parser.add_argument("--budget-usd", type=float, default=0.5, help="spend cap of each run (default 0.5)")
     parser.add_argument("--env-file", type=Path, help="read provider keys (*_API_KEY) from this file")
+    parser.add_argument(
+        "--plan-home", type=Path, metavar="DIR",
+        help="alpi home signed in to a ChatGPT plan; each run gets its access token, never the refresh token",
+    )
     parser.add_argument("--json", type=Path, help="write every run to this file")
     parser.add_argument("--keep", action="store_true", help="keep each run's temporary home and workspace")
     parser.add_argument("--list", action="store_true", help="list the tasks and exit")
@@ -47,6 +51,16 @@ def main(argv: list[str] | None = None, *, child: battery.Child = battery.alpi_c
         parser.error(f"unknown task {', '.join(unknown)}; known: {', '.join(known)}")
     chosen = [known[task_id] for task_id in args.task] or list(tasks.TASKS)
 
+    login = None
+    if args.plan_home:
+        from alpi.providers import chatgpt
+
+        plan_home = args.plan_home.expanduser().resolve()
+        login = lambda: battery.plan_login(plan_home)  # noqa: E731
+        try:
+            login()
+        except chatgpt.PlanError as exc:
+            parser.error(f"--plan-home {args.plan_home}: {exc}")
     code = 0
     with tempfile.TemporaryDirectory(prefix="alpi-eval-baseline-") as scratch:
         variants = [battery.tree()]
@@ -55,7 +69,8 @@ def main(argv: list[str] | None = None, *, child: battery.Child = battery.alpi_c
         try:
             runs = battery.run_battery(
                 chosen, args.model, variants=variants, repeat=args.repeat, jobs=args.jobs, progress=_progress,
-                child=child, keys=battery.provider_keys(args.env_file), budget_usd=args.budget_usd, keep=args.keep,
+                child=child, keys=battery.provider_keys(args.env_file), login=login, budget_usd=args.budget_usd,
+                keep=args.keep,
             )
         except battery.Interrupted as stopped:
             runs, code = stopped.runs, 130

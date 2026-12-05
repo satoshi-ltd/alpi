@@ -21,7 +21,14 @@ uv run python -m tests.eval --list
 
 `--model` takes an id the way `config.yaml` does. Provider keys are the `*_API_KEY` variables of the calling
 environment, or of the file `--env-file` names; of the caller's environment a run otherwise sees only `PATH`, the
-locale and the temporary folder. A login that lives in an alpi home (the ChatGPT plan) cannot be used.
+locale and the temporary folder.
+
+A ChatGPT plan login lives in an alpi home, not in a variable: `--plan-home DIR` names the home that is signed in
+(`~/.alpi`, or a profile's folder) and `--model chatgpt-plan/<slug>` then runs on it. Each run receives the access
+token for the length of its turn, never the refresh token, and the file is removed before the run is checked or
+kept; a token with less than 25 minutes left is renewed first, in that home, the way its own daemon renews it.
+Nothing alpi does in a run can sign that home out, but the model's shell can read the access token while the turn
+lasts, as it can a provider key. The runs count against the plan and report no cost. POSIX only.
 
 Other options: `--task ID` (repeatable), `--jobs N`, `--budget-usd X` (spend cap of each run, 0.5 by default),
 `--json FILE` (every run, with its calls), `--keep` (leave each run's folder in place and print where). Ctrl-C stops

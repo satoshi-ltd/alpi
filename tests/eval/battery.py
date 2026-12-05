@@ -31,7 +31,12 @@ _OUTAGE = frozenset({
     "auth", "insufficient_credit", "forbidden", "model_unavailable", "rate_limited", "timeout", "provider_unavailable",
 })
 
+_PLAN_MIN_LEFT_S = 1500
+_PLAN_LOCK = threading.Lock()
+_PLAN_FIELDS = ("access_token", "token_type", "saved_at", "expires_in", "scopes", "models")
+
 Child = Callable[[list[str]], list[str]]
+Login = Callable[[], dict[str, str]]
 
 
 class SetupSkipped(Exception):
@@ -172,6 +177,38 @@ def provider_keys(env_file: Path | None = None) -> dict[str, str]:
             if sep and key.isidentifier() and key.endswith("_API_KEY") and value:
                 found[key] = value
     return found
+
+
+def plan_login(home: Path) -> dict[str, str]:
+    from alpi.providers import chatgpt
+
+    if chatgpt.fcntl is None:
+        raise chatgpt.PlanError("a plan login cannot be shared on a system without file locks")
+    with _PLAN_LOCK:
+        record = chatgpt.load(home)
+        try:
+            left = float(record.get("saved_at") or 0) + float(record.get("expires_in") or 0) - time.time()
+        except (TypeError, ValueError):
+            left = 0.0
+        # Refreshed in the caller's home, under its lock, the way its own daemon does it; a run must not outlive the token it was handed.
+        chatgpt.access_token(home, refused=str(record.get("access_token") or "") if left < _PLAN_MIN_LEFT_S else "")
+        record = chatgpt.load(home)
+    # Only what a request needs: the refresh token rotates, and a run that spent it would sign the caller's home out.
+    return {"chatgpt.json": json.dumps({k: record[k] for k in _PLAN_FIELDS if k in record})}
+
+
+def _seed_login(ctx: Context, files: dict[str, str]) -> list[Path]:
+    written: list[Path] = []
+    secrets = ctx.home / "secrets"
+    secrets.mkdir(parents=True, exist_ok=True)
+    secrets.chmod(0o700)
+    for name, text in files.items():
+        target = secrets / Path(name).name
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        written.append(target)
+    return written
 
 
 def child_env(root: Path, source: Path, keys: dict[str, str] | None = None) -> dict[str, str]:
@@ -419,6 +456,7 @@ def run_one(
     *,
     child: Child = alpi_child,
     keys: dict[str, str] | None = None,
+    login: Login | None = None,
     budget_usd: float = 0.5,
     base: Path | None = None,
     keep: bool = False,
@@ -437,10 +475,17 @@ def run_one(
         except SetupSkipped as exc:
             run.skipped = str(exc) or "setup skipped"
             return run
-        ends = _spawn(
-            child(["chat", "--once", filled(task.prompt, ctx.vars), "--emit-events", "--no-save"]),
-            ctx, task.timeout_s, run, stop,
-        )
+        # After setup, which can wait a long time on the shared index: the token's life is spent on the turn alone.
+        seeded = _seed_login(ctx, login()) if login is not None else []
+        try:
+            ends = _spawn(
+                child(["chat", "--once", filled(task.prompt, ctx.vars), "--emit-events", "--no-save"]),
+                ctx, task.timeout_s, run, stop,
+            )
+        finally:
+            # Gone before the check runs code the model wrote, and before a kept folder is left on disk.
+            for path in seeded:
+                path.unlink(missing_ok=True)
         read_journal(ctx.home, run, ends)
         if run.skipped:
             return run

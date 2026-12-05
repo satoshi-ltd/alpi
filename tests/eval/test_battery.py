@@ -517,6 +517,98 @@ def test_provider_keys_come_from_the_environment_and_the_file(
     assert quiet["PYTHONPYCACHEPREFIX"] != ctx.check_env()["PYTHONPYCACHEPREFIX"]
 
 
+def _plan_home(root: Path, *, age_s: float) -> Path:
+    from alpi.providers import chatgpt
+
+    home = root / "profiles" / "worker"
+    chatgpt._save(home, {
+        "access_token": "access-old", "refresh_token": "refresh-old", "id_token": "identity", "client_id": "client",
+        "email": "someone@example.com",
+        "expires_in": 3600, "saved_at": time.time() - age_s, "scopes": [chatgpt.PLAN_SCOPE], "models": [{"slug": "m"}],
+    })
+    return home
+
+
+def test_a_plan_login_reaches_a_run_without_the_token_that_renews_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from alpi.providers import chatgpt
+
+    home = _plan_home(tmp_path / "caller", age_s=60)
+    monkeypatch.setattr(chatgpt, "_token_request", lambda form: pytest.fail("a fresh token was renewed"))
+
+    seen: dict[str, object] = {}
+
+    def setup(ctx: battery.Context) -> None:
+        seen["at_setup"] = (ctx.home / "secrets").exists()
+
+    def check(ctx: battery.Context, run: battery.Run) -> list[str]:
+        seen["at_check"] = (ctx.home / "secrets" / "chatgpt.json").exists()
+        return _wrote_ready(ctx, run)
+
+    def child(args: list[str]) -> list[str]:
+        probe = (
+            "import json, os, pathlib, sys; p = pathlib.Path(os.environ['ALPI_HOME']) / 'secrets' / 'chatgpt.json';"
+            "pathlib.Path('seen.json').write_text(json.dumps([p.read_text(), oct(p.stat().st_mode & 0o777),"
+            " oct(p.parent.stat().st_mode & 0o777)])); pathlib.Path('out.txt').write_text('ready')"
+        )
+        return [sys.executable, "-c", probe]
+
+    task = battery.Task(id="probe", prompt="probe", setup=setup, check=check)
+    run = battery.run_one(
+        task, "stub", battery.tree(), child=child, base=tmp_path, keep=True, login=lambda: battery.plan_login(home),
+    )
+
+    assert run.passed, run
+    text, file_mode, folder_mode = json.loads((Path(run.kept) / "workspace" / "seen.json").read_text())
+    seeded = json.loads(text)
+    assert seeded["access_token"] == "access-old" and seeded["models"] == [{"slug": "m"}]
+    assert not {"refresh_token", "id_token", "client_id", "email"} & set(seeded)
+    if os.name == "posix":
+        assert (file_mode, folder_mode) == ("0o600", "0o700")
+    assert seen == {"at_setup": False, "at_check": False}
+    assert not (Path(run.kept) / "home" / ".alpi" / "secrets" / "chatgpt.json").exists()
+    assert chatgpt.load(home)["refresh_token"] == "refresh-old"
+
+
+def test_a_plan_token_near_its_end_is_renewed_in_the_callers_home_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from alpi.providers import chatgpt
+
+    home = _plan_home(tmp_path / "caller", age_s=3600 - battery._PLAN_MIN_LEFT_S + 60)
+    asked: list[dict[str, str]] = []
+
+    def renew(form: dict[str, str]) -> dict[str, str]:
+        asked.append(form)
+        return {"access_token": "access-new", "refresh_token": "refresh-new", "expires_in": 3600}
+
+    monkeypatch.setattr(chatgpt, "_token_request", renew)
+
+    first = json.loads(battery.plan_login(home)["chatgpt.json"])
+    second = json.loads(battery.plan_login(home)["chatgpt.json"])
+
+    assert [form["refresh_token"] for form in asked] == ["refresh-old"]
+    assert first["access_token"] == second["access_token"] == "access-new" and "refresh_token" not in first
+    assert chatgpt.load(home)["refresh_token"] == "refresh-new"
+
+
+def test_the_command_refuses_a_home_that_is_not_signed_in_before_any_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from alpi.providers import chatgpt
+
+    monkeypatch.setattr(chatgpt, "_token_request", lambda form: pytest.fail("no token request is expected"))
+    monkeypatch.setattr(tasks, "TASKS", [_write_task("write-file")])
+    monkeypatch.setattr(battery, "run_battery", lambda *a, **k: pytest.fail("a run started"))
+    (tmp_path / "empty").mkdir()
+
+    with pytest.raises(SystemExit):
+        command.main(["--model", "stub", "--plan-home", str(tmp_path / "empty")], child=stub.child)
+
+    assert "--plan-home" in capsys.readouterr().err
+
+
 @pytest.mark.skipif(not hasattr(os, "getuid"), reason="ownership is a POSIX notion")
 def test_the_shared_embedding_cache_is_a_private_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(tasks.tempfile, "tempdir", str(tmp_path))
