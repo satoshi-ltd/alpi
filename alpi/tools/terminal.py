@@ -83,6 +83,8 @@ def _build_subprocess_env() -> dict[str, str]:
     if extra_path and (host_world is None or host_world.backend == "local"):
         out["PATH"] = f"{extra_path}{os.pathsep}{out['PATH']}" if out.get("PATH") else extra_path
     out["ALPI_HOME"] = str(get_home())
+    # cli._agent_shell reads this.
+    out["ALPI_AGENT_SHELL"] = "1"
     from alpi import authority
     out.update(authority.environ())
     from alpi.home import workspace_env

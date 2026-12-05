@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 import shutil
 import sys
 from pathlib import Path
@@ -511,3 +512,68 @@ def test_macos_hides_the_secrets_folder_of_the_root_home_and_of_a_profile(tmp_pa
         capture_output=True, text=True, timeout=30,
     )
     assert kept.returncode == 0 and (profile_dir / "memories" / "M.md").read_text() == "ok\n", kept.stderr
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "darwin" or shutil.which("sandbox-exec") is None,
+                    reason="macOS-only, requires sandbox-exec")
+def test_macos_a_shell_cannot_write_the_jobs_of_the_root_home_or_of_a_profile(tmp_path: Path) -> None:
+    import subprocess
+
+    root = tmp_path / ".alpi"
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    folders = (root / "schedule", root / "profiles" / "p" / "schedule")
+    for folder in folders:
+        folder.mkdir(parents=True)
+        (folder / "jobs.json").write_text("[]")
+
+    def sandboxed(command: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            _sandbox.wrap_command(command, workspace=workspace, alpi_home=root, allow_network=False),
+            capture_output=True, text=True, timeout=30,
+        )
+
+    for folder in folders:
+        jobs = folder / "jobs.json"
+        for attempt in (
+            f"echo '[1]' > {jobs}",
+            f"echo '[1]' > {folder / 'new.tmp'} && mv {folder / 'new.tmp'} {jobs}",
+            f"echo '[1]' > {workspace / 'j'} && mv {workspace / 'j'} {jobs}",
+            f"rm {jobs}",
+            f"mv {folder} {folder.parent / 's2'}",
+            f"ln {jobs} {workspace / 'hard'} && echo '[1]' > {workspace / 'hard'}",
+        ):
+            sandboxed(attempt)
+            assert jobs.read_text() == "[]" and folder.is_dir(), attempt
+        assert sandboxed(f"cat {jobs}").stdout.strip() == "[]"
+        listing = (
+            "import sys; from pathlib import Path; from alpi.scheduler import jobs_store; "
+            f"print(jobs_store.read(Path({str(folder.parent)!r})))"
+        )
+        listed = subprocess.run(
+            _sandbox.wrap_command(
+                f"{sys.executable} -c {shlex.quote(listing)}", workspace=workspace, alpi_home=root, allow_network=False,
+            ),
+            capture_output=True, text=True, timeout=60, cwd=str(Path(_sandbox.__file__).resolve().parents[2]),
+        )
+        assert listed.returncode == 0 and listed.stdout.strip() == "[]", listed.stderr[-300:]
+    assert sandboxed(f"echo ok > {root / 'note.txt'} && mkdir {root / 'out'}").returncode == 0
+
+
+def test_linux_binds_the_schedule_folders_read_only_over_the_writable_home(tmp_path: Path, monkeypatch) -> None:
+    root = tmp_path / ".alpi"
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    for folder in (root / "schedule", root / "profiles" / "p" / "schedule", root / "profiles" / "q"):
+        folder.mkdir(parents=True)
+    monkeypatch.setattr(_sandbox.shutil, "which", lambda name: "/usr/bin/bwrap" if name == "bwrap" else None)
+    monkeypatch.setattr(_sandbox.sys, "platform", "linux")
+
+    args = _sandbox.wrap_command("true", workspace=workspace, alpi_home=root, allow_network=False)
+
+    pairs = [tuple(args[i:i + 3]) for i in range(len(args) - 2)]
+    home_bind = pairs.index(("--bind", str(root), str(root)))
+    for folder in (root / "schedule", root / "profiles" / "p" / "schedule"):
+        assert pairs.index(("--ro-bind", str(folder), str(folder))) > home_bind
+    assert ("--ro-bind", str(root / "profiles" / "q" / "schedule"), str(root / "profiles" / "q" / "schedule")) not in pairs

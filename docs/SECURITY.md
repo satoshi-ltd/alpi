@@ -609,11 +609,29 @@ to 8,000 characters of data. The trust decisions:
 
 - **The owner grants it, per job, from the console.** `alpi schedule
   fire-from <id> <connection>` writes `fire_from`. The `schedule` tool has
-  no parameter for it, the command refuses inside an unattended run
-  (scheduled or workgroup), and a prompt the tool rewrites loses the grant.
-  This is not a hard boundary against an agent with an unsandboxed
-  `terminal`: such an agent can edit `schedule/jobs.json` like any other
-  file of its home, which is true of every job field.
+  no parameter for it, and a prompt the tool rewrites loses the grant.
+- **A shell the agent opened does not write a job directly.** With the OS
+  sandbox on, a `terminal` command cannot write under a profile's
+  `schedule/` folder: the macOS profile denies it (when the home is the
+  default `~/.alpi`; a home under another name gets no such rule), the
+  Linux one binds the folder read-only over the writable home, and the
+  Docker execution backend mounts it read-only. Neither a redirect nor
+  `alpi schedule …` run from that shell (it inherits the sandbox) adds a
+  job, rewrites a prompt or sets `fire_from`; reading the jobs still
+  works. The console commands that change a job (`schedule tz`, `schedule
+  fire-from`, `schedule fire --input`) also refuse a shell the agent
+  opened and any unattended run; that refusal reads an environment mark
+  and is advisory.
+- **This raises the cost of the direct write; it does not put jobs out of
+  an agent's reach.** A skill's `scripts/run.py` runs outside the OS
+  sandbox with the daemon's own access, and a profile that may author
+  skills can write one that edits `schedule/jobs.json`; deny skill
+  authoring (`tools.deny`, or `tools.write_paths`) where that matters. With
+  `tools.terminal.sandbox: false`, or in the Docker runtime where no OS
+  sandbox exists, a command edits the file like any other of its home. On
+  Linux a profile folder under the root home can be renamed aside from a
+  shell of the root profile. And the local host socket may be within reach
+  of a shell, sandboxed or not.
 - **The grant is the only way in.** A member connection may call this verb
   and no other schedule verb. Any caller the job does not name, an admin
   and the local socket included, gets the same `forbidden`, whether the job

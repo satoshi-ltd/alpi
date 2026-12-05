@@ -1601,6 +1601,14 @@ def schedule_answer(ctx: click.Context, request_id: str, choice: str) -> None:
         click.echo("OK  answer recorded; the follow-up run of the job carries it")
 
 
+def _agent_shell() -> bool:
+    # Advisory outside the OS sandbox: a command can unset the mark, and there the sandbox is what holds.
+    return any(
+        os.environ.get(name)
+        for name in ("ALPI_AGENT_SHELL", "ALPI_RUN_ID", "ALPI_SCHEDULE_CHILD", "ALPI_WORKGROUP_DISPATCH")
+    )
+
+
 @schedule.command("tz")
 @click.argument("job_id")
 @click.argument("zone", required=False)
@@ -1609,6 +1617,10 @@ def schedule_tz(ctx: click.Context, job_id: str, zone: str | None) -> None:
     """Set the IANA time zone a job's cron or run_at follows; without ZONE (or with `local`) it goes back to the machine's."""
     from alpi.scheduler import jobs_store
     from alpi.scheduler.run import InvalidZone, set_job_tz
+
+    if _agent_shell():
+        click.echo("FAIL  an agent's shell or an unattended run cannot change a job from the console; use the `schedule` tool, or the owner does it from a console", err=True)
+        ctx.exit(1)
 
     h: Path = ctx.obj["home"]
     _bootstrap(h)
@@ -1636,8 +1648,8 @@ def schedule_fire_from(ctx: click.Context, job_id: str, connection: str | None) 
     from alpi.scheduler.run import FireRefused, set_job_fire_from
 
     h: Path = ctx.obj["home"]
-    if any(os.environ.get(name) for name in ("ALPI_RUN_ID", "ALPI_SCHEDULE_CHILD", "ALPI_WORKGROUP_DISPATCH")):
-        click.echo("FAIL  an unattended run cannot open a job to outside input; the owner does it from a console", err=True)
+    if _agent_shell():
+        click.echo("FAIL  an agent's shell or an unattended run cannot open a job to outside input; the owner does it from a console", err=True)
         ctx.exit(1)
     _bootstrap(h)
     try:
@@ -1664,6 +1676,9 @@ def schedule_fire(ctx: click.Context, job_id: str, fire_input: str | None, input
     from alpi.scheduler.run import fire_from_console
 
     h: Path = ctx.obj["home"]
+    if (fire_input is not None or input_file is not None) and _agent_shell():
+        click.echo("FAIL  an agent's shell or an unattended run cannot hand a job input from the console", err=True)
+        ctx.exit(1)
     _bootstrap(h)
     if fire_input is not None and input_file is not None:
         click.echo("FAIL  give --input or --input-file, not both", err=True)

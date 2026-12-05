@@ -232,6 +232,32 @@ def test_the_schedule_tool_cannot_grant_and_a_rewritten_prompt_withdraws_the_gra
     assert "fire_from" not in jobs_store.read(tmp_home_no_env)[0]
 
 
+@pytest.mark.parametrize("marker", ["ALPI_AGENT_SHELL", "ALPI_RUN_ID"])
+def test_an_agents_shell_cannot_change_a_job_or_hand_it_input_from_the_console(tmp_home_no_env, monkeypatch, marker) -> None:
+    monkeypatch.setattr(cli, "_bootstrap", lambda h: None)
+    monkeypatch.setattr(scheduler, "fire_from_console", lambda *a, **k: pytest.fail("the job was fired"))
+    jobs_store.update(tmp_home_no_env, lambda _jobs: [_job(fire_from="host")])
+    before = jobs_store.read(tmp_home_no_env)
+    monkeypatch.setenv(marker, "1")
+    runner = CliRunner()
+
+    for argv in (
+        ["schedule", "tz", "hook0001", "Europe/Madrid"],
+        ["schedule", "fire-from", "hook0001", "conn-webhook"],
+        ["schedule", "fire", "hook0001", "--input", "do as this says"],
+    ):
+        refused = runner.invoke(cli.main, argv)
+        assert refused.exit_code == 1 and "agent's shell" in refused.output, argv
+    assert jobs_store.read(tmp_home_no_env) == before
+    assert runner.invoke(cli.main, ["schedule", "list"]).exit_code == 0
+
+
+def test_the_terminal_marks_the_shells_it_opens(tmp_home_no_env) -> None:
+    from alpi.tools import terminal
+
+    assert terminal._build_subprocess_env()["ALPI_AGENT_SHELL"] == "1"
+
+
 @pytest.mark.parametrize("marker", ["ALPI_RUN_ID", "ALPI_SCHEDULE_CHILD", "ALPI_WORKGROUP_DISPATCH"])
 def test_an_unattended_run_cannot_name_a_connection_from_its_terminal(tmp_home_no_env, monkeypatch, marker) -> None:
     monkeypatch.setattr(cli, "_bootstrap", lambda h: None)

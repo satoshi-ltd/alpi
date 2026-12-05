@@ -149,3 +149,20 @@ def test_docker_world_keeps_search_out_of_host_subprocesses(tmp_path: Path, monk
     monkeypatch.setattr("alpi.tools.search.shutil.which", lambda name: "/usr/bin/rg")
     with use(DockerExecutionWorld(context=_context(tmp_path))):
         assert _can_use_local_rg() is False
+
+
+def test_docker_world_mounts_the_jobs_folder_read_only_over_the_writable_home(tmp_path: Path, monkeypatch) -> None:
+    context = _context(tmp_path)
+    monkeypatch.setattr(
+        "alpi.core.execution_world.shutil.which", lambda name, **kwargs: "/usr/bin/docker",
+    )
+    world = DockerExecutionWorld(context=context, image="alpi-test:1")
+    home = context.home.resolve()
+
+    bare = world.command("true", context.workspace, ())
+    (context.home / "schedule").mkdir()
+    args = world.command("true", context.workspace, ())
+
+    volumes = [args[i + 1] for i, arg in enumerate(args) if arg == "--volume"]
+    assert f"{home}/schedule:{home}/schedule:ro" not in [bare[i + 1] for i, arg in enumerate(bare) if arg == "--volume"]
+    assert volumes.index(f"{home}/schedule:{home}/schedule:ro") > volumes.index(f"{home}:{home}")

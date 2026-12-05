@@ -71,6 +71,10 @@ class DockerExecutionWorld(ExecutionWorld):
         if write_rules is None:
             for path in sorted(mounts, key=str):
                 args.extend(["--volume", f"{path}:{path}"])
+            schedule = home / "schedule"
+            if not member and schedule.is_dir():
+                # Over the writable home: a job is a standing instruction to the agent, and a shell command must not write one.
+                args.extend(["--volume", f"{schedule}:{schedule}:ro"])
         else:
             for path in sorted(mounts, key=str):
                 args.extend(["--volume", f"{path}:{path}:ro"])

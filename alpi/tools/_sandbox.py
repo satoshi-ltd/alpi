@@ -81,6 +81,7 @@ _MACOS_PROFILE = """
 (deny file-write*
     (regex #"/\\.alpi/(profiles/[^/]+/)?\\.env$")
     (regex #"/\\.alpi/(profiles/[^/]+/)?config\\.yaml$")
+    (regex #"/\\.alpi/(profiles/[^/]+/)?schedule(/|$)")
     (regex #"/\\.alpi/(.*/)?secrets(/|$)"))
 (deny file-write-unlink
     (regex #"/\\.alpi(/profiles(/[^/]+)?)?$"))
@@ -227,6 +228,7 @@ def _wrap_linux(
         args += ["--bind", str(workspace), str(workspace)]
         for home in homes:
             args += ["--bind", str(home), str(home)]
+            args += _schedule_ro_binds(home)
     else:
         writable = [path for _, path in write_rules]
         args += _linux_dir_mounts([workspace, *homes, *writable])
@@ -239,6 +241,22 @@ def _wrap_linux(
     args += ["--chdir", str(workspace)]
     args += ["--", "/bin/sh", "-c", cmd]
     return args
+
+
+def _schedule_ro_binds(home: Path) -> list[str]:
+    # A job is a standing instruction to the agent: a shell command must not be able to add one or open one to outside input.
+    out: list[str] = []
+    folders = [home / "schedule"]
+    try:
+        folders += [profile / "schedule" for profile in (home / "profiles").iterdir() if profile.is_dir()]
+    except OSError:
+        pass
+    inside = home.resolve()
+    for folder in folders:
+        # A profile linked in from elsewhere is not mounted here: binding over it would fail the whole command.
+        if folder.is_dir() and folder.resolve().is_relative_to(inside):
+            out += ["--ro-bind", str(folder), str(folder)]
+    return out
 
 
 def phase_write_rules(

@@ -82,14 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **SEC.JOBS-TERMINAL** — An agent's terminal can rewrite the profile's jobs
-  `bug · alpi · agent · normal`
-  note: the file tools fence `schedule/`, but `terminal` may write anywhere in the profile home (the default macOS
-  sandbox allows all of it), so an injected command can add a job, change a prompt or set `fire_from` in
-  `schedule/jobs.json`, and `alpi schedule fire-from` only refuses inside an unattended run.
-  accept: the sandbox profiles deny writes to `schedule/`, and the console commands that change a job refuse when
-  run by an agent's terminal in any turn; tests.
-
 ## In progress
 
 At most one agent task.
@@ -492,6 +484,30 @@ The fleet runs one family; most users will run another.
   something from before it, for under $0.10 a run on the fleet's model.
 
 #### Security
+
+- **SEC.SKILL-UNSANDBOXED** — A skill's script runs outside the sandbox the shell is held in
+  `bug · alpi · agent · normal`
+  note: found by the review of SEC.JOBS-TERMINAL. `skill run` starts `scripts/run.py` with a plain subprocess
+  ([skill.py](../alpi/tools/skill.py), `_run_or_test`), no OS sandbox and none of the shell's marks, and skill
+  authoring is allowed unless `tools.deny` or `tools.write_paths` removes it; a sandboxed shell can also write
+  `skills/<x>/scripts/run.py` itself. So an injected instruction can still add a job or set `fire_from` by writing
+  a skill that edits `schedule/jobs.json` and running it, and the same route reaches `config.yaml` and whatever
+  else the sandbox denies the shell. Also open on Linux, by reading and not run: `mv profiles/p profiles/p.x`
+  from a shell of the root profile moves a profile's read-only `schedule` mount aside (macOS denies the rename).
+  accept: a skill script runs under the same sandbox as `terminal` when the sandbox is on, or the shell cannot
+  write `skills/*/scripts` and authoring is refused there; on Linux each profile folder is a mount of its own; a
+  test per sandbox shows a skill script failing to write `schedule/jobs.json`.
+
+- **SEC.SOCKET-TERMINAL** — An agent's shell can reach the local host socket
+  `bug · alpi · agent · normal`
+  note: found while closing SEC.JOBS-TERMINAL. The Unix socket of the host plane trusts whoever can open it
+  (filesystem permissions are the boundary), and a `terminal` command runs as the same user: a script can call any
+  `host.*` verb as the local owner, `host.schedule.set_tz` and the job verbs included, which the sandbox's
+  read-only `schedule/` does not stop because the daemon does the write. Not measured: whether the macOS profile
+  and the Linux mounts already keep the socket out of reach (`host/` is hidden from the file tools, not
+  necessarily from a shell).
+  accept: a sandboxed `terminal` command cannot connect to the host socket of its own daemon, shown by a test on
+  each sandbox, or the verbs that change jobs, config or pairings refuse a caller that is an agent's shell.
 
 - **WRAP.NONCE** — The data envelope closes only at a marker its content cannot guess
   `bug · alpi · agent · low`
