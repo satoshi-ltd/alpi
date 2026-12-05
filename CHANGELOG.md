@@ -28,6 +28,7 @@
 - A scheduled job can follow its own time zone: `tz` (an IANA name such as `Europe/Madrid`) keeps a cron job at the same wall-clock hour through daylight-saving changes, wherever the machine is. Set it from chat, with `alpi schedule tz <id> <zone>` or through `host.schedule.set_tz`; a job without it behaves as before. The apps do not show or edit it yet.
 - A job can be woken from outside with data, without a gateway: `host.schedule.fire_input` hands it up to 8,000 characters, which the agent receives as data under the job's prompt. Only the connection the job names may do it; the owner names it with `alpi schedule fire-from <id> <connection>`, and `alpi schedule fire <id> --input` does the same from the console. A job that names nobody refuses input.
 - A skill written for the open `SKILL.md` format loads as it is: the header is read as YAML (folded descriptions, lists one item per line, quoted values), `category` is optional in it and unknown keys are ignored. Existing headers read as before.
+- MCP tool descriptions no longer repeat the "third-party content" warning, about 290 characters per tool in every request; each result still arrives marked as untrusted data.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

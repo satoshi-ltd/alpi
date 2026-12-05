@@ -1561,7 +1561,7 @@ pins the contract.
 
 ### MCP client (`alpi/mcp/`)
 
-Spawns user-configured MCP servers (stdio JSON-RPC, SSE planned). Their tools are wrapped and registered as alpi tools. Servers configured in `config.yaml` under `mcp.servers.<name>` (command, args, env). Management lives in `alpi setup → MCPs` and in the `alpi mcp` command group (`add`, `remove`).
+Spawns user-configured MCP servers (stdio JSON-RPC, SSE planned). Their tools are wrapped and registered as alpi tools. A wrapped tool's description is the server's own text (prefixed with the injection scan's warning when that scan matches, and replaced by `MCP tool <name>` when the server sent none), with no notice appended: the warning that what it returns is data, not instructions, rides on every result in the engine's untrusted-output envelope, not in each schema, where it cost about 290 characters per tool on every cold prefix. Servers configured in `config.yaml` under `mcp.servers.<name>` (command, args, env). Management lives in `alpi setup → MCPs` and in the `alpi mcp` command group (`add`, `remove`).
 
 **External orchestration frameworks.** Alpi does not embed LangGraph,
 CrewAI, AutoGen, or similar graph/supervisor runtimes in core. They

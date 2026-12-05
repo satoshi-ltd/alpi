@@ -84,12 +84,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 
 ### Platform
 
-- **MCP.NOTE-ONCE** — An MCP tool's description carries no repeated notice
-  `feature · alpi · agent · low`
-  note: every MCP schema adds about 290 characters of notice that the result envelope already repeats; the two
-  heaviest prefixes in the fleet are MCP-heavy.
-  accept: the notice is gone from the descriptions and still on every result; a test on one schema.
-
 - **DIGEST.TOOL-FAILS** — `alpi digest` shows failed calls per tool
   `feature · alpi · agent · low`
   note: computed from the run journals, no new state.

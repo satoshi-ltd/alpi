@@ -1019,8 +1019,8 @@ def test_registry_returns_prefixed_tools(server_and_patch) -> None:
         tools = mcp_registry.mcp_tools_for(cfg)
         assert "github__create_issue" in tools
         cls = tools["github__create_issue"]
-        assert cls.description.startswith("Create an issue")
-        assert "CRITICAL" in cls.description
+        assert cls.description == "Create an issue"
+        assert cls.schema()["function"]["description"] == "Create an issue"
         assert "github__create_issue" not in _TOOLS
     finally:
         mcp_registry.shutdown_all()
