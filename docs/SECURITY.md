@@ -168,7 +168,11 @@ not reach.
   message under an `[engine]` header, never as a system message.
 
 - **Sensitive-path denylist** on file tools and email attachments. System
-  directories, SSH and cloud credentials, key material (`*.pem`, `*.p12`,
+  directories, SSH and cloud credentials, the credential files of common
+  tools (`.git-credentials`, `.docker/config.json`, `.kube/config`,
+  `.vault-token`, the Azure token caches, the Terraform, Cargo and RubyGems credentials, the CLI folders
+  under `.config/` that hold tokens), shell and REPL history files, key
+  material (`*.pem`, `*.p12`,
   `*.pfx`), `~/.gnupg/`, and the active profile's own `.env` and
   `config.yaml` are refused for reads and writes. Secrets stay out of model
   context, and an injected prompt cannot rewrite the profile's sandbox flag

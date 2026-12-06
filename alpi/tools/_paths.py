@@ -27,7 +27,16 @@ _SENSITIVE_PATH_REGEX: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?:^|/)\.aws/(?:credentials|config)$", re.I),
     re.compile(r"(?:^|/)\.gnupg/", re.I),
     re.compile(r"(?:^|/)\.(?:netrc|npmrc|pypirc|pgpass|sentryclirc)$", re.I),
-    re.compile(r"(?:^|/)\.config/(?:gh|gcloud)/", re.I),
+    re.compile(r"(?:^|/)\.config/(?:gh|gcloud|glab-cli|hub|op|doctl|netlify|stripe|rclone|heroku|configstore)(?:/|$)", re.I),
+    re.compile(r"(?:^|/)(?:\.git-credentials|\.config/git/credentials|\.vault-token)$", re.I),
+    re.compile(r"(?:^|/)\.docker/config\.json$", re.I),
+    re.compile(r"(?:^|/)\.kube/config$", re.I),
+    re.compile(r"(?:^|/)\.azure/(?:msal_token_cache\.(?:json|bin)|accessTokens\.json|service_principal_entries\.json|azureProfile\.json)$", re.I),
+    re.compile(r"(?:^|/)\.terraform\.d/credentials\.tfrc\.json$", re.I),
+    re.compile(r"(?:^|/)\.(?:cargo|gem)/credentials(?:\.toml)?$", re.I),
+    # A history file holds whatever was typed, tokens on a command line included.
+    re.compile(r"(?:^|/)\.(?:(?:bash|zsh|sh|python|psql|mysql|sqlite|node_repl)_history|zhistory)$", re.I),
+    re.compile(r"(?:^|/)(?:\.zsh_sessions/|fish_history$)", re.I),
     # Shell rc / login files and launchd plists — persistence write vectors.
     re.compile(r"(?:^|/)\.(?:bashrc|zshrc|bash_profile|zprofile|zlogin|profile)$", re.I),
     re.compile(r"(?:^|/)Library/Launch(?:Agents|Daemons)/", re.I),

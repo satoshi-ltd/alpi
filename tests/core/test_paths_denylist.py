@@ -65,3 +65,61 @@ def test_readable_paths_pass(path: str) -> None:
         resolve_path(path)
     except ValueError as e:
         assert "sensitive" not in str(e), f"unexpectedly blocked {path!r}: {e}"
+
+
+CREDENTIAL_FILES = [
+    ".git-credentials",
+    ".docker/config.json",
+    ".kube/config",
+    ".bash_history",
+    ".zsh_history",
+    ".python_history",
+    ".psql_history",
+    ".config/glab-cli/config.yml",
+    ".config/hub",
+    ".config/op/config",
+    ".config/doctl/config.yaml",
+    ".config/rclone/rclone.conf",
+    ".config/stripe/config.toml",
+    ".azure/accessTokens.json",
+    ".terraform.d/credentials.tfrc.json",
+    ".cargo/credentials.toml",
+    ".gem/credentials",
+    ".config/git/credentials",
+    ".vault-token",
+    ".zsh_sessions/ABC.history",
+    ".local/share/fish/fish_history",
+    ".azure/msal_token_cache.json",
+]
+
+
+@pytest.mark.parametrize("name", CREDENTIAL_FILES)
+def test_the_credential_file_of_a_common_tool_is_not_read_or_found(name: str, tmp_path, monkeypatch) -> None:
+    from alpi import tools
+
+    home = tmp_path / "user"
+    target = home / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("token=needle-in-the-file\n")
+    (home / "notes.txt").write_text("needle-in-the-file too\n")
+    monkeypatch.setenv("ALPI_HOME", str(tmp_path / "alpi-home"))
+
+    read = tools.execute("read_file", {"path": str(target)})
+    found = tools.execute("search", {"pattern": "needle-in-the-file", "path": str(home)})
+    listed = tools.execute("search", {"pattern": "*", "target": "files", "path": str(home)})
+
+    assert not read.ok and "token=" not in read.output + read.error
+    assert found.ok and "notes.txt" in found.output and "token=" not in found.output
+    assert listed.ok and target.name not in [line.rsplit("/", 1)[-1] for line in listed.output.splitlines()]
+
+
+@pytest.mark.parametrize("name", [".config/app/settings.json", ".config/git/config", ".azure/dev/config.json", ".docker/daemon.json", ".kube/cache/x", "history.md", ".cargo/config.toml", "docs/.git-credentials.md"])
+def test_files_beside_the_credential_files_stay_readable(name: str, tmp_path, monkeypatch) -> None:
+    from alpi import tools
+
+    target = tmp_path / "user" / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("plain\n")
+    monkeypatch.setenv("ALPI_HOME", str(tmp_path / "alpi-home"))
+
+    assert "plain" in tools.execute("read_file", {"path": str(target)}).output

@@ -82,14 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **SEC.DOTFILE-SECRETS** — The sensitive-path denylist covers the credential files of common tools
-  `bug · alpi · agent · normal`
-  note: `is_read_denied` ([_paths.py](../alpi/tools/_paths.py)) does not list `~/.git-credentials`,
-  `~/.docker/config.json`, `~/.kube/config`, shell history files or the token files under `~/.config/` other than
-  `gh` and `gcloud`, so `read_file` returns them when named. `search` skips hidden entries when rooted at the home
-  folder, which only narrows the blind sweep. Found by review on 2026-12-04.
-  accept: those paths are refused by `read_file` and `search`; a test per path.
-
 - **SEC.REDACT-2** — The redactor runs before every cap and knows the remaining token shapes (S14, S17)
   `bug · alpi · agent · normal`
   note: a PEM block cut by a cap is stored in clear, because the cap runs first
@@ -622,6 +614,14 @@ The fleet runs one family; most users will run another.
   `schedule/`, `memories/` and `run/` are not refused as a wiki root; only `tools.write_paths` applies. Pages are
   `.md` files with fixed names, so it cannot plant a job or a job file.
   accept: a wiki root inside a write-denied area is refused; a test.
+
+- **SEC.TERMINAL-CRED-PATHS** — The shell's credential checks know fewer paths than the file tools
+  `bug · alpi · agent · low`
+  note: found by the review of SEC.DOTFILE-SECRETS. `terminal` has its own lists
+  ([_command_paths.py](../alpi/tools/_command_paths.py) `_CREDENTIAL_RES`, `_HOME_FILES`, `_CREDENTIAL_DIR_RE`;
+  [_approval.py](../alpi/tools/_approval.py)), and the sandbox hides only `.ssh`, `.aws` and `.gnupg`: `cat
+  ~/.git-credentials`, `~/.kube/config` or a history file passes every one of them.
+  accept: one list feeds the file tools and the shell's checks; a test per path through `terminal`.
 
 - **WRAP.NONCE** — The data envelope closes only at a marker its content cannot guess
   `bug · alpi · agent · low`
