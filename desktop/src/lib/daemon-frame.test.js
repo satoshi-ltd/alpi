@@ -3,7 +3,22 @@ import {
   classifyDaemonPayload,
   fromDaemonFrame,
   isActiveWorkgroupView,
+  replayNeeds,
+  STREAM_GAP,
 } from "./daemon-frame.js";
+
+describe("replayNeeds", () => {
+  it("reloads everything when the history could not cover what was missed", () => {
+    expect(replayNeeds({ event: STREAM_GAP })).toEqual({ reload: true, pending: true });
+  });
+
+  it("keeps asking a replayed frame what it touches", () => {
+    expect(replayNeeds({ event: "session_changed", data: { profile: "p" } })).toEqual({ reload: true, pending: false });
+    expect(replayNeeds({ event: "approval.request", data: {} }).pending).toBe(true);
+    expect(replayNeeds({ event: "ping" })).toEqual({ reload: false, pending: false });
+    expect(replayNeeds(null)).toEqual({ reload: false, pending: false });
+  });
+});
 
 describe("classifyDaemonPayload", () => {
   it("drops malformed payloads", () => {

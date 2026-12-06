@@ -92,25 +92,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: the call that raises it is named from a failing run; the hub drops a second post of one turn with the
   same text, or the reason it must not is written down; a test.
 
-- **DESK.EVENTS-GAP** — The desktop does not reload when the history could not cover what it missed
-  `bug · desktop · agent · normal`
-  note: left over from EVENTS.OVERFLOW on 2026-12-06. `host.events.history` now answers `gap: true`, and the
-  desktop asks for the whole ring of 500, but it still replays what it gets and moves its cursor: when the ring
-  rolled during a burst, an `agent.message`, an approval or an inbox row in the dropped part raises no
-  notification and no refresh ([lib.rs](../desktop/src-tauri/src/lib.rs), `subscribe_daemon_events`). The phone
-  reloads its screens on every resubscribe. Its backoff after an overflow also never resets (4, 8, 10 s).
-  accept: on `gap: true` the desktop reloads the active daemon's inbox, approvals and open session once; an
-  older daemon without the field behaves as today; a Rust test for the decision and a JS test for the reload.
-
-- **EVAL.SUMMARY** — No battery task reaches the size at which the conversation is summarised
-  `chore · alpi · agent · low`
-  note: left over from EVAL.COMPACT, whose `relay-pruned` task reaches the prune watermark (one run on
-  `deepseek-v4.1-flash`, 2026-12-06: 27 steps, 1.68 M input tokens, 91 % cached, $0.038, passed). The summary
-  starts at 75 % of the model's window, which no setting lowers: a task that gets there on a 128 K model costs
-  several times more.
-  accept: a task whose run writes an `auto` line to `logs/compaction.jsonl` and whose answer needs something from
-  before it, with its cost per run stated, or the decision that it is not worth its price.
-
 - **TEST.BROWSER-DRIVER-COOKIE** — The driver-restart test loses a cookie inside the full run
   `bug · alpi · agent · low`
   note: `tests/tools/test_browser_real.py::test_a_playwright_driver_that_died_is_replaced_for_every_profile`
@@ -715,6 +696,7 @@ The fleet runs one family; most users will run another.
 
 | Decision | Reason |
 |---|---|
+| A battery task that reaches the summary of a conversation (EVAL.SUMMARY) | Cut on 2026-12-06: the summary starts at 75 % of the model's window and nothing lowers it; the fleet's model has a window of about a million tokens, so one run that gets there costs dollars. `relay-pruned` covers the prune path; the summary keeps its unit tests. |
 | The agent's shell writing the background-job folder under the sandbox (SEC.BG-META-SHELL), and redacting "the workgroup transcript" (a clause of SEC.REDACT-2) | Cut on 2026-12-06 by the creator: no deployed daemon runs the OS sandbox, so sandbox-only hardening gets no more time; the transcript clause came from an older task that never said what to redact. |
 | Small daemon and harness timings (DAEMON.SUB-IO, DAEMON.FOLD-ONCE, DAEMON.YAML-CACHE, HARN.MCP-START, HARN.SMALL-WASTE, HARN.COMPACT-BATCH, RUNS.JOURNAL-FIELDS, ALP.ADMIT, BROWSER.IDLE-CONTEXT, MOB.PERF-IMAGES) | Cut on 2026-12-02: milliseconds, unmeasured or speculative. Reopen one with a measurement from a real daemon or device. |
 | Hardening with no realistic attacker (SEC.MEMBER-ORACLES, SEC.SANDBOX-HOME, SEC.TERMINAL-LEFTOVERS, SEC.TOOL-BOUNDS, SEC.BACKUP-LINKS, SEC.MCP-BOUNDS, SEC.OLD-MINORS, SEC.COMPOSE-HARDEN, SEC.SKILL-ENV, SEC.SCRIPT-JOB-SHARED-TEMP, SEC.DOCKER-RULE-MOUNTS, BROWSER.STATE-EDGES, DESK.SEC-PATHS, MOB.SEC-INTENT, MOB.SEC-CLEARTEXT, MOB.SEC-MINORS) | Cut on 2026-12-02: each needs someone who already owns the machine, a hostile daemon the user paired with, or a model attacking its own turn. A text scan of shell commands cannot win against an agent that can write a script. |

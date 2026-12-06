@@ -11,6 +11,17 @@ export function classifyDaemonPayload(payload, activeConnectionId) {
   return "live";
 }
 
+// Sent by the app's own bridge, never by a daemon: the history could not cover what was missed, so the replay cannot be trusted to name every change.
+export const STREAM_GAP = "stream.gap";
+
+export function replayNeeds(frame) {
+  if (frame?.event === STREAM_GAP) return { reload: true, pending: true };
+  return {
+    reload: Boolean(fromDaemonFrame(frame)),
+    pending: /^(approval|clarification)\./.test(String(frame?.event ?? "")),
+  };
+}
+
 export function isActiveWorkgroupView(view, ev) {
   return (
     view?.kind === "workgroup" &&

@@ -44,6 +44,7 @@ import { invalidateSessionsButtonCache } from "./primitives/SessionsButton.jsx";
 import {
   classifyDaemonPayload,
   fromDaemonFrame,
+  replayNeeds,
   isActiveWorkgroupView,
 } from "./lib/daemon-frame.js";
 import { subscribeDaemonEvent } from "./lib/daemon-bus.js";
@@ -866,8 +867,9 @@ export default function App() {
       const frame = payload.frame ?? payload;
       if (cls === "replay") {
         // Reconnect backfill (up to 200 frames in a burst): one coalesced reload covers state catch-up; per-event fetch fan-out would hammer the freshly restarted daemon.
-        if (fromDaemonFrame(frame)) scheduleReload();
-        if (/^(approval|clarification)\./.test(String(frame?.event ?? ""))) schedulePendingSync();
+        const needs = replayNeeds(frame);
+        if (needs.reload) scheduleReload();
+        if (needs.pending) schedulePendingSync();
         return;
       }
       // approval.request: enqueue caution prompt. approval.resolved: pop in case another client answered first.

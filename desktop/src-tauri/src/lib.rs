@@ -4058,6 +4058,16 @@ fn subscribe_daemon_events(app: AppHandle) {
                                 from = 0;
                                 continue;
                             }
+                            if crate::event_dispatch::history_has_gap(&value) {
+                                let _ = app_for_frames.emit(
+                                    "daemon-event",
+                                    serde_json::json!({
+                                        "connection_id": id_for_payload,
+                                        "frame": { "event": "stream.gap" },
+                                        "replay": true,
+                                    }),
+                                );
+                            }
                             if let Some(events) =
                                 value.get("events").and_then(|v| v.as_array())
                             {

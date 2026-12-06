@@ -269,6 +269,11 @@ pub fn classify_poll(cursor: Option<u64>, events: &[Value], next_seq: Option<u64
     }
 }
 
+// Absent on an older daemon, which then behaves as before.
+pub fn history_has_gap(reply: &Value) -> bool {
+    reply.get("gap").and_then(|v| v.as_bool()) == Some(true)
+}
+
 // The daemon keeps 500 events (HISTORY_MAX in alpi/host/events.py): one page of that size is the whole of what a reconnect can catch up on.
 pub const BACKFILL_LIMIT: u64 = 500;
 
@@ -330,6 +335,14 @@ mod tests {
 
     fn fresh() -> SubscribeState {
         SubscribeState::new(8)
+    }
+
+    #[test]
+    fn a_history_reply_has_a_gap_only_when_the_daemon_says_so() {
+        assert!(history_has_gap(&serde_json::json!({"events": [], "next_seq": 9, "gap": true})));
+        assert!(!history_has_gap(&serde_json::json!({"events": [], "next_seq": 9, "gap": false})));
+        assert!(!history_has_gap(&serde_json::json!({"events": [], "next_seq": 9})));
+        assert!(!history_has_gap(&serde_json::json!({"gap": "true"})));
     }
 
     // mark_seen / bump_seq -----------------------------------------------------

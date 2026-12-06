@@ -14,7 +14,8 @@ daemon. Each release pins a minimum compatible alpi version.
 ## Unreleased
 
 - After a dropped events connection the app catches up on everything the daemon still holds (500 events) instead of the newest 200, so fewer notifications and refreshes are missed after a burst.
-- Works with any alpi the app already supports.
+- When the daemon says its history no longer holds everything the app missed, the app reloads its lists and pending requests once instead of trusting a partial replay.
+- Needs alpi ≥ 0.20 for that signal; with an older daemon it behaves as before.
 
 ## v0.10.35 — 2026-12-04 — profile settings without Fallbacks
 
