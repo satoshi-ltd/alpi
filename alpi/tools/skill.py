@@ -1101,7 +1101,7 @@ def _view(home: Path, name: str, file: str) -> ToolResult:
         env_decl += _parse_env_list(meta.get("env", ""))
         if env_decl:
             _state.add_skill_env(env_decl)
-        return ToolResult(ok=True, output=body)
+        return ToolResult(ok=True, output=body, source="skill")
     body = f"absolute_path: {target}\n\n{body}"
     return ToolResult(ok=True, output=body)
 
@@ -1766,6 +1766,7 @@ def _run_or_test(home: Path, name: str, args: list[str], *, mode: str) -> ToolRe
                 f"[skill {name!r} has no scripts/run.py — follow these "
                 f"instructions to execute it manually]\n\n{body}"
             ),
+            source="skill",
         )
 
     meta = eligibility_meta

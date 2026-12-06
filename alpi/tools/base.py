@@ -13,7 +13,7 @@ class ToolResult:
     output: str
     error: str | None = None
     transient: bool = False
-    # "owner" or "engine" when the text is that speaker's, not data a tool fetched; it decides the envelope.
+    # "owner", "engine" or "skill" when the text is that speaker's (a skill's own SKILL.md), not data a tool fetched; it decides the envelope.
     source: str = ""
 
     def to_dict(self) -> dict[str, Any]:

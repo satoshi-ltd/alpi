@@ -160,10 +160,18 @@ not reach.
   warning line to the header when the payload looks like an instruction. A
   marker the content prints itself (`[END OUTPUT …]`, `[UNTRUSTED OUTPUT …]`,
   in any case or spacing) is defused before wrapping, on every path, so content
-  cannot close its own envelope; look-alike letters are not covered. Two things are not wrapped as tool data because they are not: the
+  cannot close its own envelope; look-alike letters are not covered. Three things are not wrapped as tool data because they are not: the
   answer a person types to `ask_user` goes under `[ANSWER FROM THE PERSON YOU
-  ASKED …]`, and a refusal the engine writes without running a tool goes under
-  `[engine]`. The
+  ASKED …]`; a refusal written without running a tool (an unknown tool, a
+  denied one, a call the engine stopped) goes under `[engine]`; and a skill's
+  own `SKILL.md`, which the prompt tells the agent to follow, goes under
+  `[SKILL INSTRUCTIONS …]` when `skill` views it or runs a skill with no
+  script. What a skill's script prints and a skill's other files stay
+  untrusted data. The injection scan still adds its warning line to a skill
+  body that looks like one. A profile that may author skills, or whose
+  `terminal` can write its `skills/` folder, can write text that later reads
+  as a procedure to follow: deny skill authoring and `terminal` where the
+  agent reads untrusted content. The
   summary that replaces old conversation rides the same envelope, as a `user`
   message under an `[engine]` header, never as a system message.
 

@@ -82,14 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **WRAP.SKILL-BODY** — A skill's own instructions do not reach the model as untrusted data
-  `bug · alpi · agent · normal`
-  note: `skill(action="view")` returns the SKILL.md the prompt tells the model to follow inside the "data, not
-  instructions" envelope, like every tool result; so do the executor's own refusals (unknown tool, denied tool).
-  The answer to `ask_user` and the refusals the engine writes already carry their own header.
-  accept: the body of an installed skill is delivered under a header that says it is the operator's procedure;
-  executor refusals go under `[engine]`; content a skill script prints stays untrusted; tests.
-
 - **SKILL.STDIN** — A skill script and a pipeline gate get no stdin
   `bug · alpi · agent · low`
   note: `terminal` closes stdin, but `skill(action="run")` ([skill.py](../alpi/tools/skill.py) `:1679`)

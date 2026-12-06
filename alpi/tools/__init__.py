@@ -249,12 +249,14 @@ def _execute_registered(
             ok=False,
             output="",
             error=f"unknown tool: {name}. Available tools: {available}",
+            source="engine",
         )
     if deny and _policy.is_denied(name, deny):
         reason = (deny_reasons or {}).get(name)
         return ToolResult(
             ok=False, output="",
             error=reason or f"tool denied for this profile: {name} (see tools.deny in config.yaml)",
+            source="engine",
         )
     if not _policy.permits(cls.schema(), arguments):
         return ToolResult(ok=False, output="", error=_policy.refusal(name, arguments))
