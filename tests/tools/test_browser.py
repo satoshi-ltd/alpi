@@ -4,6 +4,7 @@ we only exercise dispatch, arg plumbing, and error paths."""
 from __future__ import annotations
 
 import re
+import socket
 from unittest.mock import MagicMock
 
 import pytest
@@ -19,6 +20,10 @@ def _no_session_left_over(monkeypatch):
     monkeypatch.setattr(browser_mod, "_parked", {})
     monkeypatch.setattr(browser_mod, "_lost", {})
     monkeypatch.setitem(browser_mod._state, "dead", False)
+    lookup = socket.getaddrinfo
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, *rest, **more: (
+        [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))] if host == "example.com" else lookup(host, *rest, **more)
+    ))
 
 
 def _page(snapshot: str) -> MagicMock:

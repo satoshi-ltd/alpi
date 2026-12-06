@@ -82,17 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **TEST.BROWSER-SELFSTART** — A real-browser download test fails once in a while
-  `bug · alpi · agent · low`
-  note: `tests/tools/test_browser_real.py::test_a_navigate_to_a_file_does_not_leave_the_page_free_to_save_more`
-  failed once inside the full `--integration` run of 2026-12-05 (the snapshot came back before the page's own
-  download was refused) and passed three times alone. It stops `validate.py` at the alpi suite.
-  On 2026-12-06 two more failed the same way inside the full run and passed alone:
-  `test_playwright_missing_yields_install_hint` and
-  `test_a_playwright_driver_that_died_is_replaced_for_every_profile`.
-  accept: the test waits for the refusal it asserts instead of racing the page; 50 runs in a row pass; the two tests of 2026-12-06 do not depend on what an
-  earlier test left in the process.
-
 - **SEC.SKILL-UNSANDBOXED** — A skill's script runs outside the sandbox the shell is held in
   `bug · alpi · agent · normal`
   note: found by the review of SEC.JOBS-TERMINAL. `skill run` starts `scripts/run.py` with a plain subprocess
@@ -694,6 +683,15 @@ The fleet runs one family; most users will run another.
   contains no `_backdrop_x`; the table, code, figure and chart tests are unchanged.
 
 #### Release chain
+
+- **TEST.BROWSER-DRIVER-COOKIE** — The driver-restart test loses a cookie inside the full run
+  `bug · alpi · agent · low`
+  note: `tests/tools/test_browser_real.py::test_a_playwright_driver_that_died_is_replaced_for_every_profile`
+  failed once inside the full `--integration` run of 2026-12-06 (`cookie seen: none` after the restart) and passes
+  alone, six whole-file runs in a row. The test now asserts the cookie is in `state.json` before the driver is
+  killed, so the next failure says whether it was never saved or not restored; the second would be a fault of the
+  browser tool, not of the test.
+  accept: the cause is found from a failing run and fixed where it lives; a test.
 
 - **SEC.ACTIONS-PIN** — Every GitHub action is pinned to a commit
   `chore · alpi · agent · normal`

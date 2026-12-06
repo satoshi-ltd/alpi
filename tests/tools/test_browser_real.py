@@ -472,9 +472,13 @@ def test_a_click_in_one_tab_does_not_let_another_tab_save_its_own_download(site)
 def test_a_navigate_to_a_file_does_not_leave_the_page_free_to_save_more(site) -> None:
     ok(site(action="navigate", path_of="/selfstart"))
     assert "downloaded" in ok(site(action="navigate", path_of="/big"))
-    time.sleep(1.8)
+    refused = 'download "invoice.pdf" not saved: the page started it on its own'
+    deadline = time.monotonic() + 8
     after = ok(site(action="snapshot"))
-    assert 'download "invoice.pdf" not saved: the page started it on its own' in after
+    while refused not in after and time.monotonic() < deadline:
+        time.sleep(0.3)
+        after = ok(site(action="snapshot"))
+    assert refused in after
     assert sorted(p.name for p in (site.workspace / ".browser-downloads").iterdir()) == ["big.bin"]
 
 
@@ -812,6 +816,8 @@ def _kill_playwright_driver() -> None:
 def test_a_playwright_driver_that_died_is_replaced_for_every_profile(profiles) -> None:
     ok(profiles("first", action="navigate", path_of="/login?who=first"))
     ok(profiles("second", action="navigate", path_of="/login?who=second"))
+    saved = json.loads((profiles.homes["first"] / "browser" / "state.json").read_text())["cookies"]
+    assert [cookie["value"] for cookie in saved] == ["first"]
     _kill_playwright_driver()
 
     broken = profiles("first", action="snapshot")
