@@ -82,17 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **SEC.SOCKET-TERMINAL** — An agent's shell can reach the local host socket
-  `bug · alpi · agent · normal`
-  note: found while closing SEC.JOBS-TERMINAL. The Unix socket of the host plane trusts whoever can open it
-  (filesystem permissions are the boundary), and a `terminal` command runs as the same user: a script can call any
-  `host.*` verb as the local owner, `host.schedule.set_tz` and the job verbs included, which the sandbox's
-  read-only `schedule/` does not stop because the daemon does the write. Not measured: whether the macOS profile
-  and the Linux mounts already keep the socket out of reach (`host/` is hidden from the file tools, not
-  necessarily from a shell).
-  accept: a sandboxed `terminal` command cannot connect to the host socket of its own daemon, shown by a test on
-  each sandbox, or the verbs that change jobs, config or pairings refuse a caller that is an agent's shell.
-
 - **SEC.SCRIPT-JOB-UNSANDBOXED** — A script job runs outside the sandbox, and the agent can create one
   `bug · alpi · agent · normal`
   note: found by the review of SEC.SKILL-UNSANDBOXED. A `no_agent` job is run by the scheduler with a plain

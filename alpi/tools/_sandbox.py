@@ -82,11 +82,14 @@ _MACOS_PROFILE = """
     (regex #"/\\.alpi/(profiles/[^/]+/)?\\.env$")
     (regex #"/\\.alpi/(profiles/[^/]+/)?config\\.yaml$")
     (regex #"/\\.alpi/(profiles/[^/]+/)?schedule(/|$)")
+    (regex #"/\\.alpi/host(/|$)")
     (regex #"/\\.alpi/(.*/)?secrets(/|$)"))
 (deny file-write-unlink
     (regex #"/\\.alpi(/profiles(/[^/]+)?)?$"))
 %OWN_SECRETS%
 %NETWORK%
+(deny network-outbound
+    (regex #"/\\.alpi/(profiles/[^/]+/)?host/host\\.sock$"))
 """.strip()
 
 
@@ -244,6 +247,7 @@ def _wrap_linux(
         for home in homes:
             args += ["--bind", str(home), str(home)]
             args += _schedule_ro_binds(home)
+        mounted = [workspace, *homes, *extra]
     else:
         writable = [path for _, path in write_rules]
         args += _linux_dir_mounts([workspace, *homes, *writable])
@@ -252,6 +256,8 @@ def _wrap_linux(
             args += ["--ro-bind", str(home), str(home)]
         for _, path in write_rules:
             args += ["--bind", str(path), str(path)]
+        mounted = [workspace, *homes, *extra, *writable]
+    args += _host_cover(mounted)
     args += ["--remount-ro", "/"]
     args += ["--chdir", str(workspace)]
     args += ["--", "/bin/sh", "-c", cmd]
@@ -284,6 +290,21 @@ def _schedule_ro_binds(home: Path) -> list[str]:
     for file in files:
         if file.is_file() and not file.is_symlink() and file.resolve().is_relative_to(inside):
             out += ["--ro-bind", str(file), str(file)]
+    return out
+
+
+def _host_cover(mounted: Iterable[Path]) -> list[str]:
+    from alpi.home import alpi_root
+
+    # The host socket trusts whoever opens it as the owner, and connections.yaml beside it names who else is one. An empty folder over it also holds when the daemon restarts and binds a new socket.
+    host = alpi_root() / "host"
+    real = host.resolve()
+    if not host.is_dir() or host.is_symlink() or not any(real.is_relative_to(Path(path).resolve()) for path in mounted):
+        return []
+    out = ["--tmpfs", str(host)]
+    staged = host / "attachments"
+    if staged.is_dir() and not staged.is_symlink():
+        out += ["--ro-bind", str(staged), str(staged)]
     return out
 
 

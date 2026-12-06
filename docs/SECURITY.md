@@ -645,8 +645,18 @@ to 8,000 characters of data. The trust decisions:
   sandbox exists, a command or a skill script edits the file like any
   other of its home; skill scripts also stay on the host under the Docker
   execution backend, and in a member's turn they get the owner's sandbox,
-  not the member's fence. And the local host socket may be within reach of
-  a shell, sandboxed or not.
+  not the member's fence.
+- **A sandboxed command cannot ask the daemon to do it.** The local host
+  socket treats whoever opens it as the owner, and `host/connections.yaml`
+  beside it names who else is one, so the sandbox keeps the `host/` folder
+  of the root home out of reach: the macOS profile denies the connection to
+  `host/host.sock` and every write under `host/` (default `~/.alpi` home
+  only), and the Linux one mounts an empty folder over it, with the staged
+  uploads read-only inside, in workgroup phases too. `alpi` commands that
+  need the daemon therefore answer "daemon not running" from that shell.
+  Without the sandbox the socket is reachable by any command of the same
+  user; the ALP socket (`alp/alp.sock`) stays reachable either way and
+  answers as a peer, under that peer's policy.
 - **The grant is the only way in.** A member connection may call this verb
   and no other schedule verb. Any caller the job does not name, an admin
   and the local socket included, gets the same `forbidden`, whether the job

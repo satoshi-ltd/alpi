@@ -714,3 +714,83 @@ def test_macos_a_linked_secrets_folder_does_not_open_what_the_sandbox_denies(tmp
     ran = Skill().run(action="run", name="writer")
 
     assert ran.ok and ran.output.strip() == "refused" and jobs.read_text() == "[]", ran.output or ran.error
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "darwin" or shutil.which("sandbox-exec") is None,
+                    reason="macOS-only, requires sandbox-exec")
+@pytest.mark.parametrize("allow_network", [True, False])
+def test_macos_a_shell_cannot_connect_to_the_host_socket_of_its_daemon(allow_network: bool) -> None:
+    import socket
+    import subprocess
+    import tempfile
+
+    # Under /tmp: a unix socket path has to fit in 104 bytes.
+    with tempfile.TemporaryDirectory(dir="/tmp") as short:
+        root = Path(short).resolve() / ".alpi"
+        workspace = Path(short).resolve() / "ws"
+        host = root / "host"
+        host.mkdir(parents=True)
+        workspace.mkdir()
+        (host / "connections.yaml").write_text("connections: []\n")
+        servers = []
+        for path in (host / "host.sock", workspace / "own.sock"):
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            server.bind(str(path))
+            server.listen(8)
+            servers.append(server)
+        dial = "import socket, sys; s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); print('connected')"
+
+        def sandboxed(command: str) -> str:
+            return subprocess.run(
+                _sandbox.wrap_command(command, workspace=workspace, alpi_home=root, allow_network=allow_network),
+                capture_output=True, text=True, timeout=60,
+            ).stdout.strip()
+
+        def dialled(path: object, before: str = "true") -> str:
+            return sandboxed(f"{before} && {sys.executable} -c {shlex.quote(dial)} {shlex.quote(str(path))}")
+
+        try:
+            reached = {
+                "absolute": dialled(host / "host.sock"),
+                "relative": dialled("host.sock", f"cd {host}"),
+                "dotted": dialled(f"{host}/./host.sock"),
+                "other case": dialled(str(host / "host.sock").replace(".alpi/host", ".ALPI/HOST")),
+                "linked": dialled(workspace / "link.sock", f"ln -s {host / 'host.sock'} {workspace / 'link.sock'}"),
+                "hard link": dialled(workspace / "hard.sock", f"ln {host / 'host.sock'} {workspace / 'hard.sock'}"),
+                "renamed": dialled(host / "x.sock", f"mv {host / 'host.sock'} {host / 'x.sock'}"),
+                "folder renamed": dialled(root / "h" / "host.sock", f"mv {host} {root / 'h'}"),
+            }
+            sandboxed(f"echo 'connections: [me]' > {host / 'connections.yaml'}")
+            own = dialled(workspace / "own.sock")
+        finally:
+            for server in servers:
+                server.close()
+        assert (host / "host.sock").exists() and (host / "connections.yaml").read_text() == "connections: []\n"
+    assert set(reached.values()) == {""}, reached
+    assert own == ("connected" if allow_network else "")
+
+
+def test_linux_puts_an_empty_folder_over_the_host_folder_and_keeps_the_staged_uploads(tmp_path: Path, monkeypatch) -> None:
+    root = tmp_path / ".alpi"
+    workspace = tmp_path / "ws"
+    profile = root / "profiles" / "p"
+    (root / "host" / "attachments").mkdir(parents=True)
+    (workspace / "out").mkdir(parents=True)
+    profile.mkdir(parents=True)
+    monkeypatch.setenv("ALPI_HOME", str(root))
+    monkeypatch.setattr(_sandbox.shutil, "which", lambda name: "/usr/bin/bwrap" if name == "bwrap" else None)
+    monkeypatch.setattr(_sandbox.sys, "platform", "linux")
+    host, staged = str(root / "host"), str(root / "host" / "attachments")
+
+    def wrapped(home: Path, where: Path, rules: object = None) -> str:
+        return "\0".join(_sandbox.wrap_command("true", workspace=where, alpi_home=home, allow_network=True, write_rules=rules))
+
+    for at, last_mount in (
+        (wrapped(root, workspace), ("--bind", str(root), str(root))),
+        (wrapped(root, workspace, (("subpath", workspace / "out"),)), ("--bind", str(workspace / "out"), str(workspace / "out"))),
+        (wrapped(profile, tmp_path), ("--bind", str(profile), str(profile))),
+        (wrapped(profile, workspace, (("subpath", root),)), ("--bind", str(root), str(root))),
+    ):
+        assert at.index("\0".join(last_mount)) < at.index("\0".join(("--tmpfs", host))) < at.index("\0".join(("--ro-bind", staged, staged)))
+    assert "--tmpfs\0" + host not in wrapped(profile, workspace)
