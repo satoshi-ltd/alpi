@@ -968,3 +968,39 @@ def test_every_request_of_a_conversation_carries_the_same_cache_key_and_another_
     assert chatgpt_responses.request_body({"model": "chatgpt-plan/gpt-6-luna", "messages": later})["prompt_cache_key"] == first
     assert chatgpt_responses.request_body({"model": "chatgpt-plan/gpt-6-luna", "messages": other})["prompt_cache_key"] != first
     assert "prompt_cache_key" not in chatgpt_responses.request_body({"model": "chatgpt-plan/gpt-6-luna", "messages": []})
+
+
+def test_a_direct_openai_request_carries_the_conversation_cache_key_and_other_routes_do_not() -> None:
+    from alpi.providers import chatgpt_responses
+
+    start = [{"role": "system", "content": "You are alpi."}, {"role": "user", "content": "Fix the failing test."}]
+    later = [*start, {"role": "assistant", "content": "On it."}, {"role": "user", "content": "And the docs."}]
+
+    first = llm._with_openai_cache_key({"messages": start, "extra_body": {"other": 1}}, "openai/gpt-x")
+    assert first["extra_body"] == {"other": 1, "prompt_cache_key": chatgpt_responses.conversation_cache_key(start)}
+    assert llm._with_openai_cache_key({"messages": later}, "openai/gpt-x")["extra_body"]["prompt_cache_key"] == first["extra_body"]["prompt_cache_key"]
+    for model in ("openrouter/openai/gpt-x", "anthropic/claude-x", "chatgpt-plan/gpt-x"):
+        assert "extra_body" not in llm._with_openai_cache_key({"messages": start}, model)
+    assert "extra_body" not in llm._with_openai_cache_key({"messages": []}, "openai/gpt-x")
+    assert "extra_body" not in llm._with_openai_cache_key({"messages": start, "api_base": "http://localhost:1234/v1"}, "openai/local")
+
+
+def test_a_custom_openai_endpoint_gets_no_cache_key_on_a_real_call(monkeypatch) -> None:
+    seen: list[dict] = []
+
+    def completed(**kwargs):
+        seen.append(kwargs)
+        raise RuntimeError("stopped by the test")
+
+    import litellm
+
+    monkeypatch.setattr(litellm, "completion", completed)
+    history = [{"role": "system", "content": "You are alpi."}, {"role": "user", "content": "hi"}]
+    for api_base in (None, "http://localhost:1234/v1"):
+        try:
+            llm.complete(model="openai/gpt-x", messages=history, api_base=api_base, api_key="k")
+        except Exception:  # noqa: BLE001
+            pass
+
+    assert "prompt_cache_key" in (seen[0].get("extra_body") or {})
+    assert "prompt_cache_key" not in (seen[-1].get("extra_body") or {})

@@ -102,13 +102,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: on `gap: true` the desktop reloads the active daemon's inbox, approvals and open session once; an
   older daemon without the field behaves as today; a Rust test for the decision and a JS test for the reload.
 
-- **CACHE.OPENAI-DIRECT** — Direct OpenAI requests carry no prompt cache key
-  `feature · alpi · agent · low`
-  note: left over from CACHE.OPENAI-KEY, which gave the ChatGPT plan route its key and measured it there. The
-  `openai/…` route through LiteLLM sends none; no profile runs on it, so it is unmeasured.
-  promote when: a profile is configured on a direct OpenAI model.
-  accept: the same key on that route; a session's cache share before and after.
-
 - **EVAL.SUMMARY** — No battery task reaches the size at which the conversation is summarised
   `chore · alpi · agent · low`
   note: left over from EVAL.COMPACT, whose `relay-pruned` task reaches the prune watermark (one run on

@@ -189,6 +189,18 @@ def _with_openrouter_extras(kwargs: dict[str, Any], model: str) -> dict[str, Any
     return out
 
 
+def _with_openai_cache_key(kwargs: dict[str, Any], model: str) -> dict[str, Any]:
+    # Direct OpenAI only: the same key through a conversation routes its requests to the cache that holds its prefix. Unmeasured on this route; the ChatGPT plan route measured it.
+    # Not with a custom endpoint: an OpenAI-compatible server may refuse a field it does not know.
+    if not str(model).startswith("openai/") or kwargs.get("api_base") or kwargs.get("base_url"):
+        return kwargs
+    from alpi.providers.chatgpt_responses import conversation_cache_key
+    from alpi.providers.reasoning import merge_into_kwargs
+
+    key = conversation_cache_key(kwargs.get("messages") or [])
+    return merge_into_kwargs(kwargs, {"extra_body": {"prompt_cache_key": key}}) if key else kwargs
+
+
 _DROPS_EMPTY_TOOL_TEXT = ("anthropic/", "gemini/")
 
 
@@ -735,6 +747,7 @@ def stream(
         kwargs["api_base"] = api_base
     if api_key:
         kwargs["api_key"] = api_key
+    kwargs = _with_openai_cache_key(kwargs, model)
     if extra:
         from alpi.providers.reasoning import merge_into_kwargs
         kwargs = merge_into_kwargs(kwargs, extra)
@@ -890,6 +903,7 @@ def complete(
         kwargs["api_base"] = api_base
     if api_key:
         kwargs["api_key"] = api_key
+    kwargs = _with_openai_cache_key(kwargs, model)
     if extra:
         from alpi.providers.reasoning import merge_into_kwargs
         kwargs = merge_into_kwargs(kwargs, extra)

@@ -80,6 +80,11 @@ def _cache_key(instructions: str, items: list[dict[str, Any]]) -> str:
     return hashlib.sha256(json.dumps([instructions, first], sort_keys=True, default=str).encode()).hexdigest()[:32]
 
 
+def conversation_cache_key(messages: list[dict[str, Any]]) -> str:
+    instructions, items = _input_items(list(messages))
+    return _cache_key(instructions, items)
+
+
 def request_body(kwargs: dict[str, Any]) -> dict[str, Any]:
     instructions, items = _input_items(list(kwargs.get("messages") or []))
     body: dict[str, Any] = {
