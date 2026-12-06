@@ -82,11 +82,15 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **WG.POST-ERRNO** — `workgroup_post` fails with an empty error or a bare `[Errno 22]`
+- **WG.POST-EINVAL** — Where a workgroup post's `[Errno 22]` comes from is not known
   `bug · alpi · agent · low`
-  note: read on a deployed workgroup daemon on 2026-12-06: of 158 failed posts in 30 days, 6 carry `ERROR: ` with
-  no text and 4 `[Errno 22] Invalid argument`; the member cannot tell what to change. Not reproduced.
-  accept: the path that raises each is found; the post either succeeds or says what was wrong; a test for each.
+  note: left over from WG.POST-ERRNO on 2026-12-06. A deployed workgroup daemon showed 4 posts in 30 days failing
+  with `[Errno 22] Invalid argument`; the message now says the post's fate is unknown, but nothing in the post path
+  ([client.py](../alpi/alp/client.py), [workgroup_client.py](../alpi/alp/workgroup_client.py)) obviously raises
+  EINVAL and it was not reproduced. The hub also stores a post without deduping by turn, so a retry after a lost
+  reply posts twice.
+  accept: the call that raises it is named from a failing run; the hub drops a second post of one turn with the
+  same text, or the reason it must not is written down; a test.
 
 - **CHILD.STDIN** — The daemon's own child turns and helpers still inherit its stdin
   `bug · alpi · agent · low`

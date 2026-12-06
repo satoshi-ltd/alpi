@@ -479,3 +479,23 @@ def test_baselines_are_member_only_pruned_per_workgroup_and_written_atomically(m
 def test_workgroup_post_text_invites_a_chart_block() -> None:
     text = WorkgroupPostTool.parameters["properties"]["text"]["description"]
     assert "```chart" in text and "Showing numbers" in text
+
+
+@pytest.mark.parametrize("raised, says", [
+    (TimeoutError(), "did not answer in time"),
+    (OSError(22, "Invalid argument"), "(OSError: [Errno 22] Invalid argument), so it is not known whether the post arrived"),
+    (ConnectionResetError(54, "Connection reset by peer"), "do not post again in this turn"),
+    (ValueError(""), "the post failed (ValueError)"),
+])
+def test_a_post_that_fails_without_words_still_says_what_happened(monkeypatch: pytest.MonkeyPatch, raised, says) -> None:
+    async def post(*args, **kwargs):
+        raise raised
+
+    monkeypatch.setattr(tool_mod.wc, "post", post)
+    monkeypatch.setattr(tool_mod, "get_home", lambda: None)
+    monkeypatch.setattr(tool_mod, "_record_post_failure", lambda *args: None)
+    _state.reset_turn_usage()
+
+    result = WorkgroupPostTool().run(wg_id="wg_x", text="build complete")
+
+    assert not result.ok and says in result.error and "try again" not in result.error and "nothing was posted" not in result.error

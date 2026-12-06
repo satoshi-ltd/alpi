@@ -54,6 +54,19 @@ def _append_dispatch_recheck(text: str) -> str:
 
 
 
+# The link can fail after the hub took the post, and the hub does not dedupe: never tell the member to post again.
+_UNKNOWN_FATE = "it is not known whether the post arrived: do not post again in this turn, the next turn's transcript shows whether it landed"
+
+
+def _post_failure(error: BaseException) -> str:
+    if isinstance(error, TimeoutError):
+        return f"the hub did not answer in time, so {_UNKNOWN_FATE}"
+    detail = str(error).strip()
+    if isinstance(error, OSError):
+        return f"the post failed on the way ({type(error).__name__}: {detail or 'no detail'}), so {_UNKNOWN_FATE}"
+    return detail or f"the post failed ({type(error).__name__})"
+
+
 class WorkgroupPostTool(Tool):
     call_timeout_exempt = True
     name = "workgroup_post"
@@ -156,7 +169,7 @@ class WorkgroupPostTool(Tool):
                 transient=alp_client.is_transient_link_error(e),
             )
         except (ValueError, alp_client.ClientError, OSError, asyncio.TimeoutError) as e:
-            err = str(e)
+            err = _post_failure(e)
             _record_post_failure(wg_id, err, text)
             return ToolResult(
                 ok=False,
