@@ -92,14 +92,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: the call that raises it is named from a failing run; the hub drops a second post of one turn with the
   same text, or the reason it must not is written down; a test.
 
-- **APPROVAL.RAW-TEXT** — The dangerous-command patterns read the command as typed, not as the shell expands it
-  `bug · alpi · agent · low`
-  note: found by the review of TERM.SHELL-BASH. The patterns of [_approval.py](../alpi/tools/_approval.py) match
-  the raw text, so `{rm,-rf,~}` (brace expansion) and `$'\x72\x6d' -rf ~` (ANSI-C quoting) are classified safe;
-  bash runs both, and since 0.20 Linux hosts run bash too. Plain forms already passed under any shell
-  (`r''m -rf ~`, `x=rm; $x -rf ~`): the sandbox is the boundary, this check is a filter.
-  accept: the patterns run on the decoded and brace-expanded words as well as on the raw text; a test per form.
-
 - **SEC.TERMINAL-CRED-PATHS** — The shell's credential checks know fewer paths than the file tools
   `bug · alpi · agent · low`
   note: found by the review of SEC.DOTFILE-SECRETS. `terminal` has its own lists

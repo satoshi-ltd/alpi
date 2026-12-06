@@ -392,3 +392,49 @@ def test_classify_first_caution_wins_when_no_dangerous() -> None:
     sev, desc = classify("rm -rf build && sudo systemctl restart nginx")
     assert sev == Severity.CAUTION
     assert desc == "recursive rm"
+
+
+@pytest.mark.parametrize("command", [
+    "{rm,-rf,~}",
+    "$'\\x72\\x6d' -rf ~",
+    "r''m -rf ~",
+    "echo ok && {rm,-rf,/tmp/x}",
+    "true;" * 16 + "{rm,-rf,~}",
+    "{{rm,-rf},~}",
+    "{,}{,}{,}{,}{,}{,}{,}{rm,-rf,~}",
+    "sudo {rm,-rf,/}",
+])
+def test_a_destructive_command_written_so_only_the_shell_reads_it_is_not_safe(command: str) -> None:
+    from alpi.tools import _approval
+
+    assert _approval.classify(command)[0] != _approval.Severity.SAFE, command
+
+
+@pytest.mark.parametrize("command", [
+    "ls {a,b}/src", "echo {one,two,three}", "cp file.{txt,bak}", "git status", "jq '{a, b}' x.json", "awk '{print $1, $2}' f",
+])
+def test_ordinary_brace_expansion_stays_safe(command: str) -> None:
+    from alpi.tools import _approval
+
+    assert _approval.classify(command)[0] == _approval.Severity.SAFE, command
+
+
+@pytest.mark.parametrize("command", [
+    'rm -rf "/Users/x/proj/node_modules"', 'rm -rf "$HOME/.cache/foo"', 'echo x > "/var/folders/ab/T/out.txt"',
+    'dd if=a of="/dev/null"', 'git commit -m "remove rm -rf from the script"', "grep -r \"DROP TABLE\" .",
+])
+def test_a_quoted_argument_is_judged_as_it_was(command: str, monkeypatch) -> None:
+    from alpi.tools import _approval
+
+    now = _approval.classify(command)
+    monkeypatch.setattr(_approval, "_as_the_shell_reads", lambda _cmd: ([], False))
+    assert now == _approval.classify(command), command
+
+
+def test_bash_order_is_kept_when_braces_nest() -> None:
+    from alpi.tools import _approval
+
+    assert _approval._brace_words("{{rm,-rf},~}") == ["rm", "-rf", "~"]
+    assert _approval._brace_words("a{b,c}d{e,f}") == ["abde", "abdf", "acde", "acdf"]
+    assert _approval._brace_words("{solo}") == ["{solo}"] and _approval._brace_words("x{1,2") == ["x{1,2"]
+    assert _approval._brace_words("{,}" * 8) is None

@@ -295,6 +295,68 @@ def _answers_parked(segment: list[str]) -> bool:
     return any(a == "schedule" and b == "answer" for a, b in zip(words, words[1:]))
 
 
+_MAX_BRACE_WORDS = 64
+_MAX_BRACE_DEPTH = 8
+# Quoting that hides a word from the patterns; plain quotes around an argument are not it.
+_DISGUISED_RE = re.compile(r"\$'|\w(?:''|\"\")\w")
+
+
+def _brace_words(word: str, depth: int = 0) -> list[str] | None:
+    """The words bash makes of one word, in bash's order; None when there are too many to follow."""
+    if depth > _MAX_BRACE_DEPTH:
+        return None
+    start = word.find("{")
+    while start != -1:
+        level, commas, end = 0, [], -1
+        for at in range(start, len(word)):
+            ch = word[at]
+            if ch == "{":
+                level += 1
+            elif ch == "}":
+                level -= 1
+                if level == 0:
+                    end = at
+                    break
+            elif ch == "," and level == 1:
+                commas.append(at)
+        if end != -1 and commas:
+            cuts = [start, *commas, end]
+            tails = _brace_words(word[end + 1:], depth + 1)
+            if tails is None:
+                return None
+            out: list[str] = []
+            for left, right in zip(cuts, cuts[1:]):
+                heads = _brace_words(word[left + 1:right], depth + 1)
+                if heads is None:
+                    return None
+                out += [word[:start] + head + tail for head in heads for tail in tails]
+                if len(out) > _MAX_BRACE_WORDS:
+                    return None
+            return out
+        start = word.find("{", start + 1)
+    return [word]
+
+
+def _as_the_shell_reads(cmd: str) -> tuple[list[str], bool]:
+    forms: list[str] = []
+    unreadable = False
+    disguised = bool(_DISGUISED_RE.search(cmd))
+    for segment in command_segments(cmd) or []:
+        words: list[str] = []
+        expanded = False
+        for word in segment:
+            parts = _brace_words(word)
+            if parts is None:
+                unreadable, parts = True, [word]
+            expanded = expanded or parts != [word]
+            words += parts
+        form = " ".join(words)
+        # Only a segment the quoting or the braces changed: dropping the quotes of an ordinary argument would turn every quoted path into a bare one.
+        if (expanded or disguised) and form and form not in cmd:
+            forms.append(form)
+    return forms, unreadable
+
+
 def classify(
     cmd: str, cwd: str | None = None, _depth: int = 0, _budget: list[int] | None = None,
 ) -> tuple[Severity, str]:
@@ -317,13 +379,17 @@ def classify(
     if is_pipe_to_interpreter(cmd):
         return Severity.DANGEROUS, "pipe-to-interpreter"
     caution_match: tuple[Severity, str] | None = None
-    for p in _PATTERNS:
-        if not p.regex.search(cmd):
-            continue
-        if p.severity == Severity.DANGEROUS:
-            return p.severity, p.desc
-        if caution_match is None:
-            caution_match = (p.severity, p.desc)
+    # The patterns read text; the shell runs words. `{rm,-rf,~}` and `$'\x72\x6d' -rf ~` only read as `rm -rf ~` once expanded.
+    expanded_forms, unreadable_braces = _as_the_shell_reads(cmd)
+    unparseable = unparseable or unreadable_braces
+    for text in (cmd, *expanded_forms):
+        for p in _PATTERNS:
+            if not p.regex.search(text):
+                continue
+            if p.severity == Severity.DANGEROUS:
+                return p.severity, p.desc
+            if caution_match is None:
+                caution_match = (p.severity, p.desc)
     if runs_remote_code(cmd):
         return Severity.DANGEROUS, "remote code execution"
     if touches_credential_path(cmd, cwd):
