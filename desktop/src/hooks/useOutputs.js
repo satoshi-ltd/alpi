@@ -4,6 +4,7 @@ import { createUndoBatch } from "../../../common/undoBatch.mjs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { subscribeDaemonEvent } from "../lib/daemon-bus.js";
+import { STREAM_GAP } from "../lib/daemon-frame.js";
 
 const DEFAULT_LIMIT = 100;
 
@@ -351,7 +352,8 @@ export function useAllOutputs({ connections, status, activeId = null, deferMs = 
       const payload = event.payload ?? {};
       const frame = payload.frame ?? payload;
       const isOutputEvent = frame?.event === "output.created" || frame?.event === "output.updated";
-      if (!payload.background && !isOutputEvent) return;
+      // A gap in the replay may hide an inbox row: read the inbox again.
+      if (!payload.background && !isOutputEvent && frame?.event !== STREAM_GAP) return;
       const target = payload.connection_id ?? activeIdRef.current ?? null;
       if (refreshTimer) {
         // Two daemons in one debounce window → widen to a full refresh.

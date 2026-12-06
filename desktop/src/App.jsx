@@ -870,6 +870,10 @@ export default function App() {
         const needs = replayNeeds(frame);
         if (needs.reload) scheduleReload();
         if (needs.pending) schedulePendingSync();
+        const open = viewRef.current;
+        if (needs.session && open?.kind === "profile" && open.profile && open.sessionId) {
+          scheduleSessionRefresh(open.profile, open.sessionId);
+        }
         return;
       }
       // approval.request: enqueue caution prompt. approval.resolved: pop in case another client answered first.

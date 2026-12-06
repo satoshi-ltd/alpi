@@ -161,6 +161,23 @@ describe("useAllOutputs (cross-connection fan-out)", () => {
     await waitFor(() => expect(listCalls).toBe(2));
   });
 
+  it("refreshes when a reconnect could not replay everything the daemon sent", async () => {
+    let listCalls = 0;
+    invoke.mockImplementation(async (cmd) => {
+      if (cmd === "profile_summaries") return [{ name: "abby" }];
+      if (cmd === "outputs_list") { listCalls += 1; return { aggregate: true, outputs: [] }; }
+      return null;
+    });
+    renderHook(() => useAllOutputs({ connections: [{ id: "c1", name: "home" }] }));
+    await waitFor(() => expect(listCalls).toBe(1));
+    await waitFor(() => expect(daemonEventListener).not.toBeNull());
+
+    await act(async () => {
+      daemonEventListener({ payload: { connection_id: "c1", frame: { event: "stream.gap" }, replay: true } });
+    });
+    await waitFor(() => expect(listCalls).toBe(2));
+  });
+
   it("does NOT refresh on a non-output active-stream event (no background flag) so chat churn doesn't refetch", async () => {
     let listCalls = 0;
     invoke.mockImplementation(async (cmd) => {

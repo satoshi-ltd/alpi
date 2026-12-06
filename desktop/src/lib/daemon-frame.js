@@ -15,10 +15,11 @@ export function classifyDaemonPayload(payload, activeConnectionId) {
 export const STREAM_GAP = "stream.gap";
 
 export function replayNeeds(frame) {
-  if (frame?.event === STREAM_GAP) return { reload: true, pending: true };
+  if (frame?.event === STREAM_GAP) return { reload: true, pending: true, session: true };
   return {
     reload: Boolean(fromDaemonFrame(frame)),
     pending: /^(approval|clarification)\./.test(String(frame?.event ?? "")),
+    session: false,
   };
 }
 
