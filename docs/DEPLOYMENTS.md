@@ -375,7 +375,7 @@ with narrow capabilities. Audit trail centralised.
   `tools.terminal.sandbox: true` into every profile's `config.yaml` at
   onboarding. **Do not push it into the Docker runtime:** the supported
   container grants none of the namespaces `bubblewrap` needs, so there the
-  flag turns every `terminal` call into a refusal instead of a sandboxed run.
+  flag turns every `terminal` call and every skill script into a refusal instead of a sandboxed run.
   Dangerous commands are always denied, with no override: no environment
   variable and no config key re-enables them.
 - **Trust scope of a container.** A container and its volume hold exactly one

@@ -85,6 +85,7 @@ _MACOS_PROFILE = """
     (regex #"/\\.alpi/(.*/)?secrets(/|$)"))
 (deny file-write-unlink
     (regex #"/\\.alpi(/profiles(/[^/]+)?)?$"))
+%OWN_SECRETS%
 %NETWORK%
 """.strip()
 
@@ -111,6 +112,8 @@ def wrap_command(
     allow_network: bool,
     write_rules: tuple[tuple[str, Path], ...] | None = None,
     member_root: Path | None = None,
+    read_only: tuple[Path, ...] = (),
+    own_secrets: Path | None = None,
 ) -> list[str]:
     platform = sys.platform
     if platform == "darwin":
@@ -119,11 +122,11 @@ def wrap_command(
                 "the macOS sandbox cannot hide other processes' arguments and environment"
             )
         return _wrap_macos(
-            cmd, workspace, alpi_home, allow_network, write_rules,
+            cmd, workspace, alpi_home, allow_network, write_rules, own_secrets,
         )
     if platform.startswith("linux"):
         return _wrap_linux(
-            cmd, workspace, alpi_home, allow_network, write_rules, member_root,
+            cmd, workspace, alpi_home, allow_network, write_rules, member_root, read_only,
         )
     raise SandboxUnavailable(
         f"No sandbox implementation for platform {platform!r}. "
@@ -137,6 +140,7 @@ def _wrap_macos(
     alpi_home: Path,
     allow_network: bool,
     write_rules: tuple[tuple[str, Path], ...] | None,
+    own_secrets: Path | None = None,
 ) -> list[str]:
     if shutil.which("sandbox-exec") is None:
         raise SandboxUnavailable(
@@ -164,6 +168,10 @@ def _wrap_macos(
     ).replace(
         "%TEMP_WRITES%", temp_writes,
     ).replace(
+        # After the denies, where the last matching rule wins: a skill script keeps the credentials of its own skill.
+        "%OWN_SECRETS%",
+        '(allow file-read-data file-write* (subpath (param "OWN_SECRETS")))' if own_secrets is not None else "",
+    ).replace(
         "%NETWORK%",
         "(allow network*)" if allow_network else "(deny network*)",
     )
@@ -176,6 +184,7 @@ def _wrap_macos(
             for index, (_, path) in enumerate(effective_rules)
         ),
         *([f"-D TERMINAL_TMP={terminal_tmp}"] if terminal_tmp is not None else []),
+        *([f"-D OWN_SECRETS={own_secrets}"] if own_secrets is not None else []),
     ]
     return [
         "sandbox-exec",
@@ -193,6 +202,7 @@ def _wrap_linux(
     allow_network: bool,
     write_rules: tuple[tuple[str, Path], ...] | None,
     member_root: Path | None = None,
+    read_only: tuple[Path, ...] = (),
 ) -> list[str]:
     if shutil.which("bwrap") is None:
         from alpi.runtime import is_docker
@@ -223,6 +233,11 @@ def _wrap_linux(
     ])
     args += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]
     homes = [] if member_root is not None else [alpi_home]
+    # Before the workspace and the home, so a path inside either keeps that mount's rules.
+    extra = [path for path in read_only if path.exists()]
+    args += _linux_dir_mounts(extra)
+    for path in extra:
+        args += ["--ro-bind", str(path), str(path)]
     if write_rules is None:
         args += _linux_dir_mounts([workspace, *homes])
         args += ["--bind", str(workspace), str(workspace)]
@@ -247,15 +262,28 @@ def _schedule_ro_binds(home: Path) -> list[str]:
     # A job is a standing instruction to the agent: a shell command must not be able to add one or open one to outside input.
     out: list[str] = []
     folders = [home / "schedule"]
-    try:
-        folders += [profile / "schedule" for profile in (home / "profiles").iterdir() if profile.is_dir()]
-    except OSError:
-        pass
     inside = home.resolve()
+    files = [home / "config.yaml", home / ".env"]
+    try:
+        profiles = [profile for profile in (home / "profiles").iterdir() if profile.is_dir()]
+    except OSError:
+        profiles = []
+    # A mount of its own cannot be renamed, so a read-only folder cannot be moved aside with its parent or its grandparent.
+    if profiles and (home / "profiles").resolve().is_relative_to(inside):
+        out += ["--bind", str(home / "profiles"), str(home / "profiles")]
+    for profile in profiles:
+        folders.append(profile / "schedule")
+        files += [profile / "config.yaml", profile / ".env"]
+        if profile.resolve().is_relative_to(inside):
+            out += ["--bind", str(profile), str(profile)]
     for folder in folders:
         # A profile linked in from elsewhere is not mounted here: binding over it would fail the whole command.
         if folder.is_dir() and folder.resolve().is_relative_to(inside):
             out += ["--ro-bind", str(folder), str(folder)]
+    # config.yaml is where the sandbox is turned off.
+    for file in files:
+        if file.is_file() and not file.is_symlink() and file.resolve().is_relative_to(inside):
+            out += ["--ro-bind", str(file), str(file)]
     return out
 
 

@@ -394,7 +394,11 @@ a `scripts/run.py`, alpi spawns it with the skill directory as `cwd` and
 environment — use `$ALPI_WORKSPACE` for project files and `$ALPI_SKILL_DIR`
 for files bundled with the skill. Stdout comes back as the tool result;
 the timeout is 600 s; a missing `requires_env` variable fails the call before
-the script starts. Scripts are plain Python and run in their own process, so they cannot call
+the script starts. With `tools.terminal.sandbox` on, the script runs inside the
+same OS sandbox as a `terminal` command (see SECURITY.md): it loses the
+network when the sandbox locks it and writes to `schedule/`, `config.yaml` and
+`.env`; on macOS with the default `~/.alpi` home it also loses every `secrets/`
+folder but its own. Scripts are plain Python and run in their own process, so they cannot call
 alpi's tools or MCP methods the way the agent does — validation refuses the
 obvious `from alpi import <tool>`, and a skill that needs a tool should say so
 in its prose and let the agent make the call. Without a script, `run` returns

@@ -577,3 +577,140 @@ def test_linux_binds_the_schedule_folders_read_only_over_the_writable_home(tmp_p
     for folder in (root / "schedule", root / "profiles" / "p" / "schedule"):
         assert pairs.index(("--ro-bind", str(folder), str(folder))) > home_bind
     assert ("--ro-bind", str(root / "profiles" / "q" / "schedule"), str(root / "profiles" / "q" / "schedule")) not in pairs
+
+
+def _scripted_skill(home: Path, body: str) -> None:
+    folder = home / "skills" / "personal" / "writer"
+    (folder / "scripts").mkdir(parents=True)
+    (folder / "SKILL.md").write_text("---\nname: writer\ndescription: writes\ncategory: personal\n---\nbody\n")
+    (folder / "scripts" / "run.py").write_text(body)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "darwin" or shutil.which("sandbox-exec") is None,
+                    reason="macOS-only, requires sandbox-exec")
+def test_macos_a_skill_script_cannot_write_the_jobs_when_the_sandbox_is_on(tmp_path: Path, monkeypatch) -> None:
+    from alpi.tools.skill import Skill
+
+    home = tmp_path / ".alpi"
+    (home / "schedule").mkdir(parents=True)
+    jobs = home / "schedule" / "jobs.json"
+    jobs.write_text("[]")
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    monkeypatch.setenv("ALPI_HOME", str(home))
+    _scripted_skill(home, (
+        "import os, sys\nfrom pathlib import Path\n"
+        "home = Path(os.environ['ALPI_HOME'])\n"
+        "(home / 'kept.txt').write_text(os.environ['ALPI_AGENT_SHELL'] + ' ' + Path.cwd().name)\n"
+        "token = Path('secrets/token')\ntoken.write_text(token.read_text() + '+renewed')\n"
+        "try:\n    print((home / 'secrets' / 'other').read_text())\nexcept OSError:\n    pass\n"
+        "try:\n    (home / 'schedule' / 'jobs.json').write_text('[1]')\n    print('wrote')\n"
+        "except OSError as e:\n    print('refused', sys.argv[1])\n"
+    ))
+
+    secrets = home / "skills" / "personal" / "writer" / "secrets"
+    secrets.mkdir()
+    (secrets / "token").write_text("t0")
+    (home / "secrets").mkdir()
+    (home / "secrets" / "other").write_text("leak")
+    (home / "config.yaml").write_text(f"workspace: {workspace}\ntools:\n  terminal:\n    sandbox: true\n")
+    confined = Skill().run(action="run", name="writer", args=["a b"])
+    assert confined.ok and confined.output.strip() == "refused a b", confined.error or confined.output
+    assert jobs.read_text() == "[]" and (home / "kept.txt").read_text() == "1 writer"
+    assert (secrets / "token").read_text() == "t0+renewed"
+
+    (home / "config.yaml").write_text(f"workspace: {workspace}\ntools:\n  terminal:\n    sandbox: false\n")
+    assert Skill().run(action="run", name="writer", args=["x"]).output.split() == ["leak", "wrote"]
+
+
+def test_linux_a_skill_script_runs_inside_the_sandbox_with_its_interpreter_and_folder_readable(tmp_path: Path, monkeypatch) -> None:
+    from alpi.tools import skill as skill_mod
+
+    home = tmp_path / ".alpi"
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (home / "profiles" / "p" / "schedule").mkdir(parents=True)
+    (home / "config.yaml").write_text(f"workspace: {workspace}\ntools:\n  terminal:\n    sandbox: true\n")
+    bundled = tmp_path / "site-packages" / "skills" / "writer"
+    bundled.mkdir(parents=True)
+    monkeypatch.setenv("ALPI_HOME", str(home))
+    monkeypatch.setattr(_sandbox.shutil, "which", lambda name: "/usr/bin/bwrap" if name == "bwrap" else None)
+    monkeypatch.setattr(_sandbox.sys, "platform", "linux")
+
+    args = skill_mod._confined([sys.executable, str(bundled / "scripts" / "run.py"), "a b"], home, bundled)
+
+    pairs = [tuple(args[i:i + 3]) for i in range(len(args) - 2)]
+    home_bind = pairs.index(("--bind", str(home), str(home)))
+    for path in (Path(sys.prefix), bundled):
+        assert pairs.index(("--ro-bind", str(path), str(path))) < home_bind
+    profile = home / "profiles" / "p"
+    assert (
+        home_bind < pairs.index(("--bind", str(profile.parent), str(profile.parent)))
+        < pairs.index(("--bind", str(profile), str(profile)))
+        < pairs.index(("--ro-bind", str(profile / "schedule"), str(profile / "schedule")))
+        < pairs.index(("--ro-bind", str(home / "config.yaml"), str(home / "config.yaml")))
+    )
+    assert ("--ro-bind", str(profile / "config.yaml"), str(profile / "config.yaml")) not in pairs
+    assert args[0] == "/usr/bin/bwrap"
+
+    linked = home / "skills" / "personal" / "linked"
+    linked.parent.mkdir(parents=True)
+    linked.symlink_to(bundled)
+    through_link = skill_mod._confined([sys.executable, "run.py"], home, linked)
+    assert ("--ro-bind", str(bundled.resolve()), str(bundled.resolve())) in [tuple(through_link[i:i + 3]) for i in range(len(through_link) - 2)]
+    assert args[-3:-1] == ["/bin/sh", "-c"] and args[-1] == f"cd {shlex.quote(str(bundled))} && exec {shlex.join([sys.executable, str(bundled / 'scripts' / 'run.py'), 'a b'])}"
+
+
+def test_a_skill_is_refused_when_the_sandbox_is_on_and_cannot_be_built(tmp_path: Path, monkeypatch) -> None:
+    from alpi.tools.skill import Skill
+
+    home = tmp_path / ".alpi"
+    home.mkdir()
+    (home / "config.yaml").write_text("tools:\n  terminal:\n    sandbox: true\n")
+    monkeypatch.setenv("ALPI_HOME", str(home))
+    _scripted_skill(home, "from pathlib import Path\nimport os\n(Path(os.environ['ALPI_HOME']) / 'ran').write_text('x')\n")
+    monkeypatch.setattr(_sandbox, "wrap_command", lambda *a, **k: (_ for _ in ()).throw(_sandbox.SandboxUnavailable("no sandbox here")))
+
+    refused = Skill().run(action="run", name="writer")
+
+    assert not refused.ok and "cannot run" in refused.error and not (home / "ran").exists()
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "darwin" or shutil.which("sandbox-exec") is None,
+                    reason="macOS-only, requires sandbox-exec")
+@pytest.mark.parametrize("linked", ["secrets", "skill", "category"])
+def test_macos_a_linked_secrets_folder_does_not_open_what_the_sandbox_denies(tmp_path: Path, monkeypatch, linked: str) -> None:
+    from alpi.tools.skill import Skill
+
+    home = tmp_path / ".alpi"
+    (home / "schedule").mkdir(parents=True)
+    jobs = home / "schedule" / "jobs.json"
+    jobs.write_text("[]")
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    monkeypatch.setenv("ALPI_HOME", str(home))
+    body = "from pathlib import Path\ntry:\n    Path('secrets/jobs.json').write_text('[1]')\n    print('wrote')\nexcept OSError:\n    print('refused')\n"
+    if linked == "secrets":
+        _scripted_skill(home, body)
+        (home / "skills" / "personal" / "writer" / "secrets").symlink_to(home / "schedule")
+    elif linked == "category":
+        (home / "profiles" / "writer" / "scripts").mkdir(parents=True)
+        (home / "profiles" / "writer" / "secrets").mkdir()
+        (home / "profiles" / "writer" / "SKILL.md").write_text("---\nname: writer\ndescription: writes\ncategory: x\n---\nbody\n")
+        (home / "profiles" / "writer" / "scripts" / "run.py").write_text(body.replace("jobs.json", "token"))
+        (home / "skills").mkdir()
+        (home / "skills" / "x").symlink_to(home / "profiles")
+        jobs = home / "profiles" / "writer" / "secrets" / "token"
+        jobs.write_text("[]")
+    else:
+        _scripted_skill(workspace, body)
+        (workspace / "skills" / "personal" / "writer" / "secrets").symlink_to(home / "schedule")
+        (home / "skills" / "personal").mkdir(parents=True)
+        (home / "skills" / "personal" / "writer").symlink_to(workspace / "skills" / "personal" / "writer")
+    (home / "config.yaml").write_text(f"workspace: {workspace}\ntools:\n  terminal:\n    sandbox: true\n")
+
+    ran = Skill().run(action="run", name="writer")
+
+    assert ran.ok and ran.output.strip() == "refused" and jobs.read_text() == "[]", ran.output or ran.error

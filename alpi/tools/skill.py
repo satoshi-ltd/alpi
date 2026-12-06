@@ -1656,6 +1656,48 @@ def _record_skill_cost(home: Path, out: str) -> float:
     return cost
 
 
+# A link anywhere between the home and the folder would be followed into whatever the sandbox denies: only `skills/…/secrets` reached without one counts.
+def _own_secrets(home: Path, skill_dir: Path) -> Path | None:
+    from alpi.home import alpi_root
+
+    real = (skill_dir / "secrets").resolve()
+    for base in dict.fromkeys((home, alpi_root())):
+        try:
+            inside = skill_dir.relative_to(base)
+        except ValueError:
+            continue
+        if inside.parts[:1] == ("skills",) and real.is_dir() and real == base.resolve() / inside / "secrets":
+            return real
+    return None
+
+
+# A script the agent can write must not do what its shell is refused: with the OS sandbox on, it runs inside the same one.
+def _confined(argv: list[str], home: Path, skill_dir: Path) -> list[str]:
+    import shlex
+
+    from alpi.tools import terminal
+    from alpi.tools._sandbox import wrap_command
+
+    enabled, allow_network = terminal._sandbox_config()
+    if not enabled:
+        return argv
+    try:
+        from alpi import config as cfg_mod
+        workspace = cfg_mod.load(home).workspace_path
+    except Exception:  # noqa: BLE001
+        workspace = None
+    secrets = _own_secrets(home, skill_dir)
+    readable = (sys.prefix, sys.base_prefix, str(skill_dir), str(skill_dir.resolve()))
+    return terminal._pinned(wrap_command(
+        f"cd {shlex.quote(str(skill_dir))} && exec {shlex.join(argv)}",
+        workspace=workspace or Path(terminal._default_cwd()),
+        alpi_home=home,
+        allow_network=allow_network,
+        read_only=tuple(dict.fromkeys(Path(p) for p in readable)),
+        own_secrets=secrets,
+    ))
+
+
 def _run_or_test(home: Path, name: str, args: list[str], *, mode: str) -> ToolResult:
     import subprocess
     import sys
@@ -1755,6 +1797,7 @@ def _run_or_test(home: Path, name: str, args: list[str], *, mode: str) -> ToolRe
         "ALPI_HOME": str(home),
         "ALPI_SKILL_NAME": name,
         "ALPI_SKILL_DIR": str(skill_dir),
+        "ALPI_AGENT_SHELL": "1",
         **workspace_env(home),
         **authority.environ(),
     }
@@ -1770,9 +1813,14 @@ def _run_or_test(home: Path, name: str, args: list[str], *, mode: str) -> ToolRe
             ),
         )
 
+    from alpi.tools._sandbox import SandboxUnavailable
+    try:
+        argv = _confined([sys.executable, str(script), *args], home, skill_dir)
+    except SandboxUnavailable as e:
+        return ToolResult(ok=False, output="", error=f"skill {name!r} cannot run, its script is held to the terminal's sandbox: {e}")
     try:
         proc = subprocess.run(
-            [sys.executable, str(script), *args],
+            argv,
             cwd=str(skill_dir),
             env=env,
             capture_output=True,

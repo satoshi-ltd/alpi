@@ -223,7 +223,7 @@ not reach.
   member sees and stops only the background jobs its own device started, and
   only while the job's process is the one it started (a recycled pid is never
   signalled). A member can `run` and `invoke` the profile's existing skills: their
-  scripts run outside the OS sandbox with the profile's environment, so a member
+  scripts run with the profile's environment and outside the member's fence (inside the owner's sandbox when it is on), so a member
   can use whatever modes an existing skill exposes, and a profile that
   untrusted members drive should only hold skills whose modes are safe to hand
   them. `test` and every change to skills, memory or jobs are refused to
@@ -622,16 +622,31 @@ to 8,000 characters of data. The trust decisions:
   fire-from`, `schedule fire --input`) also refuse a shell the agent
   opened and any unattended run; that refusal reads an environment mark
   and is advisory.
+- **A skill script is held like the shell.** With the OS sandbox on, a
+  skill's `scripts/run.py` run through the `skill` tool runs inside the
+  same sandbox as a `terminal` command, with the same network setting: it
+  writes the workspace and the home, not `schedule/`, `config.yaml` or
+  `.env`. On macOS (default `~/.alpi` home) it also reads no `secrets/`
+  folder but its own skill's, which it may rewrite (a renewed token) as
+  long as it is reached under `skills/` with no link on the way; on Linux the home is
+  mounted whole, so every `secrets/` and `.env` in it stays readable. When
+  the sandbox is on and cannot be built, the skill is refused, as
+  `terminal` is: in the Docker runtime `tools.terminal.sandbox: true`
+  therefore stops skill scripts too. A skill script always carries the mark
+  the console commands above refuse. On Linux `profiles/` and each profile
+  folder are mounts of their own, so none can be renamed aside to free a
+  read-only folder inside it; `config.yaml` and `.env` are read-only file
+  mounts, which a command still running loses when the daemon rewrites the
+  file.
 - **This raises the cost of the direct write; it does not put jobs out of
-  an agent's reach.** A skill's `scripts/run.py` runs outside the OS
-  sandbox with the daemon's own access, and a profile that may author
-  skills can write one that edits `schedule/jobs.json`; deny skill
-  authoring (`tools.deny`, or `tools.write_paths`) where that matters. With
+  an agent's reach.** A script job (`no_agent`) is run by the scheduler
+  outside the sandbox, and the `schedule` tool can create one. With
   `tools.terminal.sandbox: false`, or in the Docker runtime where no OS
-  sandbox exists, a command edits the file like any other of its home. On
-  Linux a profile folder under the root home can be renamed aside from a
-  shell of the root profile. And the local host socket may be within reach
-  of a shell, sandboxed or not.
+  sandbox exists, a command or a skill script edits the file like any
+  other of its home; skill scripts also stay on the host under the Docker
+  execution backend, and in a member's turn they get the owner's sandbox,
+  not the member's fence. And the local host socket may be within reach of
+  a shell, sandboxed or not.
 - **The grant is the only way in.** A member connection may call this verb
   and no other schedule verb. Any caller the job does not name, an admin
   and the local socket included, gets the same `forbidden`, whether the job

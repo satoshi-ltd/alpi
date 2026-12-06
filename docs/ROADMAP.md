@@ -82,19 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **SEC.SKILL-UNSANDBOXED** — A skill's script runs outside the sandbox the shell is held in
-  `bug · alpi · agent · normal`
-  note: found by the review of SEC.JOBS-TERMINAL. `skill run` starts `scripts/run.py` with a plain subprocess
-  ([skill.py](../alpi/tools/skill.py), `_run_or_test`), no OS sandbox and none of the shell's marks, and skill
-  authoring is allowed unless `tools.deny` or `tools.write_paths` removes it; a sandboxed shell can also write
-  `skills/<x>/scripts/run.py` itself. So an injected instruction can still add a job or set `fire_from` by writing
-  a skill that edits `schedule/jobs.json` and running it, and the same route reaches `config.yaml` and whatever
-  else the sandbox denies the shell. Also open on Linux, by reading and not run: `mv profiles/p profiles/p.x`
-  from a shell of the root profile moves a profile's read-only `schedule` mount aside (macOS denies the rename).
-  accept: a skill script runs under the same sandbox as `terminal` when the sandbox is on, or the shell cannot
-  write `skills/*/scripts` and authoring is refused there; on Linux each profile folder is a mount of its own; a
-  test per sandbox shows a skill script failing to write `schedule/jobs.json`.
-
 - **SEC.SOCKET-TERMINAL** — An agent's shell can reach the local host socket
   `bug · alpi · agent · normal`
   note: found while closing SEC.JOBS-TERMINAL. The Unix socket of the host plane trusts whoever can open it
@@ -105,6 +92,15 @@ journals of 30 days (7,747 runs) and one long coding session.
   necessarily from a shell).
   accept: a sandboxed `terminal` command cannot connect to the host socket of its own daemon, shown by a test on
   each sandbox, or the verbs that change jobs, config or pairings refuse a caller that is an agent's shell.
+
+- **SEC.SCRIPT-JOB-UNSANDBOXED** — A script job runs outside the sandbox, and the agent can create one
+  `bug · alpi · agent · normal`
+  note: found by the review of SEC.SKILL-UNSANDBOXED. A `no_agent` job is run by the scheduler with a plain
+  subprocess ([run.py](../alpi/scheduler/run.py), no `wrap_command`, no agent mark), and the `schedule` tool lets
+  the agent create one, so with the sandbox on a turn can still write a script and have the scheduler run it
+  against `schedule/jobs.json` or `config.yaml`. Fleet script jobs run in Docker, where no sandbox exists.
+  accept: with the sandbox on, a script job runs inside it or the `schedule` tool cannot create or repoint one
+  (the owner still can from the console); a test per route.
 
 - **SEC.BG-META** — The agent's file tools cannot write the background-job folder
   `bug · alpi · agent · low`

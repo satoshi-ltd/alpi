@@ -5,7 +5,7 @@
 - Skills are user-owned directories under `~/.alpi/skills/<category>/<name>/`. No bundled namespace.
 - Use the `skill` tool for skill file changes; generic file tools bypass validation.
 - Static env vars go in profile `.env`; runtime credentials go in `<skill>/secrets/`.
-- Skill `scripts/run.py` runs with `cwd` = the skill dir: use `$ALPI_WORKSPACE` for workspace/project files and `$ALPI_SKILL_DIR` for bundled files — a bare relative path roots at the skill dir, not the workspace.
+- Skill `scripts/run.py` runs with `cwd` = the skill dir: use `$ALPI_WORKSPACE` for workspace/project files and `$ALPI_SKILL_DIR` for bundled files — a bare relative path roots at the skill dir, not the workspace. With `tools.terminal.sandbox` on, the script runs inside the terminal's sandbox: no writes to `schedule/`, `config.yaml` or `.env`, network only if the sandbox allows it, and on macOS with the default `~/.alpi` home no reads of any `secrets/` but the skill's own (reached under `skills/` with no link on the way).
 - `alpi_knowledge` is not a skill; it is a native tool for alpi docs.
 
 ## Shape
