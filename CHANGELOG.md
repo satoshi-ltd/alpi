@@ -50,6 +50,7 @@
 - A one-time job whose hour arrives while it waits for your answer is no longer dropped without running: it stays due and runs once the request is answered or expires.
 - `alpi chat --once` exits with status 1 when the turn's only outcome was an error, so a script can tell it from a reply; it used to print `[error] …` and exit 0. With `--emit-events` nothing changes: the error is in the event stream and the status stays 0.
 - Deleting many sessions at once (a first retention sweep, a bulk delete from an app) no longer holds a profile's turns for minutes: the run journals are read once per batch of 50 sessions instead of once per session, and a waiting turn gets through between batches.
+- The notifications inbox answers faster on a daemon with a full one: the stored rows are cleaned once after each change instead of on every listing or read, and cleaning them is several times faster (it took about a quarter of a second per operation, during which the daemon served nothing else).
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

@@ -17,6 +17,7 @@ Row schema (one JSON object per line):
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -45,19 +46,17 @@ _EMOJI_RANGES = (
 _EMOJI_SINGLES = frozenset({0x200D, 0x20E3})
 
 
-def _is_disallowed_emoji(ch: str) -> bool:
-    if ch in _ALLOWED_EMOJI:
-        return False
-    cp = ord(ch)
-    if cp in _EMOJI_SINGLES:
-        return True
-    return any(lo <= cp <= hi for lo, hi in _EMOJI_RANGES)
+_DISALLOWED_EMOJI = re.compile(
+    "(?![" + "".join(sorted(_ALLOWED_EMOJI)) + "])["
+    + "".join(f"{chr(lo)}-{chr(hi)}" for lo, hi in _EMOJI_RANGES)
+    + "".join(chr(cp) for cp in sorted(_EMOJI_SINGLES)) + "]"
+)
 
 
 def sanitize_emoji(text: str) -> str:
     if not text:
         return text or ""
-    kept = "".join("" if _is_disallowed_emoji(ch) else ch for ch in text)
+    kept = _DISALLOWED_EMOJI.sub("", text)
     kept = re.sub(r"[^\S\n]{2,}", " ", kept)
     kept = re.sub(r"[^\S\n]+(?=\n)", "", kept)
     return kept.strip()
@@ -333,14 +332,25 @@ def _new_id() -> str:
     return secrets.token_hex(6)
 
 
+# The normalised rows of each store file beside the text they were parsed from: keyed by content, so no clock, inode or filesystem can make a changed file look unchanged.
+_parsed: dict[str, tuple[str, list[dict[str, Any]]]] = {}
+
+
 def _read_all(home: Path) -> list[dict[str, Any]]:
     path = _store_path(home)
-    if not path.exists():
-        return []
     try:
-        lines = path.read_text(encoding="utf-8").split("\n")
+        text = path.read_text(encoding="utf-8")
     except OSError:
         return []
+    cached = _parsed.get(str(path))
+    if cached is None or cached[0] != text:
+        cached = (text, _parse_store(text))
+        _parsed[str(path)] = cached
+    return copy.deepcopy(cached[1])
+
+
+def _parse_store(text: str) -> list[dict[str, Any]]:
+    lines = text.split("\n")
     out: list[dict[str, Any]] = []
     for line in lines:
         line = line.strip()

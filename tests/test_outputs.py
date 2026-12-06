@@ -373,3 +373,63 @@ def test_a_stored_title_survives_reads_and_rewrites_unchanged(home: Path) -> Non
     outputs_mod.mark_read(home, out["id"])
     outputs_mod.mark_unread(home, out["id"])
     assert outputs_mod.read(home, out["id"])["title"] == "Fix **kwargs** and _private_"
+
+
+def _old_sanitize_emoji(text: str) -> str:
+    import re
+
+    def disallowed(ch: str) -> bool:
+        if ch in outputs_mod._ALLOWED_EMOJI:
+            return False
+        cp = ord(ch)
+        return cp in outputs_mod._EMOJI_SINGLES or any(lo <= cp <= hi for lo, hi in outputs_mod._EMOJI_RANGES)
+
+    if not text:
+        return text or ""
+    kept = "".join("" if disallowed(ch) else ch for ch in text)
+    kept = re.sub(r"[^\S\n]{2,}", " ", kept)
+    kept = re.sub(r"[^\S\n]+(?=\n)", "", kept)
+    return kept.strip()
+
+
+def test_the_compiled_emoji_filter_removes_exactly_what_the_per_character_one_did() -> None:
+    import random
+
+    rng = random.Random(7)
+    edges = [chr(cp) for lo, hi in outputs_mod._EMOJI_RANGES for cp in (lo - 1, lo, hi, hi + 1)]
+    inside = [chr((lo + hi) // 2) for lo, hi in outputs_mod._EMOJI_RANGES]
+    alphabet = [*edges, *inside, *outputs_mod._ALLOWED_EMOJI, *map(chr, outputs_mod._EMOJI_SINGLES), "a", "Z", " ", "  ", "\n", "é", "中", "-", "]", "^", "\\"]
+    for _ in range(2000):
+        text = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 40)))
+        assert outputs_mod.sanitize_emoji(text) == _old_sanitize_emoji(text), repr(text)
+
+
+def test_reading_the_inbox_twice_normalises_it_once_and_a_write_is_seen(tmp_path, monkeypatch) -> None:
+    first = outputs_mod.append(tmp_path, profile="default", body="one \U0001F600", type="info")
+    outputs_mod.append(tmp_path, profile="default", body="two", type="info")
+    calls: list[str] = []
+    real = outputs_mod.normalize_notification_body
+    monkeypatch.setattr(outputs_mod, "normalize_notification_body", lambda body: calls.append(body) or real(body))
+
+    listed = outputs_mod.list_outputs(tmp_path)
+    assert len(calls) == 2 and [row["body"] for row in listed] in (["one", "two"], ["two", "one"])
+    listed[0]["body"] = "changed by the caller"
+    again = outputs_mod.list_outputs(tmp_path)
+    assert len(calls) == 2 and "changed by the caller" not in [row["body"] for row in again]
+
+    outputs_mod.mark_read(tmp_path, first["id"])
+    after = outputs_mod.list_outputs(tmp_path)
+    assert {row["id"]: row["status"] for row in after}[first["id"]] == "read"
+
+    store = tmp_path / "outputs" / "outputs.jsonl"
+    with store.open("a", encoding="utf-8") as handle:
+        handle.write('{"id": "aaaaaaaaaaaa", "body": "written by another process", "status": "unread", "type": "info"}\n')
+    assert "written by another process" in [row["body"] for row in outputs_mod.list_outputs(tmp_path)]
+
+    import os
+
+    stamp = store.stat()
+    store.write_text(store.read_text().replace("written by another process", "rewritten at the same size"))
+    os.utime(store, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert store.stat().st_size == stamp.st_size and store.stat().st_mtime_ns == stamp.st_mtime_ns
+    assert "rewritten at the same size" in [row["body"] for row in outputs_mod.list_outputs(tmp_path)]

@@ -91,20 +91,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: each of those launches passes `stdin=DEVNULL` (MCP servers keep their pipe); a test with a blocking
   stdin for the scheduler child.
 
-- **DAEMON.OUTPUTS-FAST** — Reading the inbox does not re-clean every notification (D5)
-  `bug · alpi · agent · high`
-  note: `_read_all` in [outputs.py](../alpi/outputs.py) (`:336-364`) runs `normalize_notification_body` on every
-  row, and `sanitize_emoji` (`:57-63`) tests each character against a list of ranges in Python (`:48-54`). It runs
-  for `list_outputs`, `read`, `append`, `mark_read`, `mark_unread`, `delete` and `mark_all_read`, under one
-  process-wide lock (`:325`). Measured with 500 rows of 1.9 KB: 250 ms for each of those operations, 1.3 s for
-  `host.outputs.list {all: true}` over five profiles; parsing the same JSON takes 1 ms. It holds the GIL, so a
-  thread does not spare the loop. Fix shape: one precompiled regular expression built from `_EMOJI_RANGES` and
-  `_EMOJI_SINGLES` minus `_ALLOWED_EMOJI`; `_read_all` cached per home by `(mtime_ns, size)` and dropped on every
-  write.
-  accept: the new `sanitize_emoji` equals the old one (kept as a test helper) on the existing normalisation tests
-  and on 2,000 random strings that mix emoji, allowed emoji and text; a second `list_outputs` with no write in
-  between normalises no row (a spy); a write invalidates the cache.
-
 - **DAEMON.WS-CONCURRENT** — A slow request does not hold the other requests on its socket (D6)
   `bug · alpi · agent · normal`
   note: [server.py](../alpi/host/server.py) awaits `dispatch` inside `async for message in ws` (`:692`, `:711`), so
