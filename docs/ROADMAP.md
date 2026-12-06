@@ -82,15 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **TEST.BROWSER-DRIVER-COOKIE** — The driver-restart test loses a cookie inside the full run
-  `bug · alpi · agent · low`
-  note: `tests/tools/test_browser_real.py::test_a_playwright_driver_that_died_is_replaced_for_every_profile`
-  failed once inside the full `--integration` run of 2026-12-06 (`cookie seen: none` after the restart) and passes
-  alone, six whole-file runs in a row. The test now asserts the cookie is in `state.json` before the driver is
-  killed, so the next failure says whether it was never saved or not restored; the second would be a fault of the
-  browser tool, not of the test.
-  accept: the cause is found from a failing run and fixed where it lives; a test.
-
 ## In progress
 
 At most one agent task.
@@ -697,6 +688,7 @@ The fleet runs one family; most users will run another.
 
 | Decision | Reason |
 |---|---|
+| The driver-restart browser test that lost a cookie once (TEST.BROWSER-DRIVER-COOKIE) | Closed on 2026-12-06: it failed once on 2026-12-06 and passed in every full run after (seven local validations, a full `--integration` run and the Linux CI run). The test now checks the saved cookie before the driver is killed, so a recurrence says whether saving or restoring failed. |
 | A battery task that reaches the summary of a conversation (EVAL.SUMMARY) | Cut on 2026-12-06: the summary starts at 75 % of the model's window and nothing lowers it; the fleet's model has a window of about a million tokens, so one run that gets there costs dollars. `relay-pruned` covers the prune path; the summary keeps its unit tests. |
 | The agent's shell writing the background-job folder under the sandbox (SEC.BG-META-SHELL), and redacting "the workgroup transcript" (a clause of SEC.REDACT-2) | Cut on 2026-12-06 by the creator: no deployed daemon runs the OS sandbox, so sandbox-only hardening gets no more time; the transcript clause came from an older task that never said what to redact. |
 | Small daemon and harness timings (DAEMON.SUB-IO, DAEMON.FOLD-ONCE, DAEMON.YAML-CACHE, HARN.MCP-START, HARN.SMALL-WASTE, HARN.COMPACT-BATCH, RUNS.JOURNAL-FIELDS, ALP.ADMIT, BROWSER.IDLE-CONTEXT, MOB.PERF-IMAGES) | Cut on 2026-12-02: milliseconds, unmeasured or speculative. Reopen one with a measurement from a real daemon or device. |

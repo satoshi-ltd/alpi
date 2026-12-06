@@ -871,6 +871,7 @@ def test_linux_a_command_written_for_bash_runs_inside_the_sandbox(tmp_path: Path
 
     workspace = tmp_path / "ws"
     workspace.mkdir()
+    (tmp_path / ".alpi").mkdir()
     done = subprocess.run(
         _sandbox.wrap_command('v=banana; echo "${v//a/o}"', workspace=workspace, alpi_home=tmp_path / ".alpi", allow_network=False),
         capture_output=True, text=True, timeout=30,

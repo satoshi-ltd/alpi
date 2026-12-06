@@ -215,3 +215,18 @@ def test_history_says_when_it_may_no_longer_hold_what_the_cursor_asks_for(root: 
     assert held["gap"] is True and len(held["events"]) <= 5
     newest = held["events"][-1]["seq"]
     assert asyncio.run(host_events._history_handler({"after_seq": newest - 1}, srv))["gap"] is False
+
+
+def test_a_full_history_that_starts_right_after_the_cursor_has_no_gap(root: Path, monkeypatch) -> None:
+    from collections import deque
+
+    srv = _reset_state(root)
+    monkeypatch.setattr(host_events, "HISTORY_MAX", 3)
+    monkeypatch.setattr(host_events, "_history", deque(maxlen=3))
+    for n in range(6):
+        host_events.emit("probe", {"n": n})
+    held = list(host_events._history)
+    oldest = held[0]["seq"]
+
+    assert asyncio.run(host_events._history_handler({"after_seq": oldest - 1}, srv))["gap"] is False
+    assert asyncio.run(host_events._history_handler({"after_seq": oldest - 2}, srv))["gap"] is True

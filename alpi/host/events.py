@@ -305,7 +305,7 @@ async def _history_handler(
         items = list(_history)
     # The ring is full and its oldest entry is past the cursor: older events may have been dropped from it.
     oldest = items[0].get("seq") if items else None
-    gap = after_seq is not None and len(items) >= HISTORY_MAX and isinstance(oldest, int) and oldest > after_seq
+    gap = after_seq is not None and len(items) >= HISTORY_MAX and isinstance(oldest, int) and oldest > after_seq + 1
     if after_seq is not None:
         items = [it for it in items if isinstance(it.get("seq"), int) and it["seq"] > after_seq]
     if kinds is not None:

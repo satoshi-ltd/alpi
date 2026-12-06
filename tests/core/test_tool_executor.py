@@ -188,3 +188,55 @@ def test_a_journal_write_that_raises_value_error_never_fails_the_tool(monkeypatc
     )
 
     assert ToolExecutor(_context(tmp_path)).execute("read_file", {"path": "x"}).output == "done"
+
+
+def test_calls_of_one_serial_group_take_turns_while_other_calls_overlap(tmp_path, monkeypatch) -> None:
+    import threading
+    import time as time_mod
+
+    from alpi import tools
+    from alpi.core.run_context import RunContext
+    from alpi.core.tool_executor import ToolCall, ToolExecutor
+    from alpi.tools.base import Tool, ToolResult
+
+    running: dict[str, int] = {"server": 0, "peak": 0}
+    lock = threading.Lock()
+    both = threading.Barrier(2)
+
+    class OneServer(Tool):
+        name = "test_one_server"
+        description = "test"
+        parallel_safe = True
+        serial_group = "mcp:one"
+
+        def run(self, value: str) -> ToolResult:
+            with lock:
+                running["server"] += 1
+                running["peak"] = max(running["peak"], running["server"])
+            time_mod.sleep(0.05)
+            with lock:
+                running["server"] -= 1
+            return ToolResult(True, value)
+
+    class Free(Tool):
+        name = "test_free"
+        description = "test"
+        parallel_safe = True
+
+        def run(self, value: str) -> ToolResult:
+            both.wait(timeout=2)
+            return ToolResult(True, value)
+
+    monkeypatch.setitem(tools._TOOLS, OneServer.name, OneServer)
+    monkeypatch.setitem(tools._TOOLS, Free.name, Free)
+    executor = ToolExecutor(RunContext("r", tmp_path, tmp_path, "default", "user", "s", "host"))
+    calls = [
+        ToolCall("a", OneServer.name, {"value": "s1"}), ToolCall("b", Free.name, {"value": "f1"}),
+        ToolCall("c", OneServer.name, {"value": "s2"}), ToolCall("d", Free.name, {"value": "f2"}),
+        ToolCall("e", OneServer.name, {"value": "s3"}),
+    ]
+
+    outcomes = executor.execute_parallel(calls)
+
+    assert [outcome.result.output for outcome in outcomes] == ["s1", "f1", "s2", "f2", "s3"]
+    assert running["peak"] == 1

@@ -45,7 +45,11 @@ _PRIVATE_REL_RE = re.compile(
 _ANCESTOR_REL_RE = re.compile(
     r"(?:profiles(?:/[^/]+)?|(?:profiles/[^/]+/)?(?:skills(?:/\.archive)?(?:/[^/]+){0,2}|alp|host))?", re.I,
 )
-_CREDENTIAL_DIR_RE = re.compile(r"(?:^|/)\.(?:ssh|aws|gnupg)$|(?:^|/)\.config(?:/(?:gh|gcloud))?$", re.I)
+_CREDENTIAL_DIR_RE = re.compile(
+    r"(?:^|/)\.(?:ssh|aws|gnupg|kube|docker|azure|terraform\.d|zsh_sessions)$"
+    r"|(?:^|/)\.config(?:/(?:gh|gcloud|git|glab-cli|op|doctl|netlify|stripe|rclone|heroku|configstore))?$",
+    re.I,
+)
 _INPUT_SUB_RE = re.compile(r"\$\(\s*<\s*([^()\s]+)\s*\)|`\s*<\s*([^`\s]+)\s*`")
 
 _ASSIGNMENT_RE = re.compile(r"([A-Za-z_]\w*)=(.*)", re.S)

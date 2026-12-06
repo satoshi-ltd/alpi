@@ -20,6 +20,7 @@ from alpi.core import embed as embed_mod
 from alpi.core.store import open_store
 from alpi.home import get_home
 from alpi.tools import _state
+from alpi.tools import _paths
 from alpi.tools._paths import enforce_write_paths, resolve_path
 from alpi.tools.base import Tool, ToolResult
 from alpi.tools.workspace import (
@@ -129,7 +130,13 @@ def _repair_allowed(root: Path) -> bool:
 
 def _knowledge_root(home: Path, path: str = "", *, for_write: bool = False) -> Path:
     if path:
-        return resolve_path(path, for_write=for_write)
+        root = resolve_path(path)
+        if for_write:
+            # Only the areas no file tool may write. `tools.write_paths`, a phase's scope and the member fence are checked per page, where a dry run writes none.
+            area = _paths._always_private_area(Path(path).expanduser(), root, for_write=True)
+            if area is not None:
+                raise ValueError(_paths._always_private_error(area, path, for_write=True))
+        return root
     return _workspace_root_for(home).joinpath(*_KNOWLEDGE_REL).resolve()
 
 

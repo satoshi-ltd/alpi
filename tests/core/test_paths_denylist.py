@@ -150,3 +150,15 @@ def test_a_shell_command_beside_those_files_stays_safe(command: str, tmp_path, m
     monkeypatch.setenv("ALPI_HOME", str(tmp_path / "alpi-home"))
 
     assert _approval.classify(command, str(tmp_path))[0] == _approval.Severity.SAFE, command
+
+
+@pytest.mark.parametrize("command", ["cp -r ~/.kube /tmp/k", "tar czf - ~/.docker", "grep -r token ~/.azure", "cp -r ~/.config/op /tmp/x"])
+def test_a_shell_command_that_takes_a_credential_folder_whole_is_refused(command: str, tmp_path, monkeypatch) -> None:
+    from alpi.tools import _approval
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("ALPI_HOME", str(tmp_path / "alpi-home"))
+    for folder in (".kube", ".docker", ".azure", ".config/op"):
+        (tmp_path / folder).mkdir(parents=True, exist_ok=True)
+
+    assert _approval.classify(command, str(tmp_path)) == (_approval.Severity.DANGEROUS, "credential path"), command

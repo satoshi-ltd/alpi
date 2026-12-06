@@ -159,15 +159,29 @@ class ToolExecutor:
             self.is_parallel_safe(call.name, call.arguments) for call in calls
         ):
             return [self._execute_captured(call, deny=deny) for call in calls]
+        # Calls that share a serial group (one MCP server answers one request at a time) take one worker in turn: queued behind each other they would spend their time limit waiting.
+        groups: dict[object, list[int]] = {}
+        for index, call in enumerate(calls):
+            groups.setdefault(self._serial_group(call.name) or ("alone", index), []).append(index)
+
+        def in_turn(indexes: list[int]) -> list[tuple[int, ToolOutcome]]:
+            return [(index, self._execute_captured(calls[index], deny=deny)) for index in indexes]
+
         workers = max(1, min(
-            self.max_workers if max_workers is None else int(max_workers), len(calls),
+            self.max_workers if max_workers is None else int(max_workers), len(groups),
         ))
+        outcomes: dict[int, ToolOutcome] = {}
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="alpi-tool") as pool:
-            futures = []
-            for call in calls:
-                copied = contextvars.copy_context()
-                futures.append(pool.submit(copied.run, self._execute_captured, call, deny))
-            return [future.result() for future in futures]
+            futures = [pool.submit(contextvars.copy_context().run, in_turn, indexes) for indexes in groups.values()]
+            for future in futures:
+                outcomes.update(future.result())
+        return [outcomes[index] for index in range(len(calls))]
+
+    def _serial_group(self, name: str) -> str | None:
+        from alpi import tools
+
+        group = getattr(tools.get(name), "serial_group", None)
+        return group if isinstance(group, str) and group else None
 
     def _execute_captured(
         self,

@@ -2929,3 +2929,16 @@ def test_searching_a_root_inside_those_areas_is_still_a_read(tmp_path: Path, mon
     result = Knowledge().run(action="search", query="anything", path=str(home / "memories"))
 
     assert "cannot write" not in (result.error or "")
+
+
+def test_the_wiki_root_check_refuses_only_the_areas_no_tool_may_write(tmp_path: Path, monkeypatch) -> None:
+    home = tmp_path / ".alpi"
+    workspace = tmp_path / "ws"
+    (workspace / "docs" / "kb").mkdir(parents=True)
+    (home / "schedule").mkdir(parents=True)
+    (home / "config.yaml").write_text(f"workspace: {workspace}\ntools:\n  write_paths: [out]\n")
+    monkeypatch.setenv("ALPI_HOME", str(home))
+
+    assert kb._knowledge_root(home, str(workspace / "docs" / "kb"), for_write=True) == (workspace / "docs" / "kb").resolve()
+    with pytest.raises(ValueError, match="schedule"):
+        kb._knowledge_root(home, str(home / "schedule"), for_write=True)

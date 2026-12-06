@@ -1004,3 +1004,13 @@ def test_a_custom_openai_endpoint_gets_no_cache_key_on_a_real_call(monkeypatch) 
 
     assert "prompt_cache_key" in (seen[0].get("extra_body") or {})
     assert "prompt_cache_key" not in (seen[-1].get("extra_body") or {})
+
+
+@pytest.mark.parametrize("variable", ["OPENAI_BASE_URL", "OPENAI_API_BASE"])
+def test_an_openai_endpoint_set_in_the_environment_gets_no_cache_key(monkeypatch, variable: str) -> None:
+    monkeypatch.setenv(variable, "http://localhost:8000/v1")
+    history = [{"role": "system", "content": "You are alpi."}, {"role": "user", "content": "hi"}]
+
+    assert "extra_body" not in llm._with_openai_cache_key({"model": "openai/local", "messages": history}, "openai/local")
+    monkeypatch.setenv(variable, "https://api.openai.com/v1")
+    assert "prompt_cache_key" in llm._with_openai_cache_key({"model": "openai/gpt-x", "messages": history}, "openai/gpt-x")["extra_body"]
