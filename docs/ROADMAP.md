@@ -92,12 +92,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: the call that raises it is named from a failing run; the hub drops a second post of one turn with the
   same text, or the reason it must not is written down; a test.
 
-- **SESSION.SEARCH-SELF** — `session_search` may return the conversation that is asking
-  `bug · alpi · agent · low`
-  note: from the harness analysis of 2026-12-04, read and not reproduced: outside the TUI the current session is
-  not excluded from the results.
-  accept: reproduced or dismissed with a test; if real, the running session is left out on every surface.
-
 - **EVENTS.OVERFLOW** — An event subscriber that falls behind loses events without knowing
   `bug · alpi, desktop, mobile · agent · normal`
   note: the other half of DAEMON.CHAT-STREAM, taken out of it on 2026-12-06 after review. A subscriber whose queue

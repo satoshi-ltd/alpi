@@ -94,3 +94,20 @@ def test_output_includes_tools_summary(isolated_home: Path) -> None:
     assert "web_search" in r.output
     # Raw result is NOT in the thread tail — just the name.
     assert "12 results" not in r.output
+
+
+def test_the_conversation_that_asks_is_left_out_without_the_tui_having_said_which_it_is(isolated_home: Path) -> None:
+    from alpi.core.run_context import RunContext
+    from alpi.core.tool_executor import ToolExecutor, use
+
+    _write_session(isolated_home, "running", 1_700_000_100, [_turn(user="what did we say about tailscale", assistant="looking")])
+    _write_session(isolated_home, "earlier", 1_700_000_000, [_turn(user="tailscale gives a private network", assistant="yes")])
+    ss.set_current_session_id(None)
+    context = RunContext("r1", isolated_home, isolated_home, "default", "user", "running", "host")
+
+    with use(ToolExecutor(context)):
+        inside = ss.SessionSearch().run(query="tailscale")
+    outside = ss.SessionSearch().run(query="tailscale")
+
+    assert inside.ok and "earlier" in inside.output and "running" not in inside.output
+    assert "running" in outside.output

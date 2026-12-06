@@ -25,7 +25,12 @@ def set_current_session_id(sid: str | None) -> None:
 
 
 def current_session_id() -> str | None:
-    return _CURRENT_SESSION_ID
+    # The turn's own run context first: the global is set by the TUI only, and a daemon serves several sessions at once.
+    from alpi.core.tool_executor import current
+
+    executor = current()
+    bound = getattr(getattr(executor, "context", None), "session_id", "") if executor is not None else ""
+    return bound or _CURRENT_SESSION_ID
 
 
 class SessionSearch(Tool):
@@ -69,7 +74,7 @@ class SessionSearch(Tool):
                 continue
             if not can_read_session(data):
                 continue
-            if data.get("id") == _CURRENT_SESSION_ID:
+            if data.get("id") == current_session_id():
                 continue  # never match the currently-active session
             text = _session_text(data).lower()
             score = sum(text.count(t) for t in terms)

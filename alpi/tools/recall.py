@@ -368,7 +368,7 @@ def _fmt_when(ts) -> str:
 
 def _active_session_id() -> str | None:
     from alpi.tools import session_search
-    return session_search._CURRENT_SESSION_ID
+    return session_search.current_session_id()
 
 
 class IndexSessions(Tool):
