@@ -623,7 +623,8 @@ to 8,000 characters of data. The trust decisions:
   opened and any unattended run; that refusal reads an environment mark
   and is advisory.
 - **A skill script is held like the shell.** With the OS sandbox on, a
-  skill's `scripts/run.py` run through the `skill` tool runs inside the
+  skill's `scripts/run.py` run through the `skill` tool, and the script of
+  a script job (`no_agent`) the scheduler starts, run inside the
   same sandbox as a `terminal` command, with the same network setting: it
   writes the workspace and the home, not `schedule/`, `config.yaml` or
   `.env`. On macOS (default `~/.alpi` home) it also reads no `secrets/`
@@ -632,15 +633,14 @@ to 8,000 characters of data. The trust decisions:
   mounted whole, so every `secrets/` and `.env` in it stays readable. When
   the sandbox is on and cannot be built, the skill is refused, as
   `terminal` is: in the Docker runtime `tools.terminal.sandbox: true`
-  therefore stops skill scripts too. A skill script always carries the mark
+  therefore stops skill scripts and script jobs too. A skill script always carries the mark
   the console commands above refuse. On Linux `profiles/` and each profile
   folder are mounts of their own, so none can be renamed aside to free a
   read-only folder inside it; `config.yaml` and `.env` are read-only file
   mounts, which a command still running loses when the daemon rewrites the
   file.
 - **This raises the cost of the direct write; it does not put jobs out of
-  an agent's reach.** A script job (`no_agent`) is run by the scheduler
-  outside the sandbox, and the `schedule` tool can create one. With
+  an agent's reach.** With
   `tools.terminal.sandbox: false`, or in the Docker runtime where no OS
   sandbox exists, a command or a skill script edits the file like any
   other of its home; skill scripts also stay on the host under the Docker

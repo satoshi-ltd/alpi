@@ -1672,25 +1672,31 @@ def _own_secrets(home: Path, skill_dir: Path) -> Path | None:
 
 
 # A script the agent can write must not do what its shell is refused: with the OS sandbox on, it runs inside the same one.
-def _confined(argv: list[str], home: Path, skill_dir: Path) -> list[str]:
+def _confined(argv: list[str], home: Path, skill_dir: Path, *, enter: bool = True) -> list[str]:
     import shlex
 
     from alpi.tools import terminal
     from alpi.tools._sandbox import wrap_command
 
-    enabled, allow_network = terminal._sandbox_config()
-    if not enabled:
-        return argv
     try:
         from alpi import config as cfg_mod
-        workspace = cfg_mod.load(home).workspace_path
+        cfg = cfg_mod.load(home)
+        enabled, allow_network, workspace = cfg.tools.terminal.sandbox, cfg.tools.terminal.allow_network, cfg.workspace_path
     except Exception:  # noqa: BLE001
-        workspace = None
+        # Fail closed, as the terminal does: an unreadable config asks for the sandbox.
+        enabled, allow_network, workspace = True, False, None
+    if not enabled:
+        return argv
     secrets = _own_secrets(home, skill_dir)
-    readable = (sys.prefix, sys.base_prefix, str(skill_dir), str(skill_dir.resolve()))
+    # Never a prefix that holds the user's home or the alpi home: binding it would show the sandbox what it exists to hide.
+    prefixes = [
+        prefix for prefix in (Path(argv[0]).parent.parent, Path(os.path.realpath(argv[0])).parent.parent)
+        if prefix.is_absolute() and prefix != Path("/") and not any(kept.is_relative_to(prefix) for kept in (Path.home(), home.resolve()))
+    ]
+    readable = (sys.prefix, sys.base_prefix, *map(str, prefixes), str(skill_dir), str(skill_dir.resolve()))
     return terminal._pinned(wrap_command(
-        f"cd {shlex.quote(str(skill_dir))} && exec {shlex.join(argv)}",
-        workspace=workspace or Path(terminal._default_cwd()),
+        (f"cd {shlex.quote(str(skill_dir))} && " if enter else "") + f"exec {shlex.join(argv)}",
+        workspace=workspace or home,
         alpi_home=home,
         allow_network=allow_network,
         read_only=tuple(dict.fromkeys(Path(p) for p in readable)),

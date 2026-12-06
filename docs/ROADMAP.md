@@ -82,15 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **SEC.SCRIPT-JOB-UNSANDBOXED** — A script job runs outside the sandbox, and the agent can create one
-  `bug · alpi · agent · normal`
-  note: found by the review of SEC.SKILL-UNSANDBOXED. A `no_agent` job is run by the scheduler with a plain
-  subprocess ([run.py](../alpi/scheduler/run.py), no `wrap_command`, no agent mark), and the `schedule` tool lets
-  the agent create one, so with the sandbox on a turn can still write a script and have the scheduler run it
-  against `schedule/jobs.json` or `config.yaml`. Fleet script jobs run in Docker, where no sandbox exists.
-  accept: with the sandbox on, a script job runs inside it or the `schedule` tool cannot create or repoint one
-  (the owner still can from the console); a test per route.
-
 - **SEC.BG-META** — The agent's file tools cannot write the background-job folder
   `bug · alpi · agent · low`
   note: `run/` is not in `_NO_WRITE_AREAS` ([_paths.py](../alpi/tools/_paths.py) `:107`), so `write_file` can create

@@ -488,6 +488,19 @@ def validate_no_agent_command(prompt: str, home: Path) -> str | None:
     return f"no_agent python invocation needs a script under {home}/skills/"
 
 
+def _skill_folder_of(argv: list[str], home: Path) -> Path:
+    skills = home / "skills"
+    root = skills.resolve()
+    for token in argv:
+        try:
+            parts = Path(token).resolve().relative_to(root).parts
+        except (OSError, ValueError, RuntimeError):
+            continue
+        if Path(token).is_absolute() and len(parts) >= 4 and parts[2] == "scripts":
+            return skills / parts[0] / parts[1]
+    return skills
+
+
 def _run_script_only(job: dict, home: Path, secs: int) -> JobOutcome:
     # Threat scan intentionally skipped: validator restricts the prompt to skill scripts on disk, so prompt-injection heuristics don't apply.
     cmd_str = (job.get("prompt") or "").strip()
@@ -533,6 +546,14 @@ def _run_script_only(job: dict, home: Path, secs: int) -> JobOutcome:
             return JobOutcome(False, f"no_agent rejected: {problem}")
         argv[0] = resolved
 
+    from alpi.tools._sandbox import SandboxUnavailable
+    from alpi.tools.skill import _confined
+    program = argv[0]
+    try:
+        argv = _confined(argv, home, _skill_folder_of(argv, home), enter=False)
+    except SandboxUnavailable as e:
+        return JobOutcome(False, f"no_agent rejected: the script is held to the terminal's sandbox, which is on and unavailable: {e}")
+
     try:
         proc = subprocess.run(
             argv, env=env, capture_output=True, text=True, timeout=secs,
@@ -540,7 +561,7 @@ def _run_script_only(job: dict, home: Path, secs: int) -> JobOutcome:
     except subprocess.TimeoutExpired:
         return JobOutcome(False, "script timed out", timeout_reason=f"timeout_{secs}s")
     except FileNotFoundError:
-        return JobOutcome(False, f"executable not found: {argv[0]!r}")
+        return JobOutcome(False, f"executable not found: {program!r}")
 
     if proc.returncode != 0:
         err = (proc.stderr or "").strip()

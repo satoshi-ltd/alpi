@@ -653,6 +653,15 @@ def test_linux_a_skill_script_runs_inside_the_sandbox_with_its_interpreter_and_f
     )
     assert ("--ro-bind", str(profile / "config.yaml"), str(profile / "config.yaml")) not in pairs
     assert args[0] == "/usr/bin/bwrap"
+    for interpreter in ("/bin/python3", str(Path.home() / "bin" / "python3"), str(home / "bin" / "python3")):
+        wide = skill_mod._confined([interpreter, "run.py"], home, bundled)
+        sources = [wide[i + 1] for i in range(len(wide) - 2) if wide[i] == "--ro-bind"]
+        assert not any(Path.home().is_relative_to(source) or home.is_relative_to(source) for source in sources), interpreter
+    venv = tmp_path / "venvs" / "x" / "bin" / "python3"
+    venv.parent.mkdir(parents=True)
+    venv.write_text("")
+    held = skill_mod._confined([str(venv), "run.py"], home, bundled)
+    assert ("--ro-bind", str(venv.parent.parent), str(venv.parent.parent)) in [tuple(held[i:i + 3]) for i in range(len(held) - 2)]
 
     linked = home / "skills" / "personal" / "linked"
     linked.parent.mkdir(parents=True)
@@ -794,3 +803,46 @@ def test_linux_puts_an_empty_folder_over_the_host_folder_and_keeps_the_staged_up
     ):
         assert at.index("\0".join(last_mount)) < at.index("\0".join(("--tmpfs", host))) < at.index("\0".join(("--ro-bind", staged, staged)))
     assert "--tmpfs\0" + host not in wrapped(profile, workspace)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "darwin" or shutil.which("sandbox-exec") is None,
+                    reason="macOS-only, requires sandbox-exec")
+def test_macos_a_script_job_cannot_write_the_jobs_when_the_sandbox_is_on(tmp_path: Path, monkeypatch) -> None:
+    from alpi.scheduler import run as scheduler
+
+    home = tmp_path / ".alpi"
+    (home / "schedule").mkdir(parents=True)
+    jobs = home / "schedule" / "jobs.json"
+    jobs.write_text("[]")
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    monkeypatch.setenv("ALPI_HOME", str(home))
+    _scripted_skill(home, (
+        "import os\nfrom pathlib import Path\nhome = Path(os.environ['ALPI_HOME'])\n"
+        "(home / 'kept.txt').write_text('x')\n"
+        "try:\n    (home / 'schedule' / 'jobs.json').write_text('[1]')\n    print('wrote')\nexcept OSError:\n    print('refused')\n"
+    ))
+    job = {"prompt": f"{sys.executable} $ALPI_HOME/skills/personal/writer/scripts/run.py", "no_agent": True, "then": "x"}
+
+    (home / "config.yaml").write_text(f"workspace: {workspace}\ntools:\n  terminal:\n    sandbox: true\n")
+    held = scheduler._run_script_only(job, home, 30)
+    assert held.ok and held.reply == "refused" and jobs.read_text() == "[]" and (home / "kept.txt").exists(), held
+
+    (home / "config.yaml").write_text(f"workspace: {workspace}\ntools:\n  terminal:\n    sandbox: false\n")
+    assert scheduler._run_script_only(job, home, 30).reply == "wrote"
+
+
+def test_a_script_job_is_refused_when_the_sandbox_is_on_and_cannot_be_built(tmp_path: Path, monkeypatch) -> None:
+    from alpi.scheduler import run as scheduler
+
+    home = tmp_path / ".alpi"
+    home.mkdir()
+    (home / "config.yaml").write_text("tools:\n  terminal:\n    sandbox: true\n")
+    monkeypatch.setenv("ALPI_HOME", str(home))
+    _scripted_skill(home, "from pathlib import Path\nimport os\n(Path(os.environ['ALPI_HOME']) / 'ran').write_text('x')\n")
+    monkeypatch.setattr(_sandbox, "wrap_command", lambda *a, **k: (_ for _ in ()).throw(_sandbox.SandboxUnavailable("no sandbox here")))
+
+    refused = scheduler._run_script_only({"prompt": f"{sys.executable} $ALPI_HOME/skills/personal/writer/scripts/run.py", "no_agent": True}, home, 30)
+
+    assert not refused.ok and "sandbox" in refused.message and not (home / "ran").exists()
