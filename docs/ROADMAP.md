@@ -82,6 +82,107 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
+- **WG.POST-ERRNO** — `workgroup_post` fails with an empty error or a bare `[Errno 22]`
+  `bug · alpi · agent · low`
+  note: read on a deployed workgroup daemon on 2026-12-06: of 158 failed posts in 30 days, 6 carry `ERROR: ` with
+  no text and 4 `[Errno 22] Invalid argument`; the member cannot tell what to change. Not reproduced.
+  accept: the path that raises each is found; the post either succeeds or says what was wrong; a test for each.
+
+- **CHILD.STDIN** — The daemon's own child turns and helpers still inherit its stdin
+  `bug · alpi · agent · low`
+  note: found by the review of SKILL.STDIN, read and not reproduced. The `alpi chat --once` children the scheduler
+  and the workgroup poller start ([run.py](../alpi/scheduler/run.py), [service.py](../alpi/service.py)), the `git`
+  helpers of recipes and the browser install inherit the daemon's stdin; `ask_user` and the inline clarification
+  read `sys.stdin`, so a child that reaches them could wait on it.
+  accept: each of those launches passes `stdin=DEVNULL` (MCP servers keep their pipe); a test with a blocking
+  stdin for the scheduler child.
+
+- **REDACT.CODE-VALUES** — The older `name=value` rules redact code that only names a secret
+  `bug · alpi · agent · low`
+  note: found by the review of SEC.REDACT-2. `client_secret=`, `api_key=` and `token=` followed by 16
+  characters or more are redacted whatever the value ([_redact.py](../alpi/_redact.py)), so
+  `client_secret=self.client_secret)` or `TOKEN=get_token_from_vault()` is stored as `…=[REDACTED]`, closing
+  bracket included, and a resumed session reads the corrupted line back. The rules added by SEC.REDACT-2 skip a
+  value that reads as code; these three predate it.
+  accept: the three rules skip a call, an index, a variable and a dotted name, as the newer ones do; tests.
+
+- **APPROVAL.RAW-TEXT** — The dangerous-command patterns read the command as typed, not as the shell expands it
+  `bug · alpi · agent · low`
+  note: found by the review of TERM.SHELL-BASH. The patterns of [_approval.py](../alpi/tools/_approval.py) match
+  the raw text, so `{rm,-rf,~}` (brace expansion) and `$'\x72\x6d' -rf ~` (ANSI-C quoting) are classified safe;
+  bash runs both, and since 0.20 Linux hosts run bash too. Plain forms already passed under any shell
+  (`r''m -rf ~`, `x=rm; $x -rf ~`): the sandbox is the boundary, this check is a filter.
+  accept: the patterns run on the decoded and brace-expanded words as well as on the raw text; a test per form.
+
+- **SEC.TERMINAL-CRED-PATHS** — The shell's credential checks know fewer paths than the file tools
+  `bug · alpi · agent · low`
+  note: found by the review of SEC.DOTFILE-SECRETS. `terminal` has its own lists
+  ([_command_paths.py](../alpi/tools/_command_paths.py) `_CREDENTIAL_RES`, `_HOME_FILES`, `_CREDENTIAL_DIR_RE`;
+  [_approval.py](../alpi/tools/_approval.py)), and the sandbox hides only `.ssh`, `.aws` and `.gnupg`: `cat
+  ~/.git-credentials`, `~/.kube/config` or a history file passes every one of them.
+  accept: one list feeds the file tools and the shell's checks; a test per path through `terminal`.
+
+- **KB.INGEST-WRITE-AREAS** — `knowledge` ingest writes without the file tools' write denylist
+  `bug · alpi · agent · low`
+  note: found by the review of SEC.BG-META, read and not reproduced. `knowledge` takes its root through
+  `resolve_path(path)` without `for_write` ([knowledge_base.py](../alpi/tools/knowledge_base.py)), so
+  `schedule/`, `memories/` and `run/` are not refused as a wiki root; only `tools.write_paths` applies. Pages are
+  `.md` files with fixed names, so it cannot plant a job or a job file.
+  accept: a wiki root inside a write-denied area is refused; a test.
+
+- **SESSION.SEARCH-SELF** — `session_search` may return the conversation that is asking
+  `bug · alpi · agent · low`
+  note: from the harness analysis of 2026-12-04, read and not reproduced: outside the TUI the current session is
+  not excluded from the results.
+  accept: reproduced or dismissed with a test; if real, the running session is left out on every surface.
+
+- **EVENTS.OVERFLOW** — An event subscriber that falls behind loses events without knowing
+  `bug · alpi, desktop, mobile · agent · normal`
+  note: the other half of DAEMON.CHAT-STREAM, taken out of it on 2026-12-06 after review. A subscriber whose queue
+  of 1,024 is full drops frames in silence ([events.py](../alpi/host/events.py), `_safe_put`). Ending the
+  subscription is not enough: over WebSocket a handler that returns sends nothing, so the phone waits out its
+  75 s watchdog and a remote desktop its 75 s read timeout before reconnecting; and the history ring holds 500
+  events against a queue of 1,024, so the backfill cannot cover what was dropped, and `host.events.history` gives
+  no sign of a gap. Read, not reproduced.
+  accept: an overflowing subscriber gets a terminal frame both clients treat as "reconnect now" (check the phone's
+  retry and the desktop's `refused` backoff), the queue is smaller than the history ring, and the history reply
+  says when the requested `seq` is older than what it holds; older clients ignore the new field; tests on the
+  daemon and in both clients.
+
+- **MCP.READ-ONLY-PARALLEL** — MCP tools that declare themselves read-only never overlap
+  `feature · alpi · agent · low`
+  note: the other half of HARN.BATCH-PARALLEL (the mixed-batch split shipped). An MCP tool is always exclusive:
+  `ToolSpec` drops the server's `annotations`, so `readOnlyHint` never reaches `is_parallel_safe`
+  ([registry.py](../alpi/mcp/registry.py)). Open before doing it: whether one stdio client serves two `tools/call`
+  requests at once (`MCPClient._request`), and that the hint is a third party's word.
+  accept: an MCP tool with `readOnlyHint` overlaps with its neighbours; two concurrent calls on one client are
+  exercised with a fake server; a server that answers out of order is handled.
+
+- **CACHE.OPENAI-DIRECT** — Direct OpenAI requests carry no prompt cache key
+  `feature · alpi · agent · low`
+  note: left over from CACHE.OPENAI-KEY, which gave the ChatGPT plan route its key and measured it there. The
+  `openai/…` route through LiteLLM sends none; no profile runs on it, so it is unmeasured.
+  promote when: a profile is configured on a direct OpenAI model.
+  accept: the same key on that route; a session's cache share before and after.
+
+- **EVAL.SUMMARY** — No battery task reaches the size at which the conversation is summarised
+  `chore · alpi · agent · low`
+  note: left over from EVAL.COMPACT, whose `relay-pruned` task reaches the prune watermark (one run on
+  `deepseek-v4.1-flash`, 2026-12-06: 27 steps, 1.68 M input tokens, 91 % cached, $0.038, passed). The summary
+  starts at 75 % of the model's window, which no setting lowers: a task that gets there on a 128 K model costs
+  several times more.
+  accept: a task whose run writes an `auto` line to `logs/compaction.jsonl` and whose answer needs something from
+  before it, with its cost per run stated, or the decision that it is not worth its price.
+
+- **TEST.BROWSER-DRIVER-COOKIE** — The driver-restart test loses a cookie inside the full run
+  `bug · alpi · agent · low`
+  note: `tests/tools/test_browser_real.py::test_a_playwright_driver_that_died_is_replaced_for_every_profile`
+  failed once inside the full `--integration` run of 2026-12-06 (`cookie seen: none` after the restart) and passes
+  alone, six whole-file runs in a row. The test now asserts the cookie is in `state.json` before the driver is
+  killed, so the next failure says whether it was never saved or not restored; the second would be a fault of the
+  browser tool, not of the test.
+  accept: the cause is found from a failing run and fixed where it lives; a test.
+
 ## In progress
 
 At most one agent task.
@@ -440,107 +541,7 @@ The fleet runs one family; most users will run another.
   for it. Found by review on 2026-12-03.
   accept: the flagged board draws the banner on a capped file and the identity file as the apps show it.
 
-- **WG.POST-ERRNO** — `workgroup_post` fails with an empty error or a bare `[Errno 22]`
-  `bug · alpi · agent · low`
-  note: read on a deployed workgroup daemon on 2026-12-06: of 158 failed posts in 30 days, 6 carry `ERROR: ` with
-  no text and 4 `[Errno 22] Invalid argument`; the member cannot tell what to change. Not reproduced.
-  accept: the path that raises each is found; the post either succeeds or says what was wrong; a test for each.
-
-- **SESSION.SEARCH-SELF** — `session_search` may return the conversation that is asking
-  `bug · alpi · agent · low`
-  note: from the harness analysis of 2026-12-04, read and not reproduced: outside the TUI the current session is
-  not excluded from the results.
-  accept: reproduced or dismissed with a test; if real, the running session is left out on every surface.
-
-- **EVAL.SUMMARY** — No battery task reaches the size at which the conversation is summarised
-  `chore · alpi · agent · low`
-  note: left over from EVAL.COMPACT, whose `relay-pruned` task reaches the prune watermark (one run on
-  `deepseek-v4.1-flash`, 2026-12-06: 27 steps, 1.68 M input tokens, 91 % cached, $0.038, passed). The summary
-  starts at 75 % of the model's window, which no setting lowers: a task that gets there on a 128 K model costs
-  several times more.
-  accept: a task whose run writes an `auto` line to `logs/compaction.jsonl` and whose answer needs something from
-  before it, with its cost per run stated, or the decision that it is not worth its price.
-
-- **EVENTS.OVERFLOW** — An event subscriber that falls behind loses events without knowing
-  `bug · alpi, desktop, mobile · agent · normal`
-  note: the other half of DAEMON.CHAT-STREAM, taken out of it on 2026-12-06 after review. A subscriber whose queue
-  of 1,024 is full drops frames in silence ([events.py](../alpi/host/events.py), `_safe_put`). Ending the
-  subscription is not enough: over WebSocket a handler that returns sends nothing, so the phone waits out its
-  75 s watchdog and a remote desktop its 75 s read timeout before reconnecting; and the history ring holds 500
-  events against a queue of 1,024, so the backfill cannot cover what was dropped, and `host.events.history` gives
-  no sign of a gap. Read, not reproduced.
-  accept: an overflowing subscriber gets a terminal frame both clients treat as "reconnect now" (check the phone's
-  retry and the desktop's `refused` backoff), the queue is smaller than the history ring, and the history reply
-  says when the requested `seq` is older than what it holds; older clients ignore the new field; tests on the
-  daemon and in both clients.
-
-- **CACHE.OPENAI-DIRECT** — Direct OpenAI requests carry no prompt cache key
-  `feature · alpi · agent · low`
-  note: left over from CACHE.OPENAI-KEY, which gave the ChatGPT plan route its key and measured it there. The
-  `openai/…` route through LiteLLM sends none; no profile runs on it, so it is unmeasured.
-  promote when: a profile is configured on a direct OpenAI model.
-  accept: the same key on that route; a session's cache share before and after.
-
-- **MCP.READ-ONLY-PARALLEL** — MCP tools that declare themselves read-only never overlap
-  `feature · alpi · agent · low`
-  note: the other half of HARN.BATCH-PARALLEL (the mixed-batch split shipped). An MCP tool is always exclusive:
-  `ToolSpec` drops the server's `annotations`, so `readOnlyHint` never reaches `is_parallel_safe`
-  ([registry.py](../alpi/mcp/registry.py)). Open before doing it: whether one stdio client serves two `tools/call`
-  requests at once (`MCPClient._request`), and that the hint is a third party's word.
-  accept: an MCP tool with `readOnlyHint` overlaps with its neighbours; two concurrent calls on one client are
-  exercised with a fake server; a server that answers out of order is handled.
-
-- **CHILD.STDIN** — The daemon's own child turns and helpers still inherit its stdin
-  `bug · alpi · agent · low`
-  note: found by the review of SKILL.STDIN, read and not reproduced. The `alpi chat --once` children the scheduler
-  and the workgroup poller start ([run.py](../alpi/scheduler/run.py), [service.py](../alpi/service.py)), the `git`
-  helpers of recipes and the browser install inherit the daemon's stdin; `ask_user` and the inline clarification
-  read `sys.stdin`, so a child that reaches them could wait on it.
-  accept: each of those launches passes `stdin=DEVNULL` (MCP servers keep their pipe); a test with a blocking
-  stdin for the scheduler child.
-
 #### Security
-
-- **SEC.BG-META-SHELL** — A sandboxed shell can still write the background-job folder
-  `bug · alpi · agent · low`
-  note: found by the review of SEC.BG-META. The file tools refuse `run/`, but both sandboxes leave the home
-  writable, so `echo … > run/bg/<pid>.meta` from a shell still plants a job file. It now needs the right
-  `ident` of the target, which a Linux sandbox cannot read for a process outside it; on macOS the shell can signal
-  the process itself anyway.
-  accept: `run/` is read-only inside both sandboxes (the daemon opens the job's log itself); a test per sandbox.
-
-- **KB.INGEST-WRITE-AREAS** — `knowledge` ingest writes without the file tools' write denylist
-  `bug · alpi · agent · low`
-  note: found by the review of SEC.BG-META, read and not reproduced. `knowledge` takes its root through
-  `resolve_path(path)` without `for_write` ([knowledge_base.py](../alpi/tools/knowledge_base.py)), so
-  `schedule/`, `memories/` and `run/` are not refused as a wiki root; only `tools.write_paths` applies. Pages are
-  `.md` files with fixed names, so it cannot plant a job or a job file.
-  accept: a wiki root inside a write-denied area is refused; a test.
-
-- **SEC.TERMINAL-CRED-PATHS** — The shell's credential checks know fewer paths than the file tools
-  `bug · alpi · agent · low`
-  note: found by the review of SEC.DOTFILE-SECRETS. `terminal` has its own lists
-  ([_command_paths.py](../alpi/tools/_command_paths.py) `_CREDENTIAL_RES`, `_HOME_FILES`, `_CREDENTIAL_DIR_RE`;
-  [_approval.py](../alpi/tools/_approval.py)), and the sandbox hides only `.ssh`, `.aws` and `.gnupg`: `cat
-  ~/.git-credentials`, `~/.kube/config` or a history file passes every one of them.
-  accept: one list feeds the file tools and the shell's checks; a test per path through `terminal`.
-
-- **REDACT.CODE-VALUES** — The older `name=value` rules redact code that only names a secret
-  `bug · alpi · agent · low`
-  note: found by the review of SEC.REDACT-2. `client_secret=`, `api_key=` and `token=` followed by 16
-  characters or more are redacted whatever the value ([_redact.py](../alpi/_redact.py)), so
-  `client_secret=self.client_secret)` or `TOKEN=get_token_from_vault()` is stored as `…=[REDACTED]`, closing
-  bracket included, and a resumed session reads the corrupted line back. The rules added by SEC.REDACT-2 skip a
-  value that reads as code; these three predate it.
-  accept: the three rules skip a call, an index, a variable and a dotted name, as the newer ones do; tests.
-
-- **APPROVAL.RAW-TEXT** — The dangerous-command patterns read the command as typed, not as the shell expands it
-  `bug · alpi · agent · low`
-  note: found by the review of TERM.SHELL-BASH. The patterns of [_approval.py](../alpi/tools/_approval.py) match
-  the raw text, so `{rm,-rf,~}` (brace expansion) and `$'\x72\x6d' -rf ~` (ANSI-C quoting) are classified safe;
-  bash runs both, and since 0.20 Linux hosts run bash too. Plain forms already passed under any shell
-  (`r''m -rf ~`, `x=rm; $x -rf ~`): the sandbox is the boundary, this check is a filter.
-  accept: the patterns run on the decoded and brace-expanded words as well as on the raw text; a test per form.
 
 - **WRAP.NONCE** — The data envelope closes only at a marker its content cannot guess
   `bug · alpi · agent · low`
@@ -583,15 +584,6 @@ The fleet runs one family; most users will run another.
   contains no `_backdrop_x`; the table, code, figure and chart tests are unchanged.
 
 #### Release chain
-
-- **TEST.BROWSER-DRIVER-COOKIE** — The driver-restart test loses a cookie inside the full run
-  `bug · alpi · agent · low`
-  note: `tests/tools/test_browser_real.py::test_a_playwright_driver_that_died_is_replaced_for_every_profile`
-  failed once inside the full `--integration` run of 2026-12-06 (`cookie seen: none` after the restart) and passes
-  alone, six whole-file runs in a row. The test now asserts the cookie is in `state.json` before the driver is
-  killed, so the next failure says whether it was never saved or not restored; the second would be a fault of the
-  browser tool, not of the test.
-  accept: the cause is found from a failing run and fixed where it lives; a test.
 
 - **SEC.ACTIONS-PIN** — Every GitHub action is pinned to a commit
   `chore · alpi · agent · normal`
@@ -786,6 +778,7 @@ The fleet runs one family; most users will run another.
 
 | Decision | Reason |
 |---|---|
+| The agent's shell writing the background-job folder under the sandbox (SEC.BG-META-SHELL), and redacting "the workgroup transcript" (a clause of SEC.REDACT-2) | Cut on 2026-12-06 by the creator: no deployed daemon runs the OS sandbox, so sandbox-only hardening gets no more time; the transcript clause came from an older task that never said what to redact. |
 | Small daemon and harness timings (DAEMON.SUB-IO, DAEMON.FOLD-ONCE, DAEMON.YAML-CACHE, HARN.MCP-START, HARN.SMALL-WASTE, HARN.COMPACT-BATCH, RUNS.JOURNAL-FIELDS, ALP.ADMIT, BROWSER.IDLE-CONTEXT, MOB.PERF-IMAGES) | Cut on 2026-12-02: milliseconds, unmeasured or speculative. Reopen one with a measurement from a real daemon or device. |
 | Hardening with no realistic attacker (SEC.MEMBER-ORACLES, SEC.SANDBOX-HOME, SEC.TERMINAL-LEFTOVERS, SEC.TOOL-BOUNDS, SEC.BACKUP-LINKS, SEC.MCP-BOUNDS, SEC.OLD-MINORS, SEC.COMPOSE-HARDEN, SEC.SKILL-ENV, SEC.SCRIPT-JOB-SHARED-TEMP, SEC.DOCKER-RULE-MOUNTS, BROWSER.STATE-EDGES, DESK.SEC-PATHS, MOB.SEC-INTENT, MOB.SEC-CLEARTEXT, MOB.SEC-MINORS) | Cut on 2026-12-02: each needs someone who already owns the machine, a hostile daemon the user paired with, or a model attacking its own turn. A text scan of shell commands cannot win against an agent that can write a script. |
 | Client polish (DESK.FILTERS, DESK.A11Y-FOCUS, DESK.SIDEBAR-MENU-KEYS, DESK.RECIPES-INVALID, COMMON.MOTION-TOKENS, COMMON.EMPTY-STATES, COMMON.COPY-TERMS, COMMON.RELATIVE-TIME, MOB.LIST-REFRESH, MOB.REDUCE-MOTION, MOB.SHIPPED-PARTS, MOB.HAPTICS, MOB.TYPE-WEIGHTS, MOB.BIOMETRIC-ROUTE, MOB.BACK-FALLBACK, MOB.RADIO-CHECKED, MOB.ROSTER-STALE, MOBILE.FAILED-ONESHOT, MOBILE.PAIR-LINK-QR-TOKEN, DESIGN.CHATGPT-PLAN, DESIGN.NOTIF-VIEW, CHART.1, CHART.PNG, BRAND.D1) | Cut on 2026-12-02: consistency and polish nobody reported. A fix of this size rides with the next change to its screen. |
