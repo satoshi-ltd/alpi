@@ -90,30 +90,6 @@ At most one agent task.
 
 ### Verification
 
-- **EVAL.FIRST-RUN** — The ChatGPT plan half of the battery's first real run
-  `verify · alpi · creator · high`
-  note: the first real run (2026-12-05, `--baseline main --repeat 5`, eight tasks) finished for
-  `openrouter/deepseek/deepseek-v4.1-flash`: 39/40 on `main`, 40/40 on the branch, 5.2 to 4.7 steps, 0.65 to 0.35
-  failed calls and 129K to 100K input tokens per run. `skill-run-fenced` is where the branch gains (3.2 to 0.2
-  failed calls); in one `skill-run` run of five the model sent `skill(action="run")` without `args` five times.
-  `chatgpt-plan/gpt-6.2-sol` scored 35/40 on `main` and 15/15 on the first three tasks of the branch, then the plan
-  reached its subscription-sharing usage limit and the other 25 runs never got a reply. Its `server-query` is 0/5
-  on `main`: it asks `web_extract` for the page of the server it started and stops at the refusal of `127.0.0.1`;
-  the refusal now names `terminal`, unmeasured.
-  accept: the five remaining tasks run for `chatgpt-plan/gpt-6.2-sol` on both sides once the plan's limit resets
-  (`--plan-home ~/.alpi --pause 60 --jobs 1 --max-requests N`), `server-query` passes for both models on the
-  branch, and both tables are kept with the release notes.
-
-- **PROMPT.CODE** — Measure the "Working on code" section, and verification guidance for the fleet's model
-  `feature · alpi · agent · normal`
-  note: the section ships (`system_prompt.md`, rendered only with `edit_file` and `terminal`) but was never run
-  against a real model. `tool_discipline` and `verify_before_done` reach only the local, `*mini*` and Gemini flash
-  families; `deepseek-v4.1-flash` falls in `unknown`, treated as a strong family
-  ([guidance.py](../alpi/prompts/guidance.py) `:22-26`).
-  depends: EVAL.FIRST-RUN
-  accept: the battery's table with and without the section, in the commit; the verification block for `unknown`
-  only if the battery backs it.
-
 - **MOB.CLIENT-VERIFY** — Streaming, reconnection and the app lock behave on a phone
   `verify · mobile · creator · normal`
   depends: MOB.PERF-STREAM, MOB.PROBE-FLICKER, MOB.SEC-LOCK
@@ -404,14 +380,6 @@ The fleet runs one family; most users will run another.
   returned them; a moving cache marker on the last message and mid-history notes sent as `user` for those families;
   a fake-provider test for each shape; a live `pytest --llm` case on the family that promoted it.
 
-- **CONT.3** — A chat keeps what its tools returned between messages
-  `feature · alpi · agent · normal`
-  note: the model answers a follow-up without the files it read or the commands it ran one message earlier, and
-  reads them again. Replaying earlier tool results costs prompt size, so the battery measures it first: success and
-  cost with and without, per model, with the prune threshold doing its work.
-  accept: the measured table is in the commit that turns it on or leaves it off; the replay is byte-stable for the
-  provider cache; what is replayed is already redacted and capped.
-
 ### Faults
 
 #### Unattended runs
@@ -688,6 +656,11 @@ The fleet runs one family; most users will run another.
 
 | Decision | Reason |
 |---|---|
+| The ChatGPT plan half of the first battery run (EVAL.FIRST-RUN) and the measure of the "Working on code" section (PROMPT.CODE) | Closed on 2026-12-06 with data. `server-query` passes on the branch with both models (DeepSeek flash 9/9, `chatgpt-plan/gpt-6-luna` 3/3; `luna` replaced `sol` at the creator's request to spare the plan). On DeepSeek flash, eight coding tasks, 24 runs a variant: all pass; clean runs 19 with the section, 17 without, 18 with the verify guidance added for the `unknown` family. The section stays; the verify guidance is not added. Raw tables in `reports/battery-*-2026-12-06.json`. |
+| Replaying tool results between the messages of a chat (CONT.3) | Cut on 2026-12-06: measuring it needs battery tasks of several messages, which the battery does not have; the fleet's profiles are mostly one-turn jobs, and every replayed result is paid for again in each request. |
+| Loading MCP tool schemas only when needed (from the harness analysis, E4) | Cut on 2026-12-06: no battery task uses MCP, so nothing could show a gain, and the per-tool warning that made those schemas heavy is already gone. Remote MCP stays as MCP.REMOTE. |
+| A spending cap per scheduled job (from the harness analysis, E6) | Cut on 2026-12-06: the daily budget of each profile already caps spending, and no job was seen overrunning it. |
+| `knowledge ingest` reads only the first 12,000 characters of a source (from the harness analysis) | Cut on 2026-12-06: the cut is not silent, the tool result reports it (`source_budget.truncated`), and the fleet ingests through its own skills. |
 | The driver-restart browser test that lost a cookie once (TEST.BROWSER-DRIVER-COOKIE) | Closed on 2026-12-06: it failed once on 2026-12-06 and passed in every full run after (seven local validations, a full `--integration` run and the Linux CI run). The test now checks the saved cookie before the driver is killed, so a recurrence says whether saving or restoring failed. |
 | A battery task that reaches the summary of a conversation (EVAL.SUMMARY) | Cut on 2026-12-06: the summary starts at 75 % of the model's window and nothing lowers it; the fleet's model has a window of about a million tokens, so one run that gets there costs dollars. `relay-pruned` covers the prune path; the summary keeps its unit tests. |
 | The agent's shell writing the background-job folder under the sandbox (SEC.BG-META-SHELL), and redacting "the workgroup transcript" (a clause of SEC.REDACT-2) | Cut on 2026-12-06 by the creator: no deployed daemon runs the OS sandbox, so sandbox-only hardening gets no more time; the transcript clause came from an older task that never said what to redact. |
