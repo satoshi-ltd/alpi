@@ -335,9 +335,12 @@ def _run_once_with_authority(
         else:
             sys.stdout.write(reply + "\n")
         sys.stdout.flush()
+        if not result.ok and not emit_events:
+            sys.exit(ONCE_FAILED_EXIT)
         return
 
     parts: list[str] = []
+    failures: list[str] = []
     produced: list[dict] = []
 
     from alpi.tool_hints import arg_hint
@@ -395,7 +398,8 @@ def _run_once_with_authority(
             if ev.text.strip():
                 parts.append(ev.text)
         elif ev.kind == "error" and not emit_events:
-            parts.append(f"[error] {ev.text}" + (f" ({ev.detail})" if ev.detail else ""))
+            failures.append(f"[error] {ev.text}" + (f" ({ev.detail})" if ev.detail else ""))
+            parts.append(failures[-1])
 
     import signal as _signal
 
@@ -441,6 +445,12 @@ def _run_once_with_authority(
         out = "\n\n".join(x for x in (final, listing) if x)
         sys.stdout.write(out + "\n")
     sys.stdout.flush()
+    if failures and len(failures) == len(parts):
+        sys.exit(ONCE_FAILED_EXIT)
+
+
+# Only without --emit-events: the scheduler and the workgroup dispatcher read the error event and expect status 0.
+ONCE_FAILED_EXIT = 1
 
 
 async def _open_host_socket() -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
@@ -538,9 +548,10 @@ async def _host_chat_delegate(
         if errors:
             raise RuntimeError("; ".join(errors) if not started else "; ".join([*errors, cut]))
         raise RuntimeError(cut)
-    if not final and errors:
+    failed = not final and bool(errors)
+    if failed:
         final = "\n\n".join(f"[error] {error}" for error in errors)
-    return final, produced
+    return final, produced, failed
 
 
 def _run_once_delegated(
@@ -557,7 +568,7 @@ def _run_once_delegated(
         or None
     )
     try:
-        final, produced = asyncio.run(_host_chat_delegate(
+        final, produced, failed = asyncio.run(_host_chat_delegate(
             profile,
             connection_id,
             user_text,
@@ -578,6 +589,8 @@ def _run_once_delegated(
     from alpi.attachments import render_output_attachments
     listing = render_output_attachments(produced)
     click.echo("\n\n".join(x for x in (final, listing) if x))
+    if failed:
+        sys.exit(ONCE_FAILED_EXIT)
 
 
 class _OrderedGroup(click.Group):

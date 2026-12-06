@@ -176,7 +176,8 @@ Consequently the paired clients see the session as `in_flight` and can replay
 tool activity through `host.chat.events_since`. The method is rejected over
 WebSocket even for remote admins; it is an operator facility, not an integration
 API. The command exits 0 only when the daemon's stream ended with its `done`
-frame. It exits 1 with the daemon's reason when the request is refused (a busy
+frame and the turn produced a reply; a turn whose only outcome was an error
+prints `[error] …` and exits 1. It also exits 1 with the daemon's reason when the request is refused (a busy
 or unknown session), and with `the daemon closed the connection before the turn
 finished` when the daemon stops or the connection drops first; in that last case
 the turn may have run.

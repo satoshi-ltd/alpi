@@ -91,14 +91,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: each of those launches passes `stdin=DEVNULL` (MCP servers keep their pipe); a test with a blocking
   stdin for the scheduler child.
 
-- **CLI.ONCE-ERROR-EXIT** — `chat --once` says with its exit status that the turn failed
-  `bug · alpi · agent · low`
-  note: run on 2026-11-26. A turn that ends in an `error` event prints `[error] …` and exits 0, with and without
-  `--connection-id`, so a script cannot tell it from a reply. The scheduler and the workgroup dispatcher read the
-  same command through `--emit-events`; check what they do with a non-zero status before changing it.
-  accept: a turn whose only outcome is an error exits non-zero on both paths, the scheduler and the dispatcher keep
-  reporting the same failures as today, and a test covers each path.
-
 - **DAEMON.RETENTION-SCAN** — Deleting sessions scans the run journals once, not once per session (D3)
   `bug · alpi · agent · high`
   note: `_apply_sessions` in [cleanup.py](../alpi/cleanup.py) (`:667`) and `_delete_owned_session` in

@@ -53,7 +53,7 @@ alpi -c / --continue           resume the last session in the TUI
 alpi -p <name>                 profile flag, combinable with any command
 
 alpi chat                      alias for `alpi`
-alpi chat --once "<text>"      one-shot turn to stdout (pipe-friendly)
+alpi chat --once "<text>"      one-shot turn to stdout (pipe-friendly; status 1 when the turn only ended in an error)
 alpi chat --once ... -c | --session <id>   continue the last / a specific session (one-shot)
 alpi chat --once ... --connection-id <id>  local-only delegated turn visible live to that connection;
                                            exits 1, with no reply, when the daemon refuses the request or its stream ends before `done`

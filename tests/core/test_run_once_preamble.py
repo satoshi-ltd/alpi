@@ -381,7 +381,11 @@ def test_once_shows_the_plain_error_and_its_detail(tmp_home: Path, monkeypatch) 
     buf = io.StringIO()
     monkeypatch.setattr(sys, "stdout", buf)
 
-    _cli_mod._run_once(tmp_home, "hi", emit_events=False, persist=False)
+    import pytest
+
+    with pytest.raises(SystemExit) as stopped:
+        _cli_mod._run_once(tmp_home, "hi", emit_events=False, persist=False)
+    assert stopped.value.code == _cli_mod.ONCE_FAILED_EXIT
 
     assert "[error] The model took too long to answer. Try again. (Timeout: no bytes for 60 s)" in buf.getvalue()
 
@@ -404,3 +408,75 @@ def test_once_events_carry_the_error_code_and_detail(tmp_home: Path, monkeypatch
         "kind": "error", "text": "The model took too long to answer. Try again.",
         "transient": True, "code": "timeout", "detail": "Timeout: no bytes for 60 s",
     }
+
+
+def _stubbed(tmp_home: Path, monkeypatch, events: list[AgentEvent]) -> io.StringIO:
+    monkeypatch.setattr(_cli_mod, "_bootstrap", lambda _h: None)
+    monkeypatch.setattr("alpi.config.load", lambda _h: Config(home=tmp_home, model="stub", raw={}))
+    monkeypatch.setattr("alpi.engine.Engine.save_session", lambda self: None)
+    monkeypatch.setattr("alpi.engine._maybe_load_mcps", lambda _cfg: [])
+    monkeypatch.setattr("alpi.engine.Engine._build_system_prompt", lambda self: "stub")
+    monkeypatch.setattr("alpi.ctx_window.resolve", lambda _h, _c, _m: 200_000)
+    monkeypatch.setattr("alpi.ledger.check", lambda *a, **kw: None)
+    monkeypatch.setattr("alpi.ledger.record", lambda *a, **kw: None)
+    monkeypatch.setattr("alpi.engine.Engine.run_turn", _make_run_turn(events))
+    buf = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", buf)
+    return buf
+
+
+def test_a_turn_that_only_ended_in_an_error_exits_non_zero(tmp_home: Path, monkeypatch) -> None:
+    import pytest
+
+    buf = _stubbed(tmp_home, monkeypatch, [AgentEvent(kind="error", text="provider refused")])
+
+    with pytest.raises(SystemExit) as stopped:
+        _cli_mod._run_once(tmp_home, "hi", emit_events=False, persist=False)
+
+    assert stopped.value.code == _cli_mod.ONCE_FAILED_EXIT != 0 and buf.getvalue().strip() == "[error] provider refused"
+
+
+def test_a_reply_or_the_event_stream_keeps_status_zero(tmp_home: Path, monkeypatch) -> None:
+    replied = [AgentEvent(kind="error", text="one tool failed"), AgentEvent(kind="assistant_done", text="done anyway", final=True)]
+    buf = _stubbed(tmp_home, monkeypatch, replied)
+    _cli_mod._run_once(tmp_home, "hi", emit_events=False, persist=False)
+    assert "done anyway" in buf.getvalue()
+
+    buf = _stubbed(tmp_home, monkeypatch, [AgentEvent(kind="error", text="provider refused")])
+    _cli_mod._run_once(tmp_home, "hi", emit_events=True, persist=False)
+    assert '"kind": "error"' in buf.getvalue()
+
+
+def test_a_delegated_turn_that_only_ended_in_an_error_exits_non_zero(monkeypatch, capsys) -> None:
+    import pytest
+
+    async def refused(*_args, **_kwargs):
+        return "[error] provider refused", [], True
+
+    monkeypatch.setattr(_cli_mod, "_host_chat_delegate", refused)
+    with pytest.raises(SystemExit) as stopped:
+        _cli_mod._run_once_delegated("p", "conn", "hi")
+    assert stopped.value.code == _cli_mod.ONCE_FAILED_EXIT and "[error] provider refused" in capsys.readouterr().out
+
+    _cli_mod._run_once_delegated("p", "conn", "hi", emit_events=True)
+    assert '"kind": "reply"' in capsys.readouterr().out
+
+
+def test_a_peer_mention_that_failed_exits_non_zero(tmp_home: Path, monkeypatch) -> None:
+    import pytest
+    from types import SimpleNamespace
+
+    from alpi.alp import mention as alp_mention
+
+    buf = _stubbed(tmp_home, monkeypatch, [])
+    monkeypatch.setattr(alp_mention, "parse", lambda *_a, **_k: SimpleNamespace(peer_id="bob", prompt="ping"))
+
+    async def unreachable(*_args, **_kwargs):
+        return SimpleNamespace(ok=False, error="peer unreachable", reply="", history_shared=False)
+
+    monkeypatch.setattr(alp_mention, "execute", unreachable)
+
+    with pytest.raises(SystemExit) as stopped:
+        _cli_mod._run_once(tmp_home, "@bob ping", emit_events=False, persist=False)
+
+    assert stopped.value.code == _cli_mod.ONCE_FAILED_EXIT and buf.getvalue().strip() == "[error] peer unreachable"

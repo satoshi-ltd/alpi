@@ -60,7 +60,7 @@ def test_run_once_delegated_calls_host_stream(monkeypatch, capsys) -> None:
 
     async def fake_delegate(profile, connection_id, text, **kwargs):  # noqa: ANN001
         captured.update(profile=profile, connection_id=connection_id, text=text, **kwargs)
-        return "pong", []
+        return "pong", [], False
 
     monkeypatch.setattr(cli, "_host_chat_delegate", fake_delegate)
     cli._run_once_delegated("smith", "conn_test", "ping")

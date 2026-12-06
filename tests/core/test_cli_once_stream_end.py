@@ -76,7 +76,7 @@ def test_a_request_the_daemon_refused_fails_with_the_daemon_reason(daemon_stream
 def test_a_turn_that_ended_in_an_error_and_finished_still_prints_it(daemon_stream) -> None:
     daemon_stream.extend([{"event": "error", "text": "provider exploded"}, {"event": "reply", "text": ""}, {"event": "done"}])
     result = CliRunner().invoke(cli.main, ONCE)
-    assert result.exit_code == 0, result.output
+    assert result.exit_code == cli.ONCE_FAILED_EXIT != 0, result.output
     assert result.output.strip() == "[error] provider exploded"
 
 
