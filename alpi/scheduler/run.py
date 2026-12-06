@@ -1216,6 +1216,8 @@ def fire_by_id(home: Path, job_id: str, fire_input: str = "", connection_id: str
         def _stamp(current: list[dict]) -> list[dict] | None:
             for i, j in enumerate(current):
                 if j.get("id") == job_id:
+                    if _unspent_wait(j, outcome):
+                        return None
                     _record_outcome(j, outcome.ok, outcome.message, stamp_at)
                     if outcome.ok and j.get("kind") == "once" and _once_spent(j):
                         del current[i]
@@ -1478,6 +1480,17 @@ _pending_stamps: dict[str, dict[str, tuple[str, bool, str, str, str | None]]] = 
 FAILURE_MESSAGE_CAP = 300
 
 
+# A `once` job has one run: a fire that only found a request waiting did not run it, so it must stay due.
+def _unspent_wait(job: dict, outcome: JobOutcome) -> bool:
+    return outcome.skipped and job.get("kind") == "once"
+
+
+def _request_waiting(home: Path, job_id: str) -> bool:
+    from alpi import parked
+
+    return parked.waiting_for_job(home, job_id) is not None
+
+
 def _record_outcome(job: dict, ok: bool, message: str, at: str) -> None:
     from alpi._redact import redact
 
@@ -1590,6 +1603,9 @@ def tick(home: Path, now: datetime | None = None) -> list[tuple[str, bool, str]]
             job = current
             # Unstamped on purpose: the job stays due and fires on the first tick after the pause lifts.
             if _provider_paused_skip(home, job):
+                continue
+            # Unstamped and silent: a `once` job has one run, and a fire that would only find its request waiting is not it. No event, no log line, every tick until the request is settled.
+            if job.get("kind") == "once" and _request_waiting(home, job_id):
                 continue
             log.info("firing job %s (%s)", job_id, job.get("kind", "cron"))
             _started = time.time()

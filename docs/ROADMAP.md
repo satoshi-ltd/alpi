@@ -91,14 +91,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: each of those launches passes `stdin=DEVNULL` (MCP servers keep their pipe); a test with a blocking
   stdin for the scheduler child.
 
-- **DECIDE.ONCE** — A `once` job that is waiting for the owner at its hour is spent without running
-  `bug · alpi · agent · low`
-  note: a `once` job fired by hand before `run_at` can file a request; at `run_at` the fire ends ok as
-  `waiting for the owner` and the tick removes the job as done ([run.py](../alpi/scheduler/run.py), `tick`). If the
-  request then expires or is denied, the real run never happened. Found by review on 2026-12-02.
-  accept: a `once` job whose fire was skipped because a request waits stays due; a test fires it while it waits and
-  sees it kept.
-
 - **CLI.ONCE-ERROR-EXIT** — `chat --once` says with its exit status that the turn failed
   `bug · alpi · agent · low`
   note: run on 2026-11-26. A turn that ends in an `error` event prints `[error] …` and exits 0, with and without

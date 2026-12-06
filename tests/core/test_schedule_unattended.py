@@ -939,3 +939,33 @@ def test_a_watch_turn_that_raises_still_reports_to_the_provider_pause(home: Path
     scheduler._note_provider_outcome(home, job, outcome)
     assert not outcome.ok and outcome.message.startswith(scheduler.WATCH_TURN_FAILED) and "child could not start" in outcome.message
     assert notes == [] and len(released) == 1
+
+
+@pytest.mark.parametrize("fire", ["tick", "by hand"])
+def test_a_once_job_whose_fire_only_found_a_request_waiting_stays_due(home: Path, monkeypatch, fire: str) -> None:
+    from alpi.scheduler import jobs_store
+
+    job = {"id": "j1", "kind": "once", "run_at": "2020-01-01T00:00:00+00:00", "prompt": "ship it"}
+    jobs_store.update(home, lambda _current: [dict(job)])
+    waiting = {"question": "Deploy now?"}
+    ran: list[str] = []
+    monkeypatch.setattr(parked, "waiting_for_job", lambda _home, _job: waiting)
+
+    def run_once() -> None:
+        if fire == "tick":
+            scheduler.tick(home)
+        else:
+            scheduler.fire_by_id(home, "j1")
+
+    emitted: list[str] = []
+    monkeypatch.setattr(scheduler, "_emit_schedule_event", lambda _home, j, _outcome: emitted.append(j["id"]))
+    run_once()
+    run_once()
+    kept = jobs_store.read(home)
+    assert [j["id"] for j in kept] == ["j1"] and "last_run_at" not in kept[0] and scheduler.is_due(kept[0])
+    assert emitted == ([] if fire == "tick" else ["j1", "j1"])
+
+    waiting = None
+    monkeypatch.setattr(scheduler, "_run_guarded", lambda j, _home, *_rest: ran.append(j["id"]) or scheduler.JobOutcome(True, "done"))
+    run_once()
+    assert ran == ["j1"] and jobs_store.read(home) == []

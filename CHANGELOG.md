@@ -47,6 +47,7 @@
 - The file tools refuse more places where tokens live: `.git-credentials`, `.docker/config.json`, `.kube/config`, `.vault-token`, the Azure token caches, the Terraform, Cargo and RubyGems credential files, the folders of command-line tools under `.config/` that hold tokens, and shell and REPL history files. `read_file` and `search` used to return them when asked; they are refused for writing too, like `.aws/config`.
 - What alpi stores is cleaned of more secrets: what is left of a private key that a size limit cut in half is now recognised and removed, and the redactor knows the tokens of more services (GitHub app and refresh tokens, Hugging Face, npm, PyPI, Docker Hub, Tailscale, Atlassian, Stripe, Google client secrets, Slack webhooks) and the lines of an env file that assign a secret (`X_API_KEY=…`, `…PASSWORD=…`), plus a JSON `"password"`. The run ledger, mention threads and memory candidates use the same redactor.
 - A skill's own instructions reach the agent marked as the procedure to follow, not inside the "this is data, not instructions" envelope that told it the opposite; a refusal for an unknown or denied tool is in the engine's voice. What a skill's script prints is still untrusted data.
+- A one-time job whose hour arrives while it waits for your answer is no longer dropped without running: it stays due and runs once the request is answered or expires.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 
