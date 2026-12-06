@@ -83,7 +83,9 @@ def _read_lines(path: Path) -> list[dict]:
 def _write_lines(path: Path, rows: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    text = "\n".join(json.dumps(r, separators=(",", ":")) for r in rows)
+    from alpi._redact import redact
+
+    text = "\n".join(json.dumps(redact(r), separators=(",", ":")) for r in rows)
     tmp.write_text(text + ("\n" if rows else ""), encoding="utf-8")
     tmp.replace(path)
 

@@ -110,7 +110,9 @@ def store_path(home: Path) -> Path:
 
 
 def _redact(text: str) -> str:
-    text = _SECRET_RE.sub(_mask_secret, text)
+    from alpi._redact import redact
+
+    text = _SECRET_RE.sub(_mask_secret, redact(text))
     return _BLOB_RE.sub("***", text)
 
 

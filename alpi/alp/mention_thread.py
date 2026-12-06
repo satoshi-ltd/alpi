@@ -101,7 +101,9 @@ def append(
             for t in thread.turns
         ],
     }
-    p.write_text(json.dumps(payload, indent=2))
+    from alpi._redact import redact
+
+    p.write_text(json.dumps(redact(payload), indent=2))
 
 
 def hydrate(messages: list[dict], thread: Thread) -> None:

@@ -82,22 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **SEC.REDACT-2** — The redactor runs before every cap and knows the remaining token shapes (S14, S17)
-  `bug · alpi · agent · normal`
-  note: a PEM block cut by a cap is stored in clear, because the cap runs first
-  ([_redact.py](../alpi/_redact.py) `:74-88`; sessions cap at 400 characters, the replay sidecar at 4,000). Shapes
-  that pass today: `X_API_KEY=`, `EMAIL__W__PASSWORD=`, `auth_token=`, `pairing_token=`, alpi's own device and
-  pairing tokens, AWS secret and Azure keys, `ghs_`, `ghu_`, `ghr_`, `hf_`, `tskey-`, `ATATT`, `npm_`, `pypi-`,
-  `dckr_pat_`, `sk_live_`, `GOCSPX-`, Slack webhook URLs and a JSON `"password"` value. `logs/runs.jsonl`
-  `output_tail` uses its own `run_ledger._redact` ([run_ledger.py](../alpi/run_ledger.py) `:112-123`).
-  `mentions/<sender>.json` ([mention_thread.py](../alpi/alp/mention_thread.py) `:104`) and promotion candidates
-  ([promotion.py](../alpi/promotion.py) `:87`) are written unredacted with the umask mode.
-  accept: redaction runs before truncation at both caps (a PEM longer than the cap leaves no key material); one
-  test case per shape above; `run_ledger` calls `_redact.redact`; mentions and promotion candidates are redacted
-  and created `0600`; a 2 MB adversarial input through each new pattern finishes in under a second.
-  scope (2026-12-02): Keep the truncated PEM, the common token shapes, one redactor for every writer and the
-  workgroup transcript (former SEC.HARDENING-BATCH); drop the timing test and the file-mode details.
-
 - **WRAP.SKILL-BODY** — A skill's own instructions do not reach the model as untrusted data
   `bug · alpi · agent · normal`
   note: `skill(action="view")` returns the SKILL.md the prompt tells the model to follow inside the "data, not
@@ -622,6 +606,15 @@ The fleet runs one family; most users will run another.
   [_approval.py](../alpi/tools/_approval.py)), and the sandbox hides only `.ssh`, `.aws` and `.gnupg`: `cat
   ~/.git-credentials`, `~/.kube/config` or a history file passes every one of them.
   accept: one list feeds the file tools and the shell's checks; a test per path through `terminal`.
+
+- **REDACT.CODE-VALUES** — The older `name=value` rules redact code that only names a secret
+  `bug · alpi · agent · low`
+  note: found by the review of SEC.REDACT-2. `client_secret=`, `api_key=` and `token=` followed by 16
+  characters or more are redacted whatever the value ([_redact.py](../alpi/_redact.py)), so
+  `client_secret=self.client_secret)` or `TOKEN=get_token_from_vault()` is stored as `…=[REDACTED]`, closing
+  bracket included, and a resumed session reads the corrupted line back. The rules added by SEC.REDACT-2 skip a
+  value that reads as code; these three predate it.
+  accept: the three rules skip a call, an index, a variable and a dotted name, as the newer ones do; tests.
 
 - **WRAP.NONCE** — The data envelope closes only at a marker its content cannot guess
   `bug · alpi · agent · low`

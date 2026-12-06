@@ -378,18 +378,28 @@ not reach.
   sidecar, every subsystem and daemon log (also the container's stderr),
   `outputs/outputs.jsonl`, `host/events.jsonl` and `alp/turns.jsonl` are
   scanned before write. Known secret shapes (`sk-…`, `ghp_…`, `github_pat_…`,
-  `glpat-…`, `gsk_…`, `xox…`, `AIza…`, `AKIA…`, Google `ya29.`/`1//0`
+  `glpat-…`, `gsk_…`, `xox…`, `AIza…`, `AKIA…`, the other GitHub token
+  prefixes, Hugging Face, npm, PyPI, Docker Hub, Tailscale, Atlassian, Stripe
+  live keys, Google client secrets, Slack webhook URLs, Google `ya29.`/`1//0`
   tokens, JWTs, bot tokens, `Bearer …`, `Authorization: Basic …`, `Cookie:`,
   `Set-Cookie:` and `x-api-key:` header values (in text, also mid-line in a log
   record, or as the `Cookie`/`Set-Cookie`/`x-api-key`/`Authorization` key of a
   stored dictionary),
   `access_token=`/`id_token=`/`client_secret=`/`api_key=`/`token=` query
-  values, PEM and PGP private key blocks) are replaced with `[REDACTED]`,
+  values, the value of a whole line that assigns an upper-case name ending
+  in `SECRET`, `API_KEY`, `ACCESS_KEY`, `TOKEN` or `PASSWORD` (an env file or
+  an `env` dump: `X_API_KEY=…`; the same assignment in the middle of a line
+  or inside code is left alone, because a stored session is read back on
+  resume), `auth_token=`/`pairing_token=`/`device_token=` values, a
+  `password` query or JSON value, PEM and PGP private key blocks, and what
+  is left of one that a size cap cut at either end, recognised by its
+  lines of base64) are replaced with `[REDACTED]`,
   value-only, so resume keeps its structure. An output is stored redacted but
   delivered to the apps as written. Those files are created 0600, never
   through a symlink, and the live file is tightened on its next write;
   rotated logs and lines written before this keep their content until they
-  rotate out. Redaction is by shape: a secret split across two streamed
+  rotate out. The run ledger's output tail, a peer's mention thread and the
+  memory promotion candidates pass through the same redactor. Redaction is by shape: a secret split across two streamed
   deltas, or the raw stderr a scheduled run's daemon child writes to
   `schedule.log`, is not seen.
   Outbound email attachments pass the same path denylist as file tools, so

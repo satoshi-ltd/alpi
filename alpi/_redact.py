@@ -17,7 +17,15 @@ _LONE_SURROGATE = re.compile("[\ud800-\udfff]")
 _VALUE_PATTERNS: tuple[tuple[re.Pattern, str], ...] = (
     (re.compile(r"sk-[A-Za-z0-9_-]{16,}"), _REDACTED),
     (re.compile(r"ghp_[A-Za-z0-9]{20,}"), _REDACTED),
-    (re.compile(r"gho_[A-Za-z0-9]{20,}"), _REDACTED),
+    (re.compile(r"\bgh[osur]_[A-Za-z0-9]{20,}"), _REDACTED),
+    (re.compile(r"\b(?:hf|npm)_[A-Za-z0-9]{30,}"), _REDACTED),
+    (re.compile(r"\bpypi-[A-Za-z0-9_-]{40,}"), _REDACTED),
+    (re.compile(r"\bdckr_pat_[A-Za-z0-9_-]{20,}"), _REDACTED),
+    (re.compile(r"\btskey-[A-Za-z0-9-]{16,}"), _REDACTED),
+    (re.compile(r"\bATATT[A-Za-z0-9_=-]{20,}"), _REDACTED),
+    (re.compile(r"\b[sr]k_live_[A-Za-z0-9]{16,}"), _REDACTED),
+    (re.compile(r"\bGOCSPX-[A-Za-z0-9_-]{20,}"), _REDACTED),
+    (re.compile(r"(https://hooks\.slack\.com/services/)[A-Za-z0-9/]{20,}"), r"\1[REDACTED]"),
     (re.compile(r"xox[abprs]-[A-Za-z0-9-]{10,}"), _REDACTED),
     (re.compile(r"AIza[A-Za-z0-9_-]{30,}"), _REDACTED),
     (re.compile(r"AKIA[0-9A-Z]{16}"), _REDACTED),
@@ -35,17 +43,30 @@ _VALUE_PATTERNS: tuple[tuple[re.Pattern, str], ...] = (
     (re.compile(r"(?i)([\"'](?:set-)?cookie[\"']\s*:\s*[\"'])[^\"'\s=;]+=[^\"']*"), r"\1[REDACTED]"),
     (re.compile(r"(?i)([\"']x-api-key[\"']\s*:\s*[\"'])[A-Za-z0-9._~+/=-]{16,}"), r"\1[REDACTED]"),
     (re.compile(r"(?i)\b(access_token|refresh_token|id_token|client_secret|api_?key|token)=[^&\s\"']{16,}"), r"\1=[REDACTED]"),
+    # Only a whole line of an env file or an `env` dump: a session is read back on resume, so an assignment inside code must survive.
+    (re.compile(r"(?m)^([ \t]*(?:export[ \t]+)?[A-Z0-9_]{0,56}(?:SECRET|API_?KEY|ACCESS_KEY|TOKEN|PASSW(?:OR)?D)=[\"']?)(?![$=\s\[\"'])[^\s\"'()\[\]]{6,}(?=[\s\"']|$)"), r"\1[REDACTED]"),
+    (re.compile(r"(?i)\b(auth_token|pairing_token|device_token)=(?=[A-Za-z_~+/=-]*[0-9])[A-Za-z0-9_~+/=-]{16,}"), r"\1=[REDACTED]"),
+    (re.compile(r"(?i)([?&]passw(?:or)?d)=[^&\s\"'()\[\],;]{6,}"), r"\1=[REDACTED]"),
+    (re.compile(r"(?i)([\"']passw(?:or)?d[\"']\s*:\s*[\"'])[^\"']{6,}"), r"\1[REDACTED]"),
     # user:pass@ in a URL — keep the scheme, drop the credentials; the scheme stays bounded to keep the scan linear.
     (re.compile(r"(?P<scheme>[a-zA-Z0-9+.-]{1,32}://)[^/\s:@]+:[^/\s@]+@"),
      r"\g<scheme>[REDACTED]@"),
 )
 _PEM_BEGIN = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----")
 _PEM_END = re.compile(r"-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----")
+# A key body as a cap leaves it: base64 groups of 16 or more split by line ends, indentation or single spaces, after any armour header lines. Prose words are shorter than a group.
+_SEP = r"(?:\s|\\[nr])"
+_ARMOUR = rf"(?:{_SEP}*[A-Za-z][A-Za-z-]{{0,30}}: [^\r\n\\]{{0,200}})*"
+_PEM_BODY = re.compile(rf"{_ARMOUR}(?:{_SEP}*[A-Za-z0-9+/=]{{16,}})*(?:(?:\r?\n|\\[nr])[ \t]*[A-Za-z0-9+/=]+)?")
+_PEM_KEY_LINE = re.compile(rf"{_ARMOUR}{_SEP}*(?:[A-Za-z0-9+/=]{{16,}}{_SEP}+)*[A-Za-z0-9+/=]{{40}}")
+# Reversed text: the short last line of a block (a PGP checksum, the end of the key) comes first.
+_PEM_BODY_REVERSED = re.compile(r"(?:\s|[nr]\\)*(?:[A-Za-z0-9+/=]{1,15}(?:\n\r?|[nr]\\)[ \t]*)?(?:(?:\s|[nr]\\)*[A-Za-z0-9+/=]{16,})*")
+_PEM_LONG_GROUP = re.compile(r"[A-Za-z0-9+/=]{40}")
 _HEADER_KEYS = frozenset({"cookie", "set-cookie", "x-api-key", "authorization", "proxy-authorization"})
 # Changes whenever a rule does: a transcript row written under another revision is redacted again before it is reused.
 REVISION = format(zlib.crc32("\n".join(
     [f"{pat.pattern}\t{repl}" for pat, repl in _VALUE_PATTERNS]
-    + [_PEM_BEGIN.pattern, _PEM_END.pattern, *sorted(_HEADER_KEYS)],
+    + [_PEM_BEGIN.pattern, _PEM_END.pattern, _PEM_BODY.pattern, _PEM_KEY_LINE.pattern, _PEM_BODY_REVERSED.pattern, _PEM_LONG_GROUP.pattern, *sorted(_HEADER_KEYS)],
 ).encode()), "08x")
 
 
@@ -80,16 +101,34 @@ def _redact_string(s: str) -> str:
 
 
 def _redact_pem(s: str) -> str:
-    # Stops at the first BEGIN without an END, so unmatched markers cannot rescan the tail.
     parts: list[str] = []
     pos = 0
-    while (begin := _PEM_BEGIN.search(s, pos)) is not None:
-        end = _PEM_END.search(s, begin.end())
-        if end is None:
+    # Searched again only once the scan has passed it, and never after a miss: many markers cannot rescan the tail.
+    end = _PEM_END.search(s)
+    begin = _PEM_BEGIN.search(s)
+    while True:
+        if end is not None and end.start() < pos:
+            end = _PEM_END.search(s, pos)
+        if begin is not None and begin.start() < pos:
+            begin = _PEM_BEGIN.search(s, pos)
+        if end is not None and (begin is None or end.start() < begin.start()):
+            run = _PEM_BODY_REVERSED.match(s[pos:end.start()][::-1]).group()
+            if _PEM_LONG_GROUP.search(run):
+                parts += [s[pos:end.start() - len(run)], _REDACTED]
+            else:
+                parts.append(s[pos:end.end()])
+            pos = end.end()
+            continue
+        if begin is None:
             break
-        parts.append(s[pos:begin.start()])
-        parts.append(_REDACTED)
-        pos = end.end()
+        if end is not None:
+            parts += [s[pos:begin.start()], _REDACTED]
+            pos = end.end()
+            continue
+        if _PEM_KEY_LINE.match(s, begin.end()):
+            parts += [s[pos:begin.start()], _REDACTED]
+            pos = _PEM_BODY.match(s, begin.end()).end()
+        begin = _PEM_BEGIN.search(s, max(pos, begin.end()))
     if not parts:
         return s
     parts.append(s[pos:])
