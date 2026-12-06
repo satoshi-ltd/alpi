@@ -160,21 +160,34 @@ async def _session_read(
 _MAX_DELETE_IDS = 200
 
 
-def _delete_owned_session(profile: str, home: Path, session_id: str) -> str:
+def _delete_owned_sessions(profile: str, home: Path, session_ids: list[str]) -> dict[str, str]:
     from alpi import runs as runs_mod
+    import time
+
+    from alpi import cleanup
     from alpi.host import chat as host_chat
     from alpi.session import sessions_lock
-    with host_chat.claim_idle_session(profile, session_id) as claimed:
-        if not claimed:
-            return "session-busy"
+
+    outcomes: dict[str, str] = {}
+    session_ids = list(dict.fromkeys(session_ids))
+    for start in range(0, len(session_ids), cleanup.SESSION_DELETE_CHUNK):
+        if start:
+            time.sleep(cleanup.SESSION_DELETE_PAUSE_SECONDS)
+        chunk = session_ids[start:start + cleanup.SESSION_DELETE_CHUNK]
+        # One hold per chunk: a run cannot start while it lasts, so the running sessions are read once for it.
         with sessions_lock(home / "sessions", exclusive=True):
             try:
                 running = runs_mod.running_session_ids(home)
             except (OSError, ValueError):
-                return "cannot-verify"
-            if session_id in running:
-                return "session-busy"
-            return "deleted" if host_sessions.delete_session(home, session_id) else "not-found"
+                outcomes.update(dict.fromkeys(chunk, "cannot-verify"))
+                continue
+            for session_id in chunk:
+                with host_chat.claim_idle_session(profile, session_id) as claimed:
+                    if not claimed or session_id in running:
+                        outcomes[session_id] = "session-busy"
+                    else:
+                        outcomes[session_id] = "deleted" if host_sessions.delete_session(home, session_id) else "not-found"
+    return outcomes
 
 
 async def _sessions_delete(
@@ -196,6 +209,7 @@ async def _sessions_delete(
     from alpi.host.connection_context import owns_session
     deleted: list[str] = []
     errors: list[dict[str, str]] = []
+    owned: list[str] = []
     for raw in raw_ids:
         sid = str(raw or "").strip()
         if not sid or not _SAFE_ID.match(sid):
@@ -209,7 +223,8 @@ async def _sessions_delete(
         if not owns_session(*owner):
             errors.append({"id": sid, "code": "not-found"})
             continue
-        outcome = await asyncio.to_thread(_delete_owned_session, profile, home, sid)
+        owned.append(sid)
+    for sid, outcome in (await asyncio.to_thread(_delete_owned_sessions, profile, home, owned)).items():
         if outcome == "deleted":
             deleted.append(sid)
         else:

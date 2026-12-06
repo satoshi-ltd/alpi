@@ -690,3 +690,53 @@ def test_unverifiable_workgroup_directory_preserves_session(tmp_path: Path, monk
     monkeypatch.setattr(Path, "stat", unreadable)
     result = cleanup.retention_sweep(tmp_path)
     assert session.exists() and result["workgroup_sessions_kept"] == 1
+
+
+def test_deleting_many_sessions_reads_the_journals_once_per_chunk_and_lets_a_turn_in_between(tmp_path: Path, monkeypatch) -> None:
+    import threading
+
+    from alpi.host import handlers
+    from alpi.session import sessions_lock
+
+    home = tmp_path
+    for i in range(40):
+        _finished_journal(home, f"r{i}", days=1)
+    ids = [f"s{i:03d}" for i in range(120)]
+    for sid in ids:
+        _session(home, sid, days=30)
+    runs.start(RunContext("live", home, home, "default", "user", "s005", "host"))
+    monkeypatch.setattr(cleanup, "SESSION_DELETE_CHUNK", 30)
+    monkeypatch.setattr(cleanup, "SESSION_DELETE_PAUSE_SECONDS", 0.2)
+
+    saves = [0]
+    saves_at_inventory: list[int] = []
+    left_at_inventory: list[int] = []
+    real = runs.running_session_ids
+
+    def counted(h: Path) -> set[str]:
+        saves_at_inventory.append(saves[0])
+        left_at_inventory.append(len(list((h / "sessions").glob("s*.json"))))
+        return real(h)
+
+    monkeypatch.setattr(runs, "running_session_ids", counted)
+    stop = threading.Event()
+
+    def a_turn_saves() -> None:
+        while not stop.is_set():
+            with sessions_lock(home / "sessions", exclusive=False):
+                saves[0] += 1
+            time.sleep(0.005)
+
+    turn = threading.Thread(target=a_turn_saves)
+    turn.start()
+    try:
+        out = cleanup._apply_sessions(home, {"key": "sessions", "session_ids": ids[:60]})
+        rest = handlers._delete_owned_sessions("", home, [*ids[60:], ids[60]])
+    finally:
+        stop.set()
+        turn.join()
+
+    assert out["removed"] == 59 and out["skipped_running"] == ["s005"] and (home / "sessions" / "s005.json").exists()
+    assert rest == dict.fromkeys(ids[60:], "deleted")
+    assert left_at_inventory == [120, 91, 61, 31]
+    assert saves_at_inventory[1] > saves_at_inventory[0] and saves_at_inventory[3] > saves_at_inventory[2]

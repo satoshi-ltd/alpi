@@ -625,6 +625,15 @@ def _apply_workgroups(h: Path, target: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+SESSION_DELETE_CHUNK = 50
+# flock is not fair: without a pause the deleter takes the lock again before a waiting turn is scheduled.
+SESSION_DELETE_PAUSE_SECONDS = 0.01
+
+
+class _StopDeleting(Exception):
+    pass
+
+
 def _apply_sessions(h: Path, target: dict[str, Any]) -> dict[str, Any]:
     from alpi.host import sessions as host_sessions
 
@@ -653,37 +662,49 @@ def _apply_sessions(h: Path, target: dict[str, Any]) -> dict[str, Any]:
     skipped_running: list[str] = []
     skipped_workgroup: list[str] = []
     cutoff = target.get("cutoff")
-    for sid in ids:
-        with host_chat.claim_idle_session(prof, sid) as claimed:
-            if not claimed:
-                errors.append(f"{sid}: session-busy")
-                continue
-            try:
-                # The claim covers only host.chat; the file lock is what CLI/TUI/scheduled processes share.
-                with sessions_lock(h / "sessions", exclusive=True):
-                    if cutoff is not None and _session_updated_at(h, sid) >= float(cutoff):
-                        skipped_fresh.append(sid)
-                        continue
-                    if sid in runs_mod.running_session_ids(h):
-                        skipped_running.append(sid)
-                        continue
-                    if target.get("protect_workgroups") and _keep_workgroup_session(h, sid):
-                        skipped_workgroup.append(sid)
-                        continue
-                    size = 0
-                    for p in host_sessions.session_paths(h, sid):
+    ids = list(ids)
+    for start in range(0, len(ids), SESSION_DELETE_CHUNK):
+        if start:
+            time.sleep(SESSION_DELETE_PAUSE_SECONDS)
+        try:
+            # One hold per chunk: a run cannot start while it lasts (it needs the shared lock), so one inventory of the running sessions covers the chunk, and turns get the lock between chunks.
+            with sessions_lock(h / "sessions", exclusive=True):
+                running = runs_mod.running_session_ids(h)
+                for sid in ids[start:start + SESSION_DELETE_CHUNK]:
+                    # The claim covers only host.chat; the file lock is what CLI/TUI/scheduled processes share.
+                    with host_chat.claim_idle_session(prof, sid) as claimed:
+                        if not claimed:
+                            errors.append(f"{sid}: session-busy")
+                            continue
                         try:
-                            size += p.stat().st_size
-                        except OSError:
-                            pass
-                    if host_sessions.delete_session(h, sid):
-                        removed += 1
-                        freed += size
-                    else:
-                        errors.append(f"{sid}: delete failed")
-            except (OSError, ValueError, TypeError) as e:
-                errors.append(f"{sid}: cannot verify or delete session: {e}")
-                break
+                            if cutoff is not None and _session_updated_at(h, sid) >= float(cutoff):
+                                skipped_fresh.append(sid)
+                                continue
+                            if sid in running:
+                                skipped_running.append(sid)
+                                continue
+                            if target.get("protect_workgroups") and _keep_workgroup_session(h, sid):
+                                skipped_workgroup.append(sid)
+                                continue
+                            size = 0
+                            for p in host_sessions.session_paths(h, sid):
+                                try:
+                                    size += p.stat().st_size
+                                except OSError:
+                                    pass
+                            if host_sessions.delete_session(h, sid):
+                                removed += 1
+                                freed += size
+                            else:
+                                errors.append(f"{sid}: delete failed")
+                        except (OSError, ValueError, TypeError) as e:
+                            errors.append(f"{sid}: cannot verify or delete session: {e}")
+                            raise _StopDeleting from None
+        except _StopDeleting:
+            break
+        except (OSError, ValueError, TypeError) as e:
+            errors.append(f"cannot verify or delete sessions: {e}")
+            break
     return {
         "key": target["key"], "ok": not errors, "removed": removed,
         "freed_bytes": freed, "errors": errors,

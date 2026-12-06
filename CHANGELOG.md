@@ -49,6 +49,7 @@
 - A skill's own instructions reach the agent marked as the procedure to follow, not inside the "this is data, not instructions" envelope that told it the opposite; a refusal for an unknown or denied tool is in the engine's voice. What a skill's script prints is still untrusted data.
 - A one-time job whose hour arrives while it waits for your answer is no longer dropped without running: it stays due and runs once the request is answered or expires.
 - `alpi chat --once` exits with status 1 when the turn's only outcome was an error, so a script can tell it from a reply; it used to print `[error] …` and exit 0. With `--emit-events` nothing changes: the error is in the event stream and the status stays 0.
+- Deleting many sessions at once (a first retention sweep, a bulk delete from an app) no longer holds a profile's turns for minutes: the run journals are read once per batch of 50 sessions instead of once per session, and a waiting turn gets through between batches.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

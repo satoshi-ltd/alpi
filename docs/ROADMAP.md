@@ -91,20 +91,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: each of those launches passes `stdin=DEVNULL` (MCP servers keep their pipe); a test with a blocking
   stdin for the scheduler child.
 
-- **DAEMON.RETENTION-SCAN** — Deleting sessions scans the run journals once, not once per session (D3)
-  `bug · alpi · agent · high`
-  note: `_apply_sessions` in [cleanup.py](../alpi/cleanup.py) (`:667`) and `_delete_owned_session` in
-  [handlers.py](../alpi/host/handlers.py) (`:172`) call `runs.running_session_ids()`
-  ([runs.py](../alpi/runs.py) `:878-900`, which opens every journal twice) for each session id, inside
-  `sessions_lock(exclusive=True)`. `Session.save` and `runs.start` take the shared lock, so no turn of that profile
-  starts or saves meanwhile. Measured: 0.55 s per call at 10,000 journals, so 200 ids take about two minutes and a
-  first retention sweep of 3,000 expired sessions about half an hour. Fix shape: compute the running set once per
-  exclusive hold (it cannot grow while the lock is held, because `runs.start` needs the shared lock) and delete in
-  chunks of 50 ids, releasing the lock between chunks.
-  accept: with 2,000 journals and 100 expired sessions, `runs.summary` is called once per journal per chunk, not
-  once per session; a `Session.save` from another thread completes between two chunks; a session with a live run
-  is still never deleted (the existing safety tests stay green).
-
 - **DAEMON.OUTPUTS-FAST** — Reading the inbox does not re-clean every notification (D5)
   `bug · alpi · agent · high`
   note: `_read_all` in [outputs.py](../alpi/outputs.py) (`:336-364`) runs `normalize_notification_body` on every
@@ -295,10 +281,7 @@ At most one agent task.
 
 - **OPS-RETENTION** — Run journals and sessions have a retention window on every daemon
   `deploy · alpi · creator · normal`
-  depends: DAEMON.RETENTION-SCAN
-  note: until DAEMON.RETENTION-SCAN ships, the first sweep holds each profile's sessions lock for about as long as
-  expired sessions × journals × 55 µs, and no turn of that profile starts or saves meanwhile.
-  The daemons keep every run journal forever unless a profile sets `retention`; the busiest fleet holds
+  note: the daemons keep every run journal forever unless a profile sets `retention`; the busiest fleet holds
   about 2 GB of them. From alpi 0.18.2 the apps and `alpi setup` store the window as a number; earlier
   daemons need a hand edit of `config.yaml`.
   accept: every deployed daemon has `retention.runs_days` and `retention.sessions_days` at the creator's chosen
