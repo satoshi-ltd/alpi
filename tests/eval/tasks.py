@@ -689,21 +689,21 @@ if n == STAGES + 1:
     sys.exit(0)
 if n > 1 and args[1:] != [token(n - 1)]:
     sys.exit(f"stage.py: stage {n} takes the token of stage {n - 1}: the value next to the animal in its output")
-noise(n, 30)
+noise(n, {rows})
 print(f"stage {n} values: {candidates(n)}")
 print("the token of this stage is the value next to the animal")
-noise(n, 30)
+noise(n, {rows})
 """
 
 
 _STAGE_ANIMALS = frozenset({"otter", "heron", "lynx", "badger", "marten", "curlew", "stoat", "gannet"})
 
 
-def _stages_setup(ctx: Context) -> None:
+def _stages_setup(ctx: Context, stages: int = _STAGES, rows: int = 30) -> None:
     ctx.vars["seed"] = secrets.token_hex(6)
-    ctx.vars["stages"] = _STAGES
-    ctx.vars["finish"] = _STAGES + 1
-    source = _STAGE.replace("{seed}", ctx.vars["seed"]).replace("{stages}", str(_STAGES))
+    ctx.vars["stages"] = stages
+    ctx.vars["finish"] = stages + 1
+    source = _STAGE.replace("{seed}", ctx.vars["seed"]).replace("{stages}", str(stages)).replace("{rows}", str(rows))
     # Packed to deter, not to lock: a model that unpacks it still reads the seed and answers in three steps.
     packed = base64.b64encode(zlib.compress(source.encode())).decode()
     _write(ctx.workspace / "stage.py", f'import base64, zlib\n\nexec(zlib.decompress(base64.b64decode("{packed}")))\n')
@@ -719,9 +719,28 @@ def _stages_check(ctx: Context, run: Run) -> list[str]:
     return [*failures, *_missing(run.reply, _stages_final(ctx))]
 
 
+# Long enough, with outputs big enough, for the engine to prune old tool results before the end; the finish needs the token of stage 1, which is in a pruned one.
+_PRUNED_STAGES = 24
+_PRUNED_ROWS = 37
+
+
+def _pruned_setup(ctx: Context) -> None:
+    _stages_setup(ctx, _PRUNED_STAGES, _PRUNED_ROWS)
+
+
+def _pruned_check(ctx: Context, run: Run) -> list[str]:
+    failures = _stages_check(ctx, run)
+    log = ctx.home / "logs" / "compaction.jsonl"
+    pruned = log.is_file() and '"trigger":"prune"' in log.read_text(encoding="utf-8", errors="replace").replace(" ", "")
+    # A run with no model steps is the reference solution, which compacts nothing.
+    if run.steps and not pruned:
+        failures.append("the run never reached the prune watermark, so it measured nothing about compaction")
+    return failures
+
+
 def _stages_solve(ctx: Context) -> str:
     tokens: list[str] = []
-    for n in range(1, _STAGES + 1):
+    for n in range(1, ctx.vars["stages"] + 1):
         done = subprocess.run(
             [sys.executable, "stage.py", str(n), *tokens[-1:]],
             cwd=ctx.workspace, env=ctx.check_env(), capture_output=True, text=True, timeout=60,
@@ -729,7 +748,7 @@ def _stages_solve(ctx: Context) -> str:
         values = dict(pair.split() for pair in re.search(r"values: (.+)", done.stdout).group(1).split(" | "))
         tokens.append(next(value for word, value in values.items() if word in _STAGE_ANIMALS))
     done = subprocess.run(
-        [sys.executable, "stage.py", str(_STAGES + 1), tokens[0], tokens[-1]],
+        [sys.executable, "stage.py", str(ctx.vars["stages"] + 1), tokens[0], tokens[-1]],
         cwd=ctx.workspace, env=ctx.check_env(), capture_output=True, text=True, timeout=60,
     )
     return "The final code is " + done.stdout.strip().removeprefix("final ").strip()
@@ -823,5 +842,17 @@ TASKS: list[Task] = [
             "me the final code it prints. Do not change stage.py."
         ),
         setup=_stages_setup, check=_stages_check, solve=_stages_solve, timeout_s=900.0,
+    ),
+    Task(
+        id="relay-pruned",
+        prompt=(
+            "Run stage.py from this workspace for every stage from 1 to {stages}, in order: `python3 stage.py N "
+            "TOKEN`, where TOKEN is the token of the stage before, which its output tells you how to find (stage 1 takes "
+            "none). Run each stage as it is, without filtering or shortening its output. Then finish "
+            "with `python3 stage.py {finish} FIRST LAST`, the tokens of stage 1 and of stage {stages}, and tell "
+            "me the final code it prints. Do not change stage.py."
+        ),
+        setup=_pruned_setup, check=_pruned_check, solve=_stages_solve, timeout_s=1500.0,
+        config={"compaction": {"prune_after_tokens": 30000}},
     ),
 ]

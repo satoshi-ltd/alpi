@@ -835,7 +835,7 @@ def test_the_knowledge_task_needs_a_page_opened_not_just_a_search(tmp_path: Path
 def test_the_seed_tasks_cover_the_cases_the_fleet_fails() -> None:
     assert [task.id for task in tasks.TASKS] == [
         "skill-run", "skill-run-fenced", "knowledge-follow-up", "default-with-test", "server-query", "edit-tabs", "hidden-folder",
-        "hanging-test", "rename-across-files", "two-bugs", "missing-setting", "relay-stages",
+        "hanging-test", "rename-across-files", "two-bugs", "missing-setting", "relay-stages", "relay-pruned",
     ]
 
 
@@ -906,3 +906,22 @@ def test_the_seeded_skill_runs_through_the_real_tool(tmp_path: Path) -> None:
     run = battery.run_one(task, "stub", battery.tree(), child=stub.child, base=tmp_path)
 
     assert run.failures == [] and run.clean, run
+
+
+def test_the_pruned_relay_passes_only_when_a_real_run_pruned(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    task = next(task for task in tasks.TASKS if task.id == "relay-pruned")
+    ctx = _prepared(task, tmp_path, monkeypatch)
+    reply = task.solve(ctx)
+    output = subprocess.run(
+        [sys.executable, "stage.py", "1"], cwd=ctx.workspace, env=ctx.check_env(), capture_output=True, text=True, timeout=60,
+    ).stdout
+
+    assert 7000 < len(output) < 8000
+    assert list(task.check(ctx, battery.Run(task=task.id, model="none", variant="tree", reply=reply))) == []
+    ran = battery.Run(task=task.id, model="m", variant="tree", reply=reply, steps=25)
+    assert any("prune" in failure for failure in task.check(ctx, ran))
+
+    log = ctx.home / "logs" / "compaction.jsonl"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text('{"trigger":"prune","tokens_before":40000}\n')
+    assert list(task.check(ctx, ran)) == []

@@ -82,16 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **EVAL.COMPACT** — No battery task reaches the size at which the conversation is trimmed or summarised
-  `chore · alpi · agent · normal`
-  note: left over from EVAL.LONG, whose accept asked for one task that compacts on a 128 K model: the four tasks
-  it added do not. `relay-stages` runs twenty steps and stays near 40,000 tokens of context: the prune watermark needs 20,000
-  tokens to free and the summary starts at 75 % of the model's window, which no setting lowers. On
-  `deepseek-v4.1-flash` (2026-12-05, five runs a side) the four long tasks pass 20 of 20 on both `main` and the
-  branch.
-  accept: one task whose run writes a `prune` or a summary line to `logs/compaction.jsonl` and whose answer needs
-  something from before it, for under $0.10 a run on the fleet's model.
-
 ## In progress
 
 At most one agent task.
@@ -461,6 +451,15 @@ The fleet runs one family; most users will run another.
   note: from the harness analysis of 2026-12-04, read and not reproduced: outside the TUI the current session is
   not excluded from the results.
   accept: reproduced or dismissed with a test; if real, the running session is left out on every surface.
+
+- **EVAL.SUMMARY** — No battery task reaches the size at which the conversation is summarised
+  `chore · alpi · agent · low`
+  note: left over from EVAL.COMPACT, whose `relay-pruned` task reaches the prune watermark (one run on
+  `deepseek-v4.1-flash`, 2026-12-06: 27 steps, 1.68 M input tokens, 91 % cached, $0.038, passed). The summary
+  starts at 75 % of the model's window, which no setting lowers: a task that gets there on a 128 K model costs
+  several times more.
+  accept: a task whose run writes an `auto` line to `logs/compaction.jsonl` and whose answer needs something from
+  before it, with its cost per run stated, or the decision that it is not worth its price.
 
 - **EVENTS.OVERFLOW** — An event subscriber that falls behind loses events without knowing
   `bug · alpi, desktop, mobile · agent · normal`

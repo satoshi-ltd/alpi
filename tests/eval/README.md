@@ -104,12 +104,13 @@ raise `--repeat` before reading a small difference as an effect.
 | `two-bugs` | two failing tests with different causes in different files, fixed without touching the tests |
 | `missing-setting` | a script that fails twice with an error that says what to fix |
 | `relay-stages` | sixteen chained commands, each needing a value read from the output of the one before, and the first value again at the end |
+| `relay-pruned` | the same relay over twenty-four stages with outputs near the terminal's cap, so the engine prunes old tool results mid-run (`compaction.prune_after_tokens: 30000`); the finish needs the first value, which is in a pruned output. A real run that never pruned fails |
 
 `relay-stages` is the costly one: a run that takes it stage by stage is about twenty steps and 600,000 input
 tokens, nearly all cached. Leave it out of a run on a plan with a usage limit (`--task` names the others). Its
 script is packed to discourage reading it, not locked: a run that unpacks it reads the seed and passes in a few
 steps, so read its steps next to its pass rate. It does not reach the size at which the engine trims or summarises
-the conversation: no task measures that yet.
+the conversation: no task measures that yet. `relay-pruned` costs more: one run on `deepseek-v4.1-flash` took 27 steps and 1.68 M input tokens (91 % cached) for $0.04, pruning once from 42,000 to 21,000 tokens.
 
 `missing-setting` only measures a recovery in the runs that meet the errors; a model that reads `build.py` first
 writes the right file at once. On `deepseek-v4.1-flash` the four long tasks pass on both sides: they are there for
