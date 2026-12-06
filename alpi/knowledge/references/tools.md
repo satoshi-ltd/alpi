@@ -98,7 +98,7 @@ model actually sees.
   is spelled, and running downloaded code. A path built inside a script is not seen.
 - **Long shell command**: start it with `terminal(action="background")` and block
   on it with `action="wait"`, which returns the new output and the exit code when
-  it ends or after `timeout` seconds; do not poll `status`. Commands run under bash where the host has it
+  it ends or after `timeout` seconds; do not poll `status`. `action="list"` shows your background jobs (pid, running or exit code, elapsed). Commands run under bash where the host has it
   (`sh` otherwise; the environment block says which). A foreground command
   that passes its `timeout` (120 s by default) is stopped and returns what it
   printed until then (the last 8,000 bytes). `action="kill"` (only for a pid `background` returned; any other pid is refused) stops the command

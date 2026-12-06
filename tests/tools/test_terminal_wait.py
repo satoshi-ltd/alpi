@@ -424,7 +424,7 @@ def test_wait_sends_a_sign_of_life_while_it_blocks(tmp_home_no_env: Path, jobs, 
 def test_the_schema_offers_wait_and_an_offset() -> None:
     properties = Terminal.parameters["properties"]
 
-    assert properties["action"]["enum"] == ["run", "background", "wait", "status", "output", "kill"]
+    assert properties["action"]["enum"] == ["run", "background", "wait", "status", "output", "kill", "list"]
     assert set(properties) == {"action", "command", "timeout", "cwd", "pid", "offset"}
     assert "action=wait" in Terminal.description and "never poll status" in Terminal.description
 
@@ -640,3 +640,16 @@ def test_the_shell_is_bash_only_from_a_fixed_place_and_sh_without_it(monkeypatch
 
     monkeypatch.setattr(_sandbox.os, "access", lambda *_a, **_k: False)
     assert _sandbox.shell_path() == "/bin/sh"
+
+
+def test_list_shows_this_turns_background_jobs_and_what_ended(jobs) -> None:
+    assert Terminal().run(action="list").output == "no background jobs"
+    running = jobs("sleep 30")
+    ended = jobs("true")
+    Terminal().run(action="wait", pid=ended, timeout=10)
+
+    listed = Terminal().run(action="list")
+
+    assert listed.ok
+    rows = {line.split()[0]: line for line in listed.output.splitlines()}
+    assert "running" in rows[f"pid={running}"] and "exit=0" in rows[f"pid={ended}"]

@@ -28,6 +28,7 @@ _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x1b[@-_]")
 # Heartbeat for a blocking fg command (npm build): posts tool_state so the daemon idle-timeout sees a live producer.
 _FG_HEARTBEAT_SECONDS = 15
 _DRAIN_SECONDS = 3
+_LIST_MAX = 50
 _KILL_GRACE_SECONDS = 5
 _OUTPUT_CAP_BYTES = 8000
 _TIMEOUT_TAIL_BYTES = 8000
@@ -612,7 +613,7 @@ class Terminal(Tool):
         "  action=background  spawns detached, returns a pid\n"
         "  action=wait        blocks until that pid ends, returns new "
         "output and exit code; never poll status\n"
-        "  action=status|output|kill  manage a background pid\n"
+        "  action=status|output|kill  manage a background pid; action=list shows your background jobs\n"
         "\n"
         "Do NOT use `cat/head/tail/less` to read files — use `read_file`.\n"
         "Do NOT use `echo >` or `tee` to write files — use `write_file`.\n"
@@ -644,7 +645,7 @@ class Terminal(Tool):
         "properties": {
             "action": {
                 "type": "string",
-                "enum": ["run", "background", "wait", "status", "output", "kill"],
+                "enum": ["run", "background", "wait", "status", "output", "kill", "list"],
                 "default": "run",
             },
             "command": {"type": "string", "description": "Shell command (run/background)."},
@@ -668,6 +669,8 @@ class Terminal(Tool):
             return self._run_fg(command or "", timeout or default_run_timeout(), cwd)
         if action == "background":
             return self._run_bg(command or "", cwd)
+        if action == "list":
+            return self._list()
         if action in ("wait", "status", "output", "kill"):
             if pid is None:
                 return ToolResult(ok=False, output="", error=f"{action}: pid is required")
@@ -907,6 +910,28 @@ class Terminal(Tool):
             handle.seek(first)
             data = handle.read(last - first)
         return _strip_ansi(data.decode("utf-8", errors="replace")), first, last
+
+    def _list(self) -> ToolResult:
+        rows: list[str] = []
+        try:
+            metas = sorted(_bg_dir().glob("*.meta"), key=lambda path: path.stat().st_mtime, reverse=True)
+        except OSError:
+            metas = []
+        for path in metas[:_LIST_MAX]:
+            if not path.stem.isdigit():
+                continue
+            pid = int(path.stem)
+            meta = self._meta(pid)
+            if not meta:
+                continue
+            alive = self._running(pid, meta)
+            code = None if alive else self._exit_code(pid, meta)
+            started = int(meta.get("started", "0") or 0)
+            elapsed = int(time.time()) - started if started else 0
+            state = "running" if alive else ("ended" if code is None else f"exit={code}")
+            left = [] if alive else _left_running(str(_bg_dir()), pid)
+            rows.append(f"pid={pid} {state} elapsed={elapsed}s" + (f" ({len(left)} left running)" if left else ""))
+        return ToolResult(ok=True, output="\n".join(rows) if rows else "no background jobs")
 
     def _status(self, pid: int) -> ToolResult:
         meta = self._meta(pid)

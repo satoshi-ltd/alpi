@@ -64,6 +64,7 @@
 - `session_search`, `session_read` and `recall_sessions` leave out the conversation that is asking in every surface: only the console told them which one it was, so in the apps, a job or a workgroup turn a search could return the question itself.
 - An app that falls far behind on the daemon's events is told so and reconnects, then catches up from the history, which now also says when it no longer holds everything the app missed; it used to lose events in silence while staying connected.
 - An MCP tool its server declares read-only runs alongside the other reads of the same reply (other servers, files, searches) instead of waiting its turn, and the same read-only call repeated in one reply runs once.
+- `terminal(action="list")` shows the background jobs the agent started, whether each is still running or how it ended, so a lost pid no longer means a lost job.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 
