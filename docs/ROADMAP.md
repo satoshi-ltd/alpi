@@ -268,6 +268,16 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: OpenAI requests carry a stable key per session; a session's cache share before and after is in the commit,
   or the task is dropped if the plan ignores the field.
 
+- **TERM.SHELL-BASH** — A shell command written for bash fails on a Linux host
+  `bug · alpi · agent · low`
+  note: `terminal` runs every command through `/bin/sh` (`shell=True`, and `/bin/sh -c` in both sandboxes and the
+  Docker backend). On macOS that is bash in POSIX mode; on Debian, the Docker image included, it is dash, and
+  `${var//a/b}`, arrays and `[[ ]]` end in `Bad substitution`. Read on a deployed daemon on 2026-12-06: 25 of the
+  63 failed `terminal` calls of one coding profile in 30 days (1,830 calls), each followed by a rewritten command.
+  accept: a command runs under bash when the host has it and under `sh` otherwise, on every path (plain, both
+  sandboxes, background, Docker backend); the environment block names the shell; a test runs `${v//a/b}` on each
+  path that can run here.
+
 ## In progress
 
 At most one agent task.
@@ -349,6 +359,20 @@ At most one agent task.
   set through `host.schedule.set_tz` and hidden on `-32601`.
 
 ### Deployments and settings
+
+- **DEPLOY.V020-FLEET** — What 0.20 changes on the deployed daemons, checked before the upgrade
+  `deploy · alpi · creator · high`
+  note: read on 2026-12-06 from the run journals of 30 days on the fleet daemon (0.19.x) and on the workgroup
+  daemon, against every entry under `## Unreleased`. Nothing there fails on 0.20. One behaviour changes:
+  `workflow` goes off by default, and one profile has called it 52 times since 2026-12-01, all successful and
+  never asked for by its persona or skills (it batches two or three `skill` runs in one call); without it the
+  model sends those runs as separate calls. Across both daemons the calls of the window are 61 ok and 17 failed.
+  Checked and unaffected: no command or skill script writes `schedule/` or calls `alpi schedule` from a shell;
+  no reply ran more than 32 calls except one of 39; the same call repeated inside one reply appears 5 times
+  (read-only or idempotent); every workgroup member has a subscription, so the workgroup tools stay offered; no
+  job names the `workflow` tool. Every profile pays one uncached first turn.
+  accept: the creator decides whether that profile gets `tools: {enable: [workflow]}`; after the upgrade
+  `alpi digest` shows no new failing tool on either daemon for a day.
 
 - **SEC.REPO-GOVERNANCE** — GitHub controls for the release chain
   `chore · alpi · creator · high`
@@ -614,6 +638,18 @@ The fleet runs one family; most users will run another.
   item ([attention.py](../alpi/attention.py), `CAPPED_FILES`), so the apps show only the red bar and the word "over"
   for it. Found by review on 2026-12-03.
   accept: the flagged board draws the banner on a capped file and the identity file as the apps show it.
+
+- **WG.POST-ERRNO** — `workgroup_post` fails with an empty error or a bare `[Errno 22]`
+  `bug · alpi · agent · low`
+  note: read on a deployed workgroup daemon on 2026-12-06: of 158 failed posts in 30 days, 6 carry `ERROR: ` with
+  no text and 4 `[Errno 22] Invalid argument`; the member cannot tell what to change. Not reproduced.
+  accept: the path that raises each is found; the post either succeeds or says what was wrong; a test for each.
+
+- **SESSION.SEARCH-SELF** — `session_search` may return the conversation that is asking
+  `bug · alpi · agent · low`
+  note: from the harness analysis of 2026-12-04, read and not reproduced: outside the TUI the current session is
+  not excluded from the results.
+  accept: reproduced or dismissed with a test; if real, the running session is left out on every surface.
 
 #### Security
 
