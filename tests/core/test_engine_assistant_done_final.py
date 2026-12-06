@@ -1617,3 +1617,135 @@ def test_no_time_budget_means_no_time_notes(patched_engine: Engine, monkeypatch)
     patched_engine.run_turn("hello", emit=lambda e: None)
 
     assert not any(s.startswith("[engine] Time check") for s in seen)
+
+
+def test_read_only_calls_overlap_inside_a_reply_that_also_holds_an_exclusive_call(patched_engine: Engine, monkeypatch) -> None:
+    import threading
+    from alpi import tools
+    from alpi.tools.base import Tool
+
+    together = threading.Barrier(2)
+    order: list[str] = []
+
+    class Reads(Tool):
+        name = "test_reads"
+        description = "test"
+        parallel_safe = True
+
+        def run(self, value: str) -> ToolResult:
+            together.wait(timeout=2)
+            order.append(value)
+            return ToolResult(True, value)
+
+    class Writes(Tool):
+        name = "test_writes"
+        description = "test"
+
+        def run(self, value: str) -> ToolResult:
+            order.append(value)
+            return ToolResult(True, value)
+
+    monkeypatch.setitem(tools._TOOLS, Reads.name, Reads)
+    monkeypatch.setitem(tools._TOOLS, Writes.name, Writes)
+    _stub_stream(monkeypatch, [
+        _final_chunk("", tool_calls=[
+            {"id": "w1", "name": Writes.name, "arguments": '{"value":"write-1"}'},
+            {"id": "r1", "name": Reads.name, "arguments": '{"value":"read-1"}'},
+            {"id": "r2", "name": Reads.name, "arguments": '{"value":"read-2"}'},
+            {"id": "w2", "name": Writes.name, "arguments": '{"value":"write-2"}'},
+        ]),
+        _final_chunk("done"),
+    ])
+    events = []
+
+    patched_engine.run_turn("mixed", emit=events.append)
+
+    assert [tool.result for tool in patched_engine.session.turns[-1].tools] == ["write-1", "read-1", "read-2", "write-2"]
+    assert order[0] == "write-1" and order[-1] == "write-2" and sorted(order[1:3]) == ["read-1", "read-2"]
+    starts = [event.tool_id for event in events if event.kind == "tool_start"]
+    assert sorted(starts) == ["r1", "r2", "w1", "w2"] and starts.index("w1") < starts.index("r1") < starts.index("w2")
+
+
+@pytest.mark.parametrize("ids", [("", "", "", "", ""), ("w1", "r1", "r2", "w2", "r3")])
+def test_two_runs_of_reads_and_calls_without_ids_each_get_their_own_result(patched_engine: Engine, monkeypatch, ids) -> None:
+    from alpi import tools
+    from alpi.tools.base import Tool
+
+    ran: list[str] = []
+
+    class Reads(Tool):
+        name = "test_reads"
+        description = "test"
+        parallel_safe = True
+
+        def run(self, value: str) -> ToolResult:
+            ran.append(value)
+            return ToolResult(True, value)
+
+    class Writes(Tool):
+        name = "test_writes"
+        description = "test"
+
+        def run(self, value: str) -> ToolResult:
+            ran.append(value)
+            return ToolResult(True, value)
+
+    monkeypatch.setitem(tools._TOOLS, Reads.name, Reads)
+    monkeypatch.setitem(tools._TOOLS, Writes.name, Writes)
+    wanted = ["read-1", "read-2", "write-1", "read-3", "read-4"]
+    _stub_stream(monkeypatch, [
+        _final_chunk("", tool_calls=[
+            {"id": call_id, "name": Writes.name if value.startswith("write") else Reads.name, "arguments": '{"value":"%s"}' % value}
+            for call_id, value in zip(ids, wanted)
+        ]),
+        _final_chunk("done"),
+    ])
+    events = []
+
+    patched_engine.run_turn("two runs", emit=events.append)
+
+    assert [tool.result for tool in patched_engine.session.turns[-1].tools] == wanted and sorted(ran) == sorted(wanted)
+    assert len([e for e in events if e.kind == "tool_start"]) == 5 == len([e for e in events if e.kind == "tool_end"])
+
+
+def test_an_interrupt_during_an_exclusive_call_skips_the_reads_after_it(patched_engine: Engine, monkeypatch) -> None:
+    from alpi import tools
+    from alpi.tools.base import Tool
+
+    ran: list[str] = []
+
+    class Reads(Tool):
+        name = "test_reads"
+        description = "test"
+        parallel_safe = True
+
+        def run(self, value: str) -> ToolResult:
+            ran.append(value)
+            return ToolResult(True, value)
+
+    class Writes(Tool):
+        name = "test_writes"
+        description = "test"
+
+        def run(self, value: str) -> ToolResult:
+            ran.append(value)
+            patched_engine.request_interrupt("test-mid-batch")
+            return ToolResult(True, value)
+
+    monkeypatch.setitem(tools._TOOLS, Reads.name, Reads)
+    monkeypatch.setitem(tools._TOOLS, Writes.name, Writes)
+    _stub_stream(monkeypatch, [
+        _final_chunk("", tool_calls=[
+            {"id": "w1", "name": Writes.name, "arguments": '{"value":"write-1"}'},
+            {"id": "r1", "name": Reads.name, "arguments": '{"value":"read-1"}'},
+            {"id": "r2", "name": Reads.name, "arguments": '{"value":"read-2"}'},
+        ]),
+        _final_chunk("done"),
+    ])
+    events = []
+
+    patched_engine.run_turn("stop", emit=events.append)
+
+    assert ran == ["write-1"]
+    ended = [e.tool_id for e in events if e.kind == "tool_end"]
+    assert ended == ["w1", "r1", "r2"] and [e.tool_id for e in events if e.kind == "tool_start"] == ["w1"]

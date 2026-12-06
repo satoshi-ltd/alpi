@@ -200,8 +200,10 @@ the same denylist, member restrictions, availability checks, execution world,
 and durable journal.
 
 Tools are exclusive by default. Only classes that explicitly declare
-`parallel_safe` can overlap, and the engine parallelizes a model batch only
-when every call is safe. A mixed batch remains serial. Results and emitted
+`parallel_safe` can overlap. Inside a model batch, each run of two or more
+consecutive safe calls overlaps (a call with unusable arguments or of a tool refused for the rest of the turn ends the run), started when the loop reaches it, so an
+exclusive call before it has already run and one after it waits; a single
+safe call between exclusive ones runs alone. Results and emitted
 states are replayed in original call order, preserving provider transcript
 determinism.
 

@@ -1338,35 +1338,34 @@ class Engine:
                 batch_reasoning = content
                 dispatch_delivered = False
                 parallel_outcomes = {}
-                if (
-                    not relay_peer and not self.interrupt_requested and len(tool_calls) > 1
-                    and all(error is None for _, error in decoded_args)
-                    and not any(tc["name"] in exhausted_tools or tc["name"] in exhausted_calls for tc in tool_calls)
-                ):
-                    from alpi.core.tool_executor import ToolCall, current as current_executor
+                from alpi.core.tool_executor import ToolCall, current as current_executor
 
-                    executor = current_executor()
-                    parsed_calls = [
-                        ToolCall(tc["id"], tc["name"], call_args)
-                        for tc, (call_args, _) in zip(tool_calls, decoded_args)
-                    ]
-                    if not self.interrupt_requested and executor is not None and all(
-                        executor.is_parallel_safe(call.name, call.arguments)
-                        for call in parsed_calls
-                    ):
-                        for call in parsed_calls:
-                            emit(AgentEvent(
-                                kind="tool_start", name=call.name,
-                                args=call.arguments, tool_id=call.call_id,
-                            ))
-                        if not self.interrupt_requested:
-                            outcomes = executor.execute_parallel(parsed_calls, deny=deny_tools)
-                            parallel_outcomes = {
-                                outcome.call.call_id: outcome for outcome in outcomes
-                            }
+                batch_executor = None if relay_peer or len(tool_calls) < 2 else current_executor()
+
+                def _overlaps(index: int) -> bool:
+                    call_args, call_error = decoded_args[index]
+                    call_name = tool_calls[index]["name"]
+                    return (
+                        call_error is None and call_name not in exhausted_tools and call_name not in exhausted_calls
+                        and batch_executor.is_parallel_safe(call_name, call_args or {})
+                    )
+
                 for i, tc in enumerate(tool_calls):
                     reasoning_for_this_tool = batch_reasoning if i == 0 else ""
-                    if self.interrupt_requested and not parallel_outcomes:
+                    # A run of read-only calls overlaps only when the loop reaches it: whatever came before it in the reply has already run.
+                    if batch_executor is not None and not self.interrupt_requested and i not in parallel_outcomes and _overlaps(i):
+                        end = i + 1
+                        while end < len(tool_calls) and _overlaps(end):
+                            end += 1
+                        if end - i > 1:
+                            run = [ToolCall(tool_calls[n]["id"], tool_calls[n]["name"], decoded_args[n][0] or {}) for n in range(i, end)]
+                            for call in run:
+                                emit(AgentEvent(kind="tool_start", name=call.name, args=call.arguments, tool_id=call.call_id))
+                            if not self.interrupt_requested:
+                                # By position, not by call id: a provider may send the same id, or none, for every call of a reply.
+                                for offset, outcome in enumerate(batch_executor.execute_parallel(run, deny=deny_tools)):
+                                    parallel_outcomes[i + offset] = outcome
+                    if self.interrupt_requested and i not in parallel_outcomes:
                         skip_msg = "[engine] skipped — user interrupted"
                         self.session.messages.append({
                             "role": "tool",
@@ -1392,7 +1391,7 @@ class Engine:
                     tid = tc["id"]
                     args, args_error = decoded_args[i]
                     args = args or {}
-                    outcome = parallel_outcomes.get(tid)
+                    outcome = parallel_outcomes.get(i)
                     if outcome is None:
                         emit(AgentEvent(kind="tool_start", name=name, args=args, tool_id=tid))
 

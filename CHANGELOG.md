@@ -55,6 +55,7 @@
 - A slow request no longer holds the others that share its connection: the phone, which sends everything to a daemon over one socket, gets its quick answers while a slow one is still being worked on. Replies may arrive in a different order than the requests; the apps already match them by id.
 - A phone or an app that stops reading in the middle of a reply no longer holds that turn: after 20 seconds the daemon stops sending to it, the turn finishes, its replay file stays complete and the session is free again.
 - Requests on a ChatGPT plan carry a cache key that stays the same through a conversation, so more of each request is read from the provider's cache: 55 % of the input with the key against 36 % without it, over six runs a side on one plan model.
+- When one model reply mixes reads with a call that changes something, the reads next to each other now run at the same time; before, a single write anywhere in the reply made every call run one after another. The order of the calls is kept.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

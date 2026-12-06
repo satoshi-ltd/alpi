@@ -82,48 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **EVENTS.OVERFLOW** — An event subscriber that falls behind loses events without knowing
-  `bug · alpi, desktop, mobile · agent · normal`
-  note: the other half of DAEMON.CHAT-STREAM, taken out of it on 2026-12-06 after review. A subscriber whose queue
-  of 1,024 is full drops frames in silence ([events.py](../alpi/host/events.py), `_safe_put`). Ending the
-  subscription is not enough: over WebSocket a handler that returns sends nothing, so the phone waits out its
-  75 s watchdog and a remote desktop its 75 s read timeout before reconnecting; and the history ring holds 500
-  events against a queue of 1,024, so the backfill cannot cover what was dropped, and `host.events.history` gives
-  no sign of a gap. Read, not reproduced.
-  accept: an overflowing subscriber gets a terminal frame both clients treat as "reconnect now" (check the phone's
-  retry and the desktop's `refused` backoff), the queue is smaller than the history ring, and the history reply
-  says when the requested `seq` is older than what it holds; older clients ignore the new field; tests on the
-  daemon and in both clients.
-
-- **CACHE.OPENAI-DIRECT** — Direct OpenAI requests carry no prompt cache key
-  `feature · alpi · agent · low`
-  note: left over from CACHE.OPENAI-KEY, which gave the ChatGPT plan route its key and measured it there. The
-  `openai/…` route through LiteLLM sends none; no profile runs on it, so it is unmeasured.
-  promote when: a profile is configured on a direct OpenAI model.
-  accept: the same key on that route; a session's cache share before and after.
-
-- **CHILD.STDIN** — The daemon's own child turns and helpers still inherit its stdin
-  `bug · alpi · agent · low`
-  note: found by the review of SKILL.STDIN, read and not reproduced. The `alpi chat --once` children the scheduler
-  and the workgroup poller start ([run.py](../alpi/scheduler/run.py), [service.py](../alpi/service.py)), the `git`
-  helpers of recipes and the browser install inherit the daemon's stdin; `ask_user` and the inline clarification
-  read `sys.stdin`, so a child that reaches them could wait on it.
-  accept: each of those launches passes `stdin=DEVNULL` (MCP servers keep their pipe); a test with a blocking
-  stdin for the scheduler child.
-
-- **HARN.BATCH-PARALLEL** — Read-only tool calls in one batch overlap (H7)
-  `feature · alpi · agent · low`
-  note: a batch runs in parallel only when every call is `parallel_safe`, and only `read_file`, `search`,
-  `web_fetch` and `web_search` are ([engine.py](../alpi/engine.py) `:1268-1293`,
-  [tool_executor.py](../alpi/core/tool_executor.py) `:151-170`). Three safe calls and one exclusive call run fully
-  in series. MCP tools, `knowledge` search, the session recall tools, `alpi_knowledge`, `skill` view and list, and
-  `memory` read never overlap.
-  accept: consecutive safe calls inside a mixed batch run together and results keep the order of the calls; the
-  read-only actions above are declared through `is_parallel_safe(arguments)`; an MCP tool with `readOnlyHint` is
-  safe; tests with fake tools assert the overlap and the order; the knowledge store and the embedder are exercised
-  from two threads.
-  scope (2026-12-02): Keep the mixed-batch split and MCP `readOnlyHint`; no per-tool declarations beyond those.
-
 - **EVAL.COMPACT** — No battery task reaches the size at which the conversation is trimmed or summarised
   `chore · alpi · agent · normal`
   note: left over from EVAL.LONG, whose accept asked for one task that compacts on a 128 K model: the four tasks
@@ -503,6 +461,44 @@ The fleet runs one family; most users will run another.
   note: from the harness analysis of 2026-12-04, read and not reproduced: outside the TUI the current session is
   not excluded from the results.
   accept: reproduced or dismissed with a test; if real, the running session is left out on every surface.
+
+- **EVENTS.OVERFLOW** — An event subscriber that falls behind loses events without knowing
+  `bug · alpi, desktop, mobile · agent · normal`
+  note: the other half of DAEMON.CHAT-STREAM, taken out of it on 2026-12-06 after review. A subscriber whose queue
+  of 1,024 is full drops frames in silence ([events.py](../alpi/host/events.py), `_safe_put`). Ending the
+  subscription is not enough: over WebSocket a handler that returns sends nothing, so the phone waits out its
+  75 s watchdog and a remote desktop its 75 s read timeout before reconnecting; and the history ring holds 500
+  events against a queue of 1,024, so the backfill cannot cover what was dropped, and `host.events.history` gives
+  no sign of a gap. Read, not reproduced.
+  accept: an overflowing subscriber gets a terminal frame both clients treat as "reconnect now" (check the phone's
+  retry and the desktop's `refused` backoff), the queue is smaller than the history ring, and the history reply
+  says when the requested `seq` is older than what it holds; older clients ignore the new field; tests on the
+  daemon and in both clients.
+
+- **CACHE.OPENAI-DIRECT** — Direct OpenAI requests carry no prompt cache key
+  `feature · alpi · agent · low`
+  note: left over from CACHE.OPENAI-KEY, which gave the ChatGPT plan route its key and measured it there. The
+  `openai/…` route through LiteLLM sends none; no profile runs on it, so it is unmeasured.
+  promote when: a profile is configured on a direct OpenAI model.
+  accept: the same key on that route; a session's cache share before and after.
+
+- **MCP.READ-ONLY-PARALLEL** — MCP tools that declare themselves read-only never overlap
+  `feature · alpi · agent · low`
+  note: the other half of HARN.BATCH-PARALLEL (the mixed-batch split shipped). An MCP tool is always exclusive:
+  `ToolSpec` drops the server's `annotations`, so `readOnlyHint` never reaches `is_parallel_safe`
+  ([registry.py](../alpi/mcp/registry.py)). Open before doing it: whether one stdio client serves two `tools/call`
+  requests at once (`MCPClient._request`), and that the hint is a third party's word.
+  accept: an MCP tool with `readOnlyHint` overlaps with its neighbours; two concurrent calls on one client are
+  exercised with a fake server; a server that answers out of order is handled.
+
+- **CHILD.STDIN** — The daemon's own child turns and helpers still inherit its stdin
+  `bug · alpi · agent · low`
+  note: found by the review of SKILL.STDIN, read and not reproduced. The `alpi chat --once` children the scheduler
+  and the workgroup poller start ([run.py](../alpi/scheduler/run.py), [service.py](../alpi/service.py)), the `git`
+  helpers of recipes and the browser install inherit the daemon's stdin; `ask_user` and the inline clarification
+  read `sys.stdin`, so a child that reaches them could wait on it.
+  accept: each of those launches passes `stdin=DEVNULL` (MCP servers keep their pipe); a test with a blocking
+  stdin for the scheduler child.
 
 #### Security
 
