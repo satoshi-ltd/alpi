@@ -35,6 +35,7 @@ def ensure_chromium(timeout_s: int = 600) -> None:
         started = time.monotonic()
         result = subprocess.run(
             [sys.executable, "-m", "playwright", "install", "--only-shell", "chromium"],
+            stdin=subprocess.DEVNULL,
             check=False,
             capture_output=True,
             timeout=timeout_s,

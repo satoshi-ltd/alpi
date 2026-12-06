@@ -92,15 +92,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: the call that raises it is named from a failing run; the hub drops a second post of one turn with the
   same text, or the reason it must not is written down; a test.
 
-- **CHILD.STDIN** — The daemon's own child turns and helpers still inherit its stdin
-  `bug · alpi · agent · low`
-  note: found by the review of SKILL.STDIN, read and not reproduced. The `alpi chat --once` children the scheduler
-  and the workgroup poller start ([run.py](../alpi/scheduler/run.py), [service.py](../alpi/service.py)), the `git`
-  helpers of recipes and the browser install inherit the daemon's stdin; `ask_user` and the inline clarification
-  read `sys.stdin`, so a child that reaches them could wait on it.
-  accept: each of those launches passes `stdin=DEVNULL` (MCP servers keep their pipe); a test with a blocking
-  stdin for the scheduler child.
-
 - **REDACT.CODE-VALUES** — The older `name=value` rules redact code that only names a secret
   `bug · alpi · agent · low`
   note: found by the review of SEC.REDACT-2. `client_secret=`, `api_key=` and `token=` followed by 16

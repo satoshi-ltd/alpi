@@ -61,3 +61,28 @@ def test_a_pipeline_gate_reads_no_stdin(tmp_path: Path, monkeypatch, open_stdin)
     ok, tail = pipeline_gates._run_command((sys.executable, "ask.py"), "", tmp_path, "gate")
 
     assert ok and "read ''" in tail, tail
+
+
+def test_a_git_helper_of_recipes_reads_no_stdin(tmp_path: Path, open_stdin) -> None:
+    from alpi.host import recipes
+
+    assert recipes._git(["hash-object", "--stdin"], cwd=tmp_path).strip() == "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+
+
+def test_the_scheduler_starts_its_agent_turn_with_no_stdin(tmp_home_no_env: Path, monkeypatch) -> None:
+    import subprocess
+
+    from alpi.scheduler import run as scheduler
+
+    monkeypatch.setenv("ALPI_HOME", str(tmp_home_no_env))
+    seen: list[dict] = []
+
+    def started(argv, **kwargs):
+        seen.append(kwargs)
+        return subprocess.CompletedProcess(argv, 1, stdout="", stderr="stopped by the test")
+
+    monkeypatch.setattr(scheduler.subprocess, "run", started)
+
+    outcome = scheduler.run_job({"id": "j1", "kind": "cron", "prompt": "say hi"}, tmp_home_no_env)
+
+    assert not outcome.ok and seen and seen[-1]["stdin"] is subprocess.DEVNULL

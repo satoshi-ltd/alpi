@@ -55,7 +55,7 @@ def _workspace(home: Path) -> Path:
 
 def _git(args: list[str], cwd: Path | None = None) -> str:
     proc = subprocess.run(
-        ["git", *args], cwd=str(cwd) if cwd else None,
+        ["git", *args], cwd=str(cwd) if cwd else None, stdin=subprocess.DEVNULL,
         capture_output=True, text=True, timeout=_CLONE_TIMEOUT,
     )
     if proc.returncode != 0:

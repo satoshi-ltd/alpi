@@ -877,7 +877,7 @@ def _run_agent_turn(
                 "--emit-events",
                 *save_args,
             ],
-            env=env, capture_output=True, text=True, timeout=secs,
+            env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=secs,
         )
     except subprocess.TimeoutExpired:
         _close_supervised_journal(home, run_id)

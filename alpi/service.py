@@ -3960,6 +3960,7 @@ async def _dispatch_workgroup_turn(
         proc = await asyncio.create_subprocess_exec(
             *argv,
             env=env,
+            stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
