@@ -556,7 +556,7 @@ def _run_script_only(job: dict, home: Path, secs: int) -> JobOutcome:
 
     try:
         proc = subprocess.run(
-            argv, env=env, capture_output=True, text=True, timeout=secs,
+            argv, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=secs,
         )
     except subprocess.TimeoutExpired:
         return JobOutcome(False, "script timed out", timeout_reason=f"timeout_{secs}s")

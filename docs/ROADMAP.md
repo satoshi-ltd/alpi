@@ -82,12 +82,14 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **SKILL.STDIN** — A skill script and a pipeline gate get no stdin
+- **CHILD.STDIN** — The daemon's own child turns and helpers still inherit its stdin
   `bug · alpi · agent · low`
-  note: `terminal` closes stdin, but `skill(action="run")` ([skill.py](../alpi/tools/skill.py) `:1679`)
-  and the workgroup pipeline gates still inherit the daemon's, so a script that prompts waits for its time limit.
-  Found by review on 2026-12-04.
-  accept: both run with `stdin=DEVNULL`; a test with a blocking stdin for each.
+  note: found by the review of SKILL.STDIN, read and not reproduced. The `alpi chat --once` children the scheduler
+  and the workgroup poller start ([run.py](../alpi/scheduler/run.py), [service.py](../alpi/service.py)), the `git`
+  helpers of recipes and the browser install inherit the daemon's stdin; `ask_user` and the inline clarification
+  read `sys.stdin`, so a child that reaches them could wait on it.
+  accept: each of those launches passes `stdin=DEVNULL` (MCP servers keep their pipe); a test with a blocking
+  stdin for the scheduler child.
 
 - **DECIDE.ONCE** — A `once` job that is waiting for the owner at its hour is spent without running
   `bug · alpi · agent · low`

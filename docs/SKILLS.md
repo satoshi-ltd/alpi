@@ -392,7 +392,7 @@ apply` archives the non-pinned ones after a preview.
 a `scripts/run.py`, alpi spawns it with the skill directory as `cwd` and
 `ALPI_HOME`, `ALPI_WORKSPACE`, `ALPI_SKILL_NAME`, `ALPI_SKILL_DIR` in the
 environment — use `$ALPI_WORKSPACE` for project files and `$ALPI_SKILL_DIR`
-for files bundled with the skill. Stdout comes back as the tool result;
+for files bundled with the skill. The script gets no stdin (one that prompts reads end-of-file at once). Stdout comes back as the tool result;
 the timeout is 600 s; a missing `requires_env` variable fails the call before
 the script starts. With `tools.terminal.sandbox` on, the script runs inside the
 same OS sandbox as a `terminal` command (see SECURITY.md): it loses the

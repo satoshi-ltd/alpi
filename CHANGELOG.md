@@ -4,7 +4,7 @@
 
 - A shell command that runs out of time no longer comes back empty: the agent gets what the command printed until it was stopped, so it stops relaunching it blind.
 - The agent can wait for a background command with `terminal(action="wait")` instead of asking for its status again and again; the wait returns the new output and the exit code, and `output` reads a log from an offset.
-- Stopping a background command also stops what its shell launched (a dev server started with `cd web && npm run dev` no longer survives), and commands get no stdin, so one that asks a question fails at once instead of sitting until its time limit.
+- Stopping a background command also stops what its shell launched (a dev server started with `cd web && npm run dev` no longer survives), and commands get no stdin, so one that asks a question fails at once instead of sitting until its time limit. The same holds for a skill's script, a script job and a pipeline gate.
 - `search` finds matches in hidden files and folders (`.github/workflows`, dotfiles) and no longer lists the inside of `.git` when asked for every file. It takes context lines and a files-only mode, and a result cut at its limit says how many were left out.
 - `read_file` counts lines the way it prints them (`offset=40` starts at the line numbered 40), ends a partial read with `[lines a–b of N]` and the offset to continue from, and lists a folder instead of failing on it.
 - `edit_file` can change a file that already failed to parse (JSON with comments, a templated YAML, a file with conflict markers); it still refuses an edit that breaks one that parsed. When `old_string` is not found, the error names the closest line.

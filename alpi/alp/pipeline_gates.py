@@ -444,7 +444,7 @@ def _run_command(
     try:
         proc = subprocess.Popen(
             list(argv), cwd=str(cwd), env=env, shell=False,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             start_new_session=True,
         )
     except OSError as e:

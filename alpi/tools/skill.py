@@ -1828,6 +1828,7 @@ def _run_or_test(home: Path, name: str, args: list[str], *, mode: str) -> ToolRe
     try:
         proc = subprocess.run(
             argv,
+            stdin=subprocess.DEVNULL,
             cwd=str(skill_dir),
             env=env,
             capture_output=True,
