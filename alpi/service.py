@@ -4181,9 +4181,10 @@ async def _finalize_workgroup_run(
     try:
         await workgroup_client.settle_turn(home, wg_id, turn_id, usage)
     except Exception as e:  # noqa: BLE001
+        # With the traceback when it is an OS error: a bare `[Errno 22]` has been seen here and never located.
         log.warning(
             "wg poller: run settlement failed for %s/%s: %s",
-            wg_id, run_id, e,
+            wg_id, run_id, e, exc_info=isinstance(e, OSError),
         )
 
 

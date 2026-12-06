@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from typing import Any
 
@@ -169,6 +170,8 @@ class WorkgroupPostTool(Tool):
                 transient=alp_client.is_transient_link_error(e),
             )
         except (ValueError, alp_client.ClientError, OSError, asyncio.TimeoutError) as e:
+            if isinstance(e, OSError) and not isinstance(e, TimeoutError):
+                logging.getLogger("alpi.tools.workgroup").warning("workgroup post to %s failed on the way", wg_id, exc_info=True)
             err = _post_failure(e)
             _record_post_failure(wg_id, err, text)
             return ToolResult(

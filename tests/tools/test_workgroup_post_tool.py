@@ -499,3 +499,19 @@ def test_a_post_that_fails_without_words_still_says_what_happened(monkeypatch: p
     result = WorkgroupPostTool().run(wg_id="wg_x", text="build complete")
 
     assert not result.ok and says in result.error and "try again" not in result.error and "nothing was posted" not in result.error
+
+
+def test_an_os_error_on_the_way_leaves_its_traceback_in_the_log(monkeypatch: pytest.MonkeyPatch, caplog) -> None:
+    async def post(*args, **kwargs):
+        raise OSError(22, "Invalid argument")
+
+    monkeypatch.setattr(tool_mod.wc, "post", post)
+    monkeypatch.setattr(tool_mod, "get_home", lambda: None)
+    monkeypatch.setattr(tool_mod, "_record_post_failure", lambda *args: None)
+    _state.reset_turn_usage()
+
+    with caplog.at_level("WARNING", logger="alpi.tools.workgroup"):
+        WorkgroupPostTool().run(wg_id="wg_x", text="build complete")
+
+    logged = [record for record in caplog.records if record.name == "alpi.tools.workgroup"]
+    assert logged and logged[0].exc_info and "wg_x" in logged[0].getMessage()

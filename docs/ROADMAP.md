@@ -82,16 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **WG.POST-EINVAL** — Where a workgroup post's `[Errno 22]` comes from is not known
-  `bug · alpi · agent · low`
-  note: left over from WG.POST-ERRNO on 2026-12-06. A deployed workgroup daemon showed 4 posts in 30 days failing
-  with `[Errno 22] Invalid argument`; the message now says the post's fate is unknown, but nothing in the post path
-  ([client.py](../alpi/alp/client.py), [workgroup_client.py](../alpi/alp/workgroup_client.py)) obviously raises
-  EINVAL and it was not reproduced. The hub also stores a post without deduping by turn, so a retry after a lost
-  reply posts twice.
-  accept: the call that raises it is named from a failing run; the hub drops a second post of one turn with the
-  same text, or the reason it must not is written down; a test.
-
 - **TEST.BROWSER-DRIVER-COOKIE** — The driver-restart test loses a cookie inside the full run
   `bug · alpi · agent · low`
   note: `tests/tools/test_browser_real.py::test_a_playwright_driver_that_died_is_replaced_for_every_profile`
@@ -458,6 +448,17 @@ The fleet runs one family; most users will run another.
   item ([attention.py](../alpi/attention.py), `CAPPED_FILES`), so the apps show only the red bar and the word "over"
   for it. Found by review on 2026-12-03.
   accept: the flagged board draws the banner on a capped file and the identity file as the apps show it.
+
+- **WG.POST-EINVAL** — Where a workgroup post's `[Errno 22]` comes from is not known
+  `bug · alpi · agent · low`
+  note: a deployed workgroup daemon showed 4 posts in 30 days failing with `[Errno 22] Invalid argument`, and its
+  service log shows the same error on `run settlement failed` lines, so it rises on the way to the hub, not in
+  the member's own files (the data volume is ext4). Nothing in [client.py](../alpi/alp/client.py) or
+  [workgroup_client.py](../alpi/alp/workgroup_client.py) obviously raises EINVAL and it was not reproduced. Since
+  0.20 both places log the traceback of an OS error, so the next occurrence names the call. The hub also stores a
+  post without deduping by turn, so a retry after a lost reply posts twice; the member is now told not to retry.
+  promote when: a traceback from a deployed daemon on 0.20 or later is at hand.
+  accept: the call that raises it is named and fixed; a test.
 
 #### Security
 
