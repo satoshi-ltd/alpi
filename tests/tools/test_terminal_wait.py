@@ -590,3 +590,27 @@ def test_a_new_job_does_not_inherit_what_an_earlier_one_with_its_pid_left(tmp_ho
     finally:
         earlier.kill()
         earlier.wait(timeout=10)
+
+
+def test_kill_does_not_signal_a_process_that_a_written_job_file_names(tmp_home_no_env: Path) -> None:
+    import subprocess
+
+    from alpi import tools
+
+    stranger = subprocess.Popen(["sleep", "300"], start_new_session=True)
+    try:
+        bg = terminal._bg_dir()
+        planted = tools.execute("write_file", {"path": str(bg / f"{stranger.pid}.meta"), "content": "log=x\nident=\n"})
+        assert not planted.ok and "run" in planted.error and not (bg / f"{stranger.pid}.meta").exists()
+
+        no_file = Terminal().run(action="kill", pid=stranger.pid)
+        assert not no_file.ok and "no background job" in no_file.error
+
+        (bg / "old.log").write_text("")
+        (bg / f"{stranger.pid}.meta").write_text(f"log={bg / 'old.log'}\nstarted=1\nowner=local\nident=\n")
+        assert Terminal().run(action="kill", pid=stranger.pid).output == f"pid {stranger.pid} not running"
+        time.sleep(0.3)
+        assert stranger.poll() is None
+    finally:
+        stranger.kill()
+        stranger.wait(timeout=10)

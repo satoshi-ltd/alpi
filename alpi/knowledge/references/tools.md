@@ -100,11 +100,11 @@ model actually sees.
   on it with `action="wait"`, which returns the new output and the exit code when
   it ends or after `timeout` seconds; do not poll `status`. A foreground command
   that passes its `timeout` (120 s by default) is stopped and returns what it
-  printed until then (the last 8,000 bytes). `action="kill"` stops the command
+  printed until then (the last 8,000 bytes). `action="kill"` (only for a pid `background` returned; any other pid is refused) stops the command
   and its process group while the command itself is still running. For one whose
   shell already ended but left processes behind (`server &`), `wait` and `status`
   list them and `kill` with the job's pid stops them; after a daemon restart that
-  list is gone and they have to be stopped by pid.
+  list is gone and they have to be stopped with a shell `kill <pid>`.
   `action="output"` with `offset` reads a log from that byte. Commands get no
   stdin: one that asks a question reads end-of-file.
 - **Discrete user choice**: use `ask_user` for 2-4 realistic options; do not use

@@ -82,17 +82,6 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-- **SEC.BG-META** — The agent's file tools cannot write the background-job folder
-  `bug · alpi · agent · low`
-  note: `run/` is not in `_NO_WRITE_AREAS` ([_paths.py](../alpi/tools/_paths.py) `:107`), so `write_file` can create
-  `run/bg/<pid>.meta` for any pid; with an empty `ident` an owner turn's `terminal(action="kill")` then signals that
-  pid's process group with no approval, SIGKILL included. `terminal` already reads a job's log only inside
-  `run/bg/`, and refuses pids of 1 or less. The same turn can already send SIGTERM to any pid above 1 that has no
-  job file, so this widens a signal from one process to its group and from SIGTERM to SIGKILL. Found by review on
-  2026-12-04.
-  accept: the file tools refuse writes under `run/`; `kill` refuses a job whose meta has no identity and a pid with
-  no job file; tests.
-
 - **SEC.DOTFILE-SECRETS** — The sensitive-path denylist covers the credential files of common tools
   `bug · alpi · agent · normal`
   note: `is_read_denied` ([_paths.py](../alpi/tools/_paths.py)) does not list `~/.git-credentials`,
@@ -617,6 +606,22 @@ The fleet runs one family; most users will run another.
   accept: reproduced or dismissed with a test; if real, the running session is left out on every surface.
 
 #### Security
+
+- **SEC.BG-META-SHELL** — A sandboxed shell can still write the background-job folder
+  `bug · alpi · agent · low`
+  note: found by the review of SEC.BG-META. The file tools refuse `run/`, but both sandboxes leave the home
+  writable, so `echo … > run/bg/<pid>.meta` from a shell still plants a job file. It now needs the right
+  `ident` of the target, which a Linux sandbox cannot read for a process outside it; on macOS the shell can signal
+  the process itself anyway.
+  accept: `run/` is read-only inside both sandboxes (the daemon opens the job's log itself); a test per sandbox.
+
+- **KB.INGEST-WRITE-AREAS** — `knowledge` ingest writes without the file tools' write denylist
+  `bug · alpi · agent · low`
+  note: found by the review of SEC.BG-META, read and not reproduced. `knowledge` takes its root through
+  `resolve_path(path)` without `for_write` ([knowledge_base.py](../alpi/tools/knowledge_base.py)), so
+  `schedule/`, `memories/` and `run/` are not refused as a wiki root; only `tools.write_paths` applies. Pages are
+  `.md` files with fixed names, so it cannot plant a job or a job file.
+  accept: a wiki root inside a write-denied area is refused; a test.
 
 - **WRAP.NONCE** — The data envelope closes only at a marker its content cannot guess
   `bug · alpi · agent · low`

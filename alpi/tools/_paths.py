@@ -104,7 +104,7 @@ def _member_home_area(*paths: Path | str) -> str | None:
 
 _HOME_TAIL_REGEX = re.compile(r"(?:^|/)\.alpi(?:/profiles/[^/]+)?/(.+)$", re.IGNORECASE)
 _NO_ACCESS_AREAS = frozenset({"secrets", "host", "parked"})
-_NO_WRITE_AREAS = frozenset({"schedule", "memories", "logs", "runs", "sessions", "recipes"})
+_NO_WRITE_AREAS = frozenset({"schedule", "memories", "logs", "runs", "run", "sessions", "recipes"})
 _AREA_OWNER = {"memories": "memory", "schedule": "schedule"}
 
 

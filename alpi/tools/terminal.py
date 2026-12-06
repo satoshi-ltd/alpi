@@ -856,10 +856,9 @@ class Terminal(Tool):
         return out
 
     def _same_process(self, pid: int, meta: dict[str, str]) -> bool:
+        # A meta with no identity names no process: it may be a file someone wrote for a stranger's pid.
         ident = meta.get("ident")
-        if not ident:
-            return not _is_member()
-        return _process_identity(pid) == ident
+        return bool(ident) and _process_identity(pid) == ident
 
     def _exit_code(self, pid: int, meta: dict[str, str]) -> int | None:
         key = (str(_bg_dir()), pid)
@@ -999,16 +998,8 @@ class Terminal(Tool):
 
     def _kill(self, pid: int) -> ToolResult:
         meta = self._meta(pid)
-        if _is_member() and not meta:
-            return ToolResult(ok=False, output="", error=f"no background job with pid {pid}")
         if not meta:
-            if not _pid_alive(pid):
-                return ToolResult(ok=True, output=f"pid {pid} not running")
-            try:
-                os.kill(pid, signal.SIGTERM)
-            except OSError as e:
-                return ToolResult(ok=False, output="", error=f"kill failed: {e}")
-            return ToolResult(ok=True, output=f"sent SIGTERM to pid {pid}")
+            return ToolResult(ok=False, output="", error=f"no background job with pid {pid}: `kill` stops only jobs this tool started with action=background; stop any other process with a shell `kill <pid>`")
         # A group is signalled only on proof that its leader is this job: still running, and either this process's own child or of matching identity. A leader that has ended proves nothing, its id may be anyone's by now.
         if not self._running(pid, meta):
             self._exit_code(pid, meta)

@@ -179,7 +179,7 @@ not reach.
   whoever drives it, they also refuse reading or writing a profile's
   `secrets/`, `alp/secrets/` and `host/` (the pairing store included; only
   `host/attachments/` stays readable, because staged chat uploads are read
-  from there), and writing `schedule/`, `memories/`, `logs/`, `runs/`,
+  from there), and writing `schedule/`, `memories/`, `logs/`, `runs/`, `run/`,
   `sessions/`, `recipes/` and `alp/peers.yaml`. A profile changes its own
   memory, identity and schedule through the `memory` and `schedule` tools, and
   the refusal names the tool to use. Symlinks are resolved first, so a link in
