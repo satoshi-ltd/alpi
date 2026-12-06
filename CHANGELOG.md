@@ -54,6 +54,7 @@
 - Shell commands run under bash, not `sh`, wherever the host has it, on every system. On Linux and in the Docker image a command written for bash (`${var//a/b}`, arrays, `[[ ]]`) used to fail with `Bad substitution`. The agent is told which shell it has. A command that relied on `sh` behaviour, such as `echo` expanding `\n` by itself (macOS included), needs `printf`.
 - A slow request no longer holds the others that share its connection: the phone, which sends everything to a daemon over one socket, gets its quick answers while a slow one is still being worked on. Replies may arrive in a different order than the requests; the apps already match them by id.
 - A phone or an app that stops reading in the middle of a reply no longer holds that turn: after 20 seconds the daemon stops sending to it, the turn finishes, its replay file stays complete and the session is free again.
+- Requests on a ChatGPT plan carry a cache key that stays the same through a conversation, so more of each request is read from the provider's cache: 55 % of the input with the key against 36 % without it, over six runs a side on one plan model.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

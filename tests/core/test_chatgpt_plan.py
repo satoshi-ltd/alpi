@@ -290,6 +290,7 @@ def test_the_request_is_the_one_the_plan_route_accepts() -> None:
         "timeout": 30, "chatgpt_home": "/x", "stream_options": {"include_usage": True}, "metadata": {"a": "b"},
     })
 
+    assert len(body.pop("prompt_cache_key")) == 32
     assert body == {
         "model": "gpt-6.2-sol", "store": False, "stream": True, "instructions": "You are alpi.",
         "input": [
@@ -932,3 +933,38 @@ def test_a_model_that_refuses_the_reasoning_block_is_asked_again_without_it(tmp_
 
     sent = [c[2] for c in calls if c[1] == chatgpt.RESPONSES_URL]
     assert ["reasoning" in body for body in sent] == [True, False] and out[-1]["finish_reason"] == "tool_calls"
+
+
+def test_a_model_that_refuses_the_cache_key_is_asked_again_without_it(tmp_home: Path, web) -> None:
+    calls, answers = web
+    _sign_in(tmp_home, web)
+    answers[chatgpt.RESPONSES_URL] = lambda sent: (
+        (400, {"error": {"code": "unsupported_parameter", "message": "no key", "param": "prompt_cache_key"}}) if "prompt_cache_key" in sent
+        else (400, {"error": {"code": "unsupported_parameter", "message": "no reasoning", "param": "reasoning.summary"}}) if "reasoning" in sent
+        else (200, _REPLY)
+    )
+    calls.clear()
+
+    out = list(llm.stream(messages=_HISTORY, tools=_TOOLS, rt=_Runtime, **_plan_kwargs(tmp_home)))
+
+    sent = [c[2] for c in calls if c[1] == chatgpt.RESPONSES_URL]
+    assert ["prompt_cache_key" in body for body in sent] == [True, False, False] and out[-1]["finish_reason"] == "tool_calls"
+
+
+def test_every_request_of_a_conversation_carries_the_same_cache_key_and_another_conversation_another() -> None:
+    from alpi.providers import chatgpt_responses
+
+    start = [{"role": "system", "content": "You are alpi."}, {"role": "user", "content": "Fix the failing test."}]
+    later = [
+        *start,
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "function": {"name": "read_file", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "c1", "content": "data"},
+        {"role": "user", "content": "And now the docs."},
+    ]
+    other = [start[0], {"role": "user", "content": "Summarise the README."}]
+
+    first = chatgpt_responses.request_body({"model": "chatgpt-plan/gpt-6-luna", "messages": start})["prompt_cache_key"]
+    assert len(first) == 32
+    assert chatgpt_responses.request_body({"model": "chatgpt-plan/gpt-6-luna", "messages": later})["prompt_cache_key"] == first
+    assert chatgpt_responses.request_body({"model": "chatgpt-plan/gpt-6-luna", "messages": other})["prompt_cache_key"] != first
+    assert "prompt_cache_key" not in chatgpt_responses.request_body({"model": "chatgpt-plan/gpt-6-luna", "messages": []})

@@ -70,6 +70,16 @@ def _input_items(messages: list[dict[str, Any]]) -> tuple[str, list[dict[str, An
     return instructions, items
 
 
+# The same through a conversation for as long as its system prompt and first user message stand; when either changes the cached prefix is lost anyway.
+def _cache_key(instructions: str, items: list[dict[str, Any]]) -> str:
+    import hashlib
+
+    first = next((item for item in items if item.get("role") == "user"), None)
+    if not instructions and first is None:
+        return ""
+    return hashlib.sha256(json.dumps([instructions, first], sort_keys=True, default=str).encode()).hexdigest()[:32]
+
+
 def request_body(kwargs: dict[str, Any]) -> dict[str, Any]:
     instructions, items = _input_items(list(kwargs.get("messages") or []))
     body: dict[str, Any] = {
@@ -80,6 +90,9 @@ def request_body(kwargs: dict[str, Any]) -> dict[str, Any]:
     }
     if instructions:
         body["instructions"] = instructions
+    key = _cache_key(instructions, items)
+    if key:
+        body["prompt_cache_key"] = key
     functions = [
         # Left out, strict is on in the Responses API and would turn every optional parameter into a required one.
         {"type": "function", "strict": False, **{k: v for k, v in (tool.get("function") or {}).items() if k in ("name", "description", "parameters")}}
@@ -229,7 +242,7 @@ def stream(kwargs: dict[str, Any]) -> Iterator[SimpleNamespace]:
     token = chatgpt.access_token(home)
     try:
         with httpx.Client(timeout=httpx.Timeout(float(timeout) if timeout else 300.0, connect=30.0)) as client:
-            for renewed in (False, True, True):
+            for renewed in (False, True, True, True):
                 with client.stream(
                     "POST", chatgpt.RESPONSES_URL, json=body,
                     headers={"Authorization": f"Bearer {token}", "Accept": "text/event-stream"},
@@ -244,6 +257,9 @@ def stream(kwargs: dict[str, Any]) -> Iterator[SimpleNamespace]:
                         if response.status_code == 400 and "reasoning" in body and "param: reasoning" in str(failure):
                             # A model the plan lists without reasoning refuses the block alpi adds unasked; the turn matters more than the summary.
                             body = {k: v for k, v in body.items() if k != "reasoning"}
+                            continue
+                        if response.status_code == 400 and "prompt_cache_key" in body and "param: prompt_cache_key" in str(failure):
+                            body = {k: v for k, v in body.items() if k != "prompt_cache_key"}
                             continue
                         raise failure
                     yield from _converted(response)

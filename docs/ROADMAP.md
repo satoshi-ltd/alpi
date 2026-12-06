@@ -95,6 +95,13 @@ journals of 30 days (7,747 runs) and one long coding session.
   says when the requested `seq` is older than what it holds; older clients ignore the new field; tests on the
   daemon and in both clients.
 
+- **CACHE.OPENAI-DIRECT** — Direct OpenAI requests carry no prompt cache key
+  `feature · alpi · agent · low`
+  note: left over from CACHE.OPENAI-KEY, which gave the ChatGPT plan route its key and measured it there. The
+  `openai/…` route through LiteLLM sends none; no profile runs on it, so it is unmeasured.
+  promote when: a profile is configured on a direct OpenAI model.
+  accept: the same key on that route; a session's cache share before and after.
+
 - **CHILD.STDIN** — The daemon's own child turns and helpers still inherit its stdin
   `bug · alpi · agent · low`
   note: found by the review of SKILL.STDIN, read and not reproduced. The `alpi chat --once` children the scheduler
@@ -126,14 +133,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   branch.
   accept: one task whose run writes a `prune` or a summary line to `logs/compaction.jsonl` and whose answer needs
   something from before it, for under $0.10 a run on the fleet's model.
-
-- **CACHE.OPENAI-KEY** — Requests to OpenAI carry a prompt cache key
-  `feature · alpi · agent · low`
-  note: the coding profile on the ChatGPT plan reads 32 % of its input from cache, with consecutive steps jumping
-  from 0 % to 89 %; nothing sends `prompt_cache_key`. A hypothesis until a session measures it.
-  depends: measured on the creator's ChatGPT plan with `chatgpt-plan/gpt-6-luna`, capped with `--max-requests`
-  accept: OpenAI requests carry a stable key per session; a session's cache share before and after is in the commit,
-  or the task is dropped if the plan ignores the field.
 
 ## In progress
 
