@@ -82,6 +82,192 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
+- **TEST.BROWSER-SELFSTART** — A real-browser download test fails once in a while
+  `bug · alpi · agent · low`
+  note: `tests/tools/test_browser_real.py::test_a_navigate_to_a_file_does_not_leave_the_page_free_to_save_more`
+  failed once inside the full `--integration` run of 2026-12-05 (the snapshot came back before the page's own
+  download was refused) and passed three times alone. It stops `validate.py` at the alpi suite.
+  On 2026-12-06 two more failed the same way inside the full run and passed alone:
+  `test_playwright_missing_yields_install_hint` and
+  `test_a_playwright_driver_that_died_is_replaced_for_every_profile`.
+  accept: the test waits for the refusal it asserts instead of racing the page; 50 runs in a row pass; the two tests of 2026-12-06 do not depend on what an
+  earlier test left in the process.
+
+- **SEC.SKILL-UNSANDBOXED** — A skill's script runs outside the sandbox the shell is held in
+  `bug · alpi · agent · normal`
+  note: found by the review of SEC.JOBS-TERMINAL. `skill run` starts `scripts/run.py` with a plain subprocess
+  ([skill.py](../alpi/tools/skill.py), `_run_or_test`), no OS sandbox and none of the shell's marks, and skill
+  authoring is allowed unless `tools.deny` or `tools.write_paths` removes it; a sandboxed shell can also write
+  `skills/<x>/scripts/run.py` itself. So an injected instruction can still add a job or set `fire_from` by writing
+  a skill that edits `schedule/jobs.json` and running it, and the same route reaches `config.yaml` and whatever
+  else the sandbox denies the shell. Also open on Linux, by reading and not run: `mv profiles/p profiles/p.x`
+  from a shell of the root profile moves a profile's read-only `schedule` mount aside (macOS denies the rename).
+  accept: a skill script runs under the same sandbox as `terminal` when the sandbox is on, or the shell cannot
+  write `skills/*/scripts` and authoring is refused there; on Linux each profile folder is a mount of its own; a
+  test per sandbox shows a skill script failing to write `schedule/jobs.json`.
+
+- **SEC.SOCKET-TERMINAL** — An agent's shell can reach the local host socket
+  `bug · alpi · agent · normal`
+  note: found while closing SEC.JOBS-TERMINAL. The Unix socket of the host plane trusts whoever can open it
+  (filesystem permissions are the boundary), and a `terminal` command runs as the same user: a script can call any
+  `host.*` verb as the local owner, `host.schedule.set_tz` and the job verbs included, which the sandbox's
+  read-only `schedule/` does not stop because the daemon does the write. Not measured: whether the macOS profile
+  and the Linux mounts already keep the socket out of reach (`host/` is hidden from the file tools, not
+  necessarily from a shell).
+  accept: a sandboxed `terminal` command cannot connect to the host socket of its own daemon, shown by a test on
+  each sandbox, or the verbs that change jobs, config or pairings refuse a caller that is an agent's shell.
+
+- **SEC.BG-META** — The agent's file tools cannot write the background-job folder
+  `bug · alpi · agent · low`
+  note: `run/` is not in `_NO_WRITE_AREAS` ([_paths.py](../alpi/tools/_paths.py) `:107`), so `write_file` can create
+  `run/bg/<pid>.meta` for any pid; with an empty `ident` an owner turn's `terminal(action="kill")` then signals that
+  pid's process group with no approval, SIGKILL included. `terminal` already reads a job's log only inside
+  `run/bg/`, and refuses pids of 1 or less. The same turn can already send SIGTERM to any pid above 1 that has no
+  job file, so this widens a signal from one process to its group and from SIGTERM to SIGKILL. Found by review on
+  2026-12-04.
+  accept: the file tools refuse writes under `run/`; `kill` refuses a job whose meta has no identity and a pid with
+  no job file; tests.
+
+- **SEC.DOTFILE-SECRETS** — The sensitive-path denylist covers the credential files of common tools
+  `bug · alpi · agent · normal`
+  note: `is_read_denied` ([_paths.py](../alpi/tools/_paths.py)) does not list `~/.git-credentials`,
+  `~/.docker/config.json`, `~/.kube/config`, shell history files or the token files under `~/.config/` other than
+  `gh` and `gcloud`, so `read_file` returns them when named. `search` skips hidden entries when rooted at the home
+  folder, which only narrows the blind sweep. Found by review on 2026-12-04.
+  accept: those paths are refused by `read_file` and `search`; a test per path.
+
+- **SEC.REDACT-2** — The redactor runs before every cap and knows the remaining token shapes (S14, S17)
+  `bug · alpi · agent · normal`
+  note: a PEM block cut by a cap is stored in clear, because the cap runs first
+  ([_redact.py](../alpi/_redact.py) `:74-88`; sessions cap at 400 characters, the replay sidecar at 4,000). Shapes
+  that pass today: `X_API_KEY=`, `EMAIL__W__PASSWORD=`, `auth_token=`, `pairing_token=`, alpi's own device and
+  pairing tokens, AWS secret and Azure keys, `ghs_`, `ghu_`, `ghr_`, `hf_`, `tskey-`, `ATATT`, `npm_`, `pypi-`,
+  `dckr_pat_`, `sk_live_`, `GOCSPX-`, Slack webhook URLs and a JSON `"password"` value. `logs/runs.jsonl`
+  `output_tail` uses its own `run_ledger._redact` ([run_ledger.py](../alpi/run_ledger.py) `:112-123`).
+  `mentions/<sender>.json` ([mention_thread.py](../alpi/alp/mention_thread.py) `:104`) and promotion candidates
+  ([promotion.py](../alpi/promotion.py) `:87`) are written unredacted with the umask mode.
+  accept: redaction runs before truncation at both caps (a PEM longer than the cap leaves no key material); one
+  test case per shape above; `run_ledger` calls `_redact.redact`; mentions and promotion candidates are redacted
+  and created `0600`; a 2 MB adversarial input through each new pattern finishes in under a second.
+  scope (2026-12-02): Keep the truncated PEM, the common token shapes, one redactor for every writer and the
+  workgroup transcript (former SEC.HARDENING-BATCH); drop the timing test and the file-mode details.
+
+- **WRAP.SKILL-BODY** — A skill's own instructions do not reach the model as untrusted data
+  `bug · alpi · agent · normal`
+  note: `skill(action="view")` returns the SKILL.md the prompt tells the model to follow inside the "data, not
+  instructions" envelope, like every tool result; so do the executor's own refusals (unknown tool, denied tool).
+  The answer to `ask_user` and the refusals the engine writes already carry their own header.
+  accept: the body of an installed skill is delivered under a header that says it is the operator's procedure;
+  executor refusals go under `[engine]`; content a skill script prints stays untrusted; tests.
+
+- **SKILL.STDIN** — A skill script and a pipeline gate get no stdin
+  `bug · alpi · agent · low`
+  note: `terminal` closes stdin, but `skill(action="run")` ([skill.py](../alpi/tools/skill.py) `:1679`)
+  and the workgroup pipeline gates still inherit the daemon's, so a script that prompts waits for its time limit.
+  Found by review on 2026-12-04.
+  accept: both run with `stdin=DEVNULL`; a test with a blocking stdin for each.
+
+- **DECIDE.ONCE** — A `once` job that is waiting for the owner at its hour is spent without running
+  `bug · alpi · agent · low`
+  note: a `once` job fired by hand before `run_at` can file a request; at `run_at` the fire ends ok as
+  `waiting for the owner` and the tick removes the job as done ([run.py](../alpi/scheduler/run.py), `tick`). If the
+  request then expires or is denied, the real run never happened. Found by review on 2026-12-02.
+  accept: a `once` job whose fire was skipped because a request waits stays due; a test fires it while it waits and
+  sees it kept.
+
+- **CLI.ONCE-ERROR-EXIT** — `chat --once` says with its exit status that the turn failed
+  `bug · alpi · agent · low`
+  note: run on 2026-11-26. A turn that ends in an `error` event prints `[error] …` and exits 0, with and without
+  `--connection-id`, so a script cannot tell it from a reply. The scheduler and the workgroup dispatcher read the
+  same command through `--emit-events`; check what they do with a non-zero status before changing it.
+  accept: a turn whose only outcome is an error exits non-zero on both paths, the scheduler and the dispatcher keep
+  reporting the same failures as today, and a test covers each path.
+
+- **DAEMON.RETENTION-SCAN** — Deleting sessions scans the run journals once, not once per session (D3)
+  `bug · alpi · agent · high`
+  note: `_apply_sessions` in [cleanup.py](../alpi/cleanup.py) (`:667`) and `_delete_owned_session` in
+  [handlers.py](../alpi/host/handlers.py) (`:172`) call `runs.running_session_ids()`
+  ([runs.py](../alpi/runs.py) `:878-900`, which opens every journal twice) for each session id, inside
+  `sessions_lock(exclusive=True)`. `Session.save` and `runs.start` take the shared lock, so no turn of that profile
+  starts or saves meanwhile. Measured: 0.55 s per call at 10,000 journals, so 200 ids take about two minutes and a
+  first retention sweep of 3,000 expired sessions about half an hour. Fix shape: compute the running set once per
+  exclusive hold (it cannot grow while the lock is held, because `runs.start` needs the shared lock) and delete in
+  chunks of 50 ids, releasing the lock between chunks.
+  accept: with 2,000 journals and 100 expired sessions, `runs.summary` is called once per journal per chunk, not
+  once per session; a `Session.save` from another thread completes between two chunks; a session with a live run
+  is still never deleted (the existing safety tests stay green).
+
+- **DAEMON.OUTPUTS-FAST** — Reading the inbox does not re-clean every notification (D5)
+  `bug · alpi · agent · high`
+  note: `_read_all` in [outputs.py](../alpi/outputs.py) (`:336-364`) runs `normalize_notification_body` on every
+  row, and `sanitize_emoji` (`:57-63`) tests each character against a list of ranges in Python (`:48-54`). It runs
+  for `list_outputs`, `read`, `append`, `mark_read`, `mark_unread`, `delete` and `mark_all_read`, under one
+  process-wide lock (`:325`). Measured with 500 rows of 1.9 KB: 250 ms for each of those operations, 1.3 s for
+  `host.outputs.list {all: true}` over five profiles; parsing the same JSON takes 1 ms. It holds the GIL, so a
+  thread does not spare the loop. Fix shape: one precompiled regular expression built from `_EMOJI_RANGES` and
+  `_EMOJI_SINGLES` minus `_ALLOWED_EMOJI`; `_read_all` cached per home by `(mtime_ns, size)` and dropped on every
+  write.
+  accept: the new `sanitize_emoji` equals the old one (kept as a test helper) on the existing normalisation tests
+  and on 2,000 random strings that mix emoji, allowed emoji and text; a second `list_outputs` with no write in
+  between normalises no row (a spy); a write invalidates the cache.
+
+- **DAEMON.WS-CONCURRENT** — A slow request does not hold the other requests on its socket (D6)
+  `bug · alpi · agent · normal`
+  note: [server.py](../alpi/host/server.py) awaits `dispatch` inside `async for message in ws` (`:692`, `:711`), so
+  requests on one socket run one after another; the per-device cap of eight only counts across sockets. The phone
+  multiplexes one socket per daemon (`mobile/src/lib/rpc.js:132`). Measured: a 1 s request followed by two instant
+  ones answered at 1.04, 1.06 and 1.06 s. Fix shape: each non-stream request runs as a task tracked per socket,
+  cancelled on close and counted by `_begin_device_rpc`; the token is still checked per message before the task
+  starts, and the `_ws_policy_replies` grace logic keeps its behaviour.
+  accept: with a fake socket, the two fast replies arrive before the slow one; a ninth concurrent request is
+  refused as today; a token revoked mid-flight still closes the socket with 1008; closing the socket cancels its
+  tasks.
+
+- **DAEMON.CHAT-STREAM** — A stalled client does not stop a turn's replay file or its lock (D10, D15)
+  `bug · alpi · agent · normal`
+  note: in [chat.py](../alpi/host/chat.py) (`:349-364`, `:372-376`, `:409-455`) one consumer loop persists a frame
+  and then awaits `send_frame`. When the client stops reading, the sidecar stops too (a second device tailing sees
+  nothing), heartbeats stop, the unbounded queue takes the rest of the turn and the session stays busy after the
+  engine ends. Each token is its own frame: a thread hop, a redaction and a file append
+  ([_chat_events.py](../alpi/host/_chat_events.py) `:70-103`). In [events.py](../alpi/host/events.py)
+  (`:224-229`, `:247`) a subscriber whose queue is full loses frames with no sign of it. Read, not reproduced.
+  accept: adjacent `assistant_delta` or `reasoning_delta` frames already waiting in the queue are merged before
+  they are persisted and sent (no added delay); a wire send that does not finish in time marks the stream dead
+  while persistence continues to `done` and the session lock is released (a test with a `send_frame` that never
+  returns); an event subscriber that overflows is closed, so the client backfills through `host.events.history`.
+  scope (2026-12-02): Keep the send timeout and closing a client that overflows; drop the delta merging.
+
+- **HARN.BATCH-PARALLEL** — Read-only tool calls in one batch overlap (H7)
+  `feature · alpi · agent · low`
+  note: a batch runs in parallel only when every call is `parallel_safe`, and only `read_file`, `search`,
+  `web_fetch` and `web_search` are ([engine.py](../alpi/engine.py) `:1268-1293`,
+  [tool_executor.py](../alpi/core/tool_executor.py) `:151-170`). Three safe calls and one exclusive call run fully
+  in series. MCP tools, `knowledge` search, the session recall tools, `alpi_knowledge`, `skill` view and list, and
+  `memory` read never overlap.
+  accept: consecutive safe calls inside a mixed batch run together and results keep the order of the calls; the
+  read-only actions above are declared through `is_parallel_safe(arguments)`; an MCP tool with `readOnlyHint` is
+  safe; tests with fake tools assert the overlap and the order; the knowledge store and the embedder are exercised
+  from two threads.
+  scope (2026-12-02): Keep the mixed-batch split and MCP `readOnlyHint`; no per-tool declarations beyond those.
+
+- **EVAL.COMPACT** — No battery task reaches the size at which the conversation is trimmed or summarised
+  `chore · alpi · agent · normal`
+  note: left over from EVAL.LONG, whose accept asked for one task that compacts on a 128 K model: the four tasks
+  it added do not. `relay-stages` runs twenty steps and stays near 40,000 tokens of context: the prune watermark needs 20,000
+  tokens to free and the summary starts at 75 % of the model's window, which no setting lowers. On
+  `deepseek-v4.1-flash` (2026-12-05, five runs a side) the four long tasks pass 20 of 20 on both `main` and the
+  branch.
+  accept: one task whose run writes a `prune` or a summary line to `logs/compaction.jsonl` and whose answer needs
+  something from before it, for under $0.10 a run on the fleet's model.
+
+- **CACHE.OPENAI-KEY** — Requests to OpenAI carry a prompt cache key
+  `feature · alpi · agent · low`
+  note: the coding profile on the ChatGPT plan reads 32 % of its input from cache, with consecutive steps jumping
+  from 0 % to 89 %; nothing sends `prompt_cache_key`. A hypothesis until a session measures it.
+  depends: measured on the creator's ChatGPT plan with `chatgpt-plan/gpt-6-luna`, capped with `--max-requests`
+  accept: OpenAI requests carry a stable key per session; a session's cache share before and after is in the commit,
+  or the task is dropped if the plan ignores the field.
+
 ## In progress
 
 At most one agent task.
@@ -153,14 +339,6 @@ At most one agent task.
   depends: MOB.SDK-58
   accept: an EAS build of each platform installs over the SDK 55 build, keeps the pairing, and the chat, its marks'
   motion, notifications, the camera pairing and the fold layout behave as before.
-
-- **CACHE.OPENAI-KEY** — Requests to OpenAI carry a prompt cache key
-  `feature · alpi · agent · low`
-  note: the coding profile on the ChatGPT plan reads 32 % of its input from cache, with consecutive steps jumping
-  from 0 % to 89 %; nothing sends `prompt_cache_key`. A hypothesis until a session measures it.
-  depends: a session on the creator's ChatGPT plan, to prove the plan route accepts the field and to measure it
-  accept: OpenAI requests carry a stable key per session; a session's cache share before and after is in the commit,
-  or the task is dropped if the plan ignores the field.
 
 - **SCHED.TZ-APPS** — Decide how the apps show and set a job's time zone
   `decision · desktop, mobile · creator · normal`
@@ -409,19 +587,6 @@ The fleet runs one family; most users will run another.
   accept: the measured table is in the commit that turns it on or leaves it off; the replay is byte-stable for the
   provider cache; what is replayed is already redacted and capped.
 
-- **HARN.BATCH-PARALLEL** — Read-only tool calls in one batch overlap (H7)
-  `feature · alpi · agent · low`
-  note: a batch runs in parallel only when every call is `parallel_safe`, and only `read_file`, `search`,
-  `web_fetch` and `web_search` are ([engine.py](../alpi/engine.py) `:1268-1293`,
-  [tool_executor.py](../alpi/core/tool_executor.py) `:151-170`). Three safe calls and one exclusive call run fully
-  in series. MCP tools, `knowledge` search, the session recall tools, `alpi_knowledge`, `skill` view and list, and
-  `memory` read never overlap.
-  accept: consecutive safe calls inside a mixed batch run together and results keep the order of the calls; the
-  read-only actions above are declared through `is_parallel_safe(arguments)`; an MCP tool with `readOnlyHint` is
-  safe; tests with fake tools assert the overlap and the order; the knowledge store and the embedder are exercised
-  from two threads.
-  scope (2026-12-02): Keep the mixed-batch split and MCP `readOnlyHint`; no per-tool declarations beyond those.
-
 ### Faults
 
 #### Unattended runs
@@ -442,21 +607,6 @@ The fleet runs one family; most users will run another.
   2026-12-05.
   accept: the description of a trimmed `skill` names only the remaining actions and parameters; a test.
 
-- **SKILL.STDIN** — A skill script and a pipeline gate get no stdin
-  `bug · alpi · agent · low`
-  note: `terminal` closes stdin, but `skill(action="run")` ([skill.py](../alpi/tools/skill.py) `:1679`)
-  and the workgroup pipeline gates still inherit the daemon's, so a script that prompts waits for its time limit.
-  Found by review on 2026-12-04.
-  accept: both run with `stdin=DEVNULL`; a test with a blocking stdin for each.
-
-- **DECIDE.ONCE** — A `once` job that is waiting for the owner at its hour is spent without running
-  `bug · alpi · agent · low`
-  note: a `once` job fired by hand before `run_at` can file a request; at `run_at` the fire ends ok as
-  `waiting for the owner` and the tick removes the job as done ([run.py](../alpi/scheduler/run.py), `tick`). If the
-  request then expires or is denied, the real run never happened. Found by review on 2026-12-02.
-  accept: a `once` job whose fire was skipped because a request waits stays due; a test fires it while it waits and
-  sees it kept.
-
 - **DESIGN.IDENTITY-OVER** — The Memories boards draw an over-limit banner for the identity file that never ships
   `bug · design · agent · low`
   note: the flagged Memories board ([profile_panel_studies.py](../design/src/profile_panel_studies.py)) picks
@@ -465,49 +615,7 @@ The fleet runs one family; most users will run another.
   for it. Found by review on 2026-12-03.
   accept: the flagged board draws the banner on a capped file and the identity file as the apps show it.
 
-- **CLI.ONCE-ERROR-EXIT** — `chat --once` says with its exit status that the turn failed
-  `bug · alpi · agent · low`
-  note: run on 2026-11-26. A turn that ends in an `error` event prints `[error] …` and exits 0, with and without
-  `--connection-id`, so a script cannot tell it from a reply. The scheduler and the workgroup dispatcher read the
-  same command through `--emit-events`; check what they do with a non-zero status before changing it.
-  accept: a turn whose only outcome is an error exits non-zero on both paths, the scheduler and the dispatcher keep
-  reporting the same failures as today, and a test covers each path.
-
-- **EVAL.COMPACT** — No battery task reaches the size at which the conversation is trimmed or summarised
-  `chore · alpi · agent · normal`
-  note: left over from EVAL.LONG, whose accept asked for one task that compacts on a 128 K model: the four tasks
-  it added do not. `relay-stages` runs twenty steps and stays near 40,000 tokens of context: the prune watermark needs 20,000
-  tokens to free and the summary starts at 75 % of the model's window, which no setting lowers. On
-  `deepseek-v4.1-flash` (2026-12-05, five runs a side) the four long tasks pass 20 of 20 on both `main` and the
-  branch.
-  accept: one task whose run writes a `prune` or a summary line to `logs/compaction.jsonl` and whose answer needs
-  something from before it, for under $0.10 a run on the fleet's model.
-
 #### Security
-
-- **SEC.SKILL-UNSANDBOXED** — A skill's script runs outside the sandbox the shell is held in
-  `bug · alpi · agent · normal`
-  note: found by the review of SEC.JOBS-TERMINAL. `skill run` starts `scripts/run.py` with a plain subprocess
-  ([skill.py](../alpi/tools/skill.py), `_run_or_test`), no OS sandbox and none of the shell's marks, and skill
-  authoring is allowed unless `tools.deny` or `tools.write_paths` removes it; a sandboxed shell can also write
-  `skills/<x>/scripts/run.py` itself. So an injected instruction can still add a job or set `fire_from` by writing
-  a skill that edits `schedule/jobs.json` and running it, and the same route reaches `config.yaml` and whatever
-  else the sandbox denies the shell. Also open on Linux, by reading and not run: `mv profiles/p profiles/p.x`
-  from a shell of the root profile moves a profile's read-only `schedule` mount aside (macOS denies the rename).
-  accept: a skill script runs under the same sandbox as `terminal` when the sandbox is on, or the shell cannot
-  write `skills/*/scripts` and authoring is refused there; on Linux each profile folder is a mount of its own; a
-  test per sandbox shows a skill script failing to write `schedule/jobs.json`.
-
-- **SEC.SOCKET-TERMINAL** — An agent's shell can reach the local host socket
-  `bug · alpi · agent · normal`
-  note: found while closing SEC.JOBS-TERMINAL. The Unix socket of the host plane trusts whoever can open it
-  (filesystem permissions are the boundary), and a `terminal` command runs as the same user: a script can call any
-  `host.*` verb as the local owner, `host.schedule.set_tz` and the job verbs included, which the sandbox's
-  read-only `schedule/` does not stop because the daemon does the write. Not measured: whether the macOS profile
-  and the Linux mounts already keep the socket out of reach (`host/` is hidden from the file tools, not
-  necessarily from a shell).
-  accept: a sandboxed `terminal` command cannot connect to the host socket of its own daemon, shown by a test on
-  each sandbox, or the verbs that change jobs, config or pairings refuse a caller that is an agent's shell.
 
 - **WRAP.NONCE** — The data envelope closes only at a marker its content cannot guess
   `bug · alpi · agent · low`
@@ -515,49 +623,6 @@ The fleet runs one family; most users will run another.
   prints, whatever their case or spacing, but a marker written with look-alike letters still reads as one to a
   model. Found by review on 2026-12-04; not exercised with a live model.
   accept: header and footer carry a per-call random id; tests for a forged footer without the id.
-
-- **WRAP.SKILL-BODY** — A skill's own instructions do not reach the model as untrusted data
-  `bug · alpi · agent · normal`
-  note: `skill(action="view")` returns the SKILL.md the prompt tells the model to follow inside the "data, not
-  instructions" envelope, like every tool result; so do the executor's own refusals (unknown tool, denied tool).
-  The answer to `ask_user` and the refusals the engine writes already carry their own header.
-  accept: the body of an installed skill is delivered under a header that says it is the operator's procedure;
-  executor refusals go under `[engine]`; content a skill script prints stays untrusted; tests.
-
-- **SEC.DOTFILE-SECRETS** — The sensitive-path denylist covers the credential files of common tools
-  `bug · alpi · agent · normal`
-  note: `is_read_denied` ([_paths.py](../alpi/tools/_paths.py)) does not list `~/.git-credentials`,
-  `~/.docker/config.json`, `~/.kube/config`, shell history files or the token files under `~/.config/` other than
-  `gh` and `gcloud`, so `read_file` returns them when named. `search` skips hidden entries when rooted at the home
-  folder, which only narrows the blind sweep. Found by review on 2026-12-04.
-  accept: those paths are refused by `read_file` and `search`; a test per path.
-
-- **SEC.BG-META** — The agent's file tools cannot write the background-job folder
-  `bug · alpi · agent · low`
-  note: `run/` is not in `_NO_WRITE_AREAS` ([_paths.py](../alpi/tools/_paths.py) `:107`), so `write_file` can create
-  `run/bg/<pid>.meta` for any pid; with an empty `ident` an owner turn's `terminal(action="kill")` then signals that
-  pid's process group with no approval, SIGKILL included. `terminal` already reads a job's log only inside
-  `run/bg/`, and refuses pids of 1 or less. The same turn can already send SIGTERM to any pid above 1 that has no
-  job file, so this widens a signal from one process to its group and from SIGTERM to SIGKILL. Found by review on
-  2026-12-04.
-  accept: the file tools refuse writes under `run/`; `kill` refuses a job whose meta has no identity and a pid with
-  no job file; tests.
-
-- **SEC.REDACT-2** — The redactor runs before every cap and knows the remaining token shapes (S14, S17)
-  `bug · alpi · agent · normal`
-  note: a PEM block cut by a cap is stored in clear, because the cap runs first
-  ([_redact.py](../alpi/_redact.py) `:74-88`; sessions cap at 400 characters, the replay sidecar at 4,000). Shapes
-  that pass today: `X_API_KEY=`, `EMAIL__W__PASSWORD=`, `auth_token=`, `pairing_token=`, alpi's own device and
-  pairing tokens, AWS secret and Azure keys, `ghs_`, `ghu_`, `ghr_`, `hf_`, `tskey-`, `ATATT`, `npm_`, `pypi-`,
-  `dckr_pat_`, `sk_live_`, `GOCSPX-`, Slack webhook URLs and a JSON `"password"` value. `logs/runs.jsonl`
-  `output_tail` uses its own `run_ledger._redact` ([run_ledger.py](../alpi/run_ledger.py) `:112-123`).
-  `mentions/<sender>.json` ([mention_thread.py](../alpi/alp/mention_thread.py) `:104`) and promotion candidates
-  ([promotion.py](../alpi/promotion.py) `:87`) are written unredacted with the umask mode.
-  accept: redaction runs before truncation at both caps (a PEM longer than the cap leaves no key material); one
-  test case per shape above; `run_ledger` calls `_redact.redact`; mentions and promotion candidates are redacted
-  and created `0600`; a 2 MB adversarial input through each new pattern finishes in under a second.
-  scope (2026-12-02): Keep the truncated PEM, the common token shapes, one redactor for every writer and the
-  workgroup transcript (former SEC.HARDENING-BATCH); drop the timing test and the file-mode details.
 
 - **MOB.SEC-LOCK** — The app lock covers notification actions and returns after a while in the background (M-S5)
   `bug · mobile · agent · normal`
@@ -593,13 +658,6 @@ The fleet runs one family; most users will run another.
   contains no `_backdrop_x`; the table, code, figure and chart tests are unchanged.
 
 #### Release chain
-
-- **TEST.BROWSER-SELFSTART** — A real-browser download test fails once in a while
-  `bug · alpi · agent · low`
-  note: `tests/tools/test_browser_real.py::test_a_navigate_to_a_file_does_not_leave_the_page_free_to_save_more`
-  failed once inside the full `--integration` run of 2026-12-05 (the snapshot came back before the page's own
-  download was refused) and passed three times alone. It stops `validate.py` at the alpi suite.
-  accept: the test waits for the refusal it asserts instead of racing the page; 50 runs in a row pass.
 
 - **SEC.ACTIONS-PIN** — Every GitHub action is pinned to a commit
   `chore · alpi · agent · normal`
@@ -655,60 +713,6 @@ The fleet runs one family; most users will run another.
   scope (2026-12-02): Covers the pre-commit hook too (former HOOK.GIT-ENV).
 
 #### The daemon at fleet scale
-
-- **DAEMON.RETENTION-SCAN** — Deleting sessions scans the run journals once, not once per session (D3)
-  `bug · alpi · agent · high`
-  note: `_apply_sessions` in [cleanup.py](../alpi/cleanup.py) (`:667`) and `_delete_owned_session` in
-  [handlers.py](../alpi/host/handlers.py) (`:172`) call `runs.running_session_ids()`
-  ([runs.py](../alpi/runs.py) `:878-900`, which opens every journal twice) for each session id, inside
-  `sessions_lock(exclusive=True)`. `Session.save` and `runs.start` take the shared lock, so no turn of that profile
-  starts or saves meanwhile. Measured: 0.55 s per call at 10,000 journals, so 200 ids take about two minutes and a
-  first retention sweep of 3,000 expired sessions about half an hour. Fix shape: compute the running set once per
-  exclusive hold (it cannot grow while the lock is held, because `runs.start` needs the shared lock) and delete in
-  chunks of 50 ids, releasing the lock between chunks.
-  accept: with 2,000 journals and 100 expired sessions, `runs.summary` is called once per journal per chunk, not
-  once per session; a `Session.save` from another thread completes between two chunks; a session with a live run
-  is still never deleted (the existing safety tests stay green).
-
-- **DAEMON.OUTPUTS-FAST** — Reading the inbox does not re-clean every notification (D5)
-  `bug · alpi · agent · high`
-  note: `_read_all` in [outputs.py](../alpi/outputs.py) (`:336-364`) runs `normalize_notification_body` on every
-  row, and `sanitize_emoji` (`:57-63`) tests each character against a list of ranges in Python (`:48-54`). It runs
-  for `list_outputs`, `read`, `append`, `mark_read`, `mark_unread`, `delete` and `mark_all_read`, under one
-  process-wide lock (`:325`). Measured with 500 rows of 1.9 KB: 250 ms for each of those operations, 1.3 s for
-  `host.outputs.list {all: true}` over five profiles; parsing the same JSON takes 1 ms. It holds the GIL, so a
-  thread does not spare the loop. Fix shape: one precompiled regular expression built from `_EMOJI_RANGES` and
-  `_EMOJI_SINGLES` minus `_ALLOWED_EMOJI`; `_read_all` cached per home by `(mtime_ns, size)` and dropped on every
-  write.
-  accept: the new `sanitize_emoji` equals the old one (kept as a test helper) on the existing normalisation tests
-  and on 2,000 random strings that mix emoji, allowed emoji and text; a second `list_outputs` with no write in
-  between normalises no row (a spy); a write invalidates the cache.
-
-- **DAEMON.WS-CONCURRENT** — A slow request does not hold the other requests on its socket (D6)
-  `bug · alpi · agent · normal`
-  note: [server.py](../alpi/host/server.py) awaits `dispatch` inside `async for message in ws` (`:692`, `:711`), so
-  requests on one socket run one after another; the per-device cap of eight only counts across sockets. The phone
-  multiplexes one socket per daemon (`mobile/src/lib/rpc.js:132`). Measured: a 1 s request followed by two instant
-  ones answered at 1.04, 1.06 and 1.06 s. Fix shape: each non-stream request runs as a task tracked per socket,
-  cancelled on close and counted by `_begin_device_rpc`; the token is still checked per message before the task
-  starts, and the `_ws_policy_replies` grace logic keeps its behaviour.
-  accept: with a fake socket, the two fast replies arrive before the slow one; a ninth concurrent request is
-  refused as today; a token revoked mid-flight still closes the socket with 1008; closing the socket cancels its
-  tasks.
-
-- **DAEMON.CHAT-STREAM** — A stalled client does not stop a turn's replay file or its lock (D10, D15)
-  `bug · alpi · agent · normal`
-  note: in [chat.py](../alpi/host/chat.py) (`:349-364`, `:372-376`, `:409-455`) one consumer loop persists a frame
-  and then awaits `send_frame`. When the client stops reading, the sidecar stops too (a second device tailing sees
-  nothing), heartbeats stop, the unbounded queue takes the rest of the turn and the session stays busy after the
-  engine ends. Each token is its own frame: a thread hop, a redaction and a file append
-  ([_chat_events.py](../alpi/host/_chat_events.py) `:70-103`). In [events.py](../alpi/host/events.py)
-  (`:224-229`, `:247`) a subscriber whose queue is full loses frames with no sign of it. Read, not reproduced.
-  accept: adjacent `assistant_delta` or `reasoning_delta` frames already waiting in the queue are merged before
-  they are persisted and sent (no added delay); a wire send that does not finish in time marks the stream dead
-  while persistence continues to `done` and the session lock is released (a test with a `send_frame` that never
-  returns); an event subscriber that overflows is closed, so the client backfills through `host.events.history`.
-  scope (2026-12-02): Keep the send timeout and closing a client that overflows; drop the delta merging.
 
 - **DAEMON.BIND-FIRST** — The host socket accepts before the journal sweep and the model library load (D4, D13)
   `bug · alpi · agent · normal`
