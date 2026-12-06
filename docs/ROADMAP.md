@@ -151,8 +151,17 @@ At most one agent task.
   no reply ran more than 32 calls except one of 39; the same call repeated inside one reply appears 5 times
   (read-only or idempotent); every workgroup member has a subscription, so the workgroup tools stay offered; no
   job names the `workflow` tool. Every profile pays one uncached first turn.
+  Changes that landed later the same day and also reach the fleet: shell commands run under bash in the Docker
+  image (on the workgroup daemon 25 of 63 failed `terminal` calls of one profile were `Bad substitution`; a
+  command that relied on `sh`'s `echo` expanding `\n` now needs `printf`); a shell command that names a
+  credential file (`~/.kube/config`, `~/.docker/config.json`, a history file) is refused, and none of the
+  workgroup daemon's 1,830 shell commands of 30 days does, while the fleet daemon was not checked (its AWS session
+  had expired); stored sessions are redacted again on their next save; desktop builds from this branch reload
+  after an events gap, older ones reconnect as before. The OS sandbox changes do not apply: no deployed daemon
+  runs it.
   accept: the creator decides whether that profile gets `tools: {enable: [workflow]}`; after the upgrade
-  `alpi digest` shows no new failing tool on either daemon for a day.
+  `alpi digest` shows no new failing tool on either daemon for a day, and no `credential path` refusal appears
+  in the fleet daemon's journals.
 
 - **SEC.REPO-GOVERNANCE** — GitHub controls for the release chain
   `chore · alpi · creator · high`
@@ -164,6 +173,10 @@ At most one agent task.
   accept: `gh api` shows each control on; a release still publishes end to end.
   scope (2026-12-02): Only secret scanning with push protection and protected release tags; a ruleset with
   reviewers on `main` would stop the autonomous loop.
+  observed (2026-12-06): a push to `v0.20` with a test string shaped like a provider key was refused with
+  `GH013 … GITHUB PUSH PROTECTION`, while the repository's own `security_and_analysis` reports secret scanning
+  and push protection disabled: the block comes from a rule above the repository (organization), which the
+  agent's token cannot list. Whether that covers every pattern and the release tags is not known.
 
 - **OPS-RETENTION** — Run journals and sessions have a retention window on every daemon
   `deploy · alpi · creator · normal`
