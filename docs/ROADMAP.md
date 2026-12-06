@@ -92,15 +92,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: the call that raises it is named from a failing run; the hub drops a second post of one turn with the
   same text, or the reason it must not is written down; a test.
 
-- **REDACT.CODE-VALUES** — The older `name=value` rules redact code that only names a secret
-  `bug · alpi · agent · low`
-  note: found by the review of SEC.REDACT-2. `client_secret=`, `api_key=` and `token=` followed by 16
-  characters or more are redacted whatever the value ([_redact.py](../alpi/_redact.py)), so
-  `client_secret=self.client_secret)` or `TOKEN=get_token_from_vault()` is stored as `…=[REDACTED]`, closing
-  bracket included, and a resumed session reads the corrupted line back. The rules added by SEC.REDACT-2 skip a
-  value that reads as code; these three predate it.
-  accept: the three rules skip a call, an index, a variable and a dotted name, as the newer ones do; tests.
-
 - **APPROVAL.RAW-TEXT** — The dangerous-command patterns read the command as typed, not as the shell expands it
   `bug · alpi · agent · low`
   note: found by the review of TERM.SHELL-BASH. The patterns of [_approval.py](../alpi/tools/_approval.py) match

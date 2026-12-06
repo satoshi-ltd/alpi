@@ -42,7 +42,8 @@ _VALUE_PATTERNS: tuple[tuple[re.Pattern, str], ...] = (
     (re.compile(r"(?i)\b(x-api-key[ \t]*:[ \t]*)[A-Za-z0-9._~+/=-]{16,}"), r"\1[REDACTED]"),
     (re.compile(r"(?i)([\"'](?:set-)?cookie[\"']\s*:\s*[\"'])[^\"'\s=;]+=[^\"']*"), r"\1[REDACTED]"),
     (re.compile(r"(?i)([\"']x-api-key[\"']\s*:\s*[\"'])[A-Za-z0-9._~+/=-]{16,}"), r"\1[REDACTED]"),
-    (re.compile(r"(?i)\b(access_token|refresh_token|id_token|client_secret|api_?key|token)=[^&\s\"']{16,}"), r"\1=[REDACTED]"),
+    # Not a value that reads as code (a call, an index, a dotted name without digits): a stored session is read back on resume. `=` ends the value, or a run of `token=` would be rescanned from every one of them.
+    (re.compile(r"(?i)\b(access_token|refresh_token|id_token|client_secret|api_?key|token)=(?![\[$])(?![A-Za-z_]+(?:\.[A-Za-z_]+)+(?![^=&\s\"'()\[\],;]))(?=([^=&\s\"'()\[\],;]{16,}={0,2}))\2(?![(\[=])"), r"\1=[REDACTED]"),
     # Only a whole line of an env file or an `env` dump: a session is read back on resume, so an assignment inside code must survive.
     (re.compile(r"(?m)^([ \t]*(?:export[ \t]+)?[A-Z0-9_]{0,56}(?:SECRET|API_?KEY|ACCESS_KEY|TOKEN|PASSW(?:OR)?D)=[\"']?)(?![$=\s\[\"'])[^\s\"'()\[\]]{6,}(?=[\s\"']|$)"), r"\1[REDACTED]"),
     (re.compile(r"(?i)\b(auth_token|pairing_token|device_token)=(?=[A-Za-z_~+/=-]*[0-9])[A-Za-z0-9_~+/=-]{16,}"), r"\1=[REDACTED]"),

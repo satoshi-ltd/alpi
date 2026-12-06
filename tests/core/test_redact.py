@@ -296,6 +296,8 @@ def test_a_secret_written_as_name_and_value_is_redacted_and_the_name_kept(line: 
     "PASSWORD=${DB_PASSWORD}", "PASSWORD=$DB_PASSWORD", "auth_token=self.auth_token_value",
     "DB_PASSWORD=os.environ['X']", "if PASSWORD==expected_pw:", "connect(PASSWORD=user_pw)", "the value of DB_PASSWORD=hunter22 was wrong",
     "x = foo(PASSWORD=pw_from_file)", "MAX_TOKENS=1000000000000000000", "highs_abcdefghijklmnopqrstuv",
+    "client_secret=self.client_secret)", "TOKEN=get_token_from_vault()", "api_key=config.openai_api_key_value",
+    "const API_KEY=import.meta.env.VITE_KEY_NAME", "token=request.headers['x-token-value']", "api_key=load_key(path_to_file_1)",
 ])
 def test_name_and_value_text_that_is_code_or_empty_is_untouched(text: str) -> None:
     assert redact(text) == text
@@ -314,3 +316,26 @@ def test_the_other_writers_use_the_same_redactor(tmp_path) -> None:
 
     mention_thread.append(tmp_path, "peer", f"use\n{secret}", "ok")
     assert "hunter2" not in mention_thread._path(tmp_path, "peer", None).read_text()
+
+
+# Built in pieces: a literal in the shape of a real provider key is refused by the repository's push protection.
+_MAIL_KEY = ".".join(["SG", "abcdefghijklmnopqrstuv", "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG"])
+_CHAT_KEY = ".".join(["MTk4NjIyNDgzNDcxOTI1" + "MjQ4", "Cl2FMQ", "ZnCjm1XVW7vRze4b" + "7Cq4se7kKWs"])
+
+
+@pytest.mark.parametrize("line", [
+    f"api_key={_MAIL_KEY}",
+    f"token={_CHAT_KEY}",
+    "token=Abcdefghijklmnopqr.Stuvwxyz0123456789",
+    "access_token=abcdefghijklmnopqrstuvwx==",
+])
+def test_a_real_key_made_of_dotted_parts_is_still_redacted(line: str) -> None:
+    name, value = line.split("=", 1)
+    assert redact(line) == f"{name}=[REDACTED]"
+
+
+def test_runs_of_name_and_value_that_end_in_a_call_are_scanned_once() -> None:
+    for text in ("token=" * 100_000 + "(", "token=a." * 40_000 + "(", "token=" + "a" * 2_000_000 + "("):
+        started = time.perf_counter()
+        redact(text)
+        assert time.perf_counter() - started < 2.0

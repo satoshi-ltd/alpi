@@ -57,6 +57,7 @@
 - Requests on a ChatGPT plan carry a cache key that stays the same through a conversation, so more of each request is read from the provider's cache: 55 % of the input with the key against 36 % without it, over six runs a side on one plan model.
 - When one model reply mixes reads with a call that changes something, the reads next to each other now run at the same time; before, a single write anywhere in the reply made every call run one after another. The order of the calls is kept.
 - A workgroup post that fails because the hub did not answer, or could not be reached, now says so, and that the post may have arrived, so it is not sent twice: the member used to get an empty error or a bare `[Errno 22]`.
+- Stored conversations keep code that only names a secret: `client_secret=self.client_secret)` or `TOKEN=get_token()` used to be saved as `…=[REDACTED]`, closing bracket included, and a resumed session read the broken line back. Real values after `token=`, `api_key=` and `client_secret=` are still removed.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 
