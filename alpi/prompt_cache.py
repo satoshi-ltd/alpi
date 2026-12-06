@@ -151,7 +151,11 @@ def _host_system(containerised: bool) -> str:
 
     name = {"Darwin": "macOS", "Linux": "Linux", "Windows": "Windows"}.get(platform.system(), platform.system() or "unknown")
     host = f"{name} ({platform.machine() or 'unknown'})"
-    return f"{host}; `terminal` commands run in a Linux container, not on it" if containerised else host
+    if containerised:
+        return f"{host}; `terminal` commands run in a Linux container, not on it"
+    from alpi.tools._sandbox import shell_path
+
+    return f"{host}; `terminal` commands run under `{Path(shell_path()).name}`"
 
 
 def _read_head(path: Path, limit: int) -> str | None:

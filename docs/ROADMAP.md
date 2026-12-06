@@ -148,16 +148,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: OpenAI requests carry a stable key per session; a session's cache share before and after is in the commit,
   or the task is dropped if the plan ignores the field.
 
-- **TERM.SHELL-BASH** — A shell command written for bash fails on a Linux host
-  `bug · alpi · agent · low`
-  note: `terminal` runs every command through `/bin/sh` (`shell=True`, and `/bin/sh -c` in both sandboxes and the
-  Docker backend). On macOS that is bash in POSIX mode; on Debian, the Docker image included, it is dash, and
-  `${var//a/b}`, arrays and `[[ ]]` end in `Bad substitution`. Read on a deployed daemon on 2026-12-06: 25 of the
-  63 failed `terminal` calls of one coding profile in 30 days (1,830 calls), each followed by a rewritten command.
-  accept: a command runs under bash when the host has it and under `sh` otherwise, on every path (plain, both
-  sandboxes, background, Docker backend); the environment block names the shell; a test runs `${v//a/b}` on each
-  path that can run here.
-
 ## In progress
 
 At most one agent task.
@@ -562,6 +552,14 @@ The fleet runs one family; most users will run another.
   bracket included, and a resumed session reads the corrupted line back. The rules added by SEC.REDACT-2 skip a
   value that reads as code; these three predate it.
   accept: the three rules skip a call, an index, a variable and a dotted name, as the newer ones do; tests.
+
+- **APPROVAL.RAW-TEXT** — The dangerous-command patterns read the command as typed, not as the shell expands it
+  `bug · alpi · agent · low`
+  note: found by the review of TERM.SHELL-BASH. The patterns of [_approval.py](../alpi/tools/_approval.py) match
+  the raw text, so `{rm,-rf,~}` (brace expansion) and `$'\x72\x6d' -rf ~` (ANSI-C quoting) are classified safe;
+  bash runs both, and since 0.20 Linux hosts run bash too. Plain forms already passed under any shell
+  (`r''m -rf ~`, `x=rm; $x -rf ~`): the sandbox is the boundary, this check is a filter.
+  accept: the patterns run on the decoded and brace-expanded words as well as on the raw text; a test per form.
 
 - **WRAP.NONCE** — The data envelope closes only at a marker its content cannot guess
   `bug · alpi · agent · low`

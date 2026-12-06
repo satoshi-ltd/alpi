@@ -35,7 +35,7 @@ def test_docker_world_preserves_paths_and_disables_network(tmp_path: Path, monke
     args = world.command("pwd", context.workspace, ("PATH", "ALPI_HOME"))
     assert args[:7] == ["docker", "run", "--rm", "-i", "--network", "none", "--volume"]
     assert ["--workdir", str(context.workspace)] == args[args.index("--workdir"):args.index("--workdir") + 2]
-    assert args[-4:] == ["alpi-test:1", "/bin/sh", "-lc", "pwd"]
+    assert args[-5:-2] == ["alpi-test:1", "/bin/sh", "-c"] and "exec bash -lc" in args[-2] and args[-1] == "pwd"
 
 
 def test_docker_world_mounts_scoped_turn_read_only_except_declared_paths(

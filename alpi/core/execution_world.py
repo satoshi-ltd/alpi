@@ -84,7 +84,7 @@ class DockerExecutionWorld(ExecutionWorld):
         for key in env_keys:
             args.extend(["--env", key])
         args.extend(["--env", "HOME=/tmp"])
-        args.extend([self.image, "/bin/sh", "-lc", command])
+        args.extend([self.image, "/bin/sh", "-c", 'if command -v bash >/dev/null 2>&1; then exec bash -lc "$0"; else exec sh -lc "$0"; fi', command])
         return args
 
 

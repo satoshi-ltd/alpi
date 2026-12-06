@@ -684,7 +684,12 @@ def test_the_environment_names_the_host_system(monkeypatch) -> None:
     monkeypatch.setattr(platform, "system", lambda: "Darwin")
     monkeypatch.setattr(platform, "machine", lambda: "arm64")
 
-    assert "- **host system**: macOS (arm64)" in pc._env_block(Path("/tmp/home"), Path("/tmp/ws")).splitlines()
+    from alpi.tools import _sandbox
+
+    monkeypatch.setattr(_sandbox, "shell_path", lambda: "/bin/bash")
+    assert "- **host system**: macOS (arm64); `terminal` commands run under `bash`" in pc._env_block(Path("/tmp/home"), Path("/tmp/ws")).splitlines()
+    monkeypatch.setattr(_sandbox, "shell_path", lambda: "/bin/sh")
+    assert "- **host system**: macOS (arm64); `terminal` commands run under `sh`" in pc._env_block(Path("/tmp/home"), Path("/tmp/ws")).splitlines()
 
 
 def test_the_environment_says_the_workspace_is_a_git_repository_and_its_branch(tmp_path: Path) -> None:

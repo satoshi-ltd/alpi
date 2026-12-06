@@ -20,7 +20,7 @@ from alpi.home import alpi_root, get_home
 from alpi.tools import _state as tool_state_mod
 from alpi.tools._approval import check as approval_check
 from alpi.tools._sandbox import (
-    SandboxUnavailable, member_root_paths, phase_write_rules, scoped_temp_dir, wrap_command,
+    SandboxUnavailable, member_root_paths, phase_write_rules, scoped_temp_dir, shell_path, wrap_command,
 )
 from alpi.tools.base import Tool, ToolResult
 
@@ -717,7 +717,7 @@ class Terminal(Tool):
             try:
                 # Its own session: the timeout can reach what the shell spawned, and Ctrl+C in the terminal cannot, so every exceptional exit below does the killing itself.
                 child = subprocess.Popen(
-                    popen_args, shell=use_shell, stdin=subprocess.DEVNULL,
+                    popen_args, shell=use_shell, executable=shell_path() if use_shell else None, stdin=subprocess.DEVNULL,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                     cwd=effective_cwd, env=_stamped(subprocess_env), start_new_session=True,
                 )
@@ -820,7 +820,7 @@ class Terminal(Tool):
         # Popen dups the fd at spawn — closing our handle after is safe.
         with open(log.name, "ab") as out_fh:
             proc = subprocess.Popen(
-                popen_args, shell=use_shell, cwd=effective_cwd, stdin=subprocess.DEVNULL,
+                popen_args, shell=use_shell, executable=shell_path() if use_shell else None, cwd=effective_cwd, stdin=subprocess.DEVNULL,
                 stdout=out_fh, stderr=subprocess.STDOUT,
                 start_new_session=True, env=_stamped(_build_subprocess_env()),
             )

@@ -178,7 +178,7 @@ def test_macos_builds_sandbox_exec_command(ws: Path, ah: Path) -> None:
     args = _sandbox.wrap_command("echo ok", workspace=ws, alpi_home=ah, allow_network=False)
     assert args[0] == "sandbox-exec"
     assert "-p" in args
-    assert args[-3:] == ["/bin/sh", "-c", "echo ok"]
+    assert args[-3:] == [_sandbox.shell_path(), "-c", "echo ok"]
     profile = args[args.index("-p") + 1]
     assert "(deny default)" in profile
     assert "(deny network*)" in profile
@@ -668,7 +668,7 @@ def test_linux_a_skill_script_runs_inside_the_sandbox_with_its_interpreter_and_f
     linked.symlink_to(bundled)
     through_link = skill_mod._confined([sys.executable, "run.py"], home, linked)
     assert ("--ro-bind", str(bundled.resolve()), str(bundled.resolve())) in [tuple(through_link[i:i + 3]) for i in range(len(through_link) - 2)]
-    assert args[-3:-1] == ["/bin/sh", "-c"] and args[-1] == f"cd {shlex.quote(str(bundled))} && exec {shlex.join([sys.executable, str(bundled / 'scripts' / 'run.py'), 'a b'])}"
+    assert args[-3:-1] == [_sandbox.shell_path(), "-c"] and args[-1] == f"cd {shlex.quote(str(bundled))} && exec {shlex.join([sys.executable, str(bundled / 'scripts' / 'run.py'), 'a b'])}"
 
 
 def test_a_skill_is_refused_when_the_sandbox_is_on_and_cannot_be_built(tmp_path: Path, monkeypatch) -> None:
@@ -846,3 +846,33 @@ def test_a_script_job_is_refused_when_the_sandbox_is_on_and_cannot_be_built(tmp_
     refused = scheduler._run_script_only({"prompt": f"{sys.executable} $ALPI_HOME/skills/personal/writer/scripts/run.py", "no_agent": True}, home, 30)
 
     assert not refused.ok and "sandbox" in refused.message and not (home / "ran").exists()
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "darwin" or shutil.which("sandbox-exec") is None,
+                    reason="macOS-only, requires sandbox-exec")
+def test_macos_a_command_written_for_bash_runs_inside_the_sandbox(tmp_path: Path) -> None:
+    import subprocess
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    done = subprocess.run(
+        _sandbox.wrap_command('v=banana; echo "${v//a/o}"', workspace=workspace, alpi_home=tmp_path / ".alpi", allow_network=False),
+        capture_output=True, text=True, timeout=30,
+    )
+    assert done.stdout.strip() == "bonono", done.stderr
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not sys.platform.startswith("linux") or shutil.which("bwrap") is None,
+                    reason="Linux-only, requires bwrap")
+def test_linux_a_command_written_for_bash_runs_inside_the_sandbox(tmp_path: Path) -> None:
+    import subprocess
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    done = subprocess.run(
+        _sandbox.wrap_command('v=banana; echo "${v//a/o}"', workspace=workspace, alpi_home=tmp_path / ".alpi", allow_network=False),
+        capture_output=True, text=True, timeout=30,
+    )
+    assert done.stdout.strip() == "bonono", done.stderr

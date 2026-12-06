@@ -614,3 +614,29 @@ def test_kill_does_not_signal_a_process_that_a_written_job_file_names(tmp_home_n
     finally:
         stranger.kill()
         stranger.wait(timeout=10)
+
+
+BASH_ONLY = 'v=banana; echo "${v//a/o}"'
+
+
+@pytest.mark.skipif(not os.access("/bin/bash", os.X_OK), reason="needs bash at /bin/bash")
+def test_a_command_written_for_bash_runs_in_the_foreground_and_in_the_background(jobs) -> None:
+    ran = Terminal().run(action="run", command=BASH_ONLY)
+    assert ran.ok and ran.output.split()[0] == "bonono" and "Bad substitution" not in ran.output, ran.error
+
+    pid = jobs(BASH_ONLY)
+    waited = Terminal().run(action="wait", pid=pid, timeout=10)
+    assert "bonono" in waited.output and "Bad substitution" not in waited.output
+
+
+def test_the_shell_is_bash_only_from_a_fixed_place_and_sh_without_it(monkeypatch, tmp_path: Path) -> None:
+    from alpi.tools import _sandbox
+
+    planted = tmp_path / "bash"
+    planted.write_text("#!/bin/sh\nexit 9\n")
+    planted.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    assert _sandbox.shell_path() in ("/bin/bash", "/usr/bin/bash", "/bin/sh")
+
+    monkeypatch.setattr(_sandbox.os, "access", lambda *_a, **_k: False)
+    assert _sandbox.shell_path() == "/bin/sh"

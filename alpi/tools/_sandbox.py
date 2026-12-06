@@ -107,6 +107,14 @@ def member_root_paths(root: Path) -> tuple[Path, ...]:
     return tuple(dict.fromkeys(paths))
 
 
+# Fixed places only: a `bash` found through PATH could be one the agent planted.
+def shell_path() -> str:
+    for candidate in ("/bin/bash", "/usr/bin/bash"):
+        if os.access(candidate, os.X_OK):
+            return candidate
+    return "/bin/sh"
+
+
 def wrap_command(
     cmd: str,
     *,
@@ -194,7 +202,7 @@ def _wrap_macos(
         *[part for p in params for part in p.split(" ", 1)],
         "-p", profile,
         "--",
-        "/bin/sh", "-c", cmd,
+        shell_path(), "-c", cmd,
     ]
 
 
@@ -260,7 +268,7 @@ def _wrap_linux(
     args += _host_cover(mounted)
     args += ["--remount-ro", "/"]
     args += ["--chdir", str(workspace)]
-    args += ["--", "/bin/sh", "-c", cmd]
+    args += ["--", shell_path(), "-c", cmd]
     return args
 
 
