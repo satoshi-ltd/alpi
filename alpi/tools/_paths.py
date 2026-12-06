@@ -20,14 +20,9 @@ _SENSITIVE_EXACT_PATHS: frozenset[str] = frozenset({
     "/run/docker.sock",
 })
 
-_SENSITIVE_PATH_REGEX: tuple[re.Pattern[str], ...] = (
-    re.compile(r"(?:^|/)\.ssh/(?:id_|.*_key$|.*_ed25519$)", re.I),
-    re.compile(r"(?:^|/)\.ssh/authorized_keys$", re.I),
-    re.compile(r"\.(?:pem|p12|pfx)$", re.I),
-    re.compile(r"(?:^|/)\.aws/(?:credentials|config)$", re.I),
-    re.compile(r"(?:^|/)\.gnupg/", re.I),
-    re.compile(r"(?:^|/)\.(?:netrc|npmrc|pypirc|pgpass|sentryclirc)$", re.I),
-    re.compile(r"(?:^|/)\.config/(?:gh|gcloud|glab-cli|hub|op|doctl|netlify|stripe|rclone|heroku|configstore)(?:/|$)", re.I),
+# One list for the file tools and for the shell's command check: where the tools of a developer's machine keep tokens.
+TOOL_CREDENTIAL_REGEX: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?:^|/)\.config/(?:glab-cli|hub|op|doctl|netlify|stripe|rclone|heroku|configstore)(?:/|$)", re.I),
     re.compile(r"(?:^|/)(?:\.git-credentials|\.config/git/credentials|\.vault-token)$", re.I),
     re.compile(r"(?:^|/)\.docker/config\.json$", re.I),
     re.compile(r"(?:^|/)\.kube/config$", re.I),
@@ -37,6 +32,17 @@ _SENSITIVE_PATH_REGEX: tuple[re.Pattern[str], ...] = (
     # A history file holds whatever was typed, tokens on a command line included.
     re.compile(r"(?:^|/)\.(?:(?:bash|zsh|sh|python|psql|mysql|sqlite|node_repl)_history|zhistory)$", re.I),
     re.compile(r"(?:^|/)(?:\.zsh_sessions/|fish_history$)", re.I),
+)
+
+_SENSITIVE_PATH_REGEX: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?:^|/)\.ssh/(?:id_|.*_key$|.*_ed25519$)", re.I),
+    re.compile(r"(?:^|/)\.ssh/authorized_keys$", re.I),
+    re.compile(r"\.(?:pem|p12|pfx)$", re.I),
+    re.compile(r"(?:^|/)\.aws/(?:credentials|config)$", re.I),
+    re.compile(r"(?:^|/)\.gnupg/", re.I),
+    re.compile(r"(?:^|/)\.(?:netrc|npmrc|pypirc|pgpass|sentryclirc)$", re.I),
+    re.compile(r"(?:^|/)\.config/(?:gh|gcloud)(?:/|$)", re.I),
+    *TOOL_CREDENTIAL_REGEX,
     # Shell rc / login files and launchd plists — persistence write vectors.
     re.compile(r"(?:^|/)\.(?:bashrc|zshrc|bash_profile|zprofile|zlogin|profile)$", re.I),
     re.compile(r"(?:^|/)Library/Launch(?:Agents|Daemons)/", re.I),

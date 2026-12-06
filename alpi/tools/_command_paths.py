@@ -7,6 +7,7 @@ import os
 import re
 import time
 
+from alpi.tools._paths import TOOL_CREDENTIAL_REGEX
 from alpi.tools._pipe_to_interpreter import (
     _normalize_exe,
     command_segments,
@@ -31,6 +32,7 @@ _CREDENTIAL_RES = (
     re.compile(r"(?:^|/)\.gnupg(?:/|$)", re.I),
     re.compile(r"(?:^|/)\.config/gh/hosts\.yml$", re.I),
     re.compile(r"(?:^|/)\.config/gcloud/(?:credentials\.db|access_tokens\.db|application_default_credentials\.json)$", re.I),
+    *TOOL_CREDENTIAL_REGEX,
 )
 _HOME_FILES = (".netrc", ".npmrc", ".pypirc", ".pgpass", ".sentryclirc")
 _PRIVATE_REL_RE = re.compile(

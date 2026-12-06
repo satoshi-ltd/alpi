@@ -123,3 +123,30 @@ def test_files_beside_the_credential_files_stay_readable(name: str, tmp_path, mo
     monkeypatch.setenv("ALPI_HOME", str(tmp_path / "alpi-home"))
 
     assert "plain" in tools.execute("read_file", {"path": str(target)}).output
+
+
+@pytest.mark.parametrize("name", CREDENTIAL_FILES)
+def test_a_shell_command_that_names_one_of_those_files_is_refused_too(name: str, tmp_path, monkeypatch) -> None:
+    from alpi.tools import _approval
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("ALPI_HOME", str(tmp_path / "alpi-home"))
+    target = tmp_path / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("token\n")
+
+    for command in (f"cat {target}", f"cat ~/{name}", f"cp ~/{name} /tmp/x", f"grep token {target}"):
+        assert _approval.classify(command, str(tmp_path)) == (_approval.Severity.DANGEROUS, "credential path"), command
+
+
+@pytest.mark.parametrize("command", [
+    "cat ~/.config/app/settings.json", "cat ~/.docker/daemon.json", "ls ~/.kube/cache", "cat ~/.cargo/config.toml",
+    "cat ~/.config/git/config", "ls ~/.azure/dev", "history | tail",
+])
+def test_a_shell_command_beside_those_files_stays_safe(command: str, tmp_path, monkeypatch) -> None:
+    from alpi.tools import _approval
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("ALPI_HOME", str(tmp_path / "alpi-home"))
+
+    assert _approval.classify(command, str(tmp_path))[0] == _approval.Severity.SAFE, command

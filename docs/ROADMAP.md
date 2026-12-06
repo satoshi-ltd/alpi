@@ -92,14 +92,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: the call that raises it is named from a failing run; the hub drops a second post of one turn with the
   same text, or the reason it must not is written down; a test.
 
-- **SEC.TERMINAL-CRED-PATHS** — The shell's credential checks know fewer paths than the file tools
-  `bug · alpi · agent · low`
-  note: found by the review of SEC.DOTFILE-SECRETS. `terminal` has its own lists
-  ([_command_paths.py](../alpi/tools/_command_paths.py) `_CREDENTIAL_RES`, `_HOME_FILES`, `_CREDENTIAL_DIR_RE`;
-  [_approval.py](../alpi/tools/_approval.py)), and the sandbox hides only `.ssh`, `.aws` and `.gnupg`: `cat
-  ~/.git-credentials`, `~/.kube/config` or a history file passes every one of them.
-  accept: one list feeds the file tools and the shell's checks; a test per path through `terminal`.
-
 - **KB.INGEST-WRITE-AREAS** — `knowledge` ingest writes without the file tools' write denylist
   `bug · alpi · agent · low`
   note: found by the review of SEC.BG-META, read and not reproduced. `knowledge` takes its root through
