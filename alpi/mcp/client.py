@@ -109,6 +109,7 @@ class ToolSpec:
     name: str
     description: str
     input_schema: dict[str, Any] = field(default_factory=dict)
+    read_only: bool = False
 
 
 class MCPClient:
@@ -249,6 +250,7 @@ class MCPClient:
                 name=t.get("name", ""),
                 description=description,
                 input_schema=t.get("inputSchema", {}) or {},
+                read_only=isinstance(t.get("annotations"), dict) and t["annotations"].get("readOnlyHint") is True,
             ))
         return tools
 

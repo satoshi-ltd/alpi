@@ -102,15 +102,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: on `gap: true` the desktop reloads the active daemon's inbox, approvals and open session once; an
   older daemon without the field behaves as today; a Rust test for the decision and a JS test for the reload.
 
-- **MCP.READ-ONLY-PARALLEL** — MCP tools that declare themselves read-only never overlap
-  `feature · alpi · agent · low`
-  note: the other half of HARN.BATCH-PARALLEL (the mixed-batch split shipped). An MCP tool is always exclusive:
-  `ToolSpec` drops the server's `annotations`, so `readOnlyHint` never reaches `is_parallel_safe`
-  ([registry.py](../alpi/mcp/registry.py)). Open before doing it: whether one stdio client serves two `tools/call`
-  requests at once (`MCPClient._request`), and that the hint is a third party's word.
-  accept: an MCP tool with `readOnlyHint` overlaps with its neighbours; two concurrent calls on one client are
-  exercised with a fake server; a server that answers out of order is handled.
-
 - **CACHE.OPENAI-DIRECT** — Direct OpenAI requests carry no prompt cache key
   `feature · alpi · agent · low`
   note: left over from CACHE.OPENAI-KEY, which gave the ChatGPT plan route its key and measured it there. The

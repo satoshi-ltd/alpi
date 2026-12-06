@@ -213,6 +213,8 @@ def _make_tool_class(client: MCPClient, spec) -> type[Tool]:
         name = tool_name
         description = tool_description
         parameters = input_schema
+        # The server's own word (`readOnlyHint`). Calls to one server still go one at a time, under the client's lock: the overlap is with other servers and with native reads.
+        parallel_safe = bool(getattr(spec, "read_only", False))
 
         def run(self, **kwargs: Any) -> ToolResult:
             try:

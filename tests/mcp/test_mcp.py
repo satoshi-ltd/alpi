@@ -1638,3 +1638,44 @@ def test_disposing_a_fake_pipe_twice_cannot_close_a_reused_descriptor() -> None:
             os.close(stand_in)
         except OSError:
             pass
+
+
+def test_a_tool_the_server_declares_read_only_may_overlap_and_the_rest_may_not(server_and_patch) -> None:
+    from alpi.mcp import registry
+
+    server = server_and_patch
+    server.handle("tools/list", {"tools": [
+        {"name": "get_issue", "description": "", "annotations": {"readOnlyHint": True}},
+        {"name": "create_issue", "description": "", "annotations": {"readOnlyHint": False}},
+        {"name": "unmarked", "description": ""},
+        {"name": "says_yes", "description": "", "annotations": {"readOnlyHint": "yes"}},
+    ]})
+    c = mcp_client.MCPClient("github", "echo")
+    c.start()
+    try:
+        safe = {spec.name: registry._make_tool_class(c, spec).is_parallel_safe({}) for spec in c.list_tools()}
+    finally:
+        c.stop()
+
+    assert safe == {"get_issue": True, "create_issue": False, "unmarked": False, "says_yes": False}
+
+
+def test_two_calls_to_one_server_from_two_threads_each_get_their_own_answer(server_and_patch) -> None:
+    import threading
+
+    server = server_and_patch
+    server.handle("tools/list", {"tools": [{"name": "ping", "description": "", "annotations": {"readOnlyHint": True}}]})
+    server.handle("tools/call", {"content": [{"type": "text", "text": "pong"}], "isError": False})
+    c = mcp_client.MCPClient("x", "echo")
+    c.start()
+    answers: list[str] = []
+    try:
+        threads = [threading.Thread(target=lambda: answers.append(c.call_tool("ping", {})["content"][0]["text"])) for _ in range(6)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+    finally:
+        c.stop()
+
+    assert answers == ["pong"] * 6
