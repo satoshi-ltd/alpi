@@ -11,6 +11,11 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## Unreleased
+
+- After a dropped events connection the app catches up on everything the daemon still holds (500 events) instead of the newest 200, so fewer notifications and refreshes are missed after a burst.
+- Works with any alpi the app already supports.
+
 ## v0.10.35 — 2026-12-04 — profile settings without Fallbacks
 
 - The Fallbacks row is gone from a profile's settings: alpi no longer switches a turn to another model when the main one fails; it shows the error.

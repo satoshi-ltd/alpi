@@ -269,6 +269,9 @@ pub fn classify_poll(cursor: Option<u64>, events: &[Value], next_seq: Option<u64
     }
 }
 
+// The daemon keeps 500 events (HISTORY_MAX in alpi/host/events.py): one page of that size is the whole of what a reconnect can catch up on.
+pub const BACKFILL_LIMIT: u64 = 500;
+
 // The daemon's counter only grows, so a head below the cursor the request carried means its history was reset; a head below a cursor that moved on since is just a late answer.
 pub fn history_was_reset(requested: Option<u64>, next_seq: Option<u64>) -> bool {
     matches!((requested, next_seq), (Some(r), Some(n)) if n < r)

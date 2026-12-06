@@ -4042,7 +4042,7 @@ fn subscribe_daemon_events(app: AppHandle) {
                         let mut from = prev;
                         while let Ok(value) = host_client::call(
                             "host.events.history",
-                            serde_json::json!({ "after_seq": from, "limit": 200 }),
+                            serde_json::json!({ "after_seq": from, "limit": crate::event_dispatch::BACKFILL_LIMIT }),
                         ) {
                             let next = value.get("next_seq").and_then(|v| v.as_u64());
                             if history_was_reset(Some(from), next) {
