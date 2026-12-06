@@ -92,14 +92,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: the call that raises it is named from a failing run; the hub drops a second post of one turn with the
   same text, or the reason it must not is written down; a test.
 
-- **KB.INGEST-WRITE-AREAS** — `knowledge` ingest writes without the file tools' write denylist
-  `bug · alpi · agent · low`
-  note: found by the review of SEC.BG-META, read and not reproduced. `knowledge` takes its root through
-  `resolve_path(path)` without `for_write` ([knowledge_base.py](../alpi/tools/knowledge_base.py)), so
-  `schedule/`, `memories/` and `run/` are not refused as a wiki root; only `tools.write_paths` applies. Pages are
-  `.md` files with fixed names, so it cannot plant a job or a job file.
-  accept: a wiki root inside a write-denied area is refused; a test.
-
 - **SESSION.SEARCH-SELF** — `session_search` may return the conversation that is asking
   `bug · alpi · agent · low`
   note: from the harness analysis of 2026-12-04, read and not reproduced: outside the TUI the current session is

@@ -60,6 +60,7 @@
 - Stored conversations keep code that only names a secret: `client_secret=self.client_secret)` or `TOKEN=get_token()` used to be saved as `…=[REDACTED]`, closing bracket included, and a resumed session read the broken line back. Real values after `token=`, `api_key=` and `client_secret=` are still removed.
 - The check on dangerous shell commands also reads a command with its braces expanded and its disguising quotes removed: `rm -rf ~` written as `{rm,-rf,~}`, `$'\x72\x6d' -rf ~` or `r''m -rf ~` is no longer classified as safe, and a word with more brace groups than can be followed asks first. A command hidden behind a variable still is not seen.
 - A shell command that names one of those credential files (`cat ~/.git-credentials`, `cp ~/.kube/config …`, a history file) is refused as the file tools already refused it: both now read one list. A command that passes such a file on purpose, like `kubectl --kubeconfig ~/.kube/config`, is refused too.
+- `knowledge` no longer writes pages under `schedule/`, `memories/` or the other folders of the profile that the file tools may not write: a wiki root there is refused for `ingest` and `maintain`.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

@@ -127,9 +127,9 @@ def _repair_allowed(root: Path) -> bool:
         return False
 
 
-def _knowledge_root(home: Path, path: str = "") -> Path:
+def _knowledge_root(home: Path, path: str = "", *, for_write: bool = False) -> Path:
     if path:
-        return resolve_path(path)
+        return resolve_path(path, for_write=for_write)
     return _workspace_root_for(home).joinpath(*_KNOWLEDGE_REL).resolve()
 
 
@@ -1522,7 +1522,11 @@ class Knowledge(Tool):
     ) -> ToolResult:
         action = (action or "").strip().lower()
         opened = _page_at(get_home(), path) if action == "search" else None
-        root = opened[0] if opened else _knowledge_root(get_home(), path)
+        try:
+            # ingest and maintain write pages under the root: the areas the file tools may not write are not a wiki.
+            root = opened[0] if opened else _knowledge_root(get_home(), path, for_write=action in ("ingest", "maintain"))
+        except ValueError as e:
+            return ToolResult(ok=False, output="", error=str(e))
         try:
             if action == "search":
                 query = query.strip() if isinstance(query, str) else ""

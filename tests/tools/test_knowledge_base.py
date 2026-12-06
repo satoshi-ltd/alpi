@@ -2901,3 +2901,31 @@ def test_search_opens_a_page_of_the_bundle_the_index_holds(tmp_home: Path, tmp_p
 
     refused = kb.Knowledge().run(action="search", path=str(default / "concepts" / "polaris.md"))
     assert not refused.ok and refused.error.startswith("Empty query")
+
+
+@pytest.mark.parametrize("area", ["schedule", "memories", "run"])
+@pytest.mark.parametrize("action", ["ingest", "maintain"])
+def test_a_wiki_root_inside_an_area_the_file_tools_may_not_write_is_refused(tmp_path: Path, monkeypatch, area: str, action: str) -> None:
+    from alpi.tools.knowledge_base import Knowledge
+
+    home = tmp_path / ".alpi"
+    (home / area).mkdir(parents=True)
+    monkeypatch.setenv("ALPI_HOME", str(home))
+    source = tmp_path / "note.md"
+    source.write_text("# note\n\ntext\n")
+
+    result = Knowledge().run(action=action, path=str(home / area), source_path=str(source), topic="note")
+
+    assert not result.ok and area in result.error and list((home / area).iterdir()) == []
+
+
+def test_searching_a_root_inside_those_areas_is_still_a_read(tmp_path: Path, monkeypatch) -> None:
+    from alpi.tools.knowledge_base import Knowledge
+
+    home = tmp_path / ".alpi"
+    (home / "memories").mkdir(parents=True)
+    monkeypatch.setenv("ALPI_HOME", str(home))
+
+    result = Knowledge().run(action="search", query="anything", path=str(home / "memories"))
+
+    assert "cannot write" not in (result.error or "")
