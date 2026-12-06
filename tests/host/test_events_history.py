@@ -196,3 +196,22 @@ def test_jsonl_compacts_after_compact_every_writes(
     # Memory ring agrees.
     out = asyncio.run(host_events._history_handler({}, srv))
     assert [e["data"]["i"] for e in out["events"]] == list(range(90, 100))
+
+
+def test_history_says_when_it_may_no_longer_hold_what_the_cursor_asks_for(root: Path, monkeypatch) -> None:
+    srv = _reset_state(root)
+    monkeypatch.setattr(host_events, "HISTORY_MAX", 5)
+    for n in range(3):
+        host_events.emit("probe", {"n": n})
+    whole = asyncio.run(host_events._history_handler({"after_seq": 1}, srv))
+    assert whole["gap"] is False and [e["data"]["n"] for e in whole["events"]] == [1, 2]
+
+    assert asyncio.run(host_events._history_handler({"after_seq": 0, "limit": 2}, srv))["gap"] is True
+    assert asyncio.run(host_events._history_handler({}, srv))["gap"] is False
+
+    for n in range(3, 12):
+        host_events.emit("probe", {"n": n})
+    held = asyncio.run(host_events._history_handler({"after_seq": 1}, srv))
+    assert held["gap"] is True and len(held["events"]) <= 5
+    newest = held["events"][-1]["seq"]
+    assert asyncio.run(host_events._history_handler({"after_seq": newest - 1}, srv))["gap"] is False

@@ -132,3 +132,76 @@ async def test_idle_subscriber_receives_keepalive_ping(
         await writer.wait_closed()
     finally:
         await srv.stop()
+
+
+@pytest.mark.asyncio
+async def test_a_subscriber_that_overflows_is_told_to_subscribe_again(monkeypatch) -> None:
+    assert data_events.SUBSCRIBER_QUEUE_MAX < data_events.HISTORY_MAX
+    monkeypatch.setattr(data_events, "SUBSCRIBER_QUEUE_MAX", 4)
+    sent: list[dict] = []
+    reading = asyncio.Event()
+
+    async def slow_reader(frame: dict) -> None:
+        sent.append(frame)
+        if frame.get("event") == "probe":
+            await reading.wait()
+
+    feed = asyncio.create_task(data_events._subscribe_handler({}, None, slow_reader))
+    await asyncio.wait_for(_until(lambda: bool(sent)), timeout=2)
+    data_events.emit("probe", {"n": 0}, history=False)
+    await asyncio.wait_for(_until(lambda: len(sent) == 2), timeout=2)
+    for n in range(1, 12):
+        data_events.emit("probe", {"n": n}, history=False)
+    await asyncio.sleep(0.05)
+    reading.set()
+
+    with pytest.raises(host_server.HandlerError) as ended:
+        await asyncio.wait_for(feed, timeout=2)
+    assert ended.value.code == data_events.SUBSCRIBER_OVERFLOW and ended.value.message == "subscriber-overflow"
+    delivered = [frame["data"]["n"] for frame in sent if frame.get("event") == "probe"]
+    assert delivered and delivered == sorted(delivered) and len(delivered) < 12
+    assert not data_events._subscribers
+
+
+async def _until(reached) -> None:
+    while not reached():
+        await asyncio.sleep(0.01)
+
+
+@pytest.mark.asyncio
+async def test_the_overflow_reaches_a_client_as_an_error_frame(short_tmp: Path, monkeypatch) -> None:
+    home = short_tmp / "h"
+    home.mkdir()
+    load_or_generate(home)
+    monkeypatch.setattr(data_events, "SUBSCRIBER_QUEUE_MAX", 2)
+    srv = host_server.Server(home=home)
+    data_events.register(srv)
+    await srv.start()
+    try:
+        reader, writer = await asyncio.open_unix_connection(str(srv.socket_path()))
+        writer.write((json.dumps({"id": "s", "method": "host.events.subscribe", "params": {}}) + "\n").encode())
+        await writer.drain()
+        assert json.loads(await asyncio.wait_for(reader.readline(), timeout=2))["event"] == "subscribed"
+        for n in range(400):
+            data_events.emit("probe", {"n": n, "pad": "x" * 2000}, history=False)
+        frames = []
+        while True:
+            line = await asyncio.wait_for(reader.readline(), timeout=5)
+            if not line:
+                break
+            frames.append(json.loads(line))
+        assert frames[-1]["error"]["message"] == "subscriber-overflow" and frames[-1]["id"] == "s"
+        writer.close()
+    finally:
+        await srv.stop()
+
+
+def test_the_clients_backfill_as_much_as_the_daemon_keeps() -> None:
+    import re
+
+    repo = Path(__file__).resolve().parents[2]
+    desktop = int(re.search(r"BACKFILL_LIMIT: u64 = (\d+);", (repo / "desktop/src-tauri/src/event_dispatch.rs").read_text()).group(1))
+    mobile = int(re.search(r"BACKFILL_LIMIT = (\d+)", (repo / "mobile/src/hooks/useEvents.jsx").read_text()).group(1))
+
+    assert desktop >= data_events.HISTORY_MAX and mobile >= data_events.HISTORY_MAX
+    assert "BACKFILL_LIMIT" in (repo / "desktop/src-tauri/src/lib.rs").read_text()

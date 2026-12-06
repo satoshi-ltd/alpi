@@ -92,18 +92,15 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: the call that raises it is named from a failing run; the hub drops a second post of one turn with the
   same text, or the reason it must not is written down; a test.
 
-- **EVENTS.OVERFLOW** — An event subscriber that falls behind loses events without knowing
-  `bug · alpi, desktop, mobile · agent · normal`
-  note: the other half of DAEMON.CHAT-STREAM, taken out of it on 2026-12-06 after review. A subscriber whose queue
-  of 1,024 is full drops frames in silence ([events.py](../alpi/host/events.py), `_safe_put`). Ending the
-  subscription is not enough: over WebSocket a handler that returns sends nothing, so the phone waits out its
-  75 s watchdog and a remote desktop its 75 s read timeout before reconnecting; and the history ring holds 500
-  events against a queue of 1,024, so the backfill cannot cover what was dropped, and `host.events.history` gives
-  no sign of a gap. Read, not reproduced.
-  accept: an overflowing subscriber gets a terminal frame both clients treat as "reconnect now" (check the phone's
-  retry and the desktop's `refused` backoff), the queue is smaller than the history ring, and the history reply
-  says when the requested `seq` is older than what it holds; older clients ignore the new field; tests on the
-  daemon and in both clients.
+- **DESK.EVENTS-GAP** — The desktop does not reload when the history could not cover what it missed
+  `bug · desktop · agent · normal`
+  note: left over from EVENTS.OVERFLOW on 2026-12-06. `host.events.history` now answers `gap: true`, and the
+  desktop asks for the whole ring of 500, but it still replays what it gets and moves its cursor: when the ring
+  rolled during a burst, an `agent.message`, an approval or an inbox row in the dropped part raises no
+  notification and no refresh ([lib.rs](../desktop/src-tauri/src/lib.rs), `subscribe_daemon_events`). The phone
+  reloads its screens on every resubscribe. Its backoff after an overflow also never resets (4, 8, 10 s).
+  accept: on `gap: true` the desktop reloads the active daemon's inbox, approvals and open session once; an
+  older daemon without the field behaves as today; a Rust test for the decision and a JS test for the reload.
 
 - **MCP.READ-ONLY-PARALLEL** — MCP tools that declare themselves read-only never overlap
   `feature · alpi · agent · low`

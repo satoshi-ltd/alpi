@@ -56,6 +56,9 @@ def _next_seq() -> int:
 HISTORY_MAX = 500
 COMPACT_EVERY = 50
 PING_PERIOD_S = 25.0
+# Below HISTORY_MAX: what an overflowing subscriber misses is still in the history it backfills from.
+SUBSCRIBER_QUEUE_MAX = 256
+SUBSCRIBER_OVERFLOW = -32030
 
 _history: deque[dict[str, Any]] = deque(maxlen=HISTORY_MAX)
 _history_lock = threading.Lock()
@@ -221,12 +224,16 @@ def emit(kind: str, data: dict[str, Any] | None = None, *, history: bool = True)
     _notify_listeners(kind, payload["data"])
 
 
+class _Feed(asyncio.Queue):
+    overflowed = False
+
+
 def _safe_put(queue: asyncio.Queue, payload: dict[str, Any]) -> None:
     try:
         queue.put_nowait(payload)
     except asyncio.QueueFull:
-        # Drop instead of blocking emitters.
-        pass
+        # Never block an emitter; the subscriber is told to reconnect instead of being left with a gap it cannot see.
+        queue.overflowed = True
 
 
 async def _subscribe_handler(
@@ -244,7 +251,7 @@ async def _subscribe_handler(
     else:
         kinds = None
 
-    queue: asyncio.Queue = asyncio.Queue(maxsize=1024)
+    queue: asyncio.Queue = _Feed(maxsize=SUBSCRIBER_QUEUE_MAX)
     entry = (queue, kinds)
     with _lock:
         _subscribers.add(entry)
@@ -262,6 +269,12 @@ async def _subscribe_handler(
                 except (ConnectionResetError, BrokenPipeError):
                     return
                 continue
+            if queue.overflowed:
+                # An error frame is what both clients already read as "this stream is over, subscribe again".
+                raise host_server.HandlerError(
+                    SUBSCRIBER_OVERFLOW, "subscriber-overflow",
+                    data={"detail": "this subscriber fell behind; subscribe again and backfill from host.events.history"},
+                )
             try:
                 await send_frame(payload)
             except (ConnectionResetError, BrokenPipeError):
@@ -290,15 +303,19 @@ async def _history_handler(
 
     with _history_lock:
         items = list(_history)
+    # The ring is full and its oldest entry is past the cursor: older events may have been dropped from it.
+    oldest = items[0].get("seq") if items else None
+    gap = after_seq is not None and len(items) >= HISTORY_MAX and isinstance(oldest, int) and oldest > after_seq
     if after_seq is not None:
         items = [it for it in items if isinstance(it.get("seq"), int) and it["seq"] > after_seq]
     if kinds is not None:
         items = [it for it in items if it.get("event") in kinds]
     if len(items) > limit:
         items = items[-limit:]
+        gap = True
     with _seq_lock:
         next_seq = _seq_counter
-    return {"events": items, "next_seq": next_seq}
+    return {"events": items, "next_seq": next_seq, "gap": gap}
 
 
 __all__ = ["add_listener", "emit", "register", "remove_listener"]

@@ -1377,7 +1377,15 @@ queries those stores, not ``host.events.history``.
   subscribing, deduping by `seq`. Subscribe-then-backfill is
   mandatory: history-then-subscribe leaves a race window where a
   frame fired between the two calls is counted in the daemon's
-  `seq` but never reaches the client.
+  `seq` but never reaches the client. A subscriber that falls 256
+  events behind is ended with an error frame, `-32030
+  subscriber-overflow`: a client treats any error frame on this stream
+  as its end, subscribes again and backfills. `host.events.history`
+  answers `gap: true` when it may no longer hold everything after the
+  cursor (its ring of 500 is full and starts later, or the page was cut
+  by `limit`); a client that sees it reloads its state instead of
+  trusting the replay. The field is optional for a client: the phone
+  reloads on every resubscribe, the desktop asks for the whole ring.
 - **`host.events.history`** — bounded backfill, seq-only contract:
   `{after_seq?, limit?, kinds?}` → `{events, next_seq}`. Recent
   events are kept in memory and in `<server.home>/host/events.jsonl`;
