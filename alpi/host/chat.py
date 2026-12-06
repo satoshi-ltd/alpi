@@ -20,6 +20,7 @@ _session_active: dict[tuple[str, str], Any] = {}  # (profile, session_id) -> Eng
 _session_locks: dict[tuple[str, str], asyncio.Lock] = {}
 _HEARTBEAT_PERIOD_S = 5.0
 _PRE_HEARTBEAT_PERIOD_S = 2.0
+SEND_FRAME_TIMEOUT_SECONDS = 20.0
 _CLAIMING = object()  # placeholder in _session_active while an existing session's turn is being prepared
 
 
@@ -358,7 +359,8 @@ async def _data_chat_send(
             if not stream_alive:
                 return
             try:
-                await send_frame(frame)
+                # Bounded so a client that stopped reading cannot pin the session lock.
+                await asyncio.wait_for(send_frame(frame), timeout=SEND_FRAME_TIMEOUT_SECONDS)
             except Exception:  # noqa: BLE001
                 stream_alive = False
 

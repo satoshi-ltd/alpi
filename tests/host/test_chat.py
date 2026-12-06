@@ -1555,3 +1555,33 @@ async def test_send_mention_tells_the_client_when_the_peer_shares_history(monkey
     assert tool_end["ok"] is True and tool_end["output"] == expected
     assert reply["text"] == expected
     assert logged["assistant"] == expected
+
+
+@pytest.mark.asyncio
+async def test_a_client_that_stops_reading_does_not_hold_the_turn_or_its_replay_file(monkeypatch, short_tmp: Path) -> None:
+    home = short_tmp / "h"
+    home.mkdir()
+    load_or_generate(home)
+    _patch_engine(monkeypatch)
+    from alpi.host import _chat_events
+    from alpi.host import chat as dc
+    monkeypatch.setattr(dc, "_resolve_home", lambda profile: home)
+    monkeypatch.setattr(dc, "SEND_FRAME_TIMEOUT_SECONDS", 0.2, raising=False)
+    sent: list[dict] = []
+
+    async def stalled(frame: dict) -> None:
+        if frame.get("event") == "session_start":
+            sent.append(frame)
+            return
+        await asyncio.Event().wait()
+
+    await asyncio.wait_for(
+        dc._data_chat_send({"profile": "default", "text": "hello", "request_id": "r-stall"}, host_server.Server(home=home), stalled),
+        timeout=10,
+    )
+
+    session_id = sent[0]["session_id"]
+    stored = json.dumps(_chat_events.read_tail(home, session_id)["records"])
+    assert '"event": "done"' in stored
+    key = dc.session_key("default", session_id)
+    assert key not in dc._session_active and not (key in dc._session_locks and dc._session_locks[key].locked())

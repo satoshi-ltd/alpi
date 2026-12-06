@@ -1134,9 +1134,11 @@ Verb namespaces in current shape:
   without losing the model's reply. A 5-second `heartbeat` frame is
   woven into the same stream so a long-running tool with no deltas
   doesn't fool the client's stall watchdog. The daemon-side emit
-  path catches `send_frame` failures and switches to "drain + persist
+  path catches `send_frame` failures, and gives up a frame the client has
+  not taken in 20 s, and switches to "drain + persist
   only" so the sidecar still captures `reply` + `done` after the
-  socket dies. **`host.chat.follow`** (stream, `{profile, session_id,
+  socket dies or its client stops reading; that client sees no `done` on
+  the live stream and recovers through `host.chat.events_since`. **`host.chat.follow`** (stream, `{profile, session_id,
   after_seq, turn_request_id}`) attaches to the turn a session is running: it answers
   `follow_start {request_id, session_id}`, replays the sidecar frames
   with `seq > after_seq`, then forwards each new frame as it is

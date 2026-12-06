@@ -82,6 +82,19 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
+- **EVENTS.OVERFLOW** — An event subscriber that falls behind loses events without knowing
+  `bug · alpi, desktop, mobile · agent · normal`
+  note: the other half of DAEMON.CHAT-STREAM, taken out of it on 2026-12-06 after review. A subscriber whose queue
+  of 1,024 is full drops frames in silence ([events.py](../alpi/host/events.py), `_safe_put`). Ending the
+  subscription is not enough: over WebSocket a handler that returns sends nothing, so the phone waits out its
+  75 s watchdog and a remote desktop its 75 s read timeout before reconnecting; and the history ring holds 500
+  events against a queue of 1,024, so the backfill cannot cover what was dropped, and `host.events.history` gives
+  no sign of a gap. Read, not reproduced.
+  accept: an overflowing subscriber gets a terminal frame both clients treat as "reconnect now" (check the phone's
+  retry and the desktop's `refused` backoff), the queue is smaller than the history ring, and the history reply
+  says when the requested `seq` is older than what it holds; older clients ignore the new field; tests on the
+  daemon and in both clients.
+
 - **CHILD.STDIN** — The daemon's own child turns and helpers still inherit its stdin
   `bug · alpi · agent · low`
   note: found by the review of SKILL.STDIN, read and not reproduced. The `alpi chat --once` children the scheduler
@@ -90,20 +103,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   read `sys.stdin`, so a child that reaches them could wait on it.
   accept: each of those launches passes `stdin=DEVNULL` (MCP servers keep their pipe); a test with a blocking
   stdin for the scheduler child.
-
-- **DAEMON.CHAT-STREAM** — A stalled client does not stop a turn's replay file or its lock (D10, D15)
-  `bug · alpi · agent · normal`
-  note: in [chat.py](../alpi/host/chat.py) (`:349-364`, `:372-376`, `:409-455`) one consumer loop persists a frame
-  and then awaits `send_frame`. When the client stops reading, the sidecar stops too (a second device tailing sees
-  nothing), heartbeats stop, the unbounded queue takes the rest of the turn and the session stays busy after the
-  engine ends. Each token is its own frame: a thread hop, a redaction and a file append
-  ([_chat_events.py](../alpi/host/_chat_events.py) `:70-103`). In [events.py](../alpi/host/events.py)
-  (`:224-229`, `:247`) a subscriber whose queue is full loses frames with no sign of it. Read, not reproduced.
-  accept: adjacent `assistant_delta` or `reasoning_delta` frames already waiting in the queue are merged before
-  they are persisted and sent (no added delay); a wire send that does not finish in time marks the stream dead
-  while persistence continues to `done` and the session lock is released (a test with a `send_frame` that never
-  returns); an event subscriber that overflows is closed, so the client backfills through `host.events.history`.
-  scope (2026-12-02): Keep the send timeout and closing a client that overflows; drop the delta merging.
 
 - **HARN.BATCH-PARALLEL** — Read-only tool calls in one batch overlap (H7)
   `feature · alpi · agent · low`
