@@ -376,6 +376,12 @@ carry `text` and `code`; `detail` reaches the TUI, `--once` (`[error] text (deta
 text (detail)`. ALP peer replies carry only the sentence. Chat-level codes such as `busy` share
 the `code` field.
 
+Requests on one WebSocket overlap: each plain request runs as its own task, so replies can arrive in another order
+than the requests were sent (clients match them by `id`); a stream and a change of connection policy keep the
+socket's order. The per-device limit on requests in flight still counts them: past it a request is refused with
+`too-many-requests`. A revoked or evicted device, and a daemon that stops, have the requests in flight cancelled; a
+client that just disconnects does not: what it asked for is finished and audited.
+
 The apps put the daemon's own protocol errors in plain words through one shared map,
 `common/plainError.mjs` (fixtures in `common/plainError.fixtures.mjs`, exercised by both clients):
 `too-many-connections`, `too-many-requests`, `forbidden`, `method-not-found` and the close reasons

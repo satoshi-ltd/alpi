@@ -328,6 +328,8 @@ class Server:
         )
         self._ws_connections: set[ServerConnection] = set()
         self._ws_tasks: dict[ServerConnection, asyncio.Task[Any]] = {}
+        # Strong references: a request outlives its socket's handler when the client just disconnects, and the loop holds tasks weakly.
+        self._ws_requests: set[asyncio.Task[None]] = set()
         self._ws_identities: dict[ServerConnection, tuple[str, str]] = {}
         self._ws_policies: dict[ServerConnection, AuthPolicy] = {}
         self._ws_by_device: dict[tuple[str, str], set[ServerConnection]] = defaultdict(set)
@@ -507,6 +509,11 @@ class Server:
                 await asyncio.gather(*close_tasks, return_exceptions=True)
             for task in pending_handlers:
                 task.cancel("server-stop")
+            requests = list(self._ws_requests)
+            for task in requests:
+                task.cancel("server-stop")
+            if requests:
+                await asyncio.wait(requests, timeout=self._ws_close_timeout)
             await self._ws_server.wait_closed()
             self._ws_server = None
         if self._server is not None:
@@ -615,6 +622,35 @@ class Server:
                 if replying:
                     self._ws_policy_replies.pop(ws, None)
 
+        # A stream and a policy change keep the socket's order; any other request runs beside the ones after it.
+        running: set[asyncio.Task[None]] = set()
+
+        def settled(task: asyncio.Task[None]) -> None:
+            running.discard(task)
+            self._ws_requests.discard(task)
+
+        async def beside(line: str, body: dict[str, Any], meta: "AuthMeta") -> None:
+            try:
+                await dispatch(line, body, meta)
+            except websockets.ConnectionClosed:
+                pass
+            except Exception:  # noqa: BLE001
+                log.exception("host websocket request crashed")
+                try:
+                    await send({"id": body.get("id"), "error": {"code": -32603, "message": "internal-error"}})
+                except Exception:  # noqa: BLE001
+                    pass
+
+        async def serve(line: str, body: dict[str, Any], meta: "AuthMeta") -> None:
+            method = str(body.get("method") or "")
+            if method in self.stream_handlers or method in _POLICY_MUTATING_METHODS or len(running) >= self._ws_max_rpcs_per_device:
+                await dispatch(line, body, meta)
+                return
+            task = asyncio.create_task(beside(line, body, meta))
+            running.add(task)
+            self._ws_requests.add(task)
+            task.add_done_callback(settled)
+
         if len(self._ws_connections) >= self._ws_max_connections:
             self._ws_metrics.handshakes_rejected += 1
             source = _ws_source(ws, self._ws_trusted_proxies)
@@ -700,7 +736,7 @@ class Server:
                 })
                 await ws.close(code=1013, reason="Device connection limit reached")
                 return
-            await dispatch(line, body, meta)
+            await serve(line, body, meta)
             async for message in ws:
                 authenticated = await self._authenticate_websocket_message(message, send, origin=origin, log_key=source)
                 if authenticated is None:
@@ -719,7 +755,11 @@ class Server:
                     })
                     await ws.close(code=1008, reason="Socket identity changed")
                     return
-                await dispatch(line, body, meta)
+                await serve(line, body, meta)
+        except asyncio.CancelledError:
+            for task in list(running):
+                task.cancel()
+            raise
         except websockets.ConnectionClosed as closed:
             if preauth and not _clean_close(closed):
                 self._ws_auth_failures.admit(source, None)
@@ -728,6 +768,10 @@ class Server:
         except Exception:  # noqa: BLE001
             log.exception("host websocket connection crashed")
         finally:
+            # The close reaches this handler before its cancellation, so revocation is detected here; a client that just went away keeps its requests, which finish and are audited.
+            if ws in self._ws_revoking:
+                for task in list(running):
+                    task.cancel()
             self._release_preauth(source, preauth)
             self._unregister_websocket(ws)
 

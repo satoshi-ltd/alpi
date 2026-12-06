@@ -2374,3 +2374,181 @@ async def test_a_large_first_frame_with_a_disabled_token_is_logged_as_such(short
         assert any(r.getMessage().startswith("host websocket refused: connection disabled") for r in caplog.records)
     finally:
         await server.stop()
+
+
+@pytest.mark.asyncio
+async def test_a_slow_request_does_not_hold_the_requests_behind_it_on_the_same_socket(short_tmp: Path, monkeypatch) -> None:
+    import asyncio
+    from alpi.host import connections
+
+    server, url = await _start_security_test_server(short_tmp, monkeypatch)
+    _connection, device = connections.create_connection("Team")
+    release = asyncio.Event()
+    finished: list[str] = []
+
+    async def slow(params, _server):
+        await release.wait()
+        finished.append(str(params.get("tag")))
+        return {"slow": True}
+
+    def slow_request(name: str) -> str:
+        return json.dumps({"id": name, "method": "host.slow", "params": {"auth_token": device["token"], "tag": name}})
+
+    server.register("host.slow", slow)
+    server._ws_max_rpcs_per_device = 3
+    ws = await websockets.connect(url)
+    try:
+        await ws.send(slow_request("slow"))
+        await ws.send(_ws_request(device["token"], "fast-1"))
+        await ws.send(_ws_request(device["token"], "fast-2"))
+        first = [json.loads(await asyncio.wait_for(ws.recv(), timeout=2)) for _ in range(2)]
+        assert sorted(reply["id"] for reply in first) == ["fast-1", "fast-2"] and all(reply["result"]["pong"] for reply in first)
+
+        for name in ("slow-2", "slow-3", "over"):
+            await ws.send(slow_request(name))
+        refused = json.loads(await asyncio.wait_for(ws.recv(), timeout=2))
+        assert refused["id"] == "over" and refused["error"]["message"] == "too-many-requests"
+
+        release.set()
+        done = [json.loads(await asyncio.wait_for(ws.recv(), timeout=2)) for _ in range(3)]
+        assert sorted(reply["id"] for reply in done) == ["slow", "slow-2", "slow-3"] and all(reply["result"]["slow"] for reply in done)
+
+        release.clear()
+        await ws.send(slow_request("left"))
+        async def until(reached) -> None:
+            while not reached():
+                await asyncio.sleep(0.01)
+
+        await asyncio.wait_for(until(lambda: server._ws_rpc_counts != {}), timeout=2)
+        await ws.close()
+        release.set()
+        await asyncio.wait_for(until(lambda: "left" in finished), timeout=2)
+        await asyncio.sleep(0.05)
+        assert server._ws_rpc_counts == {}
+    finally:
+        release.set()
+        await ws.close()
+        await server.stop()
+
+
+@pytest.mark.asyncio
+async def test_revoking_a_device_cancels_the_requests_it_has_in_flight(short_tmp: Path, monkeypatch) -> None:
+    import asyncio
+    from alpi.host import connections
+
+    server, url = await _start_security_test_server(short_tmp, monkeypatch)
+    connection, device = connections.create_connection("Team")
+    server._ws_auth_recheck = 0.05
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def slow(_params, _server):
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    server.register("host.slow", slow)
+    ws = await websockets.connect(url)
+    try:
+        await ws.send(json.dumps({"id": "slow", "method": "host.slow", "params": {"auth_token": device["token"]}}))
+        await asyncio.wait_for(started.wait(), timeout=2)
+        assert connections.revoke_device(connection["id"], device["id"])
+        with pytest.raises(websockets.ConnectionClosedError):
+            await asyncio.wait_for(ws.recv(), timeout=2)
+        assert ws.close_code == 1008
+        await asyncio.wait_for(cancelled.wait(), timeout=2)
+        await asyncio.sleep(0.05)
+        assert server._ws_rpc_counts == {}
+    finally:
+        await ws.close()
+        await server.stop()
+
+
+@pytest.mark.asyncio
+async def test_a_request_that_crashes_beside_others_answers_and_leaves_the_socket_open(short_tmp: Path, monkeypatch) -> None:
+    import asyncio
+    from alpi.host import connections
+
+    server, url = await _start_security_test_server(short_tmp, monkeypatch)
+    _connection, device = connections.create_connection("Team")
+    real = server._handle_request
+
+    async def crashing(line, send, **kwargs):
+        if '"host.boom"' in line:
+            raise RuntimeError("after the handler")
+        await real(line, send, **kwargs)
+
+    monkeypatch.setattr(server, "_handle_request", crashing)
+    ws = await websockets.connect(url)
+    try:
+        await ws.send(_ws_request(device["token"], "first"))
+        assert json.loads(await asyncio.wait_for(ws.recv(), timeout=2))["id"] == "first"
+        await ws.send(json.dumps({"id": "boom", "method": "host.boom", "params": {"auth_token": device["token"]}}))
+        failed = json.loads(await asyncio.wait_for(ws.recv(), timeout=2))
+        assert failed == {"id": "boom", "error": {"code": -32603, "message": "internal-error"}}
+        await ws.send(_ws_request(device["token"], "after"))
+        assert json.loads(await asyncio.wait_for(ws.recv(), timeout=2))["id"] == "after"
+    finally:
+        await ws.close()
+        await server.stop()
+
+
+@pytest.mark.asyncio
+async def test_a_stream_still_holds_its_socket_in_order(short_tmp: Path, monkeypatch) -> None:
+    import asyncio
+    from alpi.host import connections
+
+    server, url = await _start_security_test_server(short_tmp, monkeypatch)
+    _connection, device = connections.create_connection("Team")
+    release = asyncio.Event()
+
+    async def wait_stream(_params, _server, send):
+        await release.wait()
+        await send({"done": True})
+
+    server.register_stream("host.wait", wait_stream)
+    ws = await websockets.connect(url)
+    try:
+        await ws.send(json.dumps({"id": "stream", "method": "host.wait", "params": {"auth_token": device["token"]}}))
+        await ws.send(_ws_request(device["token"], "after"))
+        with pytest.raises(asyncio.TimeoutError):
+            await asyncio.wait_for(ws.recv(), timeout=0.3)
+        release.set()
+        assert json.loads(await ws.recv()) == {"id": "stream", "done": True}
+        assert json.loads(await ws.recv())["id"] == "after"
+    finally:
+        release.set()
+        await ws.close()
+        await server.stop()
+
+
+@pytest.mark.asyncio
+async def test_stopping_the_server_cancels_the_requests_in_flight(short_tmp: Path, monkeypatch) -> None:
+    import asyncio
+    from alpi.host import connections
+
+    server, url = await _start_security_test_server(short_tmp, monkeypatch)
+    _connection, device = connections.create_connection("Team")
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def slow(_params, _server):
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    server.register("host.slow", slow)
+    ws = await websockets.connect(url)
+    try:
+        await ws.send(json.dumps({"id": "slow", "method": "host.slow", "params": {"auth_token": device["token"]}}))
+        await asyncio.wait_for(started.wait(), timeout=2)
+    finally:
+        await server.stop()
+        await ws.close()
+    assert cancelled.is_set() and server._ws_requests == set() and server._ws_rpc_counts == {}

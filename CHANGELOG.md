@@ -52,6 +52,7 @@
 - Deleting many sessions at once (a first retention sweep, a bulk delete from an app) no longer holds a profile's turns for minutes: the run journals are read once per batch of 50 sessions instead of once per session, and a waiting turn gets through between batches.
 - The notifications inbox answers faster on a daemon with a full one: the stored rows are cleaned once after each change instead of on every listing or read, and cleaning them is several times faster (it took about a quarter of a second per operation, during which the daemon served nothing else).
 - Shell commands run under bash, not `sh`, wherever the host has it, on every system. On Linux and in the Docker image a command written for bash (`${var//a/b}`, arrays, `[[ ]]`) used to fail with `Bad substitution`. The agent is told which shell it has. A command that relied on `sh` behaviour, such as `echo` expanding `\n` by itself (macOS included), needs `printf`.
+- A slow request no longer holds the others that share its connection: the phone, which sends everything to a daemon over one socket, gets its quick answers while a slow one is still being worked on. Replies may arrive in a different order than the requests; the apps already match them by id.
 
 ## v0.19.68 — 2026-12-04 — a turn never switches model on its own
 

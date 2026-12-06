@@ -91,18 +91,6 @@ journals of 30 days (7,747 runs) and one long coding session.
   accept: each of those launches passes `stdin=DEVNULL` (MCP servers keep their pipe); a test with a blocking
   stdin for the scheduler child.
 
-- **DAEMON.WS-CONCURRENT** — A slow request does not hold the other requests on its socket (D6)
-  `bug · alpi · agent · normal`
-  note: [server.py](../alpi/host/server.py) awaits `dispatch` inside `async for message in ws` (`:692`, `:711`), so
-  requests on one socket run one after another; the per-device cap of eight only counts across sockets. The phone
-  multiplexes one socket per daemon (`mobile/src/lib/rpc.js:132`). Measured: a 1 s request followed by two instant
-  ones answered at 1.04, 1.06 and 1.06 s. Fix shape: each non-stream request runs as a task tracked per socket,
-  cancelled on close and counted by `_begin_device_rpc`; the token is still checked per message before the task
-  starts, and the `_ws_policy_replies` grace logic keeps its behaviour.
-  accept: with a fake socket, the two fast replies arrive before the slow one; a ninth concurrent request is
-  refused as today; a token revoked mid-flight still closes the socket with 1008; closing the socket cancels its
-  tasks.
-
 - **DAEMON.CHAT-STREAM** — A stalled client does not stop a turn's replay file or its lock (D10, D15)
   `bug · alpi · agent · normal`
   note: in [chat.py](../alpi/host/chat.py) (`:349-364`, `:372-376`, `:409-455`) one consumer loop persists a frame
