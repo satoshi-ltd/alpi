@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A workgroup member whose reply was refused because the hub posted while it was thinking now answers on the next round. Before, the automatic "still in progress" heartbeat counted as its answer, so the hub's follow-up never woke it and the workgroup sat idle until someone posted again. That heartbeat also no longer wakes the other members as if it were news.
 - Opening a large profile file from an app (a knowledge database, a log) reads only the first 256 KB it shows, off the daemon's main loop, instead of loading the whole file while every other request waits; asking it for a folder or a pipe gets "not a regular file" instead of an internal error.
 - Opening the network settings or pairing a device no longer stalls every other app request for several seconds while the daemon looks for its Tailscale and LAN addresses.
 - The Docker image installs exactly the versions in `uv.lock`, hash-checked, so a build no longer breaks or changes the browser when a new release of a dependency ages in; the browser repair `alpi doctor` prints names the playwright alpi runs.

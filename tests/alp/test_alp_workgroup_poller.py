@@ -30,9 +30,11 @@ def short_tmp() -> Path:
 def _clear_turn_end_stamps():
     service._LAST_TURN_END.clear()
     service._INFLIGHT.clear()
+    service._ADVANCED_CURSORS.clear()
     yield
     service._LAST_TURN_END.clear()
     service._INFLIGHT.clear()
+    service._ADVANCED_CURSORS.clear()
 
 
 # `_should_dispatch` wake decision.
@@ -45,6 +47,41 @@ def test_self_mention_wakes() -> None:
     reason, new_seq = service._should_dispatch("alice", "alice_pk", posts, 0)
     assert reason and "@alice mentioned" in reason
     assert new_seq == 1
+
+
+def test_own_automatic_heartbeat_does_not_swallow_a_later_mention() -> None:
+    posts = [
+        {"seq": 2, "text": "#task #intro @smith @sentinel one line each", "from": "HUB"},
+        {"seq": 3, "text": "sentinel reviews pull requests", "from": "SENTINEL"},
+        {"seq": 4, "text": "waiting on @smith before closing", "from": "HUB"},
+        {"seq": 5, "text": "#working #intro deliverable still in progress (automatic turn heartbeat)", "from": "SMITH"},
+    ]
+    reason, new_seq = service._should_dispatch("smith", "SMITH", posts, 2, hub_pubkey="HUB")
+    assert reason is not None
+    assert new_seq == 5
+    reason, _ = service._should_dispatch("smith", "SMITH", posts, 3, hub_pubkey="HUB")
+    assert reason and "@smith mentioned (seq #4)" in reason
+
+
+def test_a_peer_heartbeat_wakes_no_other_member() -> None:
+    posts = [
+        {"seq": 2, "text": "#task #intro @smith @sentinel one line each", "from": "HUB"},
+        {"seq": 3, "text": "#working #intro deliverable still in progress (automatic turn heartbeat)", "from": "SENTINEL"},
+    ]
+    reason, new_seq = service._should_dispatch("smith", "SMITH", posts, 2, hub_pubkey="HUB")
+    assert reason is None
+    assert new_seq == 3
+
+
+def test_own_reply_still_marks_earlier_posts_answered() -> None:
+    posts = [
+        {"seq": 2, "text": "#task #intro @smith one line", "from": "HUB"},
+        {"seq": 4, "text": "waiting on @smith", "from": "HUB"},
+        {"seq": 5, "text": "smith audits repositories", "from": "SMITH"},
+    ]
+    reason, new_seq = service._should_dispatch("smith", "SMITH", posts, 2, hub_pubkey="HUB")
+    assert reason is None
+    assert new_seq == 5
 
 
 def test_collective_task_with_no_mentions_wakes() -> None:
@@ -240,6 +277,43 @@ async def test_gate_opened_task_dispatches_with_other_turns_on_the_same_profile(
         service._INFLIGHT.pop(("wg_other_a", "lingua"), None)
         service._INFLIGHT.pop(("wg_other_b", "lingua"), None)
     assert spawned == ["wg_fast"]
+
+
+@pytest.mark.asyncio
+async def test_a_stale_cursor_copy_does_not_redispatch_a_round_a_turn_just_closed(
+    short_tmp: Path, monkeypatch,
+) -> None:
+    home = short_tmp / "smith"
+    home.mkdir()
+    posts = [
+        {"seq": 2, "from": "HUB", "text": "#task #intro @smith one line"},
+        {"seq": 3, "from": "SMITH", "text": "#working #intro deliverable still in progress (automatic turn heartbeat)"},
+    ]
+    sub = types.SimpleNamespace(
+        wg_id="wg_d", name="discussion", hub_pubkey="HUB", pipelines={}, launch_pipeline="",
+        pipeline_mode=False, recent_posts=posts, last_responded_seq=1,
+        last_dispatch_at="2026-01-01T00:00:00Z", paused=False,
+    )
+    monkeypatch.setattr("alpi.alp.keys.load_or_generate", lambda home: types.SimpleNamespace(pubkey_b64=lambda: "SMITH"))
+    monkeypatch.setattr(sub_mod, "upsert", lambda *args: None)
+    monkeypatch.setattr(sub_mod, "mutate", lambda *args: None)
+    spawned: list[str] = []
+
+    def fake_spawn(wg_id, coro):
+        spawned.append(wg_id)
+        coro.close()
+
+    async def fake_turn(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(service, "_dispatch_workgroup_turn", fake_turn)
+    monkeypatch.setattr(service, "_spawn_dispatch", fake_spawn)
+    service._advance_member_cursor(home, "wg_d", 2)
+    await service._maybe_dispatch_for_sub(home, "smith", sub)
+    assert spawned == []
+    service._ADVANCED_CURSORS.clear()
+    await service._maybe_dispatch_for_sub(home, "smith", sub)
+    assert spawned == ["wg_d"]
 
 
 @pytest.mark.asyncio
@@ -847,6 +921,134 @@ async def test_pipeline_silent_success_keeps_its_dispatch_cursor(
     )
 
     assert advanced == [8]
+
+
+@pytest.mark.asyncio
+async def test_failed_member_turn_after_its_heartbeat_closes_its_round(
+    short_tmp: Path, monkeypatch,
+) -> None:
+    import sys as _sys
+
+    from alpi.alp import workgroup_client
+
+    home = short_tmp / "alice"
+    home.mkdir()
+    (home / "alp").mkdir()
+    advanced, heartbeats = [], []
+    real_create = service.asyncio.create_subprocess_exec
+
+    async def fake_create(*argv, **kw):
+        return await real_create(
+            _sys.executable, "-c", "import sys, time; time.sleep(1.6); sys.exit(1)",
+            stdout=service.asyncio.subprocess.PIPE,
+            stderr=service.asyncio.subprocess.PIPE,
+        )
+
+    async def fake_post(_home, wg_id, body):
+        heartbeats.append(body)
+        return {"seq": 9}
+
+    monkeypatch.setattr(service.asyncio, "create_subprocess_exec", fake_create)
+    monkeypatch.setattr(service, "_working_after_for", lambda _home: 1)
+    monkeypatch.setattr(workgroup_client, "post", fake_post)
+    monkeypatch.setattr(
+        service, "_advance_member_cursor",
+        lambda _home, _wg_id, seq: advanced.append(seq),
+    )
+
+    await service._dispatch_workgroup_turn(
+        home, profile="alice", wg_id="wg_y", wg_name="discussion",
+        reason="deliberation task", pipeline=False, member_responded_seq=8, member_turn=True,
+    )
+
+    assert heartbeats and b"(automatic turn heartbeat)" in heartbeats[0]
+    assert advanced == [8]
+
+
+@pytest.mark.asyncio
+async def test_a_heartbeat_still_posting_when_the_turn_ends_counts_once_it_lands(
+    short_tmp: Path, monkeypatch,
+) -> None:
+    import sys as _sys
+
+    from alpi.alp import workgroup_client
+
+    home = short_tmp / "alice"
+    home.mkdir()
+    (home / "alp").mkdir()
+    advanced, landed = [], []
+    real_create = service.asyncio.create_subprocess_exec
+
+    async def fake_create(*argv, **kw):
+        return await real_create(
+            _sys.executable, "-c", "import sys, time; time.sleep(1.6); sys.exit(1)",
+            stdout=service.asyncio.subprocess.PIPE,
+            stderr=service.asyncio.subprocess.PIPE,
+        )
+
+    async def slow_post(_home, wg_id, body):
+        await asyncio.sleep(2.0)
+        landed.append(body)
+        return {"seq": 9}
+
+    monkeypatch.setattr(service.asyncio, "create_subprocess_exec", fake_create)
+    monkeypatch.setattr(service, "_working_after_for", lambda _home: 1)
+    monkeypatch.setattr(workgroup_client, "post", slow_post)
+    monkeypatch.setattr(
+        service, "_advance_member_cursor",
+        lambda _home, _wg_id, seq: advanced.append(seq),
+    )
+
+    await service._dispatch_workgroup_turn(
+        home, profile="alice", wg_id="wg_y", wg_name="discussion",
+        reason="deliberation task", pipeline=False, member_responded_seq=8, member_turn=True,
+    )
+
+    assert landed
+    assert advanced == [8]
+
+
+@pytest.mark.asyncio
+async def test_a_heartbeat_slower_than_the_drain_is_cancelled_and_does_not_close_the_round(
+    short_tmp: Path, monkeypatch,
+) -> None:
+    import sys as _sys
+
+    from alpi.alp import workgroup_client
+
+    home = short_tmp / "alice"
+    home.mkdir()
+    (home / "alp").mkdir()
+    advanced, landed = [], []
+    real_create = service.asyncio.create_subprocess_exec
+
+    async def fake_create(*argv, **kw):
+        return await real_create(
+            _sys.executable, "-c", "import sys, time; time.sleep(1.6); sys.exit(1)",
+            stdout=service.asyncio.subprocess.PIPE,
+            stderr=service.asyncio.subprocess.PIPE,
+        )
+
+    async def hung_post(_home, wg_id, body):
+        await asyncio.sleep(30)
+        landed.append(body)
+
+    monkeypatch.setattr(service.asyncio, "create_subprocess_exec", fake_create)
+    monkeypatch.setattr(service, "_working_after_for", lambda _home: 1)
+    monkeypatch.setattr(service, "_HEARTBEAT_DRAIN_SECONDS", 0.2)
+    monkeypatch.setattr(workgroup_client, "post", hung_post)
+    monkeypatch.setattr(
+        service, "_advance_member_cursor",
+        lambda _home, _wg_id, seq: advanced.append(seq),
+    )
+
+    await service._dispatch_workgroup_turn(
+        home, profile="alice", wg_id="wg_y", wg_name="discussion",
+        reason="deliberation task", pipeline=False, member_responded_seq=8, member_turn=True,
+    )
+
+    assert landed == []
+    assert advanced == []
 
 
 @pytest.mark.asyncio

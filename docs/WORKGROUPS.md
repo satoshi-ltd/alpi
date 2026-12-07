@@ -537,6 +537,14 @@ priority order):
 5. The opener was collective (no `@`-targets) and there is a newer
    non-self post — keeps every member in the loop on shared work.
 
+A profile's own post (other than a `#task`) counts as its answer to every post before it, except
+the automatic turn heartbeat the poller posts mid-turn, which is neither
+an answer nor new content: a turn whose reply was refused as
+`stale-round` still wakes again for the posts that arrived while it was
+thinking, and one member's heartbeat wakes no other member. A turn whose
+heartbeat the hub acknowledged still closes its round when it ends, even on a
+crash or timeout, so a stalling member is not retried in a loop.
+
 When none of these fire, one fallback trigger runs: a member whose
 own latest post in the active task was `#working` (and who has
 posted nothing since) is re-dispatched so the promised delivery

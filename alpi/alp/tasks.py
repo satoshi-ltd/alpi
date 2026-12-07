@@ -182,6 +182,10 @@ CONTINUATION_MARK = "(continuation)"
 CONTINUATIONS_PER_ROUND = 4
 
 
+def is_automatic_heartbeat(text: str) -> bool:
+    return is_working_only(text) and HEARTBEAT_MARK in (text or "")
+
+
 def is_continuation_working(text: str) -> bool:
     return is_working_only(text) and CONTINUATION_MARK in (text or "")
 

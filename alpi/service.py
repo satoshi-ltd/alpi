@@ -1387,6 +1387,12 @@ async def _maybe_dispatch_for_sub(
             sub.wg_id, trigger,
         )
         return True
+    if _ADVANCED_CURSORS.get((str(home), sub.wg_id), 0) > int(sub.last_responded_seq or 0):
+        log.info(
+            "wg poller: %s skipped (a turn that just ended closed this round, reason=%s)",
+            sub.wg_id, trigger,
+        )
+        return True
     log.info(
         "wg poller: %s dispatching turn (reason=%s, member-of)",
         sub.wg_id, trigger,
@@ -1446,7 +1452,11 @@ _INFLIGHT: dict[tuple[str, str], dict] = {}
 _TURN_END_CAP = 512
 # Post-exit pipe EOF is immediate unless a descendant inherited the pipes; an unbounded wait would hold _INFLIGHT forever.
 _POST_EXIT_DRAIN_SECONDS = 5
+# A heartbeat already handed to the hub gets this long to land after its turn ends before it is cancelled.
+_HEARTBEAT_DRAIN_SECONDS = 10
 _LAST_TURN_END: dict[str, float] = {}
+# The poller reads the cursor off-loop before its _INFLIGHT check, so a turn ending in between leaves it a stale copy; this is the fresh one.
+_ADVANCED_CURSORS: dict[tuple[str, str], int] = {}
 
 
 def _stamp_turn_end(wg_id: str) -> None:
@@ -2973,6 +2983,9 @@ def _should_dispatch(
     for p in unprocessed:
         if str(p.get("from") or "") != own_pubkey:
             continue
+        # A heartbeat answers nothing: a turn refused as stale-round must still wake for the posts before it.
+        if wg_tasks.is_automatic_heartbeat(str(p.get("text") or "")):
+            continue
         events = wg_tasks.parse_post(
             str(p.get("text") or ""),
             int(p.get("seq", 0)),
@@ -2990,6 +3003,8 @@ def _should_dispatch(
         if active is not None and seq < active.opened_seq:
             continue
         text = str(post.get("text") or "")
+        if wg_tasks.is_automatic_heartbeat(text):
+            continue
         mentions = wg_tasks.mentions_in(text)
         is_self = str(post.get("from") or "") == own_pubkey
         events = wg_tasks.parse_post(text, seq, str(post.get("from") or ""))
@@ -3542,12 +3557,14 @@ def _working_after_for(home: Path) -> int:
 
 async def _auto_working_after(
     home: Path, wg_id: str, phase: str, delay: int,
-    proc: Any, posts_added: list[int],
+    proc: Any, posts_added: list[int], posting: list[bool] | None = None,
 ) -> bool:
     await asyncio.sleep(delay)
     if proc.returncode is not None or posts_added[0] > 0:
         return False
     from alpi.alp import workgroup_client
+    if posting is not None:
+        posting[0] = True
     try:
         await workgroup_client.post(
             home, wg_id,
@@ -4029,12 +4046,13 @@ async def _dispatch_workgroup_turn(
         "started_at": started_at,
     }
     working_task: asyncio.Task | None = None
+    heartbeat_posting = [False]
     working_after = _working_after_for(home) if member_turn and not pipeline else 0
     if working_after > 0:
         phase = str((write_scope or {}).get("phase") or "active-task")
         working_task = asyncio.create_task(
             _auto_working_after(
-                home, wg_id, phase, working_after, proc, posts_added,
+                home, wg_id, phase, working_after, proc, posts_added, heartbeat_posting,
             ),
             name=f"wg-working-{profile}-{wg_id}",
         )
@@ -4070,8 +4088,10 @@ async def _dispatch_workgroup_turn(
             event_tail = await asyncio.wait_for(stdout_task, _POST_EXIT_DRAIN_SECONDS)
         except Exception:  # noqa: BLE001
             pass
+        if working_task is not None and heartbeat_posting[0]:
+            await asyncio.wait({working_task}, timeout=_HEARTBEAT_DRAIN_SECONDS)
     finally:
-        if working_task is not None:
+        if working_task is not None and not working_task.done():
             working_task.cancel()
         # No await between pop and stamp: a yield here is a window where neither watchdog guard holds.
         info = _INFLIGHT.pop((wg_id, profile), {})
@@ -4079,12 +4099,20 @@ async def _dispatch_workgroup_turn(
         if posts_added[0] > 0:
             _stamp_turn_end(wg_id)
         host_activity.end_run(profile, run_id)
-    if working_task is not None:
-        await asyncio.gather(working_task, return_exceptions=True)
+    heartbeat_posted = bool(
+        working_task is not None and working_task.done() and not working_task.cancelled()
+        and working_task.exception() is None and working_task.result() is True
+    )
     preempted = bool(info.get("preempted"))
     preempted_by_seq = int(info.get("preempted_by_seq", 0))
     cancelled = bool(info.get("cancelled"))
     cancel_reason = str(info.get("cancel_reason") or "")
+    # No await between _INFLIGHT.pop and the cursor advance: the poller re-dispatches the round in that window.
+    if member_responded_seq is not None and _should_advance_cursor(
+        rc, posts_added[0] + int(heartbeat_posted), preempted, timed_out, cancelled,
+        require_delivery=pipeline,
+    ):
+        _advance_member_cursor(home, wg_id, int(member_responded_seq))
 
     err_preview = ""
     if rc != 0:
@@ -4141,11 +4169,6 @@ async def _dispatch_workgroup_turn(
         home, profile, code=provider_code[0],
         succeeded=(rc == 0 and not errored[0] and not (timed_out or preempted or cancelled)),
     )
-    if member_responded_seq is not None and _should_advance_cursor(
-        rc, posts_added[0], preempted, timed_out, cancelled,
-        require_delivery=pipeline,
-    ):
-        _advance_member_cursor(home, wg_id, int(member_responded_seq))
 
 
 def _note_workgroup_provider_outcome(home: Path, profile: str, *, code: str, succeeded: bool) -> None:
@@ -4202,6 +4225,8 @@ def _should_advance_cursor(
 
 def _advance_member_cursor(home: Path, wg_id: str, responded_seq: int) -> None:
     from alpi.alp import subscription as sub_mod
+    key = (str(home), wg_id)
+    _ADVANCED_CURSORS[key] = max(_ADVANCED_CURSORS.get(key, 0), int(responded_seq))
     try:
         sub_mod.mutate(
             home, wg_id,
