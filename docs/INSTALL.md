@@ -188,8 +188,9 @@ uv run alpi
   add `~/.local/bin` to your shell's `PATH`.
 - The browser tool is missing from `alpi doctor` on Linux, or
   `doctor` warns `chromium system libraries missing` — install the
-  system libraries Playwright needs:
-  `uvx --from playwright playwright install-deps chromium-headless-shell`.
+  system libraries Playwright needs with the exact command `doctor` prints,
+  `uvx --from playwright==<version> playwright install-deps chromium-headless-shell`, where `<version>` is the
+  playwright alpi runs.
   It has to go through `uvx`: `uv tool install` links only
   alpi-agent's own entry points, so a bare `playwright` is not on
   `PATH`. Until the libraries are present the tool is withheld from

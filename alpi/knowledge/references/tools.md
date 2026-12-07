@@ -285,8 +285,8 @@ Output attachments (MM.2):
 - Tool is missing from schema: check `tools.deny`, skill/tool availability,
   missing bins/env/config, or `alpi doctor`.
 - `browser` missing on Linux: Chromium's system libraries are absent — `alpi
-  doctor` names them, and the repair is `uvx --from playwright playwright
-  install-deps chromium-headless-shell` (via `uvx`, because `uv tool install`
+  doctor` names them, and the repair is `uvx --from playwright==<installed version>
+  playwright install-deps chromium-headless-shell` (via `uvx`, because `uv tool install`
   puts no `playwright` on `PATH`). The tool is withheld rather than offered
   and failing at launch, so no browser download starts either. The Docker
   image installs those libraries at build time.

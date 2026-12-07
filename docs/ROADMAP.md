@@ -85,19 +85,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 The second batch, chosen by the creator on 2026-12-07 from the faults under Proposed: security first, then the
 release chain, the clients and the daemon at fleet scale.
 
-- **DOCKER.LOCKED-INSTALL** — The Docker image installs the versions in `uv.lock`
-  `bug · alpi · agent · normal`
-  note: `docker/Dockerfile` runs `pip install --uploaded-prior-to P7D .`, so every build resolves each
-  dependency again and `uv.lock` never reaches the image: a build fails with no dependency change when a
-  release ages past the seven days, as playwright 1.65.0 did (its bundled `node` needs `libatomic.so.1`).
-  `pyproject.toml` caps `playwright<1.65`; lifting it needs `libatomic1` in the image, which the guard in
-  `tests/tools/test_browser.py` against hand-written libraries must allow. The lock
-  holds an older playwright than the image ships, so this changes the browser version. `CHROMIUM_DEPS_COMMAND`
-  (`uvx --from playwright …`) is uncapped too, so the repair `alpi doctor` prints may resolve 1.65 on a host.
-  accept: the image installs the exact versions `uv.lock` records; `tests/core/test_dependency_cooldown.py`
-  fails when the Dockerfile resolves a dependency outside the lock; the playwright cap is lifted or kept with
-  its reason, and the repair command resolves the playwright alpi runs; the image smoke test launches the browser.
-
 - **MOB.PROBE-FLICKER** — An unreachable daemon stays "offline" between retries (M7)
   `bug · mobile · agent · high`
   note: [EndpointProvider.jsx](../mobile/src/lib/EndpointProvider.jsx) sets `'probing'` at every retry (`:36-40`)

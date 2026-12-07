@@ -41,6 +41,16 @@ CHROMIUM_DEPS_COMMAND = (
     "uvx --from playwright playwright install-deps chromium-headless-shell"
 )
 
+
+def chromium_deps_command() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        spec = f"playwright=={version('playwright')}"
+    except PackageNotFoundError:
+        return CHROMIUM_DEPS_COMMAND
+    return CHROMIUM_DEPS_COMMAND.replace("--from playwright ", f"--from {spec} ", 1)
+
 # Chromium's DT_NEEDED set, one soname per Debian package family — playwright downloads the browser but never these, so a slim Linux image resolves the import and still cannot launch.
 _CHROMIUM_SONAMES = (
     "libglib-2.0.so.0",
@@ -1203,7 +1213,7 @@ class Browser(Tool):
         if missing:
             return False, (
                 f"chromium system libraries missing ({', '.join(missing)}) — run: "
-                f"{CHROMIUM_DEPS_COMMAND}"
+                f"{chromium_deps_command()}"
             )
         return True, ""
 

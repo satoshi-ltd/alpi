@@ -739,8 +739,8 @@ Risk profile of the runtime set:
   with the one `filelock` exception above.
 - **Seven-day dependency cooldown.** Project dependencies and Python build/check tools resolve only
   PyPI artifacts at least 7 days old:
-  `[tool.uv] exclude-newer = "7 days"` for `uv lock`/`uv sync`, and `pip install --uploaded-prior-to P7D`
-  in `docker/Dockerfile` and the CI test installs. CI also passes `--exclude-newer "7 days"`
+  `[tool.uv] exclude-newer = "7 days"` for `uv lock`/`uv sync`, the Docker image installing exactly `uv.lock`
+  (hash-checked, alpi built with the locked setuptools), and `pip install --uploaded-prior-to P7D` in the CI test installs. CI also passes `--exclude-newer "7 days"`
   to `uv build`, `uvx twine` and the smoke job's `uv tool install`, which has no repository config.
   Bootstrap pip is pinned to `26.2.1` in Docker and CI; review its age and advisories before changing
   that pin. The cooldown does not cover base images, OS/Node packages, GitHub Actions or uv itself.

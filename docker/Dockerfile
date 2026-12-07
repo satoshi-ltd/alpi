@@ -1,5 +1,7 @@
 FROM node:24-trixie-slim AS node
 
+FROM ghcr.io/astral-sh/uv:0.11.7 AS uv
+
 FROM python:3.11-slim-trixie
 
 ENV ALPI_PLATFORM=docker \
@@ -28,10 +30,16 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 WORKDIR /app
 # Only what the build needs — never the whole repo (a stray .venv / node_modules
 # would otherwise leak ~1GB into the image).
-COPY pyproject.toml README.md LICENSE ./
+COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY alpi ./alpi
-RUN pip install --upgrade "pip==26.2.1" \
-    && pip install --uploaded-prior-to P7D .
+# The image runs exactly the versions uv.lock records, hash-checked, and builds alpi with the locked setuptools; --no-cache keeps root out of $HOME (/data), which useradd below must create.
+RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    pip install --upgrade "pip==26.2.1" \
+    && uv export --no-cache --frozen --no-dev --no-emit-project --format requirements-txt -o /tmp/locked.txt \
+    && pip install --uploaded-prior-to P7D --require-hashes --no-deps -r /tmp/locked.txt \
+    && pip install --uploaded-prior-to P7D --no-deps --no-build-isolation . \
+    && pip check \
+    && rm /tmp/locked.txt
 
 # Chromium's system libraries, resolved by the playwright that pip just installed rather than a hand-written list, so the image cannot drift from the browser it ships for. `browser` launches chromium-headless-shell; the browser build itself still downloads on first use.
 RUN apt-get update \

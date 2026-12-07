@@ -68,8 +68,8 @@ Tests: `python3 scripts/validate.py` runs the release check and every suite a ch
 - Provider auth fails: rerun `alpi setup` or inspect the profile `.env`/config.
 - Tools fail in a project: check the configured workspace.
 - `browser` absent from `alpi doctor` on Linux: install Chromium's system
-  libraries with `uvx --from playwright playwright install-deps
-  chromium-headless-shell` (`uv tool install` exposes no `playwright` binary).
+  libraries with the command `alpi doctor` prints, `uvx --from playwright==<installed
+  version> playwright install-deps chromium-headless-shell` (`uv tool install` exposes no `playwright` binary).
 - First `browser` call downloads the Chromium headless shell (~340 MB, once).
   The full Chromium build is never fetched.
 - Daemon features unresponsive: `alpi doctor` and `alpi daemon status`.

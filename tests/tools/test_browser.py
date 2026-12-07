@@ -521,6 +521,14 @@ def test_repair_command_is_reachable_from_a_uv_tool_install(monkeypatch) -> None
     assert not re.search(r"run: playwright\b", reason)
 
 
+def test_repair_command_resolves_the_playwright_alpi_runs(monkeypatch) -> None:
+    from importlib.metadata import version
+
+    monkeypatch.setattr(browser_mod, "missing_chromium_libs", lambda: ["libgbm.so.1"])
+    _ok, reason = Browser.check()
+    assert f"uvx --from playwright=={version('playwright')} playwright install-deps chromium-headless-shell" in reason
+
+
 def _open_session(monkeypatch, home) -> MagicMock:
     context = MagicMock()
     browser_mod._activate(home)
@@ -963,3 +971,13 @@ def test_the_browser_is_still_closed_properly_when_the_process_exits(tmp_path) -
 
     assert done.returncode == 0, done.stderr
     assert proof.read_text() == "closed on the browser thread"
+
+
+def test_repair_command_falls_back_to_the_plain_command_without_playwright(monkeypatch) -> None:
+    import importlib.metadata
+
+    def missing(name):
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(importlib.metadata, "version", missing)
+    assert browser_mod.chromium_deps_command() == browser_mod.CHROMIUM_DEPS_COMMAND

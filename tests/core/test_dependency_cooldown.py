@@ -23,7 +23,7 @@ def _commands(script):
     return [
         shlex.split(line)
         for line in re.split(r"&&|;|\n", script.replace("\\\n", " "))
-        if re.match(r"^\s*(?:RUN (?:--\S+ )*)?(?:sudo )?(?:python3? -m pip|pip3?|uv|uvx)\s", line)
+        if re.match(r"^\s*(?:RUN\s+(?:--\S+\s+)*)?(?:sudo )?(?:python3? -m pip|pip3?|uv|uvx)\s", line)
     ]
 
 
@@ -44,9 +44,30 @@ def test_uv_lock_records_the_pyproject_cooldown():
 def test_docker_image_installs_with_the_same_cooldown():
     commands = _commands((ROOT / "docker/Dockerfile").read_text())
     installs = [command for command in commands if "pip" in command and "install" in command]
-    assert len(installs) == 2
+    assert len(installs) == 3
     for command in installs:
         _check_pip(command)
+
+
+def test_docker_image_installs_only_what_uv_lock_records():
+    dockerfile = (ROOT / "docker/Dockerfile").read_text()
+    assert re.search(r"^COPY [^\n]*\buv\.lock\b", dockerfile, re.M)
+    commands = _commands(dockerfile)
+    exports = [c for c in commands if "uv" in c and c[c.index("uv") + 1 : c.index("uv") + 2] == ["export"]]
+    assert len(exports) == 1 and {"--frozen", "--no-dev", "--no-cache"} <= set(exports[0]) and "--no-hashes" not in exports[0]
+    assert "useradd" in dockerfile.split("uv export", 1)[1], "uv must not touch $HOME before useradd creates it"
+    resolving = []
+    for command in commands:
+        if "pip" not in command or "install" not in command:
+            continue
+        args = command[command.index("install") + 1 :]
+        if args == ["--upgrade", PIP_BOOTSTRAP]:
+            continue
+        if "--no-deps" not in args or ("-r" not in args and "--no-build-isolation" not in args):
+            resolving.append(command)
+        if "-r" in args:
+            assert "--require-hashes" in args, command
+    assert not resolving, f"a pip install resolves dependencies outside uv.lock: {resolving}"
 
 
 @pytest.mark.parametrize("name", ["pull-request.yml", "publish.yml"])

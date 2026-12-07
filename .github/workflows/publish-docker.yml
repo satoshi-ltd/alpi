@@ -123,7 +123,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # No Python test can prove the image's Chromium libraries are there: `pip install .` ignores uv.lock, so the image's playwright outruns the suite's. Launch the real browser in the real image instead, before anything is pushed.
+      # No Python test can prove the image's Chromium libraries are there. Launch the real browser in the real image instead, before anything is pushed.
       - name: build amd64 for the smoke test
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -132,6 +132,16 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: alpi-smoke:${{ env.VERSION }}
+
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: "0.11.7"
+
+      - name: smoke — the image runs exactly the versions in uv.lock
+        run: |
+          uv export --frozen --no-dev --no-hashes --no-emit-project --format requirements-txt -o locked.txt
+          docker run --rm -v "$PWD/locked.txt:/tmp/locked.txt:ro" -v "$PWD/scripts/check_image_lock.py:/tmp/check_image_lock.py:ro" \
+            --entrypoint python "alpi-smoke:$VERSION" /tmp/check_image_lock.py /tmp/locked.txt
 
       - name: smoke — the image carries the version being published
         run: |

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The Docker image installs exactly the versions in `uv.lock`, hash-checked, so a build no longer breaks or changes the browser when a new release of a dependency ages in; the browser repair `alpi doctor` prints names the playwright alpi runs.
 - Pillow 13, pypdf 7, certifi and setuptools move to versions without known advisories, and a release now stops when a locked dependency has one; filelock stays on 3.x, where litellm holds it, and is the one exception.
 - A shell command that runs out of time no longer comes back empty: the agent gets what the command printed until it was stopped, so it stops relaunching it blind.
 - The agent can wait for a background command with `terminal(action="wait")` instead of asking for its status again and again; the wait returns the new output and the exit code, and `output` reads a log from an offset.
