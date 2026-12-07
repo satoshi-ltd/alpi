@@ -85,19 +85,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 The second batch, chosen by the creator on 2026-12-07 from the faults under Proposed: security first, then the
 release chain, the clients and the daemon at fleet scale.
 
-- **DAEMON.BLOBS-OFF-LOOP** — Large files are measured before they are read, and encoded off the loop (D12)
-  `bug · alpi · agent · normal`
-  note: `host.profile.read_file` reads the whole file on the loop and then cuts it to 256 KB
-  ([device_state.py](../alpi/host/device_state.py) `:367-369`), so reading `knowledge.sqlite` loads all of it.
-  `host.attachments.fetch` reads and base64-encodes on the loop before its size check
-  ([attachments_rpc.py](../alpi/host/attachments_rpc.py) `:240-247`), and `stage` decodes and writes there (`:74`,
-  `:93`). A 20 MB attachment blocks the loop about 0.7 s, most of it compression.
-  accept: `read_file` reads at most the cap plus one byte, inside `run_read`; `fetch` checks the size with `stat`
-  before reading; fetch and stage encode, decode and write in a thread; a test with a 50 MB sparse file asserts
-  the number of bytes read.
-  scope (2026-12-02): Only `read_file`: it loads the whole file on the loop before the cut. The attachment fetch
-  already reads capped in a thread.
-
 - **ALPI.PERF-MEMORY** — Know what the daemon's memory holds before changing it
   `chore · alpi · agent · normal`
   note: a daemon serving nine profiles and about 7,400 session files measured 838 MB of resident memory with 53

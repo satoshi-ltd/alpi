@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import errno
 import json
 import os
 import re
+import stat
 import threading
 import time
 from datetime import datetime, timezone
@@ -340,6 +342,19 @@ def _is_denied_read_path(rel_path: str) -> bool:
     return False
 
 
+def _read_capped(path: Path, checked: tuple[int, int]) -> bytes:
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+    with os.fdopen(fd, "rb") as handle:
+        st = os.fstat(handle.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            raise host_server.HandlerError(-32602, "invalid-params", data={"detail": "not a regular file"})
+        if st.st_nlink > 1:
+            raise host_server.HandlerError(-32001, "forbidden", data={"detail": "a hard-linked file could be a denied one under another name"})
+        if (st.st_dev, st.st_ino) != checked:
+            raise host_server.HandlerError(-32004, "not-found", data={"detail": "file changed while it was read"})
+        return handle.read(READ_MAX_BYTES + 1)
+
+
 async def _profile_read_file(
     params: dict[str, Any], _server: host_server.Server,
 ) -> dict[str, Any]:
@@ -376,7 +391,18 @@ async def _profile_read_file(
             -32001, "forbidden",
             data={"detail": "path is admin-only over remote connections"},
         )
-    data = real.read_bytes()
+    try:
+        st = real.stat()
+    except OSError:
+        raise host_server.HandlerError(-32004, "not-found", data={"detail": "file not found"}) from None
+    try:
+        data = await run_read(_read_capped, real, (st.st_dev, st.st_ino))
+    except FileNotFoundError:
+        raise host_server.HandlerError(-32004, "not-found", data={"detail": "file not found"}) from None
+    except OSError as exc:
+        if exc.errno in (errno.ENXIO, errno.EOPNOTSUPP, errno.ENODEV):
+            raise host_server.HandlerError(-32602, "invalid-params", data={"detail": "not a regular file"}) from None
+        raise
     truncated = len(data) > READ_MAX_BYTES
     text = data[:READ_MAX_BYTES].decode("utf-8", errors="replace")
     if truncated:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import asyncio
 from pathlib import Path
 
 import pytest
@@ -355,6 +356,104 @@ async def test_device_read_file_rejects_escape(
         "params": {"profile": "default", "rel_path": "../outside.txt"},
     })
     assert bad["error"]["code"] == -32001
+
+
+@pytest.mark.asyncio
+async def test_device_read_file_reads_only_the_cap_of_a_large_file_off_the_loop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+    import threading
+
+    home = _bootstrap(tmp_path / "h")
+    big = home / "knowledge.sqlite"
+    with big.open("wb") as handle:
+        handle.truncate(50 * 1024 * 1024)
+    monkeypatch.setattr(host_handlers, "_resolve_home", lambda profile: home)
+    read: list[int] = []
+    threads: list[int] = []
+    real_read = io.BufferedReader.read
+
+    class CountingReader(io.BufferedReader):
+        def read(self, size=-1):
+            data = real_read(self, size)
+            read.append(len(data))
+            threads.append(threading.get_ident())
+            return data
+
+    real_fdopen = host_device_state.os.fdopen
+
+    def counting_fdopen(fd, mode="r", *args, **kwargs):
+        handle = real_fdopen(fd, mode, *args, **kwargs)
+        return CountingReader(handle.detach()) if "b" in mode else handle
+
+    monkeypatch.setattr(host_device_state.os, "fdopen", counting_fdopen)
+    srv = host_server.Server(home=home)
+    host_device_state.register(srv)
+    resp = await srv._dispatch({
+        "id": "big",
+        "method": "host.profile.read_file",
+        "params": {"profile": "default", "rel_path": "knowledge.sqlite"},
+    })
+
+    assert resp["result"]["text"].endswith("...(truncated)\n")
+    assert sum(read) == host_device_state.READ_MAX_BYTES + 1
+    assert threads and threading.get_ident() not in threads
+
+
+@pytest.mark.asyncio
+async def test_device_read_file_refuses_a_fifo_instead_of_blocking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import os
+
+    home = _bootstrap(tmp_path / "h")
+    os.mkfifo(home / "pipe")
+    monkeypatch.setattr(host_handlers, "_resolve_home", lambda profile: home)
+    srv = host_server.Server(home=home)
+    host_device_state.register(srv)
+    resp = await asyncio.wait_for(srv._dispatch({
+        "id": "fifo",
+        "method": "host.profile.read_file",
+        "params": {"profile": "default", "rel_path": "pipe"},
+    }), timeout=5)
+
+    assert resp["error"]["code"] == -32602
+
+
+@pytest.mark.asyncio
+async def test_device_read_file_refuses_a_hard_link_to_a_denied_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import os
+
+    home = _bootstrap(tmp_path / "h")
+    (home / "alp").mkdir(exist_ok=True)
+    os.link(home / ".env", home / "alp" / "notes.txt")
+    monkeypatch.setattr(host_handlers, "_resolve_home", lambda profile: home)
+    srv = host_server.Server(home=home)
+    host_device_state.register(srv)
+    resp = await srv._dispatch({
+        "id": "hl",
+        "method": "host.profile.read_file",
+        "params": {"profile": "default", "rel_path": "alp/notes.txt"},
+    })
+
+    assert resp["error"]["code"] == -32001
+    assert "sk-test" not in json.dumps(resp)
+
+
+def test_device_read_file_refuses_a_file_swapped_after_the_checks(tmp_path: Path) -> None:
+    checked = tmp_path / "notes.md"
+    checked.write_text("mine\n")
+    st = checked.stat()
+    swapped = tmp_path / "other.md"
+    swapped.write_text("secret\n")
+    swapped.replace(checked)
+
+    with pytest.raises(host_server.HandlerError) as error:
+        host_device_state._read_capped(checked, (st.st_dev, st.st_ino))
+    assert error.value.code == -32004
 
 
 @pytest.mark.asyncio

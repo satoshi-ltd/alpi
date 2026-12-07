@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Opening a large profile file from an app (a knowledge database, a log) reads only the first 256 KB it shows, off the daemon's main loop, instead of loading the whole file while every other request waits.
 - Opening the network settings or pairing a device no longer stalls every other app request for several seconds while the daemon looks for its Tailscale and LAN addresses.
 - The Docker image installs exactly the versions in `uv.lock`, hash-checked, so a build no longer breaks or changes the browser when a new release of a dependency ages in; the browser repair `alpi doctor` prints names the playwright alpi runs.
 - Pillow 13, pypdf 7, certifi and setuptools move to versions without known advisories, and a release now stops when a locked dependency has one; filelock stays on 3.x, where litellm holds it, and is the one exception.
