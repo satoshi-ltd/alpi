@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import hashlib
 import hmac
@@ -1184,7 +1185,7 @@ async def _create(params: dict[str, Any], _server: host_server.Server) -> dict[s
         raise host_server.HandlerError(-32602, "invalid-params", data={"detail": "invalid role"})
     profiles = validate_profiles((params or {}).get("profiles") or [])
     session_scope = _session_scope_param(params)
-    network = _pairing_network()
+    network = await asyncio.to_thread(_pairing_network)
     connection, pairing = create_pairing_connection(
         label, role=role, profile_scope=profiles, session_scope=session_scope,
     )
@@ -1211,7 +1212,7 @@ async def _add_device(params: dict[str, Any], _server: host_server.Server) -> di
         raise host_server.HandlerError(
             -32001, "forbidden", data={"detail": "admin role required to grant provisioning"},
         )
-    network = _pairing_network()
+    network = await asyncio.to_thread(_pairing_network)
     try:
         connection, pairing = create_device_pairing(connection_id, provisioner=provisioner)
     except KeyError:

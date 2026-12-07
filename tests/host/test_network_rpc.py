@@ -662,3 +662,73 @@ async def test_network_status_allowed_over_local_unix_transport(
     assert len(sent) == 1
     assert "result" in sent[0]
     assert "scope_in_use" in sent[0]["result"]
+
+
+@pytest.mark.asyncio
+async def test_status_resolves_endpoints_off_the_event_loop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import threading
+
+    from alpi.host import network
+
+    home = _bootstrap(tmp_path)
+    _stub_probes(monkeypatch)
+    threads: list[int] = []
+
+    def spy(_home):
+        threads.append(threading.get_ident())
+        return ("100.64.0.7", "tailscale")
+
+    monkeypatch.setattr(network, "resolve_host_endpoint", spy)
+    srv = host_server.Server(home=home)
+    network_rpc.register(srv)
+    resp = await srv._dispatch({"id": "n", "method": "host.network.status", "params": {}})
+
+    assert resp["result"]["endpoints"][0]["url"].startswith("ws://100.64.0.7:")
+    assert threads and threading.get_ident() not in threads
+
+
+def test_the_status_probe_warms_the_bind_address_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    from alpi.host import network, tailscale
+
+    network.detect_bind_ip.cache_clear()
+    monkeypatch.setattr(tailscale, "detect_tailscale_ip", lambda: "100.64.0.9")
+    monkeypatch.setattr(network, "_detect_lan_ip_via_ifconfig", lambda: None)
+    network_rpc._probe_endpoints()
+
+    def no_second_probe():
+        raise AssertionError("detect_bind_ip probed again inside its cache window")
+
+    monkeypatch.setattr(network, "detect_tailscale_ip", no_second_probe)
+    try:
+        assert network.detect_bind_ip() == ("100.64.0.9", "tailscale")
+    finally:
+        network.detect_bind_ip.cache_clear()
+
+
+def test_the_status_probe_warms_the_cache_with_the_lan_address_without_tailscale(monkeypatch: pytest.MonkeyPatch) -> None:
+    import socket
+
+    from alpi.host import network, tailscale
+
+    class NoRoute:
+        def __init__(self, *_a, **_k):
+            pass
+
+        def connect(self, _addr):
+            raise OSError("no route")
+
+        def close(self):
+            pass
+
+    network.detect_bind_ip.cache_clear()
+    monkeypatch.setattr(tailscale, "detect_tailscale_ip", lambda: None)
+    monkeypatch.setattr(network, "_detect_lan_ip_via_ifconfig", lambda: "192.168.1.5")
+    monkeypatch.setattr(socket, "socket", NoRoute)
+    network_rpc._probe_endpoints()
+    monkeypatch.setattr(network, "detect_tailscale_ip", lambda: (_ for _ in ()).throw(AssertionError("probed again")))
+    try:
+        assert network.detect_bind_ip() == ("192.168.1.5", "lan")
+    finally:
+        network.detect_bind_ip.cache_clear()

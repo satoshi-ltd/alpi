@@ -2020,3 +2020,24 @@ def test_an_existing_store_with_an_oversized_name_is_normalised_when_loaded(monk
 
     connections.register_device(device["token"], client="mobile", name="", app_version="2.0")
     assert _stored_device()["name"] == "[2J" + "B" * 125
+
+
+@pytest.mark.asyncio
+async def test_pairing_resolves_the_network_off_the_event_loop(monkeypatch, tmp_path: Path) -> None:
+    import threading
+
+    from alpi.host import network
+
+    _root(monkeypatch, tmp_path)
+    row, _device = connections.create_connection("Existing")
+    threads: list[int] = []
+
+    def spy(_home):
+        threads.append(threading.get_ident())
+        return ("100.64.0.7", "tailscale")
+
+    monkeypatch.setattr(network, "resolve_host_endpoint", spy)
+    await connections._create({"label": "Phone"}, Server(tmp_path))
+    await connections._add_device({"connection_id": row["id"]}, Server(tmp_path))
+
+    assert len(threads) >= 2 and threading.get_ident() not in threads

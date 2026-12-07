@@ -29,7 +29,7 @@ def register(server: host_server.Server) -> None:
 def _probe_endpoints() -> dict[str, Any]:
     import socket
 
-    from alpi.host.network import _detect_lan_ip_via_ifconfig, _is_private_lan
+    from alpi.host.network import _detect_lan_ip_via_ifconfig, _is_private_lan, remember_bind_probe
     from alpi.host.tailscale import detect_tailscale_ip
 
     ts = detect_tailscale_ip()
@@ -46,6 +46,7 @@ def _probe_endpoints() -> dict[str, Any]:
         udp_err = str(exc)
     ifc = _detect_lan_ip_via_ifconfig()
     lan = (udp_ip if (udp_ip and _is_private_lan(udp_ip)) else None) or ifc
+    remember_bind_probe(ts, lan)
     return {
         "tailscale": ts,
         "lan": lan,
@@ -106,7 +107,7 @@ async def _status(_params: dict[str, Any], server: host_server.Server) -> dict[s
         host_in_use, raw_scope = None, None
 
     try:
-        endpoints = resolve_host_endpoints(home)
+        endpoints = await asyncio.to_thread(resolve_host_endpoints, home)
         configured_endpoints = normalize_host_endpoints(
             (cfg.host or {}).get("endpoints")
         )

@@ -85,24 +85,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 The second batch, chosen by the creator on 2026-12-07 from the faults under Proposed: security first, then the
 release chain, the clients and the daemon at fleet scale.
 
-- **DAEMON.BIND-FIRST** — The host socket accepts before the journal sweep and the model library load (D4, D13)
-  `bug · alpi · agent · normal`
-  note: `_main_all` calls `_start_new_profiles` (`service.py:251`), which runs `_sweep_runs` on the loop for every
-  profile (`:300`) before any task starts; the journal cache is in memory, so each restart is cold (1.6 s for
-  14,000 journals). The first loop iteration then starts `alp` before `host` (`:572-574`), and
-  `from alpi.alp import handlers` (`:4256`) and [host/approval.py](../alpi/host/approval.py) (`:42`) import litellm
-  (1 s). Separately, `host.network.status` calls `resolve_host_endpoints(home)` on the loop
-  ([network_rpc.py](../alpi/host/network_rpc.py) `:109`), which with no configured host runs `tailscale ip -4` and
-  `ifconfig` with 2 s timeouts each; the thread probe just before it (`:91`) does not fill the 30 s cache. Pairing
-  takes the same path (`connections.py:1180,1207`). This is the class of bug behind the 35-second socket.
-  accept: no `_sweep_runs` runs before the socket binds (the first reconcile pass runs it in a thread, with
-  `ensure_history_loaded()` still before the first alert); `host` is first in `_profile_tasks`; a subprocess test
-  imports `alpi.host.server` and `alpi.host.approval` and finds no `litellm` in `sys.modules`;
-  `resolve_host_endpoints` and `_pairing_network` run off the loop thread (a thread-identity spy) and the probe
-  warms the `detect_bind_ip` cache.
-  scope (2026-12-02): Keep only the `tailscale` and `ifconfig` subprocesses leaving the event loop; the startup
-  order is not worth a task.
-
 - **DAEMON.BLOBS-OFF-LOOP** — Large files are measured before they are read, and encoded off the loop (D12)
   `bug · alpi · agent · normal`
   note: `host.profile.read_file` reads the whole file on the loop and then cuts it to 256 KB

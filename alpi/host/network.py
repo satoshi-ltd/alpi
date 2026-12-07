@@ -42,6 +42,12 @@ def detect_bind_ip() -> tuple[str, str] | None:
     return found
 
 
+def remember_bind_probe(tailscale: str | None, lan: str | None) -> None:
+    global _bind_probe
+    found = (tailscale, "tailscale") if tailscale else ((lan, "lan") if lan else None)
+    _bind_probe = (time.monotonic(), found)
+
+
 def _clear_bind_probe() -> None:
     global _bind_probe
     _bind_probe = None
