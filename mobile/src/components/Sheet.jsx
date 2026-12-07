@@ -1,6 +1,7 @@
 import { sheetStyles } from './sheetStyles';
 import { useEffect, useState } from 'react';
-import { Keyboard, Modal, Text, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Text, useWindowDimensions, View } from 'react-native';
+import { Modal } from '../lib/lockedModal';
 import { Pressable } from './Pressable';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';

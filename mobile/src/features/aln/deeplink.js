@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 
 import { useToast } from '../../components/Toast';
 import { focusRequest } from '../../hooks/useRequestQueue';
+import { unlockForAction } from '../../lib/appLock';
 import { useEndpoint } from '../../lib/EndpointContext';
 import { call as rpcCall } from '../../lib/rpc';
 import { loadConnections } from '../../lib/store';
@@ -83,7 +84,8 @@ export async function resolveConnection(connectionId, { connections, endpoint, l
   }
 }
 
-export async function respondFromNotification(connectionId, requestId, choice, known, { call = rpcCall, load, dismiss = dismissRequestNotifications } = {}) {
+export async function respondFromNotification(connectionId, requestId, choice, known, { call = rpcCall, load, dismiss = dismissRequestNotifications, gate = unlockForAction } = {}) {
+  if (!(await gate())) throw new Error('locked');
   const target = await resolveConnection(connectionId, { ...known, load });
   if (!target) throw new Error('unknown connection');
   const res = (await call(target, 'host.approval.respond', { request_id: requestId, choice })) ?? { ok: true };
@@ -111,7 +113,7 @@ export function useNotificationTapRouter() {
     if (!coldStartConsumed) {
       coldStartConsumed = true;
       Notifications.getLastNotificationResponseAsync?.()
-        .then((response) => { if (response && !cancelled) applyResponse(response, { setActive, push, respond, notify }); })
+        .then((response) => (response && !cancelled ? applyResponse(response, { setActive, push, respond, notify }) : null))
         .catch(() => { /* */ });
     }
 

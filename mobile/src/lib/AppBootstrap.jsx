@@ -1,13 +1,14 @@
 import { useRouter, useSegments } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, BackHandler, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { radii, space } from '../theme/tokens';
 
 import { TWIN_SHAPE } from '../../../common/shapes.mjs';
 import { Fold } from '../components/Fold';
 import { ensureRegistered as ensureAlnRegistered } from '../features/aln/backgroundTask';
-import { authenticate, biometricCapabilities, getBiometricPref } from './biometric';
+import { lockEnabled, lockOnReturn, unlockOnce } from './appLock';
+import { getLockState, setLockState, useLockState } from './lockState';
 import { useEndpoint } from './EndpointContext';
 import { useTheme } from '../theme/ThemeContext';
 import { Busy } from '../components/Busy';
@@ -21,27 +22,65 @@ export function AppBootstrap({ children }) {
   const { ready: endpointReady, connections } = useEndpoint();
   const hasConn = (connections?.length ?? 0) > 0;
   const [bioChecked, setBioChecked] = useState(false);
-  const [locked, setLocked] = useState(false);
   const [bioLabel, setBioLabel] = useState('Biometric');
+  const { enabled: lockOn, locked, covered } = useLockState();
+  const appShown = useRef(false);
+  const awayAt = useRef(null);
 
-  // Cold-start biometric prompt only — must not depend on route or connection state.
+  // Cold-start biometric prompt — must not depend on route or connection state.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const bioOn = await getBiometricPref();
-      if (bioOn) {
-        const caps = await biometricCapabilities();
-        if (caps.hasHardware && caps.enrolled) {
-          setBioLabel(caps.label);
-          setLocked(true);
-          const ok = await authenticate(`Unlock alpi with ${caps.label}`);
-          if (!cancelled && ok) setLocked(false);
-        }
+      const caps = await lockEnabled();
+      if (caps && !cancelled) {
+        setBioLabel(caps.label);
+        setLockState({ enabled: true, locked: true });
+        await unlockOnce(caps.label);
       }
       if (!cancelled) setBioChecked(true);
     })();
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (!lockOn) return undefined;
+    let current = true;
+    lockEnabled().then((caps) => { if (current && caps) setBioLabel(caps.label); }).catch(() => {});
+    awayAt.current = null;
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') {
+        if (awayAt.current == null) awayAt.current = Date.now();
+        setLockState({ covered: true });
+        return;
+      }
+      const away = awayAt.current;
+      awayAt.current = null;
+      if (!getLockState().locked && lockOnReturn(away, Date.now())) {
+        setLockState({ locked: true, covered: false });
+        unlockOnce(bioLabel);
+        return;
+      }
+      setLockState({ covered: false });
+    });
+    return () => {
+      current = false;
+      sub?.remove?.();
+    };
+  }, [lockOn, bioLabel]);
+
+  useEffect(() => {
+    setLockState({ coverColor: colors.bg });
+  }, [colors.bg]);
+
+  useEffect(() => {
+    if (!locked) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub?.remove?.();
+  }, [locked]);
+
+  useEffect(() => {
+    if (bioChecked && !locked) appShown.current = true;
+  }, [bioChecked, locked]);
 
   const ready = bioChecked && endpointReady;
 
@@ -72,49 +111,64 @@ export function AppBootstrap({ children }) {
     );
   }
 
-  if (locked) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: colors.bg,
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: space.s9,
-        }}
-      >
-        <Fold shape={TWIN_SHAPE} size={72} />
-        <Text style={{ fontFamily: fonts.sans.semibold, fontSize: fontSizes.xxl, color: colors.ink }}>Locked</Text>
-        <Text
-          style={{
-            fontFamily: fonts.sans.regular,
-            fontSize: fontSizes.md,
-            color: colors.ink2,
-            textAlign: 'center',
-            paddingHorizontal: space.s11,
-          }}
-        >
-          {`Authenticate with ${bioLabel} to open alpi.`}
-        </Text>
-        <Pressable
-          onPress={async () => {
-            const ok = await authenticate(`Unlock alpi with ${bioLabel}`);
-            if (ok) setLocked(false);
-          }}
-          style={{
-            paddingHorizontal: space.s9,
-            paddingVertical: space.s6,
-            backgroundColor: colors.ink,
-            borderRadius: radii.pill,
-          }}
-        >
-          <Text style={{ fontFamily: fonts.sans.medium, fontSize: fontSizes.md, color: colors.bgPane }}>
-            Unlock
+  const lockView = (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: colors.bg,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: space.s9,
+      }}
+    >
+      <Fold shape={TWIN_SHAPE} size={72} />
+      {locked ? (
+        <>
+          <Text style={{ fontFamily: fonts.sans.semibold, fontSize: fontSizes.xxl, color: colors.ink }}>Locked</Text>
+          <Text
+            style={{
+              fontFamily: fonts.sans.regular,
+              fontSize: fontSizes.md,
+              color: colors.ink2,
+              textAlign: 'center',
+              paddingHorizontal: space.s11,
+            }}
+          >
+            {`Authenticate with ${bioLabel} to open alpi.`}
           </Text>
-        </Pressable>
-      </View>
-    );
-  }
+          <Pressable
+            onPress={() => unlockOnce(bioLabel)}
+            style={{
+              paddingHorizontal: space.s9,
+              paddingVertical: space.s6,
+              backgroundColor: colors.ink,
+              borderRadius: radii.pill,
+            }}
+          >
+            <Text style={{ fontFamily: fonts.sans.medium, fontSize: fontSizes.md, color: colors.bgPane }}>
+              Unlock
+            </Text>
+          </Pressable>
+        </>
+      ) : null}
+    </View>
+  );
 
-  return children;
+  if (locked && !appShown.current) return lockView;
+
+  const hidden = locked || covered;
+  // The app stays mounted under the lock so navigation and open chats survive; lockedModal hides its sheets.
+  return (
+    <>
+      <View
+        style={{ flex: 1 }}
+        collapsable={false}
+        accessibilityElementsHidden={hidden}
+        importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+      >
+        {children}
+      </View>
+      {hidden ? <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>{lockView}</View> : null}
+    </>
+  );
 }

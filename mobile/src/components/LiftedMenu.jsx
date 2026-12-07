@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Dimensions, Modal, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Dimensions, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Modal } from '../lib/lockedModal';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

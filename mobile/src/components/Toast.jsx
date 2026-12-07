@@ -9,6 +9,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { WORKGROUP_SHAPE } from '../../../common/shapes.mjs';
 import { TOAST, TOAST_MS, addToast, leadState, pileHeight, pileLayout, pileOrder, toastLabel, toastSpec } from '../../../common/toastSpec.mjs';
 import { liftShadow, liftWithFade } from '../lib/lift';
+import { getLockState, useAppHidden } from '../lib/lockState';
 import { pulseSteps } from '../lib/pulse';
 import { useReduceMotion } from '../lib/reduceMotion';
 import { EXIT_SPRING, SPRING_MS, SURFACE_SPRING, UNMOUNT_BUFFER } from '../lib/springs';
@@ -76,7 +77,7 @@ export function ToastProvider({ children }) {
 
   const show = useCallback((input) => {
     const spec = toastSpec(input);
-    if (!spec.title) return null;
+    if (!spec.title || getLockState().locked) return null;
     seq.current += 1;
     const { items: next, key, announce } = addToast(itemsRef.current, spec, { now: Date.now(), seq: seq.current });
     clearTimeout(removals.current.get(key));
@@ -91,9 +92,10 @@ export function ToastProvider({ children }) {
     for (const t of removals.current.values()) clearTimeout(t);
   }, []);
 
+  const hidden = useAppHidden();
   const pile = useMemo(
-    () => (items.length ? <ToastPile items={items} resolver={resolver} entered={entered.current} onLeave={leave} onRemove={remove} /> : null),
-    [items, resolver, leave, remove],
+    () => (items.length && !hidden ? <ToastPile items={items} resolver={resolver} entered={entered.current} onLeave={leave} onRemove={remove} /> : null),
+    [items, hidden, resolver, leave, remove],
   );
 
   return (

@@ -1,6 +1,7 @@
 import { contrastText } from "../../../../common/color.mjs";
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Modal } from '../../lib/lockedModal';
 import { Pressable } from '../../components/Pressable';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';

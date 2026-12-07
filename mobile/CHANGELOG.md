@@ -14,6 +14,11 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## Unreleased
+
+- With biometric unlock on, "Allow once" or "Deny" on a notification asks for Face ID or the fingerprint before it answers; refused, the app opens on the request behind the lock.
+- The app locks again after five minutes in the background, keeping the open chat underneath; on iOS the app switcher shows only its mark. Turning the lock on or off takes effect at once, and toasts stay off the lock screen.
+
 ## v0.10.26 — 2026-12-04 — profile settings without Fallbacks
 
 - The Fallbacks row and its sheet are gone from a profile's settings: alpi no longer switches a turn to another model when the main one fails; it shows the error.

@@ -38,7 +38,7 @@ export default function BiometricSettings() {
       if (!ok) return;
       await setBiometricPref(true);
       setOn(true);
-      toast({ title: `${caps.label} on`, hint: 'You’ll be asked when the app starts', kind: 'success' });
+      toast({ title: `${caps.label} on`, hint: 'Asked at start, after five minutes away and before a notification answers', kind: 'success' });
     } else {
       await setBiometricPref(false);
       setOn(false);
@@ -47,7 +47,7 @@ export default function BiometricSettings() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title="Biometric unlock" subtitle="This phone · lock on cold start" onBack={goBack} />
+      <ScreenHeader title="Biometric unlock" subtitle="This phone · at start and after five minutes away" onBack={goBack} />
       <ScrollView>
         <SectionHeader>Capability</SectionHeader>
         <RowGroup>

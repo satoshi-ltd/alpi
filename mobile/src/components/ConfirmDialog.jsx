@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import { Keyboard, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal } from '../lib/lockedModal';
 import { Pressable } from './Pressable';
 import Animated, {
   useAnimatedStyle,

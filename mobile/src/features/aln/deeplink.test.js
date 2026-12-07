@@ -6,7 +6,9 @@ vi.mock('expo-notifications', () => ({
 }));
 
 vi.mock('../../components/Toast', () => ({ useToast: () => () => {} }));
+vi.mock('../../lib/appLock', () => ({ unlockForAction: async () => true }));
 
+import { APPROVAL_ACTIONS } from './kinds';
 import {
   applyResponse,
   isForeignConnection,
@@ -188,6 +190,26 @@ describe('answering from a cold start', () => {
     expect(call).toHaveBeenCalledWith({ id: 'c2', name: 'casa' }, 'host.approval.respond', { request_id: 'req-1', choice: 'once' });
     expect(dismiss).toHaveBeenCalledWith('req-1');
     expect(res).toEqual({ ok: true });
+  });
+
+  it('answers nothing when the app lock refuses, so a locked phone cannot approve from a notification', async () => {
+    const call = vi.fn(async () => ({ ok: true }));
+    const dismiss = vi.fn();
+    await expect(respondFromNotification('c2', 'req-1', 'once', { connections: [], endpoint: null }, { call, load: async () => stored, dismiss, gate: async () => false }))
+      .rejects.toThrow('locked');
+    expect(call).not.toHaveBeenCalled();
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it('a refused unlock still opens the request behind the lock instead of answering it', async () => {
+    const respond = vi.fn(async () => { throw new Error('locked'); });
+    const push = vi.fn();
+    const focus = vi.fn();
+    const response = { actionIdentifier: Object.keys(APPROVAL_ACTIONS)[0], notification: { request: { content: { data: { kind: 'approval.request', requestId: 'r9', link: '/' } } } } };
+    await applyResponse(response, { setActive: vi.fn(), push, respond, focus });
+    expect(respond).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalled();
+    expect(focus).toHaveBeenCalledWith('approval', 'r9', null);
   });
 
   it('fails loudly for a connection that no longer exists, so the sheet takes over', async () => {

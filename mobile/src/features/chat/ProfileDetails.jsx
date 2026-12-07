@@ -1,4 +1,5 @@
-import { Modal, Text, useWindowDimensions, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
+import { Modal } from '../../lib/lockedModal';
 import { Pressable } from '../../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Meter } from '../../components/Meter';

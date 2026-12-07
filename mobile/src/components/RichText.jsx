@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Modal, ScrollView, Text, View } from 'react-native';
+import { Image, ScrollView, Text, View } from 'react-native';
+import { Modal } from '../lib/lockedModal';
 import { Pressable } from './Pressable';
 import { space, lineHeights, radii, typography } from '../theme/tokens';
 

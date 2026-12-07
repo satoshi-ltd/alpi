@@ -1,7 +1,7 @@
-// expo-local-authentication wrapper + SecureStore-backed pref for whether the app should lock at cold start.
-
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
+
+import { setLockState } from './lockState';
 
 const KEY = 'alpi.biometric';
 
@@ -30,10 +30,14 @@ export async function getBiometricPref() {
 }
 
 export async function setBiometricPref(on) {
+  if (!on) setLockState({ enabled: false, locked: false, covered: false });
   try {
     if (on) await SecureStore.setItemAsync(KEY, '1');
     else await SecureStore.deleteItemAsync(KEY);
-  } catch {}
+  } catch {
+    return;
+  }
+  if (on) setLockState({ enabled: true });
 }
 
 export async function authenticate(reason = 'Unlock alpi') {

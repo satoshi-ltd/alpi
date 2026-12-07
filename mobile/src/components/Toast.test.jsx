@@ -76,6 +76,7 @@ import { state } from '../../tests/mocks/reanimated.js';
 import { TOAST, TOAST_MS } from '../../../common/toastSpec.mjs';
 import { FAN_IDLE_MS, REMOVE_AFTER_MS, SWIPE_DISMISS, TOAST_CLEARANCE, ToastHost, ToastProvider, _resetToastHostsForTests, useToast, useToastSubjects } from './Toast';
 import { EXIT_SPRING, SURFACE_SPRING } from '../lib/springs';
+import { setLockState } from '../lib/lockState';
 
 let toast;
 function Probe({ subjects = null }) {
@@ -107,6 +108,23 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  setLockState({ locked: false, covered: false });
+});
+
+describe('toasts and the app lock', () => {
+  it('drops a toast raised while locked and hides the pile while the app is covered', () => {
+    mount();
+    act(() => setLockState({ locked: true }));
+    act(() => { toast({ title: 'Job failed', hint: 'private reason' }); });
+    expect(cards()).toHaveLength(0);
+    act(() => setLockState({ locked: false }));
+    act(() => { toast({ title: 'Saved' }); });
+    expect(cards()).toHaveLength(1);
+    act(() => setLockState({ covered: true }));
+    expect(cards()).toHaveLength(0);
+    act(() => setLockState({ covered: false }));
+    expect(cards()).toHaveLength(1);
+  });
 });
 
 describe('the anatomy of a phone toast', () => {

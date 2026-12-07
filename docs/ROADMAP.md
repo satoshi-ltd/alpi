@@ -85,17 +85,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 The second batch, chosen by the creator on 2026-12-07 from the faults under Proposed: security first, then the
 release chain, the clients and the daemon at fleet scale.
 
-- **MOB.SEC-LOCK** — The app lock covers notification actions and returns after a while in the background (M-S5)
-  `bug · mobile · agent · normal`
-  note: the biometric gate runs at cold start only ([AppBootstrap.jsx](../mobile/src/lib/AppBootstrap.jsx)
-  `:26-43`). `useNotificationTapRouter` runs outside it ([_layout.jsx](../mobile/app/_layout.jsx) `:106`), so
-  "Allow once" on a notification calls `host.approval.respond`
-  ([deeplink.js](../mobile/src/features/aln/deeplink.js) `:42-54`, `:86-92`, `:111-115`) while the locked view is
-  showing, and after the first unlock the app never locks again.
-  accept: with the lock on, a notification action authenticates before it responds; the app locks after five
-  minutes in the background and shows the lock view while inactive; tests with a gate stub that refuses (no
-  `respond` call) and a fake `AppState` (six minutes away sets `locked`). Its device check is MOB.CLIENT-VERIFY.
-
 - **SEC.DEPS-AUDIT** — Known advisories on the locked versions fail validation
   `chore · alpi · agent · normal`
   note: SECURITY.md promises "`pip-audit` before every release. Zero tolerance for known CVEs on the lockfile",

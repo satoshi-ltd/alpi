@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { POPOVER_W, popoverPosition, sheetStyles } from './sheetStyles';
-import { Dimensions, Modal, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Dimensions, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Modal } from '../lib/lockedModal';
 import { Pressable } from './Pressable';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
