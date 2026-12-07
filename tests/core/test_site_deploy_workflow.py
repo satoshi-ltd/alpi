@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 
@@ -38,7 +39,7 @@ def test_publish_site_auto_fires_after_release_workflows() -> None:
     assert "github.event.workflow_run.conclusion == 'success'" in text
 
     assert "node site/scripts/build.mjs" in text
-    assert "cloudflare/wrangler-action@v3" in text
+    assert re.search(r"cloudflare/wrangler-action@[0-9a-f]{40} # v3\.", text)
     assert "CLOUDFLARE_ACCOUNT_ID" in text
     assert "CLOUDFLARE_API_TOKEN" in text
     assert "CLOUDFLARE_PAGES_PROJECT_NAME" in text

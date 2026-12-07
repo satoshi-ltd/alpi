@@ -96,17 +96,6 @@ release chain, the clients and the daemon at fleet scale.
   minutes in the background and shows the lock view while inactive; tests with a gate stub that refuses (no
   `respond` call) and a fake `AppState` (six minutes away sets `locked`). Its device check is MOB.CLIENT-VERIFY.
 
-- **SEC.ACTIONS-PIN** — Every GitHub action is pinned to a commit
-  `chore · alpi · agent · normal`
-  note: the repository half of SEC.REPO-GOVERNANCE. All seven workflows use mutable refs (`actions/checkout@v4`,
-  `tauri-apps/tauri-action@v0.6.2`, `dtolnay/rust-toolchain@stable`, `pypa/gh-action-pypi-publish@release/v1`, …)
-  in jobs that hold the Tauri signing key, the Apple credentials and the PyPI and Docker Hub publish rights. Build
-  tooling: no product bump.
-  accept: every `uses:` names a 40-character SHA with the version in a comment; `.github/dependabot.yml` covers
-  `github-actions`, the Python lock, both JS trees and Cargo; a release-script test fails on any `uses:` that is
-  not a SHA; one release of each pipeline still publishes.
-  scope (2026-12-02): Pin every `uses:` by commit SHA with a test that fails on a mutable ref; no dependabot.
-
 - **SEC.DEPS-AUDIT** — Known advisories on the locked versions fail validation
   `chore · alpi · agent · normal`
   note: SECURITY.md promises "`pip-audit` before every release. Zero tolerance for known CVEs on the lockfile",
@@ -282,8 +271,8 @@ At most one agent task.
 
 - **SEC.REPO-GOVERNANCE** — GitHub controls for the release chain
   `chore · alpi · creator · high`
-  note: report SUPPLY-1, 2, 4, 5. The repository half (actions pinned to a full SHA, `dependabot.yml`) is the
-  agent task SEC.ACTIONS-PIN; what is left here are GitHub settings. Turn on `sha_pinning_required` and
+  note: report SUPPLY-1, 2, 4, 5. The repository half (every action pinned to a full SHA) ships on the `v0.20`
+  branch; what is left here are GitHub settings. Turn on `sha_pinning_required` and
   `allowed_actions: selected`, add a ruleset on `main` and on the four tag patterns, immutable
   releases, an `environment: release` with a reviewer for the signing and publishing jobs, secret scanning and
   push protection, and a root `SECURITY.md`.

@@ -744,6 +744,9 @@ Risk profile of the runtime set:
   (an urgent CVE fix), `uv lock --upgrade-package <pkg> --exclude-newer-package <pkg>=<now>` moves only the lockfile; the image and CI
   keep refusing it until it ages in, so shortening the span (same value in every configured cutoff) is the only full
   override, and it goes back to 7 days in the next change.
+- **GitHub Actions pinned by commit.** Every `uses:` in `.github/workflows/` names a full commit SHA with the
+  version in a comment, so a moved tag cannot change what runs in the jobs that hold the signing and publishing
+  keys; `tests/test_release_scripts.py` fails on a mutable ref. Moving an action is a reviewed edit of that SHA.
 - **`alpi audit` for local posture.** Run it before releases and after changing
   daemon/network/security config. It scans every profile in the install,
   reports known CVEs via OSV when online, and never mutates files or packages.

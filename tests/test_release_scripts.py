@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -354,3 +355,14 @@ def test_pre_commit_skips_the_console_mark_tests_for_other_common_files_and_when
     calls = _run_hook(tmp_path / "b", ["common/agentMarks.mjs", "alpi/fold_art.py"])
     assert [c for c in calls if c.startswith("uv")] == ["uv run pytest -q --ignore=tests/llm --ignore=tests/integration"]
 
+
+def test_every_workflow_action_is_pinned_to_a_commit() -> None:
+    mutable = []
+    for workflow in sorted((REPO / ".github" / "workflows").glob("*.y*ml")):
+        for number, line in enumerate(workflow.read_text().splitlines(), 1):
+            match = re.search(r"\buses:\s*(\S+)(.*)$", line)
+            if not match or match.group(1).startswith("./"):
+                continue
+            if not re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", match.group(1)) or not re.match(r"\s+#\s*(v?\d+(\.\d+)*|stable)\b", match.group(2)):
+                mutable.append(f"{workflow.name}:{number}: {line.strip()}")
+    assert not mutable, "pin each action to a full commit SHA with its version in a comment:\n" + "\n".join(mutable)
