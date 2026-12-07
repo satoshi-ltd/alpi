@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO / "scripts"
@@ -366,3 +367,18 @@ def test_every_workflow_action_is_pinned_to_a_commit() -> None:
             if not re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", match.group(1)) or not re.match(r"\s+#\s*(v?\d+(\.\d+)*|stable)\b", match.group(2)):
                 mutable.append(f"{workflow.name}:{number}: {line.strip()}")
     assert not mutable, "pin each action to a full commit SHA with its version in a comment:\n" + "\n".join(mutable)
+
+
+def test_a_release_audits_the_locked_dependencies_before_it_builds() -> None:
+    steps = yaml.safe_load((REPO / ".github" / "workflows" / "publish.yml").read_text())["jobs"]["build"]["steps"]
+    runs = [step.get("run", "") for step in steps]
+    audit = next(i for i, run in enumerate(runs) if "pip-audit" in run)
+    build = next(i for i, run in enumerate(runs) if "uv build" in run)
+    assert audit < build
+    script = runs[audit]
+    assert "uv export --frozen --no-dev" in script
+    assert re.search(r"pip-audit -r \S+ --no-deps --disable-pip --strict", script)
+    assert "grep -q '^filelock==3\\.'" in script
+    assert "|| true" not in script and "continue-on-error" not in steps[audit]
+    skipped = re.findall(r"grep -v '\^([\w-]+)==", script)
+    assert skipped == ["filelock"], skipped

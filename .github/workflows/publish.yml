@@ -116,6 +116,13 @@ jobs:
         with:
           version: latest
           python-version: "3.11"
+      # litellm caps filelock below 4 in every release inside the cooldown; its advisories are races between local accounts on shared lock files.
+      - name: no known advisory on the locked dependencies
+        run: |
+          uv export --frozen --no-dev --no-hashes --no-emit-project --format requirements-txt -o locked.txt
+          grep -q '^filelock==3\.' locked.txt || { echo "filelock left 3.x: drop its exception from this step"; exit 1; }
+          grep -v '^filelock==' locked.txt > audited.txt
+          uvx --exclude-newer "7 days" pip-audit -r audited.txt --no-deps --disable-pip --strict --progress-spinner off
       - run: |
           rm -rf dist/
           uv build --exclude-newer "7 days"

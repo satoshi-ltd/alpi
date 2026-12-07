@@ -72,9 +72,9 @@ def test_release_build_tools_and_smoke_install_use_the_cooldown():
         for job in workflow["jobs"].values()
         for step in job.get("steps", [])
         for command in _commands(step.get("run", ""))
-        if command[0] in ("uv", "uvx")
+        if command[0] in ("uv", "uvx") and command[:3] != ["uv", "export", "--frozen"]
     ]
-    assert len(commands) == 3
+    assert len(commands) == 4
     for command in commands:
         index = command.index("--exclude-newer") if "--exclude-newer" in command else -1
         assert index >= 0, command

@@ -705,11 +705,19 @@ to 8,000 characters of data. The trust decisions:
 Every runtime dependency is an attack surface. We keep the list
 tight (see [ARCHITECTURE.md → Dependencies](ARCHITECTURE.md#dependencies)
 for why each one earns its place) and audit it before each
-release. The CVE pass is a single command:
+release. The `build` job of `publish.yml` exports the exact versions of `uv.lock` (runtime only) and runs
+`pip-audit` on them before anything is built, so a known advisory stops the release. The same check by hand:
 
 ```bash
-uv run --with pip-audit pip-audit
+uv export --frozen --no-dev --no-hashes --no-emit-project --format requirements-txt -o locked.txt
+uvx pip-audit -r locked.txt --no-deps --disable-pip
 ```
+
+`filelock` is left out of that check: every litellm release inside the cooldown requires `filelock<4`, and its
+advisories fixed in 4.x are races between local accounts on shared lock files, while alpi's lock files live only in
+the model caches under the owner's home. The step fails once the lock moves filelock to 4.x, so the exception is
+removed then. A fix younger than the cooldown blocks every release until it ages in, since the lock, the image and
+CI refuse it too; the override is the one in the cooldown policy below.
 
 Risk profile of the runtime set:
 
@@ -727,7 +735,8 @@ Risk profile of the runtime set:
 
 ### Policy
 
-- **`pip-audit` before every release.** Zero tolerance for known CVEs on the lockfile.
+- **`pip-audit` before every release.** Zero tolerance for known CVEs on the lockfile; `publish.yml` enforces it,
+  with the one `filelock` exception above.
 - **Seven-day dependency cooldown.** Project dependencies and Python build/check tools resolve only
   PyPI artifacts at least 7 days old:
   `[tool.uv] exclude-newer = "7 days"` for `uv lock`/`uv sync`, and `pip install --uploaded-prior-to P7D`

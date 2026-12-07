@@ -85,20 +85,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 The second batch, chosen by the creator on 2026-12-07 from the faults under Proposed: security first, then the
 release chain, the clients and the daemon at fleet scale.
 
-- **SEC.DEPS-AUDIT** — Known advisories on the locked versions fail validation
-  `chore · alpi · agent · normal`
-  note: SECURITY.md promises "`pip-audit` before every release. Zero tolerance for known CVEs on the lockfile",
-  and nothing runs it: no workflow, not `scripts/validate.py`, not the hook. On 2026-11-18 it reported pillow
-  12.3.0 (fixed in 13.0.0), pypdf 6.21.0, filelock 3.28.0, setuptools 81.0.0 and certifi. `uv lock --dry-run
-  --upgrade-package …` moves certifi, filelock, pypdf (to 7.0.1, a major) and setuptools today; pillow does not
-  move, either because of the seven-day cooldown or a cap in another dependency (find out which).
-  accept: `scripts/validate.py` runs `pip-audit` on the locked versions when `uv.lock` or `pyproject.toml` changed,
-  and `publish.yml` runs it on every release; an advisory fails unless an allow file names it with a reason and an
-  expiry date; a network failure is reported as not checked, never as a pass; the lock moves the four packages and
-  the knowledge-ingest tests pass on pypdf 7; pillow is upgraded or listed in the allow file with what holds it; a
-  release-script test asserts the workflow step.
-  scope (2026-12-02): Keep the lock upgrade and one audit step in `publish.yml`; no allow-file with expiry dates.
-
 - **DOCKER.LOCKED-INSTALL** — The Docker image installs the versions in `uv.lock`
   `bug · alpi · agent · normal`
   note: `docker/Dockerfile` runs `pip install --uploaded-prior-to P7D .`, so every build resolves each
