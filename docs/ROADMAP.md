@@ -82,22 +82,7 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
-The second batch, chosen by the creator on 2026-12-07 from the faults under Proposed: security first, then the
-release chain, the clients and the daemon at fleet scale.
-
-- **ALPI.PERF-MEMORY** — Know what the daemon's memory holds before changing it
-  `chore · alpi · agent · normal`
-  note: a daemon serving nine profiles and about 7,400 session files measured 838 MB of resident memory with 53
-  threads. None of the process caches is bounded by bytes: the session payload cache holds eight whole parsed
-  transcripts whatever their size, the row cache up to 32,768 rows (about 2.3 KB each), `_summary_cache` one entry
-  per connection, device and profile with no pruning, and the index is parsed and dumped whole in the read
-  workers on every changed transcript. Allocator arenas, the model map and the browser are unmeasured, and
-  `tracemalloc` sees none of the native memory.
-  accept: a report from a synthetic daemon in a temporary home (nine profiles, 7,400 sessions) under listing,
-  summary and session-read load: the top `tracemalloc` holders, the sizes of `_row_cache` and `_payload_cache`,
-  and resident against traced memory; each holder worth fixing becomes its own task. The deployed daemon's
-  figures and `MALLOC_ARENA_MAX=2` (glibc only) are ALPI.PERF-MEMORY-VERIFY.
-  scope (2026-12-02): Includes the hub decrypt cache, which is never pruned (former DAEMON.HUB-CACHE).
+Both batches have shipped on the branch: the harness analysis and the eleven faults the creator chose on 2026-12-07.
 
 ## In progress
 
@@ -137,9 +122,17 @@ At most one agent task.
 
 - **ALPI.PERF-MEMORY-VERIFY** — The deployed daemon's memory, measured
   `verify · alpi · creator · normal`
-  depends: ALPI.PERF-MEMORY
-  accept: resident memory of the fleet daemon before and after a restart with `MALLOC_ARENA_MAX=2`, and the
-  cache sizes the report of ALPI.PERF-MEMORY names, read on the daemon itself.
+  note: a daemon serving nine profiles and about 7,400 sessions measured 838 MB resident with 53 threads.
+  `uv run python scripts/measure_daemon_memory.py` rebuilds that shape in a temporary home (nine profiles, 7,400
+  sessions, 98 MB on disk) and drives listing, summaries and session reads. On 2026-12-07 on macOS: 26 MB bare,
+  220 MB after importing the engine (about 194 MB, most of it litellm, once per process), 291 MB after the load,
+  of which Python traces 21 MB. The session row cache holds about 1.3 KB per session (about 10 MB for 7,400,
+  at most about 42 MB at its 32,768-row cap), the summary cache one entry per connection, device and profile, the
+  payload cache eight transcripts. So the gap to 838 MB is native: allocator arenas across threads, the embedding
+  model, the browser and whatever the fleet's own profiles load.
+  accept: resident memory of the fleet daemon before and after a restart with `MALLOC_ARENA_MAX=2`, and the sizes
+  of the largest session transcripts and of the hub transcripts, read on the daemon itself; DAEMON.PAYLOAD-BYTES
+  and DAEMON.HUB-CACHE are promoted or discarded on those figures.
 
 - **MOB.SDK-58-VERIFY** — The SDK 58 build behaves on iOS and Android
   `verify · mobile · creator · normal`
@@ -424,6 +417,27 @@ The fleet runs one family; most users will run another.
   post without deduping by turn, so a retry after a lost reply posts twice; the member is now told not to retry.
   promote when: a traceback from a deployed daemon on 0.20 or later is at hand.
   accept: the call that raises it is named and fixed; a test.
+
+#### The daemon at fleet scale
+
+- **DAEMON.PAYLOAD-BYTES** — The session payload cache is bounded by bytes, not only by count
+  `bug · alpi · agent · low`
+  note: `_payload_cache` ([sessions.py](../alpi/host/sessions.py)) keeps the last eight parsed transcripts whatever
+  their size, and a parsed transcript weighs about what its file does (an 11.1 MB transcript parsed by
+  `json.loads` and `normalize_payload` traced 11.3 MB on 2026-12-07), so eight long sessions read from an app pin
+  their whole size until they are pushed out.
+  promote when: ALPI.PERF-MEMORY-VERIFY finds transcripts of several megabytes on the fleet daemon.
+  accept: the cache skips a transcript above `_LARGE_SESSION_BYTES` or keeps a byte budget; a test reads nine large
+  transcripts and finds the cache under the budget.
+
+- **DAEMON.HUB-CACHE** — Hub transcripts leave the decrypt cache with their workgroup
+  `bug · alpi · agent · low`
+  note: `_HUB_DECRYPT_CACHE` ([service.py](../alpi/service.py)) keeps the decrypted posts of every hub transcript
+  the process has read, one entry per transcript path (hub profile and workgroup), and nothing removes the entry of
+  a deleted workgroup (24 MB for 12 workgroups of 600 posts in a reading of 2026-11; the memory script seeds no
+  workgroups, so it does not measure this cache).
+  promote when: a hub daemon deletes workgroups regularly, or ALPI.PERF-MEMORY-VERIFY finds the cache large.
+  accept: the prune loop drops entries whose workgroup is gone; a test deletes a workgroup and finds its entry gone.
 
 #### Clients
 
