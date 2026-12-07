@@ -422,6 +422,33 @@ async def test_device_read_file_refuses_a_fifo_instead_of_blocking(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("rel_path", ["", "memories"])
+async def test_device_read_file_refuses_a_directory_as_invalid_params(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rel_path: str,
+) -> None:
+    import os
+
+    home = _bootstrap(tmp_path / "h")
+    (home / "memories").mkdir(exist_ok=True)
+    monkeypatch.setattr(host_handlers, "_resolve_home", lambda profile: home)
+    srv = host_server.Server(home=home)
+    host_device_state.register(srv)
+    opened, closed = [], []
+    real_open, real_close = os.open, os.close
+    monkeypatch.setattr(host_device_state.os, "open", lambda *a, **k: opened.append(real_open(*a, **k)) or opened[-1])
+    monkeypatch.setattr(host_device_state.os, "close", lambda fd: (closed.append(fd), real_close(fd))[1])
+    resp = await srv._dispatch({
+        "id": "dir",
+        "method": "host.profile.read_file",
+        "params": {"profile": "default", "rel_path": rel_path},
+    })
+
+    assert resp["error"]["code"] == -32602
+    assert resp["error"]["data"]["detail"] == "not a regular file"
+    assert opened and opened == closed
+
+
+@pytest.mark.asyncio
 async def test_device_read_file_refuses_a_hard_link_to_a_denied_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

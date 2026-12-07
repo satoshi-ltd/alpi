@@ -344,14 +344,18 @@ def _is_denied_read_path(rel_path: str) -> bool:
 
 def _read_capped(path: Path, checked: tuple[int, int]) -> bytes:
     fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
-    with os.fdopen(fd, "rb") as handle:
-        st = os.fstat(handle.fileno())
+    try:
+        st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
             raise host_server.HandlerError(-32602, "invalid-params", data={"detail": "not a regular file"})
         if st.st_nlink > 1:
             raise host_server.HandlerError(-32001, "forbidden", data={"detail": "a hard-linked file could be a denied one under another name"})
         if (st.st_dev, st.st_ino) != checked:
             raise host_server.HandlerError(-32004, "not-found", data={"detail": "file changed while it was read"})
+    except BaseException:
+        os.close(fd)
+        raise
+    with os.fdopen(fd, "rb") as handle:
         return handle.read(READ_MAX_BYTES + 1)
 
 
