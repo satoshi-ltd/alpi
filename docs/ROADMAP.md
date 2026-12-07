@@ -82,6 +82,149 @@ heading; the branch stays open after the Queue empties and merges to `main` as 0
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
+The second batch, chosen by the creator on 2026-12-07 from the faults under Proposed: security first, then the
+release chain, the clients and the daemon at fleet scale.
+
+- **DESK.SEC-MD-CLASS** — Markdown from the agent cannot use the app's own class names (DS1)
+  `bug · desktop · agent · high`
+  note: `PURIFY_OPTS` in [markdown.js](../desktop/src/lib/markdown.js) (`:88-100`) allows raw `div`, `a` and `button`
+  with a `class` attribute. CSS-module names are stable in a build (`._backdrop_1jzcr_1` is
+  `position: fixed; inset: 0` at a modal z-index), so an injected reply containing
+  `<a href="https://evil.example/?q=…" class="_backdrop_1jzcr_1">&nbsp;</a>` covers the window and any click opens
+  that URL in the browser. The sanitiser's output was verified; the visual result was not.
+  accept: the `afterSanitizeAttributes` hook keeps only the class tokens the renderer itself emits (list them
+  first; today they start with `md-` or `ch-`); `renderMarkdown('<a class="_backdrop_x" href="https://e">x</a>')`
+  contains no `_backdrop_x`; the table, code, figure and chart tests are unchanged.
+
+- **MOB.SEC-LOCK** — The app lock covers notification actions and returns after a while in the background (M-S5)
+  `bug · mobile · agent · normal`
+  note: the biometric gate runs at cold start only ([AppBootstrap.jsx](../mobile/src/lib/AppBootstrap.jsx)
+  `:26-43`). `useNotificationTapRouter` runs outside it ([_layout.jsx](../mobile/app/_layout.jsx) `:106`), so
+  "Allow once" on a notification calls `host.approval.respond`
+  ([deeplink.js](../mobile/src/features/aln/deeplink.js) `:42-54`, `:86-92`, `:111-115`) while the locked view is
+  showing, and after the first unlock the app never locks again.
+  accept: with the lock on, a notification action authenticates before it responds; the app locks after five
+  minutes in the background and shows the lock view while inactive; tests with a gate stub that refuses (no
+  `respond` call) and a fake `AppState` (six minutes away sets `locked`). Its device check is MOB.CLIENT-VERIFY.
+
+- **TEST.GIT-ENV-ISOLATION** — Tests that run git never act on the repository that runs them
+  `bug · tooling · agent · high`
+  note: on 2026-11-26 a `git commit` from a linked worktree (`git worktree add`) ran the pre-commit hook, which
+  runs `uv run pytest`; git exports `GIT_DIR` and `GIT_INDEX_FILE` to hooks, the tests inherited them, and
+  `_git(tmp_path, "init", "-q", "--bare", ...)` in
+  [test_docker_release_workflow.py](../tests/core/test_docker_release_workflow.py)
+  reinitialized the real repository instead of the temporary one: the shared `.git/config` got `core.bare=true`,
+  every later git command in both checkouts failed with `this operation must be run in a work tree`, and the
+  module's tests errored. Restored by hand with `git config core.bare false`. Any test or helper that spawns git
+  with the parent environment has the same exposure.
+  accept: a conftest fixture (or the helpers) strips `GIT_DIR`, `GIT_INDEX_FILE`, `GIT_WORK_TREE`,
+  `GIT_COMMON_DIR` and `GIT_OBJECT_DIRECTORY` from every git subprocess the suite starts; a test that runs the
+  suite's git helpers with those variables pointing at a scratch repository shows that repository untouched.
+  scope (2026-12-02): Covers the pre-commit hook too (former HOOK.GIT-ENV).
+
+- **SEC.ACTIONS-PIN** — Every GitHub action is pinned to a commit
+  `chore · alpi · agent · normal`
+  note: the repository half of SEC.REPO-GOVERNANCE. All seven workflows use mutable refs (`actions/checkout@v4`,
+  `tauri-apps/tauri-action@v0.6.2`, `dtolnay/rust-toolchain@stable`, `pypa/gh-action-pypi-publish@release/v1`, …)
+  in jobs that hold the Tauri signing key, the Apple credentials and the PyPI and Docker Hub publish rights. Build
+  tooling: no product bump.
+  accept: every `uses:` names a 40-character SHA with the version in a comment; `.github/dependabot.yml` covers
+  `github-actions`, the Python lock, both JS trees and Cargo; a release-script test fails on any `uses:` that is
+  not a SHA; one release of each pipeline still publishes.
+  scope (2026-12-02): Pin every `uses:` by commit SHA with a test that fails on a mutable ref; no dependabot.
+
+- **SEC.DEPS-AUDIT** — Known advisories on the locked versions fail validation
+  `chore · alpi · agent · normal`
+  note: SECURITY.md promises "`pip-audit` before every release. Zero tolerance for known CVEs on the lockfile",
+  and nothing runs it: no workflow, not `scripts/validate.py`, not the hook. On 2026-11-18 it reported pillow
+  12.3.0 (fixed in 13.0.0), pypdf 6.21.0, filelock 3.28.0, setuptools 81.0.0 and certifi. `uv lock --dry-run
+  --upgrade-package …` moves certifi, filelock, pypdf (to 7.0.1, a major) and setuptools today; pillow does not
+  move, either because of the seven-day cooldown or a cap in another dependency (find out which).
+  accept: `scripts/validate.py` runs `pip-audit` on the locked versions when `uv.lock` or `pyproject.toml` changed,
+  and `publish.yml` runs it on every release; an advisory fails unless an allow file names it with a reason and an
+  expiry date; a network failure is reported as not checked, never as a pass; the lock moves the four packages and
+  the knowledge-ingest tests pass on pypdf 7; pillow is upgraded or listed in the allow file with what holds it; a
+  release-script test asserts the workflow step.
+  scope (2026-12-02): Keep the lock upgrade and one audit step in `publish.yml`; no allow-file with expiry dates.
+
+- **DOCKER.LOCKED-INSTALL** — The Docker image installs the versions in `uv.lock`
+  `bug · alpi · agent · normal`
+  note: `docker/Dockerfile` runs `pip install --uploaded-prior-to P7D .`, so every build resolves each
+  dependency again and `uv.lock` never reaches the image: a build fails with no dependency change when a
+  release ages past the seven days, as playwright 1.65.0 did (its bundled `node` needs `libatomic.so.1`).
+  `pyproject.toml` caps `playwright<1.65`; lifting it needs `libatomic1` in the image, which the guard in
+  `tests/tools/test_browser.py` against hand-written libraries must allow. The lock
+  holds an older playwright than the image ships, so this changes the browser version. `CHROMIUM_DEPS_COMMAND`
+  (`uvx --from playwright …`) is uncapped too, so the repair `alpi doctor` prints may resolve 1.65 on a host.
+  accept: the image installs the exact versions `uv.lock` records; `tests/core/test_dependency_cooldown.py`
+  fails when the Dockerfile resolves a dependency outside the lock; the playwright cap is lifted or kept with
+  its reason, and the repair command resolves the playwright alpi runs; the image smoke test launches the browser.
+
+- **MOB.PROBE-FLICKER** — An unreachable daemon stays "offline" between retries (M7)
+  `bug · mobile · agent · high`
+  note: [EndpointProvider.jsx](../mobile/src/lib/EndpointProvider.jsx) sets `'probing'` at every retry (`:36-40`)
+  on a fixed 4 s interval that ignores `AppState` (`:131-139`), and `DaemonBanner` does not count `'probing'` as
+  down (`:27-30`). With a host that drops packets the banner unmounts and returns each cycle, the composer and
+  every inbox row toggle, and all 68 `useEndpoint()` consumers render twice per cycle.
+  accept: `'probing'` is set only while there is no settled status; retries back off 4, 8, 16, 30 s and stop while
+  the app is not active; a test with a probe that resolves `offline` advances the timers and finds the state never
+  leaves `'offline'` and the probe count on the backoff.
+  scope (2026-12-02): Includes pausing the offline re-probe while the app is in the background (former
+  MOB.PERF-BACKGROUND-REST).
+
+- **DESK.DELETE-WORKGROUP** — "Delete workgroup…" opens the confirmation
+  `bug · desktop · agent · low`
+  note: `Sidebar.jsx:437-442` styles the item as danger but only opens the workgroup's settings, the same as "Open
+  settings"; the profile item passes `intent: "delete"` and `ProfileDetail.jsx:618` opens its confirm from it,
+  while `WorkgroupDetail.jsx:666-684` owns a `ConfirmDelete` that receives no intent.
+  accept: the workgroup target carries `intent: "delete"`, `Settings.jsx` forwards it and `WorkgroupDetail` opens
+  `ConfirmDelete` on arrival; a test clicks the item and finds the confirm.
+
+- **DAEMON.BIND-FIRST** — The host socket accepts before the journal sweep and the model library load (D4, D13)
+  `bug · alpi · agent · normal`
+  note: `_main_all` calls `_start_new_profiles` (`service.py:251`), which runs `_sweep_runs` on the loop for every
+  profile (`:300`) before any task starts; the journal cache is in memory, so each restart is cold (1.6 s for
+  14,000 journals). The first loop iteration then starts `alp` before `host` (`:572-574`), and
+  `from alpi.alp import handlers` (`:4256`) and [host/approval.py](../alpi/host/approval.py) (`:42`) import litellm
+  (1 s). Separately, `host.network.status` calls `resolve_host_endpoints(home)` on the loop
+  ([network_rpc.py](../alpi/host/network_rpc.py) `:109`), which with no configured host runs `tailscale ip -4` and
+  `ifconfig` with 2 s timeouts each; the thread probe just before it (`:91`) does not fill the 30 s cache. Pairing
+  takes the same path (`connections.py:1180,1207`). This is the class of bug behind the 35-second socket.
+  accept: no `_sweep_runs` runs before the socket binds (the first reconcile pass runs it in a thread, with
+  `ensure_history_loaded()` still before the first alert); `host` is first in `_profile_tasks`; a subprocess test
+  imports `alpi.host.server` and `alpi.host.approval` and finds no `litellm` in `sys.modules`;
+  `resolve_host_endpoints` and `_pairing_network` run off the loop thread (a thread-identity spy) and the probe
+  warms the `detect_bind_ip` cache.
+  scope (2026-12-02): Keep only the `tailscale` and `ifconfig` subprocesses leaving the event loop; the startup
+  order is not worth a task.
+
+- **DAEMON.BLOBS-OFF-LOOP** — Large files are measured before they are read, and encoded off the loop (D12)
+  `bug · alpi · agent · normal`
+  note: `host.profile.read_file` reads the whole file on the loop and then cuts it to 256 KB
+  ([device_state.py](../alpi/host/device_state.py) `:367-369`), so reading `knowledge.sqlite` loads all of it.
+  `host.attachments.fetch` reads and base64-encodes on the loop before its size check
+  ([attachments_rpc.py](../alpi/host/attachments_rpc.py) `:240-247`), and `stage` decodes and writes there (`:74`,
+  `:93`). A 20 MB attachment blocks the loop about 0.7 s, most of it compression.
+  accept: `read_file` reads at most the cap plus one byte, inside `run_read`; `fetch` checks the size with `stat`
+  before reading; fetch and stage encode, decode and write in a thread; a test with a 50 MB sparse file asserts
+  the number of bytes read.
+  scope (2026-12-02): Only `read_file`: it loads the whole file on the loop before the cut. The attachment fetch
+  already reads capped in a thread.
+
+- **ALPI.PERF-MEMORY** — Know what the daemon's memory holds before changing it
+  `chore · alpi · agent · normal`
+  note: a daemon serving nine profiles and about 7,400 session files measured 838 MB of resident memory with 53
+  threads. None of the process caches is bounded by bytes: the session payload cache holds eight whole parsed
+  transcripts whatever their size, the row cache up to 32,768 rows (about 2.3 KB each), `_summary_cache` one entry
+  per connection, device and profile with no pruning, and the index is parsed and dumped whole in the read
+  workers on every changed transcript. Allocator arenas, the model map and the browser are unmeasured, and
+  `tracemalloc` sees none of the native memory.
+  accept: a report from a synthetic daemon in a temporary home (nine profiles, 7,400 sessions) under listing,
+  summary and session-read load: the top `tracemalloc` holders, the sizes of `_row_cache` and `_payload_cache`,
+  and resident against traced memory; each holder worth fixing becomes its own task. The deployed daemon's
+  figures and `MALLOC_ARENA_MAX=2` (glibc only) are ALPI.PERF-MEMORY-VERIFY.
+  scope (2026-12-02): Includes the hub decrypt cache, which is never pruned (former DAEMON.HUB-CACHE).
+
 ## In progress
 
 At most one agent task.
@@ -397,30 +540,6 @@ The fleet runs one family; most users will run another.
 
 #### Unattended runs
 
-- **PROMPT.PEER-SCOPE** — A peer or relay turn reads the system prompt of the whole profile
-  `bug · alpi · agent · low`
-  note: [handlers.py](../alpi/alp/handlers.py) builds the `Engine`, and with it the system prompt, before
-  `tool_policy.use(tool_allow, …)` narrows the turn's tools, so a peer allowed only `knowledge` still gets the
-  families sentence and the Memory, Web access and Skills sections; a relay turn (only `peer` and `decline`) too.
-  The prompt over-includes, it never drops a section whose tool is offered.
-  accept: the prompt of a peer turn is rendered against that turn's schema set; a test.
-
-- **SKILL.DESC-TRIM** — The `skill` description speaks only of the actions a profile has
-  `bug · alpi · agent · low`
-  note: a profile that cannot author skills no longer sees the authoring parameters, but the tool's description
-  still documents `create`, `edit`, `patch`, `fields={...}`, `subdir` and `confirm_user_skill`
-  ([skill.py](../alpi/tools/skill.py)). Trimming it costs those profiles one uncached prefix. Found by review on
-  2026-12-05.
-  accept: the description of a trimmed `skill` names only the remaining actions and parameters; a test.
-
-- **DESIGN.IDENTITY-OVER** — The Memories boards draw an over-limit banner for the identity file that never ships
-  `bug · design · agent · low`
-  note: the flagged Memories board ([profile_panel_studies.py](../design/src/profile_panel_studies.py)) picks
-  `AGENT.md` and draws the "Over its limit by …" banner with an attention count. `AGENT.md` is never an attention
-  item ([attention.py](../alpi/attention.py), `CAPPED_FILES`), so the apps show only the red bar and the word "over"
-  for it. Found by review on 2026-12-03.
-  accept: the flagged board draws the banner on a capped file and the identity file as the apps show it.
-
 - **WG.POST-EINVAL** — Where a workgroup post's `[Errno 22]` comes from is not known
   `bug · alpi · agent · low`
   note: a deployed workgroup daemon showed 4 posts in 30 days failing with `[Errno 22] Invalid argument`, and its
@@ -432,163 +551,7 @@ The fleet runs one family; most users will run another.
   promote when: a traceback from a deployed daemon on 0.20 or later is at hand.
   accept: the call that raises it is named and fixed; a test.
 
-#### Security
-
-- **WRAP.NONCE** — The data envelope closes only at a marker its content cannot guess
-  `bug · alpi · agent · low`
-  note: `sanitize_tool_payload` ([_sanitizer.py](../alpi/tools/_sanitizer.py)) defuses the envelope markers content
-  prints, whatever their case or spacing, but a marker written with look-alike letters still reads as one to a
-  model. Found by review on 2026-12-04; not exercised with a live model.
-  accept: header and footer carry a per-call random id; tests for a forged footer without the id.
-
-- **MOB.SEC-LOCK** — The app lock covers notification actions and returns after a while in the background (M-S5)
-  `bug · mobile · agent · normal`
-  note: the biometric gate runs at cold start only ([AppBootstrap.jsx](../mobile/src/lib/AppBootstrap.jsx)
-  `:26-43`). `useNotificationTapRouter` runs outside it ([_layout.jsx](../mobile/app/_layout.jsx) `:106`), so
-  "Allow once" on a notification calls `host.approval.respond`
-  ([deeplink.js](../mobile/src/features/aln/deeplink.js) `:42-54`, `:86-92`, `:111-115`) while the locked view is
-  showing, and after the first unlock the app never locks again.
-  accept: with the lock on, a notification action authenticates before it responds; the app locks after five
-  minutes in the background and shows the lock view while inactive; tests with a gate stub that refuses (no
-  `respond` call) and a fake `AppState` (six minutes away sets `locked`). Its device check is MOB.CLIENT-VERIFY.
-
-- **AUDIT.MARKUP** — A device name cannot break or disguise `alpi audit-log`
-  `bug · alpi · agent · low`
-  note: read (reproduced with a rich `Table`, not through the command). `audit_log_cmd` in `alpi/cli.py`
-  (`:2003-2010`) passes `device_name` and `target_device_name` to rich's
-  `Table.add_row` as markup, so a member device registered as `[/]x` makes the admin's `alpi audit-log` raise
-  `MarkupError`, and `[white on white]` hides text. Older audit rows also keep escape bytes, since `list_entries` does
-  not clean on read.
-  accept: names with rich markup print literally and escape bytes are removed when read, with a test that registers
-  `[/]x` and `\x1b[2J` names and runs `alpi audit-log`.
-  scope (2026-12-02): One line: escape the actor and target before they reach the table.
-
-- **DESK.SEC-MD-CLASS** — Markdown from the agent cannot use the app's own class names (DS1)
-  `bug · desktop · agent · high`
-  note: `PURIFY_OPTS` in [markdown.js](../desktop/src/lib/markdown.js) (`:88-100`) allows raw `div`, `a` and `button`
-  with a `class` attribute. CSS-module names are stable in a build (`._backdrop_1jzcr_1` is
-  `position: fixed; inset: 0` at a modal z-index), so an injected reply containing
-  `<a href="https://evil.example/?q=…" class="_backdrop_1jzcr_1">&nbsp;</a>` covers the window and any click opens
-  that URL in the browser. The sanitiser's output was verified; the visual result was not.
-  accept: the `afterSanitizeAttributes` hook keeps only the class tokens the renderer itself emits (list them
-  first; today they start with `md-` or `ch-`); `renderMarkdown('<a class="_backdrop_x" href="https://e">x</a>')`
-  contains no `_backdrop_x`; the table, code, figure and chart tests are unchanged.
-
-#### Release chain
-
-- **SEC.ACTIONS-PIN** — Every GitHub action is pinned to a commit
-  `chore · alpi · agent · normal`
-  note: the repository half of SEC.REPO-GOVERNANCE. All seven workflows use mutable refs (`actions/checkout@v4`,
-  `tauri-apps/tauri-action@v0.6.2`, `dtolnay/rust-toolchain@stable`, `pypa/gh-action-pypi-publish@release/v1`, …)
-  in jobs that hold the Tauri signing key, the Apple credentials and the PyPI and Docker Hub publish rights. Build
-  tooling: no product bump.
-  accept: every `uses:` names a 40-character SHA with the version in a comment; `.github/dependabot.yml` covers
-  `github-actions`, the Python lock, both JS trees and Cargo; a release-script test fails on any `uses:` that is
-  not a SHA; one release of each pipeline still publishes.
-  scope (2026-12-02): Pin every `uses:` by commit SHA with a test that fails on a mutable ref; no dependabot.
-
-- **SEC.DEPS-AUDIT** — Known advisories on the locked versions fail validation
-  `chore · alpi · agent · normal`
-  note: SECURITY.md promises "`pip-audit` before every release. Zero tolerance for known CVEs on the lockfile",
-  and nothing runs it: no workflow, not `scripts/validate.py`, not the hook. On 2026-11-18 it reported pillow
-  12.3.0 (fixed in 13.0.0), pypdf 6.21.0, filelock 3.28.0, setuptools 81.0.0 and certifi. `uv lock --dry-run
-  --upgrade-package …` moves certifi, filelock, pypdf (to 7.0.1, a major) and setuptools today; pillow does not
-  move, either because of the seven-day cooldown or a cap in another dependency (find out which).
-  accept: `scripts/validate.py` runs `pip-audit` on the locked versions when `uv.lock` or `pyproject.toml` changed,
-  and `publish.yml` runs it on every release; an advisory fails unless an allow file names it with a reason and an
-  expiry date; a network failure is reported as not checked, never as a pass; the lock moves the four packages and
-  the knowledge-ingest tests pass on pypdf 7; pillow is upgraded or listed in the allow file with what holds it; a
-  release-script test asserts the workflow step.
-  scope (2026-12-02): Keep the lock upgrade and one audit step in `publish.yml`; no allow-file with expiry dates.
-
-- **DOCKER.LOCKED-INSTALL** — The Docker image installs the versions in `uv.lock`
-  `bug · alpi · agent · normal`
-  note: `docker/Dockerfile` runs `pip install --uploaded-prior-to P7D .`, so every build resolves each
-  dependency again and `uv.lock` never reaches the image: a build fails with no dependency change when a
-  release ages past the seven days, as playwright 1.65.0 did (its bundled `node` needs `libatomic.so.1`).
-  `pyproject.toml` caps `playwright<1.65`; lifting it needs `libatomic1` in the image, which the guard in
-  `tests/tools/test_browser.py` against hand-written libraries must allow. The lock
-  holds an older playwright than the image ships, so this changes the browser version. `CHROMIUM_DEPS_COMMAND`
-  (`uvx --from playwright …`) is uncapped too, so the repair `alpi doctor` prints may resolve 1.65 on a host.
-  accept: the image installs the exact versions `uv.lock` records; `tests/core/test_dependency_cooldown.py`
-  fails when the Dockerfile resolves a dependency outside the lock; the playwright cap is lifted or kept with
-  its reason, and the repair command resolves the playwright alpi runs; the image smoke test launches the browser.
-
-- **TEST.GIT-ENV-ISOLATION** — Tests that run git never act on the repository that runs them
-  `bug · tooling · agent · high`
-  note: on 2026-11-26 a `git commit` from a linked worktree (`git worktree add`) ran the pre-commit hook, which
-  runs `uv run pytest`; git exports `GIT_DIR` and `GIT_INDEX_FILE` to hooks, the tests inherited them, and
-  `_git(tmp_path, "init", "-q", "--bare", ...)` in
-  [test_docker_release_workflow.py](../tests/core/test_docker_release_workflow.py)
-  reinitialized the real repository instead of the temporary one: the shared `.git/config` got `core.bare=true`,
-  every later git command in both checkouts failed with `this operation must be run in a work tree`, and the
-  module's tests errored. Restored by hand with `git config core.bare false`. Any test or helper that spawns git
-  with the parent environment has the same exposure.
-  accept: a conftest fixture (or the helpers) strips `GIT_DIR`, `GIT_INDEX_FILE`, `GIT_WORK_TREE`,
-  `GIT_COMMON_DIR` and `GIT_OBJECT_DIRECTORY` from every git subprocess the suite starts; a test that runs the
-  suite's git helpers with those variables pointing at a scratch repository shows that repository untouched.
-  scope (2026-12-02): Covers the pre-commit hook too (former HOOK.GIT-ENV).
-
-#### The daemon at fleet scale
-
-- **DAEMON.BIND-FIRST** — The host socket accepts before the journal sweep and the model library load (D4, D13)
-  `bug · alpi · agent · normal`
-  note: `_main_all` calls `_start_new_profiles` (`service.py:251`), which runs `_sweep_runs` on the loop for every
-  profile (`:300`) before any task starts; the journal cache is in memory, so each restart is cold (1.6 s for
-  14,000 journals). The first loop iteration then starts `alp` before `host` (`:572-574`), and
-  `from alpi.alp import handlers` (`:4256`) and [host/approval.py](../alpi/host/approval.py) (`:42`) import litellm
-  (1 s). Separately, `host.network.status` calls `resolve_host_endpoints(home)` on the loop
-  ([network_rpc.py](../alpi/host/network_rpc.py) `:109`), which with no configured host runs `tailscale ip -4` and
-  `ifconfig` with 2 s timeouts each; the thread probe just before it (`:91`) does not fill the 30 s cache. Pairing
-  takes the same path (`connections.py:1180,1207`). This is the class of bug behind the 35-second socket.
-  accept: no `_sweep_runs` runs before the socket binds (the first reconcile pass runs it in a thread, with
-  `ensure_history_loaded()` still before the first alert); `host` is first in `_profile_tasks`; a subprocess test
-  imports `alpi.host.server` and `alpi.host.approval` and finds no `litellm` in `sys.modules`;
-  `resolve_host_endpoints` and `_pairing_network` run off the loop thread (a thread-identity spy) and the probe
-  warms the `detect_bind_ip` cache.
-  scope (2026-12-02): Keep only the `tailscale` and `ifconfig` subprocesses leaving the event loop; the startup
-  order is not worth a task.
-
-- **DAEMON.BLOBS-OFF-LOOP** — Large files are measured before they are read, and encoded off the loop (D12)
-  `bug · alpi · agent · normal`
-  note: `host.profile.read_file` reads the whole file on the loop and then cuts it to 256 KB
-  ([device_state.py](../alpi/host/device_state.py) `:367-369`), so reading `knowledge.sqlite` loads all of it.
-  `host.attachments.fetch` reads and base64-encodes on the loop before its size check
-  ([attachments_rpc.py](../alpi/host/attachments_rpc.py) `:240-247`), and `stage` decodes and writes there (`:74`,
-  `:93`). A 20 MB attachment blocks the loop about 0.7 s, most of it compression.
-  accept: `read_file` reads at most the cap plus one byte, inside `run_read`; `fetch` checks the size with `stat`
-  before reading; fetch and stage encode, decode and write in a thread; a test with a 50 MB sparse file asserts
-  the number of bytes read.
-  scope (2026-12-02): Only `read_file`: it loads the whole file on the loop before the cut. The attachment fetch
-  already reads capped in a thread.
-
-- **ALPI.PERF-MEMORY** — Know what the daemon's memory holds before changing it
-  `chore · alpi · agent · normal`
-  note: a daemon serving nine profiles and about 7,400 session files measured 838 MB of resident memory with 53
-  threads. None of the process caches is bounded by bytes: the session payload cache holds eight whole parsed
-  transcripts whatever their size, the row cache up to 32,768 rows (about 2.3 KB each), `_summary_cache` one entry
-  per connection, device and profile with no pruning, and the index is parsed and dumped whole in the read
-  workers on every changed transcript. Allocator arenas, the model map and the browser are unmeasured, and
-  `tracemalloc` sees none of the native memory.
-  accept: a report from a synthetic daemon in a temporary home (nine profiles, 7,400 sessions) under listing,
-  summary and session-read load: the top `tracemalloc` holders, the sizes of `_row_cache` and `_payload_cache`,
-  and resident against traced memory; each holder worth fixing becomes its own task. The deployed daemon's
-  figures and `MALLOC_ARENA_MAX=2` (glibc only) are ALPI.PERF-MEMORY-VERIFY.
-  scope (2026-12-02): Includes the hub decrypt cache, which is never pruned (former DAEMON.HUB-CACHE).
-
 #### Clients
-
-- **MOB.PROBE-FLICKER** — An unreachable daemon stays "offline" between retries (M7)
-  `bug · mobile · agent · high`
-  note: [EndpointProvider.jsx](../mobile/src/lib/EndpointProvider.jsx) sets `'probing'` at every retry (`:36-40`)
-  on a fixed 4 s interval that ignores `AppState` (`:131-139`), and `DaemonBanner` does not count `'probing'` as
-  down (`:27-30`). With a host that drops packets the banner unmounts and returns each cycle, the composer and
-  every inbox row toggle, and all 68 `useEndpoint()` consumers render twice per cycle.
-  accept: `'probing'` is set only while there is no settled status; retries back off 4, 8, 16, 30 s and stop while
-  the app is not active; a test with a probe that resolves `offline` advances the timers and finds the state never
-  leaves `'offline'` and the probe count on the backoff.
-  scope (2026-12-02): Includes pausing the offline re-probe while the app is in the background (former
-  MOB.PERF-BACKGROUND-REST).
 
 - **DESK.PLATFORM-KEYS** — Shortcuts use the platform's modifier
   `bug · desktop · agent · normal`
@@ -618,14 +581,6 @@ The fleet runs one family; most users will run another.
   pushes 100 deltas with a fake `requestAnimationFrame` and finds the render counts of the header and composer
   flat and only the last cell rendered again, and a second one does the same through the followed turn, which
   publishes on a timer. Its device check is MOB.CLIENT-VERIFY.
-
-- **DESK.DELETE-WORKGROUP** — "Delete workgroup…" opens the confirmation
-  `bug · desktop · agent · low`
-  note: `Sidebar.jsx:437-442` styles the item as danger but only opens the workgroup's settings, the same as "Open
-  settings"; the profile item passes `intent: "delete"` and `ProfileDetail.jsx:618` opens its confirm from it,
-  while `WorkgroupDetail.jsx:666-684` owns a `ConfirmDelete` that receives no intent.
-  accept: the workgroup target carries `intent: "delete"`, `Settings.jsx` forwards it and `WorkgroupDetail` opens
-  `ConfirmDelete` on arrival; a test clicks the item and finds the confirm.
 
 - **MOB.SDK-58** — The phone moves from Expo SDK 55 to SDK 58
   `chore · mobile · agent · normal`
@@ -659,16 +614,11 @@ The fleet runs one family; most users will run another.
   `QUICKSTART.md`; the 2026-11-20 sentences say what the code does; `grep` finds none of the stale strings.
   scope (2026-12-02): AGENTS.md still names Hermes as the reference codebase; the creator retired it on 2026-10-13.
 
-- **SK.2** — Safe skill import
-  `feature · alpi · agent · low`
-  promote when: users repeatedly exchange skills outside their own profile.
-  accept: `alpi skill import <dir|zip>` previews, scans and installs; a skill
-  that fails the scan is not installed.
-
 ## Discarded — don't relitigate
 
 | Decision | Reason |
 |---|---|
+| Faults with no realistic exposure for this deployment (WRAP.NONCE, AUDIT.MARKUP, PROMPT.PEER-SCOPE, SKILL.DESC-TRIM, DESIGN.IDENTITY-OVER, SK.2) | Cut on 2026-12-07 by the creator: a look-alike marker never tried on a live model, a device name only a member could make hostile, a peer prompt no daemon serves, two cosmetic slips and an import nobody asked for. |
 | The ChatGPT plan half of the first battery run (EVAL.FIRST-RUN) and the measure of the "Working on code" section (PROMPT.CODE) | Closed on 2026-12-06 with data. `server-query` passes on the branch with both models (DeepSeek flash 9/9, `chatgpt-plan/gpt-6-luna` 3/3; `luna` replaced `sol` at the creator's request to spare the plan). On DeepSeek flash, eight coding tasks, 24 runs a variant: all pass; clean runs 19 with the section, 17 without, 18 with the verify guidance added for the `unknown` family. The section stays; the verify guidance is not added. Raw tables in `reports/battery-*-2026-12-06.json`. |
 | Replaying tool results between the messages of a chat (CONT.3) | Cut on 2026-12-06: measuring it needs battery tasks of several messages, which the battery does not have; the fleet's profiles are mostly one-turn jobs, and every replayed result is paid for again in each request. |
 | Loading MCP tool schemas only when needed (from the harness analysis, E4) | Cut on 2026-12-06: no battery task uses MCP, so nothing could show a gain, and the per-tool warning that made those schemas heavy is already gone. Remote MCP stays as MCP.REMOTE. |
