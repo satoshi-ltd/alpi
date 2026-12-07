@@ -382,3 +382,12 @@ def test_a_release_audits_the_locked_dependencies_before_it_builds() -> None:
     assert "|| true" not in script and "continue-on-error" not in steps[audit]
     skipped = re.findall(r"grep -v '\^([\w-]+)==", script)
     assert skipped == ["filelock"], skipped
+
+
+@pytest.mark.parametrize(
+    ("workflow", "job", "floor"),
+    [("publish.yml", "tests", 25), ("pull-request.yml", "unit", 25), ("pull-request.yml", "integration", 30)],
+)
+def test_the_full_suite_jobs_leave_room_over_the_suite_runtime(workflow: str, job: str, floor: int) -> None:
+    jobs = yaml.safe_load((REPO / ".github" / "workflows" / workflow).read_text())["jobs"]
+    assert jobs[job]["timeout-minutes"] >= floor, "a cap near the suite's runtime cancels the job"
