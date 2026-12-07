@@ -90,8 +90,12 @@ vi.mock("./store", () => ({
 
 // Probe returns whatever the test sets. Default: every connection is online.
 let probeResults = new Map();
+const probeCalls = [];
 vi.mock("./probe", () => ({
-  probe: async (endpoint) => probeResults.get(endpoint.id) ?? { status: "online", version: "0.4.54", deviceId: null },
+  probe: async (endpoint) => {
+    probeCalls.push(endpoint.id);
+    return probeResults.get(endpoint.id) ?? { status: "online", version: "0.4.54", deviceId: null };
+  },
   probeAll: async (connections) => {
     const status = new Map();
     const versions = new Map();
@@ -110,11 +114,13 @@ vi.mock("./probe", () => ({
   },
 }));
 
-const { EndpointProvider } = await import("./EndpointProvider.jsx");
+const { EndpointProvider, OFFLINE_BACKOFF_MS } = await import("./EndpointProvider.jsx");
+const { AppState } = await import("react-native");
 const { useEndpoint } = await import("./EndpointContext.jsx");
 const { _resetDaemonDataCache, useWorkgroups } = await import("../hooks/useDaemonData.js");
 
 beforeEach(() => {
+  probeCalls.length = 0;
   drops.length = 0;
   storeMutations.length = 0;
   probeResults = new Map();
@@ -494,3 +500,108 @@ describe("EndpointProvider · opening the connection sheet", () => {
     expect(captureRef.current.call).not.toBe(before.call);
   });
 });
+
+describe("EndpointProvider offline retries", () => {
+  function Recorder({ seen }) {
+    const ctx = useEndpoint();
+    seen.push(ctx.probeState.get("alpha"));
+    return null;
+  }
+
+  async function flush() {
+    for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  }
+
+  async function advance(ms) {
+    await act(async () => {
+      vi.advanceTimersByTime(ms);
+      await flush();
+    });
+  }
+
+  it("stays offline between retries and backs off 4, 8, 16 and 30 seconds", async () => {
+    probeResults.set("alpha", { status: "offline", version: null });
+    vi.useFakeTimers();
+    const seen = [];
+    try {
+      render(<EndpointProvider><Recorder seen={seen} /></EndpointProvider>);
+      await act(async () => { await flush(); });
+      expect(seen.at(-1)).toBe("offline");
+      const settledAt = seen.length - 1;
+      const counts = [];
+      for (const ms of [...OFFLINE_BACKOFF_MS, 30000]) {
+        await advance(ms - 1);
+        counts.push(probeCalls.length);
+        await advance(1);
+        counts.push(probeCalls.length);
+      }
+      expect(counts).toEqual([1, 2, 2, 3, 3, 4, 4, 5, 5, 6]);
+      expect(seen.slice(settledAt).every((s) => s === "offline")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("renders the consumers no more while a dead daemon keeps answering offline", async () => {
+    probeResults.set("alpha", { status: "offline", version: null });
+    vi.useFakeTimers();
+    const seen = [];
+    try {
+      render(<EndpointProvider><Recorder seen={seen} /></EndpointProvider>);
+      await act(async () => { await flush(); });
+      await advance(OFFLINE_BACKOFF_MS[0]);
+      const settled = seen.length;
+      await advance(OFFLINE_BACKOFF_MS[1]);
+      await advance(OFFLINE_BACKOFF_MS[2]);
+      expect(probeCalls.length).toBeGreaterThanOrEqual(4);
+      expect(seen.length).toBe(settled);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("catches a foreground state that changed before it subscribed", async () => {
+    probeResults.set("alpha", { status: "offline", version: null });
+    const original = AppState.currentState;
+    AppState.currentState = "background";
+    vi.useFakeTimers();
+    try {
+      render(<EndpointProvider><Recorder seen={[]} /></EndpointProvider>);
+      AppState.currentState = "active";
+      await act(async () => { await flush(); });
+      const before = probeCalls.length;
+      await advance(OFFLINE_BACKOFF_MS[0]);
+      expect(probeCalls.length).toBe(before + 1);
+    } finally {
+      vi.useRealTimers();
+      AppState.currentState = original;
+    }
+  });
+
+  it("stops retrying while the app is in the background and probes again on return", async () => {
+    probeResults.set("alpha", { status: "offline", version: null });
+    const original = AppState.addEventListener;
+    let onChange = null;
+    AppState.addEventListener = (_event, fn) => {
+      onChange = fn;
+      return { remove: () => {} };
+    };
+    vi.useFakeTimers();
+    try {
+      render(<EndpointProvider><Recorder seen={[]} /></EndpointProvider>);
+      await act(async () => { await flush(); });
+      const before = probeCalls.length;
+      await act(async () => { onChange("background"); await flush(); });
+      await advance(120000);
+      expect(probeCalls.length).toBe(before);
+      await act(async () => { onChange("active"); await flush(); });
+      expect(probeCalls.length).toBe(before + 1);
+      await advance(OFFLINE_BACKOFF_MS[0]);
+      expect(probeCalls.length).toBe(before + 2);
+    } finally {
+      vi.useRealTimers();
+      AppState.addEventListener = original;
+    }
+  });
+});
+

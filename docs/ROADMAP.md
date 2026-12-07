@@ -85,18 +85,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 The second batch, chosen by the creator on 2026-12-07 from the faults under Proposed: security first, then the
 release chain, the clients and the daemon at fleet scale.
 
-- **MOB.PROBE-FLICKER** — An unreachable daemon stays "offline" between retries (M7)
-  `bug · mobile · agent · high`
-  note: [EndpointProvider.jsx](../mobile/src/lib/EndpointProvider.jsx) sets `'probing'` at every retry (`:36-40`)
-  on a fixed 4 s interval that ignores `AppState` (`:131-139`), and `DaemonBanner` does not count `'probing'` as
-  down (`:27-30`). With a host that drops packets the banner unmounts and returns each cycle, the composer and
-  every inbox row toggle, and all 68 `useEndpoint()` consumers render twice per cycle.
-  accept: `'probing'` is set only while there is no settled status; retries back off 4, 8, 16, 30 s and stop while
-  the app is not active; a test with a probe that resolves `offline` advances the timers and finds the state never
-  leaves `'offline'` and the probe count on the backoff.
-  scope (2026-12-02): Includes pausing the offline re-probe while the app is in the background (former
-  MOB.PERF-BACKGROUND-REST).
-
 - **DAEMON.BIND-FIRST** — The host socket accepts before the journal sweep and the model library load (D4, D13)
   `bug · alpi · agent · normal`
   note: `_main_all` calls `_start_new_profiles` (`service.py:251`), which runs `_sweep_runs` on the loop for every

@@ -10,7 +10,13 @@ import { clearAll, loadConnections, removeConnection, renameConnection, rolesFro
 import { RATE_LIMITED_REPROBE_MS, RATE_LIMITED_STATUS } from './rateLimit';
 import { endpointHost } from './endpoint';
 
-const OFFLINE_REPROBE_MS = 4000;
+export const OFFLINE_BACKOFF_MS = [4000, 8000, 16000, 30000];
+
+export function offlineDelay(attempt) {
+  return OFFLINE_BACKOFF_MS[Math.min(attempt, OFFLINE_BACKOFF_MS.length - 1)];
+}
+
+const isSettled = (status) => status != null && status !== 'unknown' && status !== 'probing';
 export function isTransportFailure(error) {
   return error?.transport === true;
 }
@@ -69,7 +75,9 @@ export function EndpointProvider({ children }) {
   const probeByIdFrom = useCallback(async (list, id) => {
     const target = list.find((c) => c.id === id);
     if (!target) return 'unknown';
+    // A settled status stays put while its retry runs, so a dropped host does not flip every reader each cycle.
     setProbeState((m) => {
+      if (isSettled(m.get(id))) return m;
       const next = new Map(m);
       next.set(id, 'probing');
       return next;
@@ -89,17 +97,20 @@ export function EndpointProvider({ children }) {
     }
     const { status, version, updateAvailable, installer, selfUpdate, deviceId, role, connectionId, ownDeviceId } = answer;
     setProbeState((m) => {
+      if (m.get(id) === status) return m;
       const next = new Map(m);
       next.set(id, status);
       return next;
     });
     setVersionState((m) => {
+      if (version ? m.get(id) === version : !m.has(id)) return m;
       const next = new Map(m);
       if (version) next.set(id, version);
       else next.delete(id);
       return next;
     });
     setUpdateState((m) => {
+      if (updateAvailable ? m.get(id) === updateAvailable : !m.has(id)) return m;
       const next = new Map(m);
       if (updateAvailable) next.set(id, updateAvailable);
       else next.delete(id);
@@ -178,15 +189,28 @@ export function EndpointProvider({ children }) {
 
   // A dropped daemon has no liveness stream to recover on; terminal authentication states wait for user or host action. A throttled source waits a full minute: probing sooner only extends the daemon's window.
   const activeStatus = activeId ? (probeState.get(activeId) ?? 'unknown') : null;
+  const [appActive, setAppActive] = useState(() => AppState.currentState !== 'background');
   useEffect(() => {
-    if (!activeId) return undefined;
+    if (!activeId || !appActive) return undefined;
     const rateLimited = activeStatus === RATE_LIMITED_STATUS;
     if (!rateLimited && activeStatus !== 'offline' && activeStatus !== 'unknown') return undefined;
-    const timer = setInterval(() => {
-      probeByIdFrom(connectionsRef.current, activeId).catch(() => {});
-    }, rateLimited ? RATE_LIMITED_REPROBE_MS : OFFLINE_REPROBE_MS);
-    return () => clearInterval(timer);
-  }, [activeId, activeStatus, probeByIdFrom]);
+    let attempt = 0;
+    let timer = null;
+    let stopped = false;
+    const schedule = () => {
+      timer = setTimeout(async () => {
+        await probeByIdFrom(connectionsRef.current, activeId).catch(() => {});
+        if (stopped) return;
+        attempt += 1;
+        schedule();
+      }, rateLimited ? RATE_LIMITED_REPROBE_MS : offlineDelay(attempt));
+    };
+    schedule();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [activeId, activeStatus, appActive, probeByIdFrom]);
 
   const reprobingRef = useRef(false);
   const reprobeActive = useCallback(() => {
@@ -199,8 +223,10 @@ export function EndpointProvider({ children }) {
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
+      setAppActive(next !== 'background');
       if (next === 'active') reprobeActive();
     });
+    setAppActive(AppState.currentState !== 'background');
     return () => sub?.remove?.();
   }, [reprobeActive]);
 
