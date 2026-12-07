@@ -7,6 +7,18 @@ import Settings, { canOpenConnections } from "./Settings.jsx";
 afterEach(() => vi.useRealTimers());
 
 describe("Settings", () => {
+  it("hands the delete intent to a workgroup, which opens its confirmation", async () => {
+    render(
+      <Settings
+        profiles={[{ name: "mira" }]}
+        workgroups={[{ id: "wg-1", name: "research", profile: "mira", hub_id: "mira", is_hub: true }]}
+        target={{ kind: "workgroup", id: "wg-1", profile: "mira", intent: "delete" }}
+        activeConnection={{ id: "local", kind: "local" }}
+      />,
+    );
+    expect(await screen.findByText("Delete workgroup #research")).toBeInTheDocument();
+  });
+
   it("waits with the ink mark and its words while the selected target fetches remote summaries", async () => {
     render(
       <Settings

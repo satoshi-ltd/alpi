@@ -147,6 +147,7 @@ export default function WorkgroupDetail({
   onGone,
   onOpenChat,
   onNavigate,
+  intent,
 }) {
   const membersKey = membersCacheKey(connectionId, workgroup.profile, workgroup.id);
   const wgSubject = { kind: "workgroup", name: workgroup.id, profile: workgroup.profile };
@@ -177,6 +178,12 @@ export default function WorkgroupDetail({
   const [busyAction, setBusyAction] = useState(null);
   const [briefing, setBriefing] = useState(workgroup.briefing ?? "");
   const [deleteOpen, setDeleteOpen] = useState(false);
+
+  useEffect(() => {
+    if (intent !== "delete") return;
+    if (workgroup.is_hub) setDeleteOpen(true);
+    onNavigate?.({ kind: "workgroup", id: workgroup.id, profile: workgroup.profile });
+  }, [intent]);
   const briefingTimer = useRef(null);
   const bodyRef = useRef(null);
   const notify = useNotify();

@@ -97,14 +97,6 @@ release chain, the clients and the daemon at fleet scale.
   scope (2026-12-02): Includes pausing the offline re-probe while the app is in the background (former
   MOB.PERF-BACKGROUND-REST).
 
-- **DESK.DELETE-WORKGROUP** — "Delete workgroup…" opens the confirmation
-  `bug · desktop · agent · low`
-  note: `Sidebar.jsx:437-442` styles the item as danger but only opens the workgroup's settings, the same as "Open
-  settings"; the profile item passes `intent: "delete"` and `ProfileDetail.jsx:618` opens its confirm from it,
-  while `WorkgroupDetail.jsx:666-684` owns a `ConfirmDelete` that receives no intent.
-  accept: the workgroup target carries `intent: "delete"`, `Settings.jsx` forwards it and `WorkgroupDetail` opens
-  `ConfirmDelete` on arrival; a test clicks the item and finds the confirm.
-
 - **DAEMON.BIND-FIRST** — The host socket accepts before the journal sweep and the model library load (D4, D13)
   `bug · alpi · agent · normal`
   note: `_main_all` calls `_start_new_profiles` (`service.py:251`), which runs `_sweep_runs` on the loop for every

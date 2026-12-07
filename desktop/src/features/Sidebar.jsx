@@ -437,13 +437,17 @@ function Sidebar({
           shortcut: shortcutKeys("settings"),
           onClick: () => onOpenSettingsTarget(wgTarget),
         },
-        { kind: "separator" },
-        {
-          label: "Delete workgroup…",
-          icon: <TrashIcon />,
-          kind: "danger",
-          onClick: () => onOpenSettingsTarget(wgTarget),
-        },
+        ...(workgroup.is_hub === false
+          ? []
+          : [
+              { kind: "separator" },
+              {
+                label: "Delete workgroup…",
+                icon: <TrashIcon />,
+                kind: "danger",
+                onClick: () => onOpenSettingsTarget({ ...wgTarget, intent: "delete" }),
+              },
+            ]),
       ];
       setCtxMenu({ x: e.clientX, y: e.clientY, items });
     },

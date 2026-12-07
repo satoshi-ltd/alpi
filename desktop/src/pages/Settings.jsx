@@ -86,6 +86,7 @@ export default function Settings({
         <WorkgroupDetail
           key={`${activeConnection?.id ?? "local"}:${selectedWorkgroup.id}:${refreshTick}`}
           workgroup={selectedWorkgroup}
+          intent={target?.kind === "workgroup" ? target.intent : undefined}
           profiles={profiles}
           connectionId={activeConnection?.id ?? null}
           connectionSyncing={connectionSyncing}

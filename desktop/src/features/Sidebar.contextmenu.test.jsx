@@ -37,6 +37,20 @@ describe("Sidebar workgroup context menu", () => {
     expect(screen.queryByText("Archive workgroup")).not.toBeInTheDocument();
     expect(screen.getByText("Delete workgroup…")).toBeInTheDocument();
   });
+
+  it("asks settings to open the delete confirmation, not just the settings page", () => {
+    const open = vi.fn();
+    render(<Sidebar {...BASE} onOpenSettingsTarget={open} />);
+    fireEvent.contextMenu(screen.getByText("roma").closest("button"));
+    fireEvent.click(screen.getByText("Delete workgroup…"));
+    expect(open).toHaveBeenCalledWith({ kind: "workgroup", id: "roma", profile: "doc", intent: "delete" });
+  });
+
+  it("offers no delete for a workgroup this daemon only joined", () => {
+    render(<Sidebar {...BASE} workgroups={[{ ...BASE.workgroups[0], is_hub: false }]} onOpenSettingsTarget={() => {}} />);
+    fireEvent.contextMenu(screen.getByText("roma").closest("button"));
+    expect(screen.queryByText("Delete workgroup…")).not.toBeInTheDocument();
+  });
 });
 
 describe("Sidebar profile context menu", () => {

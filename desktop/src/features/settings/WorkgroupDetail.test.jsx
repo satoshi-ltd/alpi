@@ -23,6 +23,66 @@ beforeEach(() => {
 });
 
 describe("WorkgroupDetail", () => {
+  it("opens the delete confirmation when it arrives with the delete intent, once", async () => {
+    invoke.mockResolvedValue([]);
+    const navigate = vi.fn();
+    render(
+      <WorkgroupDetail
+        workgroup={{ id: "wg-1", name: "research", profile: "mira", hub_id: "mira", is_hub: true }}
+        profiles={[{ name: "mira", pubkey_b64: "hub", accent: "#446" }]}
+        connectionId="casa"
+        intent="delete"
+        onNavigate={navigate}
+      />,
+    );
+    expect(await screen.findByText("Delete workgroup #research")).toBeInTheDocument();
+    expect(navigate).toHaveBeenCalledWith({ kind: "workgroup", id: "wg-1", profile: "mira" });
+  });
+
+  it("does not reopen the confirmation when a refresh remounts it after the intent was cleared", async () => {
+    invoke.mockResolvedValue([]);
+    const props = {
+      workgroup: { id: "wg-1", name: "research", profile: "mira", hub_id: "mira", is_hub: true },
+      profiles: [{ name: "mira", pubkey_b64: "hub", accent: "#446" }],
+      connectionId: "casa",
+      onNavigate: () => {},
+    };
+    const { rerender } = render(<WorkgroupDetail key="t0" {...props} intent="delete" />);
+    await screen.findByText("Delete workgroup #research");
+    rerender(<WorkgroupDetail key="t1" {...props} />);
+    await screen.findAllByText("Delete workgroup…");
+    expect(screen.queryByText("Delete workgroup #research")).not.toBeInTheDocument();
+  });
+
+  it("clears the intent without a confirmation on a workgroup this daemon only joined", async () => {
+    invoke.mockResolvedValue([]);
+    const navigate = vi.fn();
+    render(
+      <WorkgroupDetail
+        workgroup={{ id: "wg-1", name: "research", profile: "mira", hub_id: "other", is_hub: false }}
+        profiles={[{ name: "mira", pubkey_b64: "hub", accent: "#446" }]}
+        connectionId="casa"
+        intent="delete"
+        onNavigate={navigate}
+      />,
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ kind: "workgroup", id: "wg-1", profile: "mira" }));
+    expect(screen.queryByText("Delete workgroup #research")).not.toBeInTheDocument();
+  });
+
+  it("opens no confirmation without the intent", async () => {
+    invoke.mockResolvedValue([]);
+    render(
+      <WorkgroupDetail
+        workgroup={{ id: "wg-1", name: "research", profile: "mira", hub_id: "mira", is_hub: true }}
+        profiles={[{ name: "mira", pubkey_b64: "hub", accent: "#446" }]}
+        connectionId="casa"
+      />,
+    );
+    await screen.findAllByText("Delete workgroup…");
+    expect(screen.queryByText("Delete workgroup #research")).not.toBeInTheDocument();
+  });
+
   it("shows the settings sync progress bar under the header", () => {
     render(
       <WorkgroupDetail
