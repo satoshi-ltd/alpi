@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { renderMarkdown } from "./markdown.js";
+import { renderMarkdown, renderMarkdownInline } from "./markdown.js";
 
 describe("renderMarkdown tables", () => {
   it("renders a GFM table instead of stripping it to text", () => {
@@ -134,5 +134,30 @@ describe("renderMarkdown cache", () => {
     renderMarkdown("the message on screen");
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe("renderMarkdown class names", () => {
+  it("drops a class the renderer never emits, so a reply cannot borrow the app's styles", () => {
+    const html = renderMarkdown('<a class="_backdrop_x" href="https://e.example">x</a>');
+    expect(html).not.toContain("_backdrop_x");
+    expect(html).not.toContain("class=");
+    expect(html).toContain('href="https://e.example"');
+  });
+
+  it("keeps only the renderer's own tokens out of a mixed class list", () => {
+    const html = renderMarkdown('<div class="md-table _modal_1 x">t</div>');
+    expect(html).toContain('<div class="md-table">');
+    expect(html).not.toContain("_modal_1");
+  });
+
+  it("keeps the inline renderer under the same rule", () => {
+    expect(renderMarkdownInline('<span class="_toast_9">y</span>')).not.toContain("_toast_9");
+  });
+
+  it("drops data and aria attributes the app's chrome reacts to, keeping the renderer's own", () => {
+    const html = renderMarkdown('<div data-drag data-tauri-drag-region data-mode="dark" aria-hidden="true">x</div>');
+    expect(html).not.toMatch(/data-drag|data-tauri|data-mode|aria-hidden/);
+    expect(renderMarkdown("![shot](/tmp/a.png)")).toContain('aria-label="Download image"');
   });
 });

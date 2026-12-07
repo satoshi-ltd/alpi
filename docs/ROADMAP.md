@@ -85,17 +85,6 @@ journals of 30 days (7,747 runs) and one long coding session.
 The second batch, chosen by the creator on 2026-12-07 from the faults under Proposed: security first, then the
 release chain, the clients and the daemon at fleet scale.
 
-- **DESK.SEC-MD-CLASS** — Markdown from the agent cannot use the app's own class names (DS1)
-  `bug · desktop · agent · high`
-  note: `PURIFY_OPTS` in [markdown.js](../desktop/src/lib/markdown.js) (`:88-100`) allows raw `div`, `a` and `button`
-  with a `class` attribute. CSS-module names are stable in a build (`._backdrop_1jzcr_1` is
-  `position: fixed; inset: 0` at a modal z-index), so an injected reply containing
-  `<a href="https://evil.example/?q=…" class="_backdrop_1jzcr_1">&nbsp;</a>` covers the window and any click opens
-  that URL in the browser. The sanitiser's output was verified; the visual result was not.
-  accept: the `afterSanitizeAttributes` hook keeps only the class tokens the renderer itself emits (list them
-  first; today they start with `md-` or `ch-`); `renderMarkdown('<a class="_backdrop_x" href="https://e">x</a>')`
-  contains no `_backdrop_x`; the table, code, figure and chart tests are unchanged.
-
 - **MOB.SEC-LOCK** — The app lock covers notification actions and returns after a while in the background (M-S5)
   `bug · mobile · agent · normal`
   note: the biometric gate runs at cold start only ([AppBootstrap.jsx](../mobile/src/lib/AppBootstrap.jsx)

@@ -73,7 +73,21 @@ marked.use({
 
 const EXTERNAL_HREF = /^(https?:|mailto:)/i;
 
+// Exactly the classes the renderer above emits; anything else could borrow the app's CSS-module names.
+const RENDERER_CLASSES = new Set([
+  "md-table", "md-chart-slot", "md-code", "md-code-head", "md-code-lang", "md-code-copy",
+  "md-figure", "md-figcaption", "md-figcap", "md-figdl",
+]);
+
+function keepRendererClasses(node) {
+  if (!node.hasAttribute("class")) return;
+  const kept = (node.getAttribute("class") || "").split(/\s+/).filter((c) => RENDERER_CLASSES.has(c));
+  if (kept.length) node.setAttribute("class", kept.join(" "));
+  else node.removeAttribute("class");
+}
+
 DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+  if (node.nodeType === 1) keepRendererClasses(node);
   if (node.nodeName === "A") {
     if (!EXTERNAL_HREF.test(node.getAttribute("href") || "")) node.removeAttribute("href");
     return;
@@ -97,6 +111,8 @@ const PURIFY_OPTS = {
     "div", "span", "img", "figure", "figcaption", "button", "a",
   ],
   ALLOWED_ATTR: ["class", "align", "src", "alt", "data-src", "type", "aria-label", "href"],
+  ALLOW_DATA_ATTR: false,
+  ALLOW_ARIA_ATTR: false,
 };
 
 let charts = [];

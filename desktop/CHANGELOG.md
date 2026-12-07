@@ -13,6 +13,7 @@ daemon. Each release pins a minimum compatible alpi version.
 
 ## Unreleased
 
+- An agent reply can no longer borrow the app's own styles or window controls through raw HTML, so text a page or an email slipped into a reply cannot cover the window with a link.
 - After a dropped events connection the app catches up on everything the daemon still holds (500 events) instead of the newest 200, so fewer notifications and refreshes are missed after a burst.
 - When the daemon says its history no longer holds everything the app missed, the app reloads its lists, its inbox, its pending requests and the open chat once instead of trusting a partial replay.
 - Needs alpi ≥ 0.20 for that signal; with an older daemon it behaves as before.
