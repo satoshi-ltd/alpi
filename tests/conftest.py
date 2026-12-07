@@ -26,6 +26,23 @@ from pathlib import Path
 import pytest
 
 
+# A git hook exports these; inherited, every git a test or alpi spawns acts on the repository being committed.
+_GIT_REPO_ENV_VARS = (
+    "GIT_DIR",
+    "GIT_INDEX_FILE",
+    "GIT_WORK_TREE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_PREFIX",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+)
+for _name in list(os.environ):
+    if _name in _GIT_REPO_ENV_VARS or _name.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")):
+        os.environ.pop(_name, None)
+
+
 _SENSITIVE_ENV_VARS = (
     "TELEGRAM_BOT_TOKEN",
     "TELEGRAM_ALLOWED_CHAT_IDS",

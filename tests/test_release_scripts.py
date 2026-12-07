@@ -290,17 +290,18 @@ def test_the_design_build_survives_a_malformed_previous_index(tmp_path: Path, pr
     assert json.loads((out / "canvas" / "project" / "canvas.json").read_text())["createdOnFiles"]["at"]
 
 
-def _run_hook(tmp_path: Path, staged: list[str]) -> list[str]:
+def _run_hook(tmp_path: Path, staged: list[str], extra_env: dict[str, str] | None = None) -> list[str]:
     repo = tmp_path / "repo"
     bin_dir = tmp_path / "bin"
     log = tmp_path / "calls.log"
+    env_log = tmp_path / "git-env.log"
     for folder in (".githooks", "desktop/src-tauri", "mobile"):
         (repo / folder).mkdir(parents=True)
     shutil.copy(REPO / ".githooks" / "pre-commit", repo / ".githooks" / "pre-commit")
     bin_dir.mkdir()
     for tool in ("uv", "pnpm", "npm", "cargo"):
         stub = bin_dir / tool
-        stub.write_text(f'#!/bin/sh\necho "{tool} $*" >> "{log}"\n')
+        stub.write_text(f'#!/bin/sh\necho "{tool} $*" >> "{log}"\nenv | grep "^GIT_" >> "{env_log}"\ntrue\n')
         stub.chmod(0o755)
     isolated = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"HOME": str(tmp_path), "GIT_CEILING_DIRECTORIES": str(tmp_path)}
     git = ["git", "-C", str(repo)]
@@ -310,9 +311,35 @@ def _run_hook(tmp_path: Path, staged: list[str]) -> list[str]:
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
         (repo / path).write_text("x\n")
         subprocess.run([*git, "add", path], check=True, env=isolated)
-    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path), "GIT_CEILING_DIRECTORIES": str(tmp_path)}
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path), "GIT_CEILING_DIRECTORIES": str(tmp_path)} | (extra_env or {})
     subprocess.run(["bash", str(repo / ".githooks" / "pre-commit")], cwd=repo, env=env, check=True, capture_output=True)
     return log.read_text().splitlines() if log.exists() else []
+
+
+def test_pre_commit_runs_no_suite_with_the_repository_git_exported(tmp_path: Path) -> None:
+    repo_git = tmp_path / "repo" / ".git"
+    exported = {"GIT_DIR": str(repo_git), "GIT_INDEX_FILE": str(repo_git / "index"), "GIT_PREFIX": ""}
+    calls = _run_hook(tmp_path, ["alpi/x.py", "mobile/y.js"], extra_env=exported)
+    assert any(c.startswith("uv") for c in calls) and any(c.startswith("npm") for c in calls)
+    seen = (tmp_path / "git-env.log").read_text().splitlines()
+    assert not [line for line in seen if line.split("=", 1)[0] in exported]
+
+
+def test_the_suite_strips_the_repository_git_a_hook_exports(tmp_path: Path) -> None:
+    scratch = tmp_path / "scratch"
+    subprocess.run(["git", "init", "-q", str(scratch)], check=True, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
+    config_before = (scratch / ".git" / "config").read_text()
+    env = os.environ | {"GIT_DIR": str(scratch / ".git"), "GIT_INDEX_FILE": str(scratch / ".git" / "index")}
+    child = subprocess.run(
+        [
+            sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--basetemp={tmp_path / 'bt'}",
+            "tests/core/test_docker_release_workflow.py::test_latest_goes_to_the_highest_version_not_the_last_sorted_string",
+        ],
+        cwd=REPO, env=env, capture_output=True, text=True,
+    )
+    assert child.returncode == 0, child.stdout + child.stderr
+    assert (scratch / ".git" / "config").read_text() == config_before
+    assert not list((scratch / ".git" / "objects").rglob("*/*"))
 
 
 @pytest.mark.parametrize("source", ["common/agentMarks.mjs", "common/workgroupMark.mjs", "common/markEyes.mjs", "common/shapes.mjs"])
@@ -326,3 +353,4 @@ def test_pre_commit_skips_the_console_mark_tests_for_other_common_files_and_when
     assert not any(c.startswith("uv") for c in _run_hook(tmp_path / "a", ["common/tokens.mjs"]))
     calls = _run_hook(tmp_path / "b", ["common/agentMarks.mjs", "alpi/fold_art.py"])
     assert [c for c in calls if c.startswith("uv")] == ["uv run pytest -q --ignore=tests/llm --ignore=tests/integration"]
+

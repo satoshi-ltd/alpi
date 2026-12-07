@@ -96,21 +96,6 @@ release chain, the clients and the daemon at fleet scale.
   minutes in the background and shows the lock view while inactive; tests with a gate stub that refuses (no
   `respond` call) and a fake `AppState` (six minutes away sets `locked`). Its device check is MOB.CLIENT-VERIFY.
 
-- **TEST.GIT-ENV-ISOLATION** — Tests that run git never act on the repository that runs them
-  `bug · tooling · agent · high`
-  note: on 2026-11-26 a `git commit` from a linked worktree (`git worktree add`) ran the pre-commit hook, which
-  runs `uv run pytest`; git exports `GIT_DIR` and `GIT_INDEX_FILE` to hooks, the tests inherited them, and
-  `_git(tmp_path, "init", "-q", "--bare", ...)` in
-  [test_docker_release_workflow.py](../tests/core/test_docker_release_workflow.py)
-  reinitialized the real repository instead of the temporary one: the shared `.git/config` got `core.bare=true`,
-  every later git command in both checkouts failed with `this operation must be run in a work tree`, and the
-  module's tests errored. Restored by hand with `git config core.bare false`. Any test or helper that spawns git
-  with the parent environment has the same exposure.
-  accept: a conftest fixture (or the helpers) strips `GIT_DIR`, `GIT_INDEX_FILE`, `GIT_WORK_TREE`,
-  `GIT_COMMON_DIR` and `GIT_OBJECT_DIRECTORY` from every git subprocess the suite starts; a test that runs the
-  suite's git helpers with those variables pointing at a scratch repository shows that repository untouched.
-  scope (2026-12-02): Covers the pre-commit hook too (former HOOK.GIT-ENV).
-
 - **SEC.ACTIONS-PIN** — Every GitHub action is pinned to a commit
   `chore · alpi · agent · normal`
   note: the repository half of SEC.REPO-GOVERNANCE. All seven workflows use mutable refs (`actions/checkout@v4`,
