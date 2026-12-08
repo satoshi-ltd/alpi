@@ -240,6 +240,11 @@ _SECTION_NEEDS_ALL: dict[str, frozenset[str]] = {
     "## Working on code": frozenset({"edit_file", "terminal"}),
 }
 
+# Same rule one level down, for `### ` headings inside a kept section.
+_SUBSECTION_TOOLS: dict[str, frozenset[str]] = {
+    "### Running commands": frozenset({"terminal"}),
+}
+
 
 def _profile_tools(cfg) -> frozenset[str]:
     from alpi import tools
@@ -260,14 +265,20 @@ def _families_sentence(available: frozenset[str]) -> str:
 
 def render_base_prompt(text: str, available: frozenset[str]) -> str:
     kept: list[str] = []
-    for section in re.split(r"(?m)^(?=## )", text):
+    dropping = False
+    for section in re.split(r"(?m)^(?=###? )", text):
         heading = section.split("\n", 1)[0].strip()
-        needed = _SECTION_TOOLS.get(heading)
-        if needed is not None and not needed & available:
-            continue
-        if not _SECTION_NEEDS_ALL.get(heading, frozenset()) <= available:
-            continue
-        kept.append(section)
+        if heading.startswith("## "):
+            needed = _SECTION_TOOLS.get(heading)
+            dropping = (needed is not None and not needed & available) or not (
+                _SECTION_NEEDS_ALL.get(heading, frozenset()) <= available
+            )
+        elif heading.startswith("### ") and not dropping:
+            needed = _SUBSECTION_TOOLS.get(heading)
+            if needed is not None and not needed & available:
+                continue
+        if not dropping:
+            kept.append(section)
     return "".join(kept).replace(_FAMILIES_MARK, _families_sentence(available)).strip()
 
 

@@ -46,11 +46,12 @@ from alpi.tools import (
     web_search,
     workgroup as workgroup_tool,
     workgroup_file as workgroup_file_tool,
-    workflow as workflow_tool,
     write_file,
 )
 
 _TOOLS: dict[str, type[Tool]] = {}
+# Names of removed tools a config may still deny; doctor accepts them instead of failing.
+RETIRED_TOOLS = frozenset({"workflow"})
 
 _turn_mcp_tools: contextvars.ContextVar[dict[str, type[Tool]]] = contextvars.ContextVar(
     "turn_mcp_tools", default={}
@@ -213,10 +214,7 @@ def availability_report() -> list[tuple[str, bool, str]]:
 
 
 def setup_gated() -> frozenset[str]:
-    return frozenset(
-        cls.name for cls in _TOOLS.values()
-        if getattr(cls, "setup_gated", False) or getattr(cls, "off_by_default", False)
-    )
+    return frozenset(cls.name for cls in _TOOLS.values() if getattr(cls, "setup_gated", False))
 
 
 def execute(
@@ -244,7 +242,7 @@ def _execute_registered(
         name, arguments = _policy.canonical(name, arguments)
     cls = current_tools.get(name)
     if cls is None:
-        available = ", ".join(sorted(current_tools.keys()))
+        available = ", ".join(sorted(n for n in map(_schema_name, schemas(deny=deny)) if n != "decline"))
         return ToolResult(
             ok=False,
             output="",
@@ -398,7 +396,6 @@ for _mod in (
     peer,
     workgroup_tool,
     workgroup_file_tool,
-    workflow_tool,
     ask_user_tool,
     attach_file_tool,
     pdf_tool,

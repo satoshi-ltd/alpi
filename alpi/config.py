@@ -28,7 +28,6 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "max_parallel_tool_calls": 4,
         "call_timeout_s": 600,
         "deny": [],
-        "enable": [],
         "write_paths": [],
         "execution": {"backend": "local", "docker_image": "python:3.12-slim"},
         "web_extract": {"model": ""},
@@ -208,8 +207,6 @@ class ToolsConfig:
     call_timeout_s: float = 600.0
     # Tool names hidden from the LLM schema AND refused by the executor; unknown names are no-ops so typos are harmless.
     deny: list[str] = field(default_factory=list)
-    # Tools that are off unless named here (`workflow`); a name that is not such a tool is a no-op.
-    enable: list[str] = field(default_factory=list)
     # Folders the file tools may write in (relative entries root at the profile home); empty means no limit, None an invalid value that refuses every write.
     write_paths: list[str] | None = field(default_factory=list)
     execution: ExecutionToolConfig = field(default_factory=ExecutionToolConfig)
@@ -459,7 +456,6 @@ def load(home: Path) -> Config:
         )),
         call_timeout_s=_call_timeout(tools_raw.get("call_timeout_s")),
         deny=_normalize_deny(tools_raw.get("deny")),
-        enable=_normalize_deny(tools_raw.get("enable")),
         write_paths=_normalize_write_paths(tools_raw.get("write_paths", [])),
         execution=ExecutionToolConfig(
             backend=(
@@ -675,7 +671,7 @@ _SAVED_KEYS = frozenset({
     "compaction", "memory",
 })
 _SAVED_TOOL_KEYS = frozenset({
-    "max_steps_per_turn", "max_parallel_tool_calls", "call_timeout_s", "deny", "enable", "write_paths", "execution",
+    "max_steps_per_turn", "max_parallel_tool_calls", "call_timeout_s", "deny", "write_paths", "execution",
     "web_extract",
     "read_image", "terminal", "browser", "tts", "stt", "attachments",
 })
@@ -683,6 +679,7 @@ _SAVED_TOOL_KEYS = frozenset({
 
 # Keys alpi no longer reads: an old config.yaml loads fine and loses them on its next save.
 _RETIRED_KEYS = frozenset({"fallback_models"})
+_RETIRED_TOOL_KEYS = frozenset({"enable"})
 
 
 # A key save() starts writing must join _SAVED_KEYS or _SAVED_TOOL_KEYS, or the stale value in cfg.raw overwrites it.
@@ -694,7 +691,7 @@ def _carry_unmanaged(data: dict[str, Any], raw: dict[str, Any]) -> None:
     if isinstance(raw_tools, dict):
         tools = dict(data.get("tools") or {})
         for name, value in raw_tools.items():
-            if name not in _SAVED_TOOL_KEYS:
+            if name not in _SAVED_TOOL_KEYS and name not in _RETIRED_TOOL_KEYS:
                 tools[name] = value
             elif isinstance(value, dict) and "max_result_chars" in value:
                 tools[name] = {**(tools.get(name) or {}), "max_result_chars": value["max_result_chars"]}
@@ -769,8 +766,6 @@ def _tools_delta(cfg: Config) -> dict:
         out["call_timeout_s"] = cfg.tools.call_timeout_s
     if cfg.tools.deny:
         out["deny"] = list(cfg.tools.deny)
-    if cfg.tools.enable:
-        out["enable"] = list(cfg.tools.enable)
     if cfg.tools.write_paths is None:
         out["write_paths"] = (cfg.raw.get("tools") or {}).get("write_paths")
     elif cfg.tools.write_paths:

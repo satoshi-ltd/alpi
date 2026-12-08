@@ -491,8 +491,8 @@ most failures in the human output, every tool in `--json` (`tool_calls.by_tool`:
 `calls`, `failed`, `unknown`, `failed_pct`, `top_error`, `top_error_count`).
 Read it knowing what it counts:
 
-- Only the agent's own calls. Calls made inside `delegate`, `research` or a
-  `workflow` are not journaled one by one.
+- Only the agent's own calls. Calls made inside `delegate` or `research` are not
+  journaled one by one.
 - A call the engine never ran is left out: one skipped because the user
   interrupted the turn, or refused because the call or its tool was exhausted for it. A call
   whose journal record was over the size cap keeps its name and loses its

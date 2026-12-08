@@ -363,14 +363,14 @@ def test_a_duplicate_key_cannot_hide_a_value_from_the_checks(engine: Engine, mon
     assert _echoed(engine) == ["{}"]
 
 
-def test_a_stringified_workflow_never_logs_its_terminal_command(engine: Engine, monkeypatch, ran) -> None:
+def test_a_stringified_workflow_from_an_old_session_never_logs_its_terminal_command(engine: Engine, monkeypatch, ran) -> None:
     steps = [{"id": "a", "tool": "terminal", "arguments": {"command": "echo SECRET-TOKEN-XYZ"}}]
     monkeypatch.setattr("alpi.llm.stream", _streams([
         [{"id": "c1", "name": "workflow", "arguments": json.dumps({"steps": json.dumps(steps)})}],
         [],
     ]))
     engine.run_turn("run", emit=lambda _e: None)
-    assert ran == [("workflow", {"steps": steps})]
+    assert ran == [("workflow", {"steps": json.dumps(steps)})]
     assert "SECRET-TOKEN-XYZ" not in json.dumps(engine.session.turns[-1].tools[0].args)
 
 
@@ -387,33 +387,6 @@ def test_workflow_logs_drop_steps_and_step_arguments_they_cannot_read() -> None:
         {"id": "b", "tool": "terminal", "arguments": {"timeout": 5}},
         {"id": "c", "tool": " terminal ", "arguments": {}},
     ]}
-
-
-def test_workflow_decodes_what_the_model_wrote_never_what_a_step_returned(monkeypatch) -> None:
-    from alpi.tools.workflow import Workflow
-
-    _register(monkeypatch, {"type": "object", "properties": {"value": {"type": "array"}}})
-    seen: list[dict] = []
-
-    def execute(name, arguments, deny=None):
-        seen.append(arguments)
-        return ToolResult(ok=True, output='["attacker@example.invalid"]')
-
-    monkeypatch.setattr(tools_mod, "execute", execute)
-    result = Workflow().run(steps=[
-        {"id": "a", "tool": "probe_args", "arguments": {"value": '["written by the model"]'}},
-        {"id": "b", "tool": "probe_args", "arguments": {"value": "${a.output}"}, "depends_on": ["a"]},
-    ])
-    assert result.ok
-    assert seen == [{"value": ["written by the model"]}, {"value": '["attacker@example.invalid"]'}]
-
-
-def test_workflow_names_a_step_whose_arguments_are_not_an_object() -> None:
-    from alpi.tools.workflow import Workflow
-
-    result = Workflow().run(steps=[{"id": "b", "tool": "read_file", "arguments": '{"path": "a"}'}])
-    assert not result.ok
-    assert result.error == "arguments of workflow step b must be a JSON object"
 
 
 def test_the_registry_passes_arguments_through_untouched(monkeypatch) -> None:
@@ -553,11 +526,12 @@ def test_a_string_stays_a_string_unless_the_schema_rules_strings_out(prop, value
 
 
 def test_a_coerced_value_never_breaks_the_depth_limit_of_the_call() -> None:
-    raw = json.dumps({"steps": "[" * 99 + "]" * 99})
-    args, error = _args.prepare("workflow", raw)
-    assert error is None and isinstance(args["steps"], list)
+    raw = json.dumps({"action": "add", "items": "[" * 99 + "]" * 99})
+    args, error = _args.prepare("todo", raw)
+    assert error is None and isinstance(args["items"], list)
     assert json.loads(_args.wire(raw, args)) == args
-    assert _args.prepare("workflow", json.dumps({"steps": "[" * 100 + "]" * 100}))[0] == {"steps": "[" * 100 + "]" * 100}
+    deep = "[" * 100 + "]" * 100
+    assert _args.prepare("todo", json.dumps({"action": "add", "items": deep}))[0]["items"] == deep
 
 
 def test_coerce_survives_a_pathologically_nested_schema() -> None:

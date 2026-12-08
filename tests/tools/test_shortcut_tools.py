@@ -47,17 +47,6 @@ def test_doctor_knows_a_shortcut_named_in_the_denylist(tmp_home_no_env) -> None:
     assert len(found) == 1 and "nosuchtool" in str(found[0]) and "skill_run" not in str(found[0])
 
 
-def test_a_workflow_step_that_names_a_shortcut_runs_and_is_journaled_as_its_parent(monkeypatch: pytest.MonkeyPatch) -> None:
-    from alpi.tools.workflow import Workflow
-
-    seen: list[tuple[str, dict]] = []
-    monkeypatch.setattr(tools, "execute", lambda name, arguments, deny=None: seen.append((name, arguments)) or ToolResult(ok=True, output="ran"))
-
-    Workflow().run(steps=[{"id": "a", "tool": "skill_run", "arguments": {"name": "badge", "args": ["--name", "x"]}}])
-
-    assert seen == [("skill", {"name": "badge", "args": ["--name", "x"], "action": "run"})]
-
-
 @pytest.mark.parametrize("deny", [["skill:run"], ["skill_run"], ["skill"], ["skill*"]])
 def test_a_deny_of_the_action_the_tool_or_the_shortcut_takes_the_shortcut_away(deny: list[str]) -> None:
     denies = _policy.effective_denies(deny)

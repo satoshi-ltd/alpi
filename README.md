@@ -64,7 +64,7 @@ The design goal is sovereignty:
 - **Models.** Any provider through LiteLLM, first-class Ollama, per-profile
   fast / deep tiers, and a daily USD cap enforced on every turn.
 - **Sub-agents.** Read-only `research` with three depth tiers, write-capable
-  `delegate`, and bounded tool workflows.
+  `delegate`.
 - **Automation.** Cron and one-shot schedules hosted by the daemon; an
   on-demand email tool (IMAP or Gmail) the agent reads and sends through — not
   an inbound channel; a client for local MCP servers.

@@ -61,8 +61,6 @@ class Tool(abc.ABC):
 
     # True when `check()` fails for lack of setup (no account, no peer), not for a broken install: doctor and the digest do not warn about it.
     setup_gated = False
-    # True for a tool a profile gets only by naming it in `tools.enable`.
-    off_by_default = False
 
     @classmethod
     def check(cls) -> tuple[bool, str]:

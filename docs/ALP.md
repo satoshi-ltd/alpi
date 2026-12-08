@@ -186,7 +186,7 @@ profile's own tools. `tools.allow` on a peer record closes that gap: it
 lists the only tools that peer's turns may run on this profile, and every
 other tool is removed from what the model sees and refused if called
 anyway, in both transport paths and in nested execution (sub-agents from
-`delegate`, `research` helpers, `workflow` steps, parallel calls). A tool
+`delegate`, `research` helpers, parallel calls). A tool
 added later, a skill runner or a new MCP server is refused until you list it.
 A peer with no `tools.allow` keeps the profile's tools, fenced like a member
 device: the file tools and `search` never read or write the profile's

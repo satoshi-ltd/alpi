@@ -299,7 +299,7 @@ def test_doctor_does_not_warn_about_a_tool_that_only_lacks_setup(tmp_home, monke
     status = {check.name: check.status for check in doctor._check_tools()}
 
     assert status["email"] == "info" and status["browser"] == "warn"
-    assert tools.setup_gated() == {"email", "peer", "workflow"} | _WORKGROUP_TOOLS
+    assert tools.setup_gated() == {"email", "peer"} | _WORKGROUP_TOOLS
 
 
 def test_an_unreadable_workgroup_does_not_hide_the_tools_from_the_others(tmp_home, monkeypatch) -> None:
@@ -338,37 +338,56 @@ def test_the_system_prompt_is_built_against_the_home_of_its_engine(tmp_path, mon
     assert seen == [home] and get_home() != home
 
 
-def test_workflow_is_offered_only_to_a_profile_that_enables_it(tmp_home) -> None:
-    from alpi import config as config_mod
+def test_workflow_is_gone_from_every_schema_and_answers_unknown_tool() -> None:
+    assert "workflow" not in {s["function"]["name"] for s in tools.schemas()}
+    assert "workflow" not in {cls.name for cls in tools.all_tools()}
 
-    assert "workflow" not in _offered()
-    refused = tools.execute("workflow", {"steps": []})
-    assert refused.error == "tool unavailable: workflow (off by default: add `workflow` to tools.enable in config.yaml)"
+    result = tools.execute("workflow", {"steps": [{"id": "a", "tool": "read_file", "arguments": {"path": "x"}}]})
 
-    (tmp_home / "config.yaml").write_text("model: gpt-5.4-mini\ntools:\n  enable: [workflow, terminal, nonsense]\n")
-    assert "workflow" in _offered()
-
-    cfg = config_mod.load(tmp_home)
-    config_mod.save(cfg)
-    assert config_mod.load(tmp_home).tools.enable == ["workflow", "terminal", "nonsense"]
-    assert "workflow" in {schema["function"]["name"] for schema in tools.schemas()}
+    assert not result.ok and (result.error or "").startswith("unknown tool: workflow")
 
 
-def test_one_profile_never_gets_the_workflow_another_enabled(tmp_path) -> None:
-    from alpi.home import reset_active_home, set_active_home
+def test_the_unknown_tool_error_never_names_a_denied_tool() -> None:
+    result = tools.execute("bash", {"command": "ls"}, deny=frozenset({"terminal", "write_file"}))
 
-    enabled, plain = tmp_path / "a", tmp_path / "b"
-    enabled.mkdir()
-    plain.mkdir()
-    (enabled / "config.yaml").write_text("tools:\n  enable: [workflow]\n")
-    invalidate()
+    listed = (result.error or "").split("Available tools: ", 1)[1].split(", ")
+    assert "terminal" not in listed and "write_file" not in listed
+    assert "read_file" in listed
+    assert "decline" not in listed
 
-    seen = []
-    for home in (enabled, plain, enabled):
-        token = set_active_home(home)
-        try:
-            seen.append("workflow" in {schema["function"]["name"] for schema in tools.schemas()})
-        finally:
-            reset_active_home(token)
 
-    assert seen == [True, False, True]
+def test_the_unknown_tool_error_lists_only_what_a_tool_list_leaves_in_view() -> None:
+    from alpi.tools import _policy
+
+    with _policy.use(frozenset({"read_file"}), "listed"):
+        result = tools.execute("bash", {"command": "ls"})
+
+    listed = (result.error or "").split("Available tools: ", 1)[1].split(", ")
+    assert "read_file" in listed
+    assert "terminal" not in listed and "write_file" not in listed
+
+
+def test_doctor_accepts_a_deny_that_names_the_retired_workflow_tool() -> None:
+    from types import SimpleNamespace
+
+    from alpi import doctor
+
+    cfg = SimpleNamespace(tools=SimpleNamespace(deny=["workflow", "nosuchtool"]))
+    found = [str(c) for c in doctor._check_tools(cfg) if "unknown tool name" in str(c)]
+
+    assert len(found) == 1 and "nosuchtool" in found[0] and "workflow" not in found[0]
+
+
+def test_a_saved_config_drops_the_retired_tools_enable_key(tmp_path) -> None:
+    import yaml
+
+    from alpi import config as cfg_mod
+
+    home = tmp_path / "h"
+    home.mkdir()
+    (home / "config.yaml").write_text("model: openrouter/x\ntools:\n  enable: [workflow]\n  deny: [browser]\n")
+    cfg_mod.save(cfg_mod.load(home))
+
+    saved = yaml.safe_load((home / "config.yaml").read_text())
+    assert "enable" not in (saved.get("tools") or {})
+    assert saved["tools"]["deny"] == ["browser"]

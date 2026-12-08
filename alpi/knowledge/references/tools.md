@@ -35,10 +35,6 @@
   unavailable: <name> (<reason>)`; tell the user what to set up (`alpi setup →
   Email`, `alpi peers add`, create or join a workgroup). It appears within a
   minute of the setup. `alpi doctor` lists these as information, not warnings.
-- `workflow` (a dependency graph of tool calls in one call) is off by default.
-  A profile turns it on with `tools: {enable: [workflow]}` in its
-  `config.yaml`; until then it is not in the schema. Make the calls one by one
-  instead, and tell the user about the setting only if they ask for `workflow`.
 - Tool availability is dynamic: unavailable tools are hidden from the schema;
   `tools.deny` hides and refuses tools per profile; a denied action also takes
   the parameters only it reads out of the schema (`knowledge`, `skill`). A probe tests what fails at
@@ -284,6 +280,8 @@ Output attachments (MM.2):
 
 - Tool is missing from schema: check `tools.deny`, skill/tool availability,
   missing bins/env/config, or `alpi doctor`.
+- `unknown tool: X. Available tools: …`: the list is this turn's own schema (denies, tool lists and fences
+  applied), so pick a name from it; a name missing there is not offered to this profile in this turn.
 - `browser` missing on Linux: Chromium's system libraries are absent — `alpi
   doctor` names them, and the repair is `uvx --from playwright==<installed version>
   playwright install-deps chromium-headless-shell` (via `uvx`, because `uv tool install`

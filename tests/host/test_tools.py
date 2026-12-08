@@ -140,23 +140,3 @@ async def test_tools_list_default_when_no_profile_config(short_tmp: Path) -> Non
     })
     for t in resp["result"]["tools"]:
         assert t["denied"] is False
-
-
-@pytest.mark.asyncio
-async def test_an_off_by_default_tool_is_listed_only_for_a_profile_that_enables_it(short_tmp: Path, monkeypatch) -> None:
-    from alpi import home as home_mod
-
-    home = short_tmp / ".alpi"
-    home.mkdir()
-    monkeypatch.setattr(home_mod, "_ROOT", home)
-    srv = host_server.Server(home=home)
-    host_tools_mod.register(srv)
-
-    async def listed() -> dict:
-        resp = await srv._dispatch({"id": "r", "method": "host.tools.list", "params": {"profile": "default"}})
-        return {t["name"]: t for t in resp["result"]["tools"]}
-
-    assert "workflow" not in await listed() and "read_file" in await listed()
-
-    (home / "config.yaml").write_text("tools:\n  enable: [workflow]\n")
-    assert (await listed())["workflow"]["denied"] is False

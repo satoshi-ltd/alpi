@@ -33,21 +33,12 @@ def is_available(cls: type["Tool"]) -> tuple[bool, str]:
         if entry is not None and now - entry[0] < _TTL_SECONDS:
             return entry[1], entry[2]
     try:
-        ok, reason = cls.check() if _enabled(cls) else (False, f"off by default: add `{cls.name}` to tools.enable in config.yaml")
+        ok, reason = cls.check()
     except Exception as exc:  # noqa: BLE001
         ok, reason = False, f"check raised: {exc}"
     with _lock:
         _cache[name] = (now, ok, reason)
     return ok, reason
-
-
-def _enabled(cls: type["Tool"]) -> bool:
-    if not getattr(cls, "off_by_default", False):
-        return True
-    from alpi import config
-    from alpi.home import get_home
-
-    return cls.name in config.load(get_home()).tools.enable
 
 
 def invalidate() -> None:

@@ -154,13 +154,16 @@ At most one agent task.
   `deploy · alpi · creator · high`
   note: read on 2026-12-06 from the run journals of 30 days on the fleet daemon (0.19.x) and on the workgroup
   daemon, against every entry under `## Unreleased`. Nothing there fails on 0.20. One behaviour changes:
-  `workflow` goes off by default, and one profile has called it 52 times since 2026-12-01, all successful and
-  never asked for by its persona or skills (it batches two or three `skill` runs in one call); without it the
-  model sends those runs as separate calls. Across both daemons the calls of the window are 61 ok and 17 failed.
+  the `workflow` tool is removed. Of its 147 calls on the fleet daemon in the window, 126 succeeded; of the 21
+  failures, 18 were denied tools (mostly `terminal`) reached through it, 2 a malformed call and 1 a skill script
+  of its own, none a fault of `workflow`. One profile made 88 of the calls, all successful, as a way around its
+  direct `skill` runs failing (32 % since 2026-12-04 ~17:00 UTC on 0.19.66); on 0.20 `skill_run` serves those
+  runs directly, and one reply already carries several calls (read-only ones overlap; `skill` runs stay serial,
+  as they were inside `workflow`).
   Checked and unaffected: no command or skill script writes `schedule/` or calls `alpi schedule` from a shell;
   no reply ran more than 32 calls except one of 39; the same call repeated inside one reply appears 5 times
   (read-only or idempotent); every workgroup member has a subscription, so the workgroup tools stay offered; no
-  job names the `workflow` tool. Every profile pays one uncached first turn.
+  job named the `workflow` tool. Every profile pays one uncached first turn.
   Changes that landed later the same day and also reach the fleet: shell commands run under bash in the Docker
   image (on the workgroup daemon 25 of 63 failed `terminal` calls of one profile were `Bad substitution`; a
   command that relied on `sh`'s `echo` expanding `\n` now needs `printf`); a shell command that names a
@@ -169,8 +172,9 @@ At most one agent task.
   had expired); stored sessions are redacted again on their next save; desktop builds from this branch reload
   after an events gap, older ones reconnect as before. The OS sandbox changes do not apply: no deployed daemon
   runs it.
-  accept: the creator decides whether that profile gets `tools: {enable: [workflow]}`; after the upgrade
-  `alpi digest` shows no new failing tool on either daemon for a day, and no `credential path` refusal appears
+  accept: that profile's skill runs succeed through `skill_run` in its first hour on 0.20; after the upgrade
+  `alpi digest` shows no new failing tool on either daemon for a day (an old session that still names `workflow` gets
+  `unknown tool`, which is expected), and no `credential path` refusal appears
   in the fleet daemon's journals.
 
 - **SEC.REPO-GOVERNANCE** — GitHub controls for the release chain

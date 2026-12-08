@@ -24,7 +24,7 @@ _CATEGORIES: list[tuple[str, tuple[str, ...]]] = [
     ("Web", ("web_search", "web_fetch", "web_extract", "browser")),
     ("Memory", ("memory", "session_search", "session_read", "recall_sessions", "index_sessions")),
     ("Comms", ("email", "peer", "decline", "notify", "ask_user")),
-    ("Agent", ("skill", "schedule", "delegate", "research", "todo", "alpi_knowledge", "workflow")),
+    ("Agent", ("skill", "schedule", "delegate", "research", "todo", "alpi_knowledge")),
     ("Media", ("tts", "stt")),
     ("System", ("terminal", "db")),
     ("Collab", ("workgroup_post", "workgroup_file", "workgroup_search", "index_workgroups")),
@@ -55,17 +55,15 @@ async def _tools_list(
 
     profile = str((params or {}).get("profile") or "").strip() or "default"
     deny: frozenset[str] = frozenset()
-    enabled: frozenset[str] = frozenset()
     try:
         cfg = cfg_mod.load(home_mod.home_for(profile))
         deny = _tool_policy.profile_denies(cfg)
-        enabled = frozenset(cfg.tools.enable)
     except Exception:  # noqa: BLE001 — config absent / malformed → no deny filter, list everything
         deny = frozenset()
 
     items: list[dict[str, Any]] = []
     for cls in tools_mod.all_tools():
-        if ":" in cls.name or (cls.off_by_default and cls.name not in enabled):
+        if ":" in cls.name:
             continue
         items.append({
             "name": cls.name,

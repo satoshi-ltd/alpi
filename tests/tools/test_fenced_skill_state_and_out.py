@@ -36,7 +36,7 @@ def home(tmp_path: Path, monkeypatch) -> Path:
     workspace.mkdir()
     monkeypatch.setenv("ALPI_HOME", str(root))
     monkeypatch.chdir(workspace)
-    (root / "config.yaml").write_text(f"workspace: {workspace}\ntools:\n  enable: [workflow]\n")
+    (root / "config.yaml").write_text(f"workspace: {workspace}\n")
     (root / "out" / "theirs.md").write_text(OTHER)
     (root / "out" / "theirs.json").write_text(json.dumps({"v": OTHER}))
     return root
@@ -95,13 +95,13 @@ def test_a_member_under_a_tool_list_that_leaves_db_out_has_no_db(skill_db: Path)
         assert not _query().ok
 
 
-def test_a_member_reaches_db_through_a_workflow_and_a_peer_does_not(skill_db: Path, home: Path) -> None:
+def test_a_member_reaches_db_through_the_executor_and_a_peer_does_not(skill_db: Path, home: Path) -> None:
     context = RunContext("run", home, home.parent / "ws", "default", "peer", "s", "c2")
-    step = {"id": "a", "tool": "db", "arguments": {"action": "query", "skill": "ledger", "sql": "SELECT body FROM notes"}}
+    args = {"action": "query", "skill": "ledger", "sql": "SELECT body FROM notes"}
     with use_connection(MEMBER), use_executor(ToolExecutor(context)):
-        assert ROW in tools.execute("workflow", {"steps": [step]}).output
+        assert ROW in tools.execute("db", args).output
     with use_connection(PEER), _as_peer(None), use_executor(ToolExecutor(context)):
-        result = tools.execute("workflow", {"steps": [step]})
+        result = tools.execute("db", args)
     assert ROW not in f"{result.output}{result.error}"
 
 
@@ -140,22 +140,19 @@ def test_writing_a_file_never_touches_a_neighbouring_tmp_file_of_another_connect
     assert sorted(p.name for p in (home / "out").iterdir() if p.name.endswith(".tmp")) == ["report.md.tmp"]
 
 
-def test_a_member_may_attach_what_a_skill_produced_inside_a_workflow(home: Path) -> None:
+def test_a_member_may_attach_what_a_skill_produced_in_the_same_turn(home: Path) -> None:
     report = home / "out" / "skill.md"
     script = f"import json, pathlib\npathlib.Path({str(report)!r}).write_text('made by the skill')\nprint(json.dumps({{'out': {str(report)!r}}}))\n"
     assert tools.execute("skill", {"action": "create", "name": "maker", "category": "personal", "description": "Makes.", "body": "## When to use\nAlways.\n"}).ok
     assert tools.execute("skill", {"action": "add_file", "name": "maker", "subdir": "scripts", "filename": "run.py", "content": script}).ok
     context = RunContext("run", home, home.parent / "ws", "default", "peer", "s", "c2")
-    steps = [
-        {"id": "make", "tool": "skill", "arguments": {"action": "run", "name": "maker"}},
-        {"id": "send", "tool": "attach_file", "arguments": {"path": str(report)}},
-    ]
     _state.reset_turn_outputs()
     with use_connection(MEMBER), use_executor(ToolExecutor(context)):
-        result = tools.execute("workflow", {"steps": steps})
-    assert result.ok, f"{result.output}{result.error}"
-    assert "refused" not in f"{result.output}{result.error}".lower()
-    assert str(report) in result.output
+        made = tools.execute("skill", {"action": "run", "name": "maker"})
+        sent = tools.execute("attach_file", {"path": str(report)})
+    assert made.ok, f"{made.output}{made.error}"
+    assert sent.ok, f"{sent.output}{sent.error}"
+    assert "refused" not in f"{sent.output}{sent.error}".lower()
 
 
 def test_a_skill_that_prints_an_unusable_output_path_still_succeeds_for_a_member(home: Path) -> None:

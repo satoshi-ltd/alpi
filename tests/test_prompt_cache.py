@@ -661,7 +661,31 @@ def test_every_gated_heading_exists_in_the_prompt_file() -> None:
 
     assert all(f"\n{heading}\n" in text for heading in pc._SECTION_TOOLS)
     assert all(f"\n{heading}\n" in text for heading in pc._SECTION_NEEDS_ALL)
+    assert all(f"\n{heading}\n" in text for heading in pc._SUBSECTION_TOOLS)
     assert text.count(pc._FAMILIES_MARK) == 1
+
+
+def test_the_terminal_rule_reaches_only_a_profile_that_has_terminal() -> None:
+    from importlib import resources
+    text = resources.files("alpi.prompts").joinpath("system_prompt.md").read_text()
+
+    without = pc.render_base_prompt(text, frozenset({"read_file", "write_file"}))
+    with_terminal = pc.render_base_prompt(text, frozenset({"read_file", "terminal"}))
+
+    assert "call ``terminal`` with the literal command" not in without
+    assert "### Running commands" not in without
+    assert "The workspace is the default root" in without
+    assert "### Prompt injection" in without
+    assert "call ``terminal`` with the literal command" in with_terminal
+
+
+def test_a_dropped_section_takes_its_subsections_with_it() -> None:
+    text = "# G\n\n## Skills\n\nuse skills\n\n### Running commands\n\nrun it\n\n## Other\n\nkept\n"
+
+    rendered = pc.render_base_prompt(text, frozenset({"terminal"}))
+
+    assert "use skills" not in rendered and "run it" not in rendered
+    assert "kept" in rendered
 
 
 def test_the_pronoun_routing_and_the_language_rule_are_stated_once(tmp_path: Path) -> None:
