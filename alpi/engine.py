@@ -784,7 +784,7 @@ class Engine:
         if not dispatch_wg_id:
             try:
                 from alpi.tools.skill import keyword_match_hint as _kw_hint
-                hint = _kw_hint(self.home, user_text, cfg_raw=self.cfg.raw)
+                hint = _kw_hint(self.home, user_text)
             except Exception:  # noqa: BLE001
                 hint = ""
         if hint:

@@ -131,6 +131,7 @@ Three options:
 | `tools.stt.language` | `""` (auto) | ISO code (`en`, `es`, ...) | next turn |
 | `tools.attachments.max_text_tokens` | `0` (auto) | int (tokens) | next turn |
 | `tools.<name>.max_result_chars` | `—` (unset) | int (-1 = unlimited) | next turn |
+| `skills.disabled` | `[]` | list of skill folder names turned off for this profile; `alpi skills set` and the apps edit it (see [SKILLS.md](SKILLS.md)) | next turn |
 
 `web_search` needs no API key. It asks one engine at a time, in the
 `tools.web_search.backends` order, and stops at the first that answers. The

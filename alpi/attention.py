@@ -53,7 +53,7 @@ def _skills(home: Path) -> list[dict[str, Any]]:
     for row in list_skills(home):
         try:
             meta = skill_mod._frontmatter(Path(row["path"]))
-            status, reason = skill_mod.skill_status(meta, env=env, cfg_raw=cfg)
+            status, reason = skill_mod.skill_status(meta, env=env, cfg_raw=cfg, folder=Path(row["path"]).parent.name)
         except OSError as e:
             status, reason = "invalid", f"SKILL.md could not be read ({e.__class__.__name__})"
         if status == "invalid":

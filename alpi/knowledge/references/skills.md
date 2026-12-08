@@ -39,6 +39,7 @@ created_at: 2026-04-20
 - `origin`: `agent` or `user`; user-origin mutations need `confirm_user_skill=true`.
 - `tools`: metadata only, not enforced at runtime; used for documentation / curator / inventory.
 - `pinned`: `true` blocks `skill(delete)` and `alpi curator apply` archive (unpin via `set_meta` to remove).
+- Turning a skill off is not frontmatter: the owner lists it in `skills.disabled` in `config.yaml` (`alpi skills set <name> off`, or an app). An off skill leaves the index, your `skill(action="list")` shows it as `[off: turned off by the owner …]`, and running it (also as a script job) is refused; do not turn it back on or work around it.
 - `requires_env`, `requires_bins`, `platforms`: always checked; hide inactive skills from prompt/hints and reject execution.
 - `requires_config`: opt-in gate — checked only when the caller passes the raw profile config; `skills_index_block` and `skill(run|test|invoke)` do so, programmatic callers that omit `cfg_raw` skip it.
 

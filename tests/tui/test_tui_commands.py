@@ -230,3 +230,22 @@ async def test_the_tools_panel_marks_a_tool_turned_off_and_one_a_pattern_denies(
         assert "terminal · off" in names
         assert "web_fetch · denied by web_*" in names
         assert "read_file" in names
+
+
+@pytest.mark.asyncio
+async def test_the_skills_panel_marks_a_skill_turned_off(tui_home) -> None:
+    from textual.widgets import Static
+
+    from alpi.tui.screens import SkillsPanel
+
+    folder = tui_home / "skills" / "personal" / "greet"
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text("---\nname: greet\ndescription: Greets.\ncategory: personal\n---\n")
+    with (tui_home / "config.yaml").open("a") as f:
+        f.write("\nskills:\n  disabled: [greet]\n")
+    app = AlpiApp(home_dir=tui_home)
+    async with app.run_test(size=(120, 50)) as pilot:
+        app._handle_slash("/skills")
+        await pilot.pause()
+        names = [str(w.render()) for w in app.query_one(SkillsPanel).query(Static) if "entry-name" in w.classes]
+        assert "greet · off" in names

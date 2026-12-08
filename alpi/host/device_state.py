@@ -56,6 +56,7 @@ def register(server: host_server.Server) -> None:
     server.register("host.email.status", _email_status)
     server.register("host.email.config", _email_config)
     server.register("host.skills.list", _skills_list)
+    server.register("host.skills.set_disabled", _skills_set_disabled)
     server.register("host.skill.read", _skill_read)
     server.register("host.skill.file", _skill_file)
     server.register("host.workgroups.list", _workgroups_list)
@@ -816,6 +817,24 @@ async def _email_config(
     return {"id": account_id, "config": out}
 
 
+async def _skills_set_disabled(
+    params: dict[str, Any], _server: host_server.Server,
+) -> dict[str, Any]:
+    from alpi import tool_switches
+
+    home = _resolve_home(str(params.get("profile") or ""))
+    name = str((params or {}).get("name") or "").strip()
+    disabled = (params or {}).get("disabled")
+    if not isinstance(disabled, bool):
+        raise host_server.HandlerError(-32602, "invalid-params", data={"detail": "disabled must be true or false"})
+    try:
+        listed = tool_switches.set_skill_disabled(home, name, disabled)
+    except tool_switches.SwitchRefused as exc:
+        raise host_server.HandlerError(-32602, "invalid-params", data={"detail": str(exc)}) from None
+    _emit_config_changed(home, scope="skills")
+    return {"ok": True, "disabled": disabled, "skills_disabled": listed}
+
+
 async def _skills_list(
     params: dict[str, Any], _server: host_server.Server,
 ) -> dict[str, Any]:
@@ -827,20 +846,24 @@ async def _skills_list(
 
 
 def _skills_overview(home: Path, include_body: bool) -> list[dict[str, Any]]:
+    from alpi import tool_switches
     from alpi.home import effective_profile_env
     from alpi.tools import skill as skill_mod
 
     rows = _skills(home, include_body=include_body)
     env = effective_profile_env(home)
     cfg = skill_mod._load_cfg_raw(home)
+    prompts = tool_switches.scheduled_prompts(home)
     for row in rows:
         skill_dir = Path(row["path"]).parent
         meta = skill_mod._frontmatter(skill_dir / "SKILL.md")
-        status, reason = skill_mod.skill_status(meta, env=env, cfg_raw=cfg)
+        status, reason = skill_mod.skill_status(meta, env=env, cfg_raw=cfg, folder=skill_dir.name)
         row["status"] = status
         row["reason"] = reason
         row["size"] = skill_mod.skill_dir_size(skill_dir)
         row["keywords"] = skill_mod.skill_keywords(meta)
+        row["disabled"] = skill_dir.name in skill_mod.disabled_skill_names(cfg)
+        row["jobs"] = tool_switches.jobs_using_skill(home, skill_dir.name, prompts)
     return rows
 
 

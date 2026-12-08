@@ -2125,6 +2125,50 @@ def tools_set(ctx: click.Context, name: str, state: str, yes: bool) -> None:
     click.echo(f"{name} {state} — applies from the next turn")
 
 
+@main.group("skills")
+def skills_group() -> None:
+    """List this profile's skills and turn them on or off."""
+
+
+@skills_group.command("list")
+@click.pass_context
+def skills_list(ctx: click.Context) -> None:
+    """Show each skill with its state: active, off, inactive (missing requirements) or invalid."""
+    from alpi.home import effective_profile_env
+    from alpi.tools import skill as skill_mod
+
+    h: Path = ctx.obj["home"]
+    env = effective_profile_env(h)
+    cfg_raw = skill_mod._load_cfg_raw(h)
+    for path in sorted(skill_mod.all_skills(h), key=lambda p: p.name):
+        status, reason = skill_mod.skill_status(skill_mod._frontmatter(path / "SKILL.md"), env=env, cfg_raw=cfg_raw, folder=path.name)
+        state = "off" if reason == skill_mod.SKILL_OFF else status + (f" ({reason})" if reason else "")
+        click.echo(f"{path.name:<28} {state}")
+
+
+@skills_group.command("set")
+@click.argument("name")
+@click.argument("state", type=click.Choice(["on", "off"]))
+@click.option("--yes", is_flag=True, help="Skip the confirmation when scheduled jobs use the skill.")
+@click.pass_context
+def skills_set(ctx: click.Context, name: str, state: str, yes: bool) -> None:
+    """Turn one skill on or off for this profile (edits skills.disabled; applies from the next turn)."""
+    from alpi import tool_switches
+
+    if _agent_shell():
+        click.echo("FAIL  an agent's shell or an unattended run cannot turn a skill on or off; the owner does it from a console or an app", err=True)
+        ctx.exit(1)
+    h: Path = ctx.obj["home"]
+    jobs = tool_switches.jobs_using_skill(h, name) if state == "off" else 0
+    if jobs and not yes:
+        click.confirm(f"{jobs} scheduled job(s) use {name}; their runs that call it fail while it is off. Turn it off?", abort=True)
+    try:
+        tool_switches.set_skill_disabled(h, name, state == "off")
+    except tool_switches.SwitchRefused as exc:
+        raise click.ClickException(str(exc)) from None
+    click.echo(f"{name} {state} — applies from the next turn")
+
+
 @main.group()
 def providers() -> None:
     """Manage provider credentials (.env) and Ollama connections."""

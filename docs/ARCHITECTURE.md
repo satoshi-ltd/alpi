@@ -1124,8 +1124,11 @@ Verb namespaces in current shape:
   equivalent is `alpi tools list|set`; `set` refuses an agent's shell or an unattended run.
 - **`host.skills.list`** — one row per skill: `category, name,
   description, path, size, status` (active | inactive | invalid),
-  `reason` (why, when not active) and `keywords`. Pass
-  `include_body=true` to also embed each SKILL.md body.
+  `reason` (why, when not active), `keywords`, `disabled` (its folder is listed in `skills.disabled`) and `jobs`
+  (scheduled jobs whose prompt names it). Pass `include_body=true` to also embed each SKILL.md body.
+- **`host.skills.set_disabled({profile, name, disabled})`** — admin-only, audited: adds or removes the name in
+  `skills.disabled` under the config lock and emits `config_changed` with scope `skills`; turning off a skill the
+  profile does not have, or a name that is not `[A-Za-z0-9_-]+`, answers `-32602`. Console: `alpi skills list|set`.
 - **`host.skill.read({name, category?})`** — full structured detail:
   frontmatter (`version, origin, created_at, platforms, tools,
   keywords`), `status`/`reason`, `requires[]` (env/bin/config, each

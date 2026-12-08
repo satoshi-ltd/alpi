@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.20.7 — 2026-12-08 — turn a skill off without deleting it
+
+- `alpi skills set <name> off|on` turns one skill off or back on for a profile, and `alpi skills list` shows each skill's state. An off skill leaves the agent's skills index, is refused when run, also by a script job, and keeps its files; turning off one that scheduled jobs use asks first.
+- `host.skills.set_disabled` does the same for an admin app, and the skill list says whether each skill is off and how many jobs name it, so the apps can offer the switch next. The list is `skills.disabled` in `config.yaml`, which the agent cannot write, so it cannot turn a skill back on.
+- The console's `/skills` panel marks the skills that are off.
+
 ## v0.20.6 — 2026-12-08 — turn a tool off without editing config.yaml
 
 - `alpi tools set <name> off|on` turns one tool off or back on for a profile, and `alpi tools list` shows each tool's state: on, off, denied by a pattern, or unusable here. Turning `skill` or `ask_user` off, or `terminal`, `email` or `db` on, asks first.

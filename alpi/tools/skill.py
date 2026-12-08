@@ -110,7 +110,7 @@ def skills_index_block(home: Path, cfg_raw: dict[str, Any] | None = None) -> str
         # Schema-invalid skills stay out of the prompt regardless of eligibility — malformed frontmatter is unsafe to expose.
         if _schema.errors(_schema.validate_frontmatter(meta, categories=CATEGORIES)):
             continue
-        eligible, _missing = skill_eligibility(meta, env=profile_env, cfg_raw=cfg_raw)
+        eligible, _missing = skill_eligibility(meta, env=profile_env, cfg_raw=cfg_raw, folder=p.name)
         if not eligible:
             continue
         name = meta.get("name") or p.name
@@ -138,7 +138,7 @@ def _prompt_visible_skill_names(home: Path) -> list[str]:
         meta = _frontmatter(path / "SKILL.md")
         if _schema.errors(_schema.validate_frontmatter(meta, categories=CATEGORIES)):
             continue
-        if skill_eligibility(meta, env=env, cfg_raw=cfg_raw)[0] and _NAME_RE.match(path.name):
+        if skill_eligibility(meta, env=env, cfg_raw=cfg_raw, folder=path.name)[0] and _NAME_RE.match(path.name):
             names.append(path.name)
     return names
 
@@ -362,6 +362,7 @@ def skill_status(
     *,
     env: dict[str, str] | None = None,
     cfg_raw: dict[str, Any] | None = None,
+    folder: str = "",
 ) -> tuple[str, str]:
     from alpi.tools import _skill_schema as _schema
     schema_errors = _schema.errors(
@@ -371,7 +372,9 @@ def skill_status(
         first = schema_errors[0]
         more = f" (+{len(schema_errors) - 1} more)" if len(schema_errors) > 1 else ""
         return ("invalid", f"{first.field}: {first.message}{more}")
-    ok, missing = skill_eligibility(meta, env=env, cfg_raw=cfg_raw)
+    ok, missing = skill_eligibility(meta, env=env, cfg_raw=cfg_raw, folder=folder)
+    if missing == [SKILL_OFF]:
+        return ("inactive", SKILL_OFF)
     if not ok:
         pretty = ", ".join(m.replace("env var ", "env ") for m in missing)
         return ("inactive", f"missing {pretty}")
@@ -474,7 +477,7 @@ def skill_detail_payload(
     except OSError:
         text = ""
     meta = _frontmatter_from_text(text)
-    status, reason = skill_status(meta, env=env, cfg_raw=cfg_raw)
+    status, reason = skill_status(meta, env=env, cfg_raw=cfg_raw, folder=skill_dir.name)
     reqs = skill_requirements(meta)
     env_map = env if env is not None else os.environ
     requires: list[dict[str, Any]] = []
@@ -566,11 +569,26 @@ def _declared_env_for_skill(skill_dir: Path) -> set[str]:
     )
 
 
+SKILL_OFF = "turned off for this profile (skills.disabled in config.yaml)"
+SKILL_OFF_TO_AGENT = "turned off by the owner for this profile; do not try to turn it back on or work around it"
+
+
+def disabled_skill_names(cfg_raw: dict[str, Any] | None) -> frozenset[str]:
+    skills = (cfg_raw or {}).get("skills")
+    listed = skills.get("disabled") if isinstance(skills, dict) else None
+    if isinstance(listed, str):
+        listed = [listed]
+    if not isinstance(listed, list):
+        return frozenset()
+    return frozenset(str(name).strip() for name in listed if str(name).strip())
+
+
 def skill_eligibility(
     meta: dict[str, str],
     *,
     env: dict[str, str] | None = None,
     cfg_raw: dict[str, Any] | None = None,
+    folder: str = "",
 ) -> tuple[bool, list[str]]:
     """``(ok, [reasons, …])`` — eligible iff every declared requires_* resolves now.
 
@@ -579,6 +597,9 @@ def skill_eligibility(
     callers that omit it skip the config check rather than silently hiding
     skills that depend on profile config keys.
     """
+    # Keyed on the folder, the name every lookup uses: the frontmatter name is the agent's to edit.
+    if cfg_raw is not None and folder and folder in disabled_skill_names(cfg_raw):
+        return (False, [SKILL_OFF])
     env_map = env if env is not None else os.environ
     reqs = skill_requirements(meta)
     missing: list[str] = []
@@ -995,6 +1016,7 @@ def _state_tag(
     *,
     env: dict[str, str] | None = None,
     cfg_raw: dict[str, Any] | None = None,
+    folder: str = "",
 ) -> str:
     """``""`` | ``[invalid: …]`` | ``[inactive: …]``; runtime ``broken`` lives in ``validate``."""
     from alpi.tools import _skill_schema as _schema
@@ -1005,7 +1027,9 @@ def _state_tag(
         first = schema_errors[0]
         more = f", +{len(schema_errors) - 1} more" if len(schema_errors) > 1 else ""
         return f"  [invalid: {first.field} ({first.message}){more}]"
-    ok, missing = skill_eligibility(meta, env=env, cfg_raw=cfg_raw)
+    ok, missing = skill_eligibility(meta, env=env, cfg_raw=cfg_raw, folder=folder)
+    if missing == [SKILL_OFF]:
+        return f"  [off: {SKILL_OFF_TO_AGENT}]"
     if not ok:
         return f"  [inactive: missing {', '.join(missing)}]"
     return ""
@@ -1029,7 +1053,7 @@ def _list(home: Path) -> ToolResult:
             lines.append(f"{cat.name}:")
             for s in skill_dirs:
                 meta = _frontmatter(s / "SKILL.md")
-                lines.append(f"  - {s.name}{_state_tag(meta, env=env, cfg_raw=cfg_raw)}")
+                lines.append(f"  - {s.name}{_state_tag(meta, env=env, cfg_raw=cfg_raw, folder=s.name)}")
     if not lines:
         lines.append("(no skills)")
     return ToolResult(ok=True, output="\n".join(lines))
@@ -1721,7 +1745,10 @@ def _run_or_test(home: Path, name: str, args: list[str], *, mode: str) -> ToolRe
         eligibility_meta,
         env=effective_profile_env(home),
         cfg_raw=_load_cfg_raw(home),
+        folder=skill_dir.name,
     )
+    if missing == [SKILL_OFF]:
+        return ToolResult(ok=False, output="", error=f"skill {name!r} is {SKILL_OFF_TO_AGENT}.")
     if not ok:
         return ToolResult(
             ok=False, output="",
@@ -2079,7 +2106,7 @@ def keyword_match_hint(
         meta = _frontmatter(path / "SKILL.md")
         if _schema.errors(_schema.validate_frontmatter(meta, categories=CATEGORIES)):
             continue
-        if not skill_eligibility(meta, env=env, cfg_raw=cfg_raw)[0]:
+        if not skill_eligibility(meta, env=env, cfg_raw=cfg_raw, folder=path.name)[0]:
             continue
         if _keyword_matches(tokens, skill_keywords(meta)):
             hits.append(meta.get("name") or path.name)

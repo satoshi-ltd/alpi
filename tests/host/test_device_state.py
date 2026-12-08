@@ -2441,6 +2441,10 @@ async def test_every_writer_of_config_yaml_takes_the_profile_lock(tmp_path: Path
     assert took(lambda: mcp_setup._unpersist(home, "docs"))
     from alpi import tool_switches
     assert took(lambda: tool_switches.set_tool_denied(home, "terminal", True))
+    skill_dir = home / "skills" / "personal" / "greet"
+    skill_dir.mkdir(parents=True)
+    (skill_dir / "SKILL.md").write_text("---\nname: greet\ndescription: Greets.\ncategory: personal\n---\n")
+    assert took(lambda: tool_switches.set_skill_disabled(home, "greet", True))
     token = set_active_home(home)
     try:
         assert took(lambda: _approval._persist_always("git status"))
@@ -2471,3 +2475,40 @@ def test_a_writer_that_cannot_take_the_config_lock_gives_up_instead_of_hanging(t
     with cfg_mod.config_lock(home):
         pass
 
+
+
+@pytest.mark.asyncio
+async def test_skills_set_disabled_turns_a_skill_off_for_an_admin_and_is_refused_for_a_member(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import json as _json
+
+    from alpi import home as home_mod
+    from alpi.host import devices
+
+    monkeypatch.setattr(home_mod, "_ROOT", tmp_path / "root")
+    home = home_mod.home_for("lab")
+    folder = home / "skills" / "personal" / "greet"
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text("---\nname: greet\ndescription: Greets.\ncategory: personal\n---\n\n## When to use\nAlways.\n")
+    (home / "config.yaml").write_text("model: openrouter/x\n")
+    changed: list[str] = []
+    monkeypatch.setattr(host_device_state, "_emit_config_changed", lambda h, scope: changed.append(scope))
+    srv = host_server.Server(home=tmp_path)
+    host_device_state.register(srv)
+
+    off = await srv._dispatch({"id": "o", "method": "host.skills.set_disabled", "params": {"profile": "lab", "name": "greet", "disabled": True}})
+    assert off["result"] == {"ok": True, "disabled": True, "skills_disabled": ["greet"]} and changed == ["skills"]
+    row = (await srv._dispatch({"id": "l", "method": "host.skills.list", "params": {"profile": "lab"}}))["result"]["skills"][0]
+    assert row["disabled"] is True and row["status"] == "inactive" and "skills.disabled" in row["reason"] and row["jobs"] == 0
+
+    devices._invalidate_cache()
+    member = devices.add(label="phone", role="member", profile_scope=["lab"])
+    sent: list[dict] = []
+
+    async def send(payload):
+        sent.append(payload)
+
+    body = {"id": "m", "method": "host.skills.set_disabled", "params": {"auth_token": member["token"], "profile": "lab", "name": "greet", "disabled": False}}
+    await srv._handle_request(_json.dumps(body), send, require_token=True)
+    devices._invalidate_cache()
+    assert sent[0]["error"]["code"] == -32001
+    assert "greet" in (home / "config.yaml").read_text()

@@ -38,6 +38,8 @@ def apply_report(
     from alpi.tools.skill import _find_skill, _is_pinned, archive_skill_dir
 
     results: list[dict[str, Any]] = []
+    from alpi.tools.skill import _load_cfg_raw, disabled_skill_names
+    turned_off = disabled_skill_names(_load_cfg_raw(home))
     for action in report.get("actions") or []:
         name = str(action.get("skill") or "")
         atype = action.get("type")
@@ -66,6 +68,9 @@ def apply_report(
             continue
         if _is_pinned(skill_dir):
             results.append({**entry, "status": "skipped", "reason": "pinned"})
+            continue
+        if skill_dir.name in turned_off:
+            results.append({**entry, "status": "skipped", "reason": "off"})
             continue
         if dry_run:
             results.append({**entry, "status": "would-archive"})

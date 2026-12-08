@@ -204,7 +204,7 @@ Per-connection profile scope:
   Their list payloads are scope-filtered
   before dispatch; event frames with an out-of-scope `data.profile` are
   dropped.
-- `host.tools.set_denied` is admin-only and audited; `alpi tools set` refuses an agent's shell or an unattended run, like `alpi schedule tz`.
+- `host.tools.set_denied` and `host.skills.set_disabled` are admin-only and audited; `alpi tools set` and `alpi skills set` refuse an agent's shell or an unattended run, like `alpi schedule tz`.
 - `host.tools.list` takes a profile like any profile verb: a scoped member asking for a profile outside its
   scope, or without one, gets `-32001 forbidden`, and an unknown profile answers `-32004 not-found`.
 - `host.connections.create` sets the initial scope and

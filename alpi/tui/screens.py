@@ -735,6 +735,9 @@ class SkillsPanel(FloatingPanel):
         root = self.home / "skills"
         if not root.exists():
             return []
+        from alpi.tools import skill as skill_mod
+
+        off = skill_mod.disabled_skill_names(skill_mod._load_cfg_raw(self.home))
         out: list[tuple[str, str]] = []
         for cat in sorted(root.iterdir()):
             if not cat.is_dir() or cat.name.startswith("_"):
@@ -743,7 +746,7 @@ class SkillsPanel(FloatingPanel):
                 if not skill.is_dir():
                     continue
                 meta = _read_frontmatter(skill / "SKILL.md")
-                out.append((skill.name, meta.get("description", "")))
+                out.append((skill.name + (" · off" if skill.name in off else ""), meta.get("description", "")))
         return out
 
 

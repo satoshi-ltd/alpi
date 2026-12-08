@@ -520,6 +520,10 @@ def _run_script_only(job: dict, home: Path, secs: int) -> JobOutcome:
         return JobOutcome(False, f"command parse error: {e}")
     if not argv:
         return JobOutcome(False, "empty command after parsing")
+    folder = _skill_folder_of(argv, home)
+    from alpi.tools import skill as _skill_mod
+    if folder != home / "skills" and folder.name in _skill_mod.disabled_skill_names(_skill_mod._load_cfg_raw(home)):
+        return JobOutcome(False, f"no_agent rejected: skill {folder.name} is {_skill_mod.SKILL_OFF}")
 
     from alpi.home import effective_profile_env as _effective_profile_env, workspace_env
     from alpi.runtime import deploy_env

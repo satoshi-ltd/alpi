@@ -91,6 +91,7 @@ NOT_CONFIG = {"home", "raw"}
 # Documented keys read straight off cfg.raw, past the dataclass. Each must stay documented.
 RAW_READ_KEYS = {
     "mcp.servers",
+    "skills.disabled",
     "tools.budget.per_result_chars",
     "tools.web_search.max_per_turn",
     "tools.web_search.backends",

@@ -76,6 +76,8 @@ def review(
 
     on_disk = _all_skills(home)
     on_disk_names: list[str] = []
+    from alpi.tools.skill import _load_cfg_raw, disabled_skill_names
+    turned_off = disabled_skill_names(_load_cfg_raw(home))
 
     for skill_dir in on_disk:
         try:
@@ -85,7 +87,8 @@ def review(
             continue
         name = meta.get("name") or skill_dir.name
         category = meta.get("category") or skill_dir.parent.name
-        pinned = (meta.get("pinned") or "").strip().lower() == "true"
+        # An off skill is idle by the owner's choice; archiving it would undo "off without deleting".
+        pinned = (meta.get("pinned") or "").strip().lower() == "true" or skill_dir.name in turned_off
         on_disk_names.append(name)
 
         match = _PREFIX_RE.match(name)

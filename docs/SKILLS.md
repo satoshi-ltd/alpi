@@ -197,6 +197,22 @@ platforms: [macos, linux]
 A skill declaring `platforms: [linux]` running on macOS shows up
 in `list` as `[inactive: missing platform linux (this is macos)]`.
 
+### Turning a skill off
+
+`skills.disabled` in the profile's `config.yaml` lists skills turned off for that profile without deleting them:
+`alpi skills set <name> off|on` (`alpi skills list` shows each state) or `host.skills.set_disabled` from an admin
+app. An off skill leaves the skills index and the keyword hint, `skill_run` and `run`/`test`/`invoke` refuse it,
+and a script job (`no_agent`) whose script lives in it is refused; `host.skills.list` reports it `inactive` with
+the reason and `disabled: true`, plus `jobs`, how many scheduled jobs name it. It applies from the next turn. The
+list lives in `config.yaml`, which the agent cannot write, so the agent cannot turn a skill back on, and
+`alpi skills set` refuses an agent's shell or an unattended run. The entry is the skill's folder name, so editing
+the frontmatter `name` changes nothing, and a skill of that folder name in another category is off too; the
+curator never archives an off skill. The entry stays when the skill is deleted, so a skill created again under
+that name starts off. Off removes the skill from the agent's skill surface; it is not a sandbox: `view`, the
+skill's files and its database stay readable, a copy under another folder name is a new skill, and a profile with
+`terminal` can still run its scripts by path. In a console left open, the index in the prompt follows on `/new`;
+the refusal to run is immediate.
+
 ### `pinned` — protect from delete + curator archive
 
 Optional boolean. Default `false`. When `true`, the skill refuses
