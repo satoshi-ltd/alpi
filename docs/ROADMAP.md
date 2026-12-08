@@ -77,8 +77,8 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-v0.20 is built on the `v0.20` branch, one commit per task with no version bump and a `## Unreleased` changelog
-heading; the branch stays open after the Queue empties and merges to `main` as 0.20.0 when the creator says so. Urgent 0.19.x fixes still ship from `main`
+v0.20 is built on the `v0.20` branch. From alpi 0.20.0 (desktop 0.10.36, mobile 0.10.27) every task bumps and
+writes its changelog entry as on `main`; the branch merges to `main` when the creator says so. Urgent 0.19.x fixes still ship from `main`
 and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
 journals of 30 days (7,747 runs) and one long coding session.
 
@@ -153,7 +153,7 @@ At most one agent task.
 - **DEPLOY.V020-FLEET** — What 0.20 changes on the deployed daemons, checked before the upgrade
   `deploy · alpi · creator · high`
   note: read on 2026-12-06 from the run journals of 30 days on the fleet daemon (0.19.x) and on the workgroup
-  daemon, against every entry under `## Unreleased`. Nothing there fails on 0.20. One behaviour changes:
+  daemon, against every bullet the branch collected before the release (`07970097:CHANGELOG.md`). Nothing there fails on 0.20. One behaviour changes:
   the `workflow` tool is removed. Of its 147 calls on the fleet daemon in the window, 126 succeeded; of the 21
   failures, 18 were denied tools (mostly `terminal`) reached through it, 2 a malformed call and 1 a skill script
   of its own, none a fault of `workflow`. One profile made 88 of the calls, all successful, as a way around its
