@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.20.8 — 2026-12-08 — no skill switch the daemon would refuse
+
+- The skill list gives `disabled` and `jobs` only for skills in a category folder, the ones `skills.disabled` can turn off, so an app offers no Disable for a skill at the top of `skills/` or in an `@` or `_` folder that would always be refused.
+
 ## v0.20.7 — 2026-12-08 — turn a skill off without deleting it
 
 - `alpi skills set <name> off|on` turns one skill off or back on for a profile, and `alpi skills list` shows each skill's state. An off skill leaves the agent's skills index, is refused when run, also by a script job, and keeps its files; turning off one that scheduled jobs use asks first.

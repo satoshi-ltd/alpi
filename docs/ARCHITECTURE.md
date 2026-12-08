@@ -1125,7 +1125,8 @@ Verb namespaces in current shape:
 - **`host.skills.list`** — one row per skill: `category, name,
   description, path, size, status` (active | inactive | invalid),
   `reason` (why, when not active), `keywords`, `disabled` (its folder is listed in `skills.disabled`) and `jobs`
-  (scheduled jobs whose prompt names it). Pass `include_body=true` to also embed each SKILL.md body.
+  (scheduled jobs whose prompt names it); a skill outside a category folder (top level, `@`/`_` folders) has neither
+  field, because the switch cannot reach it, and clients offer no switch for it. Pass `include_body=true` to also embed each SKILL.md body.
 - **`host.skills.set_disabled({profile, name, disabled})`** — admin-only, audited: adds or removes the name in
   `skills.disabled` under the config lock and emits `config_changed` with scope `skills`; turning off a skill the
   profile does not have, or a name that is not `[A-Za-z0-9_-]+`, answers `-32602`. Console: `alpi skills list|set`.

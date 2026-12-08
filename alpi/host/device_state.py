@@ -854,6 +854,7 @@ def _skills_overview(home: Path, include_body: bool) -> list[dict[str, Any]]:
     env = effective_profile_env(home)
     cfg = skill_mod._load_cfg_raw(home)
     prompts = tool_switches.scheduled_prompts(home)
+    switchable = {path.resolve() for path in skill_mod.all_skills(home)}
     for row in rows:
         skill_dir = Path(row["path"]).parent
         meta = skill_mod._frontmatter(skill_dir / "SKILL.md")
@@ -862,8 +863,9 @@ def _skills_overview(home: Path, include_body: bool) -> list[dict[str, Any]]:
         row["reason"] = reason
         row["size"] = skill_mod.skill_dir_size(skill_dir)
         row["keywords"] = skill_mod.skill_keywords(meta)
-        row["disabled"] = skill_dir.name in skill_mod.disabled_skill_names(cfg)
-        row["jobs"] = tool_switches.jobs_using_skill(home, skill_dir.name, prompts)
+        if skill_dir.resolve() in switchable:
+            row["disabled"] = skill_dir.name in skill_mod.disabled_skill_names(cfg)
+            row["jobs"] = tool_switches.jobs_using_skill(home, skill_dir.name, prompts)
     return rows
 
 

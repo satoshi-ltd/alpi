@@ -2512,3 +2512,21 @@ async def test_skills_set_disabled_turns_a_skill_off_for_an_admin_and_is_refused
     devices._invalidate_cache()
     assert sent[0]["error"]["code"] == -32001
     assert "greet" in (home / "config.yaml").read_text()
+
+
+@pytest.mark.asyncio
+async def test_skills_list_offers_no_switch_for_skills_the_switch_cannot_reach(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from alpi import home as home_mod
+
+    monkeypatch.setattr(home_mod, "_ROOT", tmp_path / "root")
+    home = home_mod.home_for("lab")
+    for folder in (home / "skills" / "greet", home / "skills" / "@hub" / "foo", home / "skills" / "personal" / "bar"):
+        folder.mkdir(parents=True)
+        (folder / "SKILL.md").write_text(f"---\nname: {folder.name}\ndescription: Does it.\n---\n\n## When to use\nAlways.\n")
+    (home / "config.yaml").write_text("model: openrouter/x\n")
+    srv = host_server.Server(home=tmp_path)
+    host_device_state.register(srv)
+
+    rows = {r["name"]: r for r in (await srv._dispatch({"id": "l", "method": "host.skills.list", "params": {"profile": "lab"}}))["result"]["skills"]}
+    assert "disabled" not in rows["greet"] and "disabled" not in rows["foo"]
+    assert rows["bar"]["disabled"] is False and rows["bar"]["jobs"] == 0

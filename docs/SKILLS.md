@@ -203,7 +203,8 @@ in `list` as `[inactive: missing platform linux (this is macos)]`.
 `alpi skills set <name> off|on` (`alpi skills list` shows each state) or `host.skills.set_disabled` from an admin
 app. An off skill leaves the skills index and the keyword hint, `skill_run` and `run`/`test`/`invoke` refuse it,
 and a script job (`no_agent`) whose script lives in it is refused; `host.skills.list` reports it `inactive` with
-the reason and `disabled: true`, plus `jobs`, how many scheduled jobs name it. It applies from the next turn. The
+the reason and `disabled: true`, plus `jobs`, how many scheduled jobs name it. Only a skill inside a category folder
+can be switched; one at the top of `skills/` or in an `@`/`_` folder has no `disabled` field. It applies from the next turn. The
 list lives in `config.yaml`, which the agent cannot write, so the agent cannot turn a skill back on, and
 `alpi skills set` refuses an agent's shell or an unattended run. The entry is the skill's folder name, so editing
 the frontmatter `name` changes nothing, and a skill of that folder name in another category is off too; the
