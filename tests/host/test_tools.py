@@ -264,3 +264,68 @@ async def test_a_probe_that_raises_is_reported_without_its_exception_text(short_
 
     assert {t["name"]: t for t in resp["result"]["tools"]}["terminal"]["unavailable_reason"] == "probe failed"
     assert "/secret/path" not in str(resp)
+
+
+@pytest.mark.asyncio
+async def test_set_denied_switches_a_tool_and_the_list_reports_who_denies_what(short_tmp: Path, monkeypatch) -> None:
+    import yaml
+
+    from alpi import home as home_mod
+    from alpi.host import device_state
+
+    monkeypatch.setattr(home_mod, "_ROOT", short_tmp / "root")
+    home = home_mod.home_for("lab")
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("tools:\n  deny: [web_*]\n")
+    changed: list[str] = []
+    monkeypatch.setattr(device_state, "_emit_config_changed", lambda h, scope: changed.append(scope))
+    srv = host_server.Server(home=short_tmp)
+    host_tools_mod.register(srv)
+
+    off = await srv._dispatch({"id": "r", "method": "host.tools.set_denied", "params": {"profile": "lab", "name": "terminal", "denied": True}})
+    assert off["result"] == {"ok": True, "denied": True, "deny": ["web_*", "terminal"]}
+    assert changed == ["tools"]
+    assert yaml.safe_load((home / "config.yaml").read_text())["tools"]["deny"] == ["web_*", "terminal"]
+
+    rows = {t["name"]: t for t in (await srv._dispatch({"id": "l", "method": "host.tools.list", "params": {"profile": "lab"}}))["result"]["tools"]}
+    assert rows["terminal"]["denied_by"] == ["terminal"] and rows["terminal"]["switchable"] is True
+    assert rows["web_fetch"]["denied_by"] == ["web_*"] and rows["web_fetch"]["switchable"] is False
+    assert rows["read_file"]["denied_by"] == [] and rows["read_file"]["switchable"] is True
+    assert rows["read_file"]["denied_actions"] == []
+
+    refused = await srv._dispatch({"id": "w", "method": "host.tools.set_denied", "params": {"profile": "lab", "name": "web_fetch", "denied": False}})
+    assert refused["error"]["code"] == -32602 and "web_*" in refused["error"]["data"]["detail"]
+    bad = await srv._dispatch({"id": "b", "method": "host.tools.set_denied", "params": {"profile": "lab", "name": "terminal", "denied": "no"}})
+    assert bad["error"]["code"] == -32602
+
+
+@pytest.mark.asyncio
+async def test_a_member_device_cannot_switch_tools_nor_see_which_entry_denies_one(short_tmp: Path, monkeypatch) -> None:
+    import json
+
+    from alpi import home as home_mod
+    from alpi.host import devices
+
+    monkeypatch.setattr(home_mod, "_ROOT", short_tmp / "root")
+    home = home_mod.home_for("lab")
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("tools:\n  deny: [web_*, skill_run]\n")
+    devices._invalidate_cache()
+    row = devices.add(label="phone", role="member", profile_scope=["lab"])
+    srv = host_server.Server(home=short_tmp)
+    host_tools_mod.register(srv)
+    sent: list[dict] = []
+
+    async def send(payload):
+        sent.append(payload)
+
+    for method, extra in (("host.tools.set_denied", {"name": "terminal", "denied": True}), ("host.tools.list", {})):
+        body = {"id": method, "method": method, "params": {"auth_token": row["token"], "profile": "lab", **extra}}
+        await srv._handle_request(json.dumps(body), send, require_token=True)
+    devices._invalidate_cache()
+
+    assert sent[0]["error"]["code"] == -32001
+    web = {t["name"]: t for t in sent[1]["result"]["tools"]}["web_fetch"]
+    assert web["denied"] is True and web["denied_by"] == [] and web["switchable"] is False
+    assert all(t["denied_actions"] == [] for t in sent[1]["result"]["tools"])
+    assert "terminal" not in (home / "config.yaml").read_text()

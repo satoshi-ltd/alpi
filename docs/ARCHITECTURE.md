@@ -1111,8 +1111,17 @@ Verb namespaces in current shape:
 - **`host.tools.list({profile})`** — one row per built-in tool: `name, category, description, parameters`,
   `denied` (by the profile's `tools.deny`), `available` and `unavailable_reason` (the same probe the model's schema
   uses, run in that profile's home; `probe failed` when the probe itself raised), plus `mcp_servers`, the names of the profile's configured MCP servers, which
-  are not started: `host.mcp.tools({profile, name})` lists one server's tools. A member device gets the rows with
-  an empty `unavailable_reason` and no `mcp_servers`, as `host.mcp.tools` and the email status are admin-only.
+  are not started: `host.mcp.tools({profile, name})` lists one server's tools. Each row also carries `denied_by` (the
+  `tools.deny` entries that cover it, a `tool:*` entry included), `switchable` (on, or off only by its own exact
+  entry) and `denied_actions` (actions a `tool:action` entry, a shortcut or a policy deny removes). A member device
+  gets the rows with an empty `unavailable_reason`, empty `denied_by` and `denied_actions`, `switchable: false` and no
+  `mcp_servers`, as
+  `host.mcp.tools` and the email status are admin-only.
+- **`host.tools.set_denied({profile, name, denied})`** — admin-only, audited: adds or removes the tool's exact entry
+  in `tools.deny` under the config lock, emits `config_changed` with scope `tools`, and answers `{ok, denied, deny}`.
+  An unknown name, a pattern, `tool:action` or a shortcut, a non-boolean `denied`, unreadable YAML, a lock held over
+  5 s, or switching on a tool another entry still denies answers `-32602` naming the cause. The console
+  equivalent is `alpi tools list|set`; `set` refuses an agent's shell or an unattended run.
 - **`host.skills.list`** — one row per skill: `category, name,
   description, path, size, status` (active | inactive | invalid),
   `reason` (why, when not active) and `keywords`. Pass

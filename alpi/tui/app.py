@@ -845,7 +845,7 @@ class AlpiApp(App):
         self._show_panel(MemoryPanel(self.home))
 
     def _cmd_tools(self, _arg: str = "") -> None:
-        self._show_panel(ToolsPanel())
+        self._show_panel(ToolsPanel(config.load(self.home).tools.deny))
 
     def _cmd_mcps(self, _arg: str = "") -> None:
         self._show_panel(McpPanel(self.engine._mcp_clients))

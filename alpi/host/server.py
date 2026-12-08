@@ -167,6 +167,7 @@ _ADMIN_METHODS = frozenset({
     "host.schedule.fire",
     "host.schedule.remove",
     "host.schedule.set_paused",
+    "host.tools.set_denied",
     "host.schedule.set_tz",
     "host.workgroup.create",
     "host.workgroup.update",
@@ -1590,7 +1591,7 @@ def _redact_payload_by_role(method: str, payload: dict[str, Any]) -> dict[str, A
     if method == "host.tools.list":
         kept = {k: v for k, v in result.items() if k != "mcp_servers"}
         if isinstance(kept.get("tools"), list):
-            kept["tools"] = [{**row, "unavailable_reason": ""} if isinstance(row, dict) else row for row in kept["tools"]]
+            kept["tools"] = [{**row, "unavailable_reason": "", "denied_by": [], "denied_actions": [], "switchable": False} if isinstance(row, dict) else row for row in kept["tools"]]
         return {**payload, "result": kept}
     if method == "host.events.history":
         events = result.get("events")

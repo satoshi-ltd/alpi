@@ -210,3 +210,23 @@ async def test_a_fresh_session_carries_a_tool_denied_while_the_console_was_open(
         app._handle_slash(command)
         await pilot.pause()
         assert rule not in app.engine.session.messages[0]["content"]
+
+
+@pytest.mark.asyncio
+async def test_the_tools_panel_marks_a_tool_turned_off_and_one_a_pattern_denies(tui_home) -> None:
+    from textual.widgets import Static
+
+    from alpi import config as cfg_mod
+    from alpi.tui.screens import ToolsPanel
+
+    cfg = cfg_mod.load(tui_home)
+    cfg.tools.deny = ["terminal", "web_*"]
+    cfg_mod.save(cfg)
+    app = AlpiApp(home_dir=tui_home)
+    async with app.run_test(size=(120, 50)) as pilot:
+        app._handle_slash("/tools")
+        await pilot.pause()
+        names = [str(w.render()) for w in app.query_one(ToolsPanel).query(Static) if "entry-name" in w.classes]
+        assert "terminal · off" in names
+        assert "web_fetch · denied by web_*" in names
+        assert "read_file" in names

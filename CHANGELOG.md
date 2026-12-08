@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.20.6 — 2026-12-08 — turn a tool off without editing config.yaml
+
+- `alpi tools set <name> off|on` turns one tool off or back on for a profile, and `alpi tools list` shows each tool's state: on, off, denied by a pattern, or unusable here. Turning `skill` or `ask_user` off, or `terminal`, `email` or `db` on, asks first.
+- `host.tools.set_denied` does the same for an admin app, and the tool list says which config entry denies each tool and whether it can be switched, so the apps can offer the switch next. A tool still covered by a pattern such as `web_*` cannot be switched back on; the refusal names the entry to edit.
+- The console's `/tools` panel marks the tools that are off and those a pattern denies.
+
 ## v0.20.5 — 2026-12-08 — a setting from an app is not lost to another writer
 
 - A setting changed from an app could be lost when another process wrote the same profile's `config.yaml` at that moment (an `always` approval, `/shape`, adding an MCP server, `alpi workgroup limit`). Every writer now takes the profile's lock, and those that change one key read the file inside it; a command that saves a whole config it loaded before, like `alpi setup` or `alpi model`, still writes what it holds. A writer that waits more than 5 seconds for the lock fails with "config.yaml is busy" instead of hanging.

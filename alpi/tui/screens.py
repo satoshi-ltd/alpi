@@ -292,13 +292,21 @@ def _render_delimited(text: str):
 class ToolsPanel(FloatingPanel):
     panel_title = "/tools"
 
+    def __init__(self, deny: list[str] | None = None) -> None:
+        super().__init__()
+        self.deny = [str(entry) for entry in deny or []]
+
     def compose_body(self) -> ComposeResult:
-        from alpi import tools
+        from alpi import tool_switches, tools
         with VerticalScroll():
             for cls in tools.all_tools():
                 if ":" in cls.name:
                     continue
-                yield Static(cls.name, classes="entry-name")
+                covering = tool_switches.denied_by(cls.name, self.deny)
+                state = "" if not covering else " · off" if covering == [cls.name] else " · denied by " + ", ".join(covering)
+                actions = [] if covering else tool_switches.denied_actions(cls.name, self.deny)
+                state += " · actions denied: " + ", ".join(actions) if actions else ""
+                yield Static(cls.name + state, classes="entry-name")
                 yield Static(_short(cls.description), classes="entry-desc")
 
 

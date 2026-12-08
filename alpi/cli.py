@@ -2062,6 +2062,69 @@ def sandbox_network(ctx: click.Context, state: str) -> None:
     click.echo(f"sandbox network {state}")
 
 
+@main.group("tools")
+def tools_group() -> None:
+    """List this profile's tools and turn them on or off."""
+
+
+@tools_group.command("list")
+@click.pass_context
+def tools_list(ctx: click.Context) -> None:
+    """Show each tool with its state: on, off, denied by a pattern, or unusable here."""
+    from alpi import tool_switches, tools as tools_mod
+    from alpi.home import reset_active_home, set_active_home
+    from alpi.tools._availability import is_available
+
+    h: Path = ctx.obj["home"]
+    from alpi.tools import _policy
+
+    cfg = config.load(h)
+    entries = [str(entry) for entry in cfg.tools.deny]
+    limited = _policy.write_limited(cfg)
+    token = set_active_home(h)
+    try:
+        for cls in sorted(tools_mod.all_tools(), key=lambda c: c.name):
+            if ":" in cls.name or "__" in cls.name:
+                continue
+            covering = tool_switches.denied_by(cls.name, entries)
+            if covering == [cls.name]:
+                state = "off"
+            elif covering:
+                state = "denied by " + ", ".join(covering)
+            else:
+                ok, reason = is_available(cls)
+                state = "on" if ok else f"on, unusable here: {reason}"
+                actions = tool_switches.denied_actions(cls.name, entries, write_limited=limited)
+                if actions:
+                    state += " (actions denied: " + ", ".join(actions) + ")"
+            click.echo(f"{cls.name:<20} {state}")
+    finally:
+        reset_active_home(token)
+
+
+@tools_group.command("set")
+@click.argument("name")
+@click.argument("state", type=click.Choice(["on", "off"]))
+@click.option("--yes", is_flag=True, help="Skip the confirmation for a risky change.")
+@click.pass_context
+def tools_set(ctx: click.Context, name: str, state: str, yes: bool) -> None:
+    """Turn one tool on or off for this profile (edits tools.deny; applies from the next turn)."""
+    from alpi import tool_switches
+
+    if _agent_shell():
+        click.echo("FAIL  an agent's shell or an unattended run cannot turn a tool on or off; the owner does it from a console or an app", err=True)
+        ctx.exit(1)
+    h: Path = ctx.obj["home"]
+    risky = (state == "off" and name in tool_switches.RISKY_OFF) or (state == "on" and name in tool_switches.RISKY_ON)
+    if risky and not yes:
+        click.confirm(f"Turn {name} {state} for this profile?", abort=True)
+    try:
+        tool_switches.set_tool_denied(h, name, state == "off")
+    except tool_switches.SwitchRefused as exc:
+        raise click.ClickException(str(exc)) from None
+    click.echo(f"{name} {state} — applies from the next turn")
+
+
 @main.group()
 def providers() -> None:
     """Manage provider credentials (.env) and Ollama connections."""

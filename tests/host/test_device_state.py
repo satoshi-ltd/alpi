@@ -2439,6 +2439,8 @@ async def test_every_writer_of_config_yaml_takes_the_profile_lock(tmp_path: Path
     assert took(lambda: pgp_setup._write_email_cfg(home, "", False))
     assert took(lambda: mcp_setup._persist(home, "docs", "npx", [], {}))
     assert took(lambda: mcp_setup._unpersist(home, "docs"))
+    from alpi import tool_switches
+    assert took(lambda: tool_switches.set_tool_denied(home, "terminal", True))
     token = set_active_home(home)
     try:
         assert took(lambda: _approval._persist_always("git status"))

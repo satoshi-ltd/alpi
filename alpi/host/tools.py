@@ -46,6 +46,27 @@ def _category_for(name: str) -> str:
 
 def register(server: host_server.Server) -> None:
     server.register("host.tools.list", _tools_list)
+    server.register("host.tools.set_denied", _tools_set_denied)
+
+
+async def _tools_set_denied(
+    params: dict[str, Any], _server: host_server.Server,
+) -> dict[str, Any]:
+    from alpi import tool_switches
+    from alpi.host.device_state import _emit_config_changed
+    from alpi.host.handlers import _resolve_home
+
+    home = _resolve_home(str((params or {}).get("profile") or ""))
+    name = str((params or {}).get("name") or "").strip()
+    denied = (params or {}).get("denied")
+    if not isinstance(denied, bool):
+        raise host_server.HandlerError(-32602, "invalid-params", data={"detail": "denied must be true or false"})
+    try:
+        deny = tool_switches.set_tool_denied(home, name, denied)
+    except tool_switches.SwitchRefused as exc:
+        raise host_server.HandlerError(-32602, "invalid-params", data={"detail": str(exc)}) from None
+    _emit_config_changed(home, scope="tools")
+    return {"ok": True, "denied": denied, "deny": deny}
 
 
 async def _tools_list(
@@ -53,17 +74,21 @@ async def _tools_list(
 ) -> dict[str, Any]:
     import asyncio
 
-    from alpi import config as cfg_mod, home as home_mod, tools as tools_mod
+    from alpi import config as cfg_mod, home as home_mod, tool_switches, tools as tools_mod
     from alpi.host.handlers import _resolve_home
     from alpi.tools._availability import is_available
 
     profile = str((params or {}).get("profile") or "").strip() or "default"
     home = _resolve_home(profile)
     deny: frozenset[str] = frozenset()
+    entries: list[str] = []
+    limited = False
     servers: list[str] = []
     try:
         cfg = cfg_mod.load(home)
         deny = _tool_policy.profile_denies(cfg)
+        entries = [str(entry).strip() for entry in cfg.tools.deny]
+        limited = _tool_policy.write_limited(cfg)
     except Exception:  # noqa: BLE001 — config absent / malformed → no deny filter, list everything
         cfg = None
     raw_mcp = cfg.raw.get("mcp") if cfg is not None else None
@@ -86,6 +111,9 @@ async def _tools_list(
                     "description": cls.description,
                     "parameters": cls.parameters,
                     "denied": _tool_policy.is_denied(cls.name, deny),
+                    "denied_by": tool_switches.denied_by(cls.name, entries),
+                    "switchable": tool_switches.is_switchable(cls.name, entries),
+                    "denied_actions": tool_switches.denied_actions(cls.name, entries, write_limited=limited),
                     "available": available,
                     "unavailable_reason": "" if available else ("probe failed" if reason.startswith("check raised:") else reason),
                 })

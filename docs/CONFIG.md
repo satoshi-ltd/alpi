@@ -284,9 +284,14 @@ tools:
     - delegate
 ```
 
-Today this is YAML-only. There is no `alpi setup` wizard for `deny`
-and no surface for it in the desktop/mobile apps — the surface is
-power-user enough that raw names beat any UI we'd build right now.
+One tool at a time can be turned off or back on without editing the file:
+`alpi tools set <name> off|on` (`alpi tools list` shows each tool's state) or
+`host.tools.set_denied {profile, name, denied}` from an admin connection. A switch
+adds or removes only that tool's exact entry, keeps every other key, and applies
+from the next turn. A tool also covered by a pattern (`web_*`) or by a policy entry
+(`write_file` takes `pdf` with it) cannot be switched back on: the refusal names the
+entry, and only editing the file changes it. Writing the file this way drops its
+comments, as any write from the apps or the console does.
 
 `tools.write_paths` limits where a profile's file tools write, for every
 caller, admin and CLI included. Each entry is a folder: a relative one roots
