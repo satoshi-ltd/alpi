@@ -167,7 +167,7 @@ A sovereign local operator can create a chat owned by an existing paired
 connection without bypassing the daemon's streaming lifecycle:
 
 ```sh
-alpi -p smith chat --once "audit engine-payments" --connection-id conn_javi
+alpi -p reviewer chat --once "audit the payments service" --connection-id conn_owner
 ```
 
 The CLI calls the local-only `host.chat.delegate`, which validates the active

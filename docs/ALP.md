@@ -219,7 +219,7 @@ An entry is one of:
 A read-only knowledge relay needs nothing else:
 
 ```yaml
-- id: alexandra
+- id: helpdesk
   pubkey: <base64>
   allow: [link.ping, link.ask]
   tools:

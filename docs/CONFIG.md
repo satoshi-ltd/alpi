@@ -829,7 +829,7 @@ This makes the **relay side** read-only, structurally. It does **not** make the 
 
 ```yaml
 relay:
-  peer: agora
+  peer: wiki
 ```
 
 ### ChatGPT plan
@@ -911,7 +911,7 @@ Use `mcp-remote`'s own `${VAR}` expansion — it substitutes `${VAR}` in a
 ```yaml
 mcp:
   servers:
-    lobby:
+    crm:
       command: npx
       args:
         - -y

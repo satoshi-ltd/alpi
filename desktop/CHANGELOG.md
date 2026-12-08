@@ -357,7 +357,7 @@ daemon. Each release pins a minimum compatible alpi version.
 - The icon, the heading and the counts follow the sum, so a question waiting on another daemon lights the ring.
 - Other connections refresh as they change instead of waiting for a timer.
 - Coming up now sits beside running, needs you and failing jobs, under labelled sections and within five rows, so a busy menu bar still shows the next jobs.
-- Headings read as a sentence: `Sentinel is working`, `Abby needs you`, `3 jobs are failing`, with the rest in the subtitle.
+- Headings read as a sentence: `Reviewer is working`, `Abby needs you`, `3 jobs are failing`, with the rest in the subtitle.
 - Requires alpi 0.17.28.
 
 ## v0.9.7 — 2026-10-27 — headers back on the left edge
@@ -864,7 +864,7 @@ daemon. Each release pins a minimum compatible alpi version.
 ## v0.6.1 — 2026-09-21 — a connection can be renamed where it lives
 
 - **The name you gave a connection is editable.** The alias in the connection switcher
-  (`casa`, `mirai`, …) was fixed the moment you pasted the pairing link — it came from the
+  (`home`, `work`, …) was fixed the moment you pasted the pairing link — it came from the
   link's `name` and there was no way to change it short of forgetting the connection and
   pairing again, which costs a new device token. Hovering a remote row in the connection
   switcher now reveals **Rename** and **Forget**, the same gesture Settings → Connections

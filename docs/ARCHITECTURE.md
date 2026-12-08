@@ -2011,7 +2011,7 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
     connection's own link (offline, starting, connecting) still wins. The header is
     Twin at 40 px wearing the state (needs you → needs, running → working, failing →
     failed, offline → offline, starting and connecting → busy, else idle), a 20 px
-    title (`Abby needs you` or `N need you`, `Sentinel is working` or `N working`,
+    title (`Abby needs you` or `N need you`, `Reviewer is working` or `N working`,
     `N jobs failing`, `All quiet`) and a 14 px summary of what the title does not
     say: the running count or the kinds of request when something needs you, else
     `Nothing needs you`, then `next in 2h` (under six hours, `next due now` when it is
