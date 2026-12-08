@@ -6,6 +6,13 @@ page lists every knob, its default, and what it controls.
 
 ## Setting a key over the host API
 
+Every writer of `config.yaml` holds the profile's `.config.lock` (ignored by git): `host.config.set_field` and
+`unset_field`, `config.save`, the terminal approval allowlist, `/shape` and the profile colour, PGP setup, MCP
+add and remove, and `alpi workgroup limit`. Those that change one key read the file inside the lock, so two of
+them never lose each other's change. `config.save` writes the config it was given, so a tool that loaded the
+file earlier (`alpi setup`) still writes what it holds. A writer that cannot take the lock within 5 seconds fails
+with `config.yaml is busy` rather than waiting forever. Windows has no such lock.
+
 `host.config.set_field` stores a value with the type this page lists for its
 key: an integer key takes `14` or `"14"` and stores `14`, a number key takes
 `"90.5"` (numbers are never negative), a boolean key takes `true`/`false` in

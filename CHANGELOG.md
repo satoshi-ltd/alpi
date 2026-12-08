@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.20.5 — 2026-12-08 — a setting from an app is not lost to another writer
+
+- A setting changed from an app could be lost when another process wrote the same profile's `config.yaml` at that moment (an `always` approval, `/shape`, adding an MCP server, `alpi workgroup limit`). Every writer now takes the profile's lock, and those that change one key read the file inside it; a command that saves a whole config it loaded before, like `alpi setup` or `alpi model`, still writes what it holds. A writer that waits more than 5 seconds for the lock fails with "config.yaml is busy" instead of hanging.
+
 ## v0.20.4 — 2026-12-08 — a new console session starts from the current config
 
 - `/new`, `/clear` and resuming a session in the console rebuild the system prompt from the config and memory on disk: a tool denied, a skill changed or a memory written while the console was open used to stay out of (or linger in) the prompt until the console restarted, while the tool list itself had already changed.

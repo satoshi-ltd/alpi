@@ -175,6 +175,7 @@ def test_bootstrap_adds_new_private_entries_to_existing_gitignore(tmp_path: Path
     entries = (tmp_path / ".gitignore").read_text().splitlines()
     assert "custom.local" in entries
     assert "runs/" in entries
+    assert ".config.lock" in entries
 
 
 def test_bootstrap_does_not_follow_gitignore_symlink(tmp_path: Path) -> None:

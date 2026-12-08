@@ -665,65 +665,67 @@ async def _config_set_field(
         )
     _reject_locked_appearance(str(params.get("profile") or ""), key)
     value = params.get("value")
-    data = _load_user_yaml(home)
-    providers = data.get("providers") or {}
     coerced = _coerce_config_value(key, value)
-    if key == "model_reasoning.effort":
-        from alpi.providers.reasoning import normalise_effort, supports_reasoning
-        normalised = normalise_effort(coerced)
-        current_model = str(data.get("model") or "")
-        # Refuse to persist effort when the current model can't act on it — otherwise profile.detail would report effort="high" + supported=false, which is confusing dead state. The user can resolve it by setting effort AFTER switching to a supported model.
-        if normalised and supports_reasoning(current_model, providers):
-            _set_dotted(data, key, normalised)
-        else:
-            _unset_dotted(data, key)
-            if isinstance(data.get("model_reasoning"), dict) and not data["model_reasoning"]:
-                data.pop("model_reasoning", None)
-    elif key == "model":
-        _set_dotted(data, key, coerced)
-        # Switching to an unsupported model auto-clears the effort so the dropdown disappears without a stale value lurking.
-        from alpi.providers.reasoning import supports_reasoning
-        if not supports_reasoning(str(coerced), providers):
-            _unset_dotted(data, "model_reasoning.effort")
-            if isinstance(data.get("model_reasoning"), dict) and not data["model_reasoning"]:
-                data.pop("model_reasoning", None)
-    elif key in ("tiers.fast.model", "tiers.deep.model"):
-        from alpi.providers.reasoning import supports_reasoning
-        tier = key.split(".")[1]
-        model_val = str(coerced or "").strip()
-        # Empty model clears the whole tier — a tier without a model has no meaning.
-        if not model_val:
-            _unset_dotted(data, f"tiers.{tier}")
-        else:
+
+    def apply(data: dict[str, Any]) -> None:
+        providers = data.get("providers") or {}
+        if key == "model_reasoning.effort":
+            from alpi.providers.reasoning import normalise_effort, supports_reasoning
+            normalised = normalise_effort(coerced)
+            current_model = str(data.get("model") or "")
+            # Refuse to persist effort when the current model can't act on it — otherwise profile.detail would report effort="high" + supported=false, which is confusing dead state. The user can resolve it by setting effort AFTER switching to a supported model.
+            if normalised and supports_reasoning(current_model, providers):
+                _set_dotted(data, key, normalised)
+            else:
+                _unset_dotted(data, key)
+                if isinstance(data.get("model_reasoning"), dict) and not data["model_reasoning"]:
+                    data.pop("model_reasoning", None)
+        elif key == "model":
+            _set_dotted(data, key, coerced)
+            # Switching to an unsupported model auto-clears the effort so the dropdown disappears without a stale value lurking.
+            from alpi.providers.reasoning import supports_reasoning
+            if not supports_reasoning(str(coerced), providers):
+                _unset_dotted(data, "model_reasoning.effort")
+                if isinstance(data.get("model_reasoning"), dict) and not data["model_reasoning"]:
+                    data.pop("model_reasoning", None)
+        elif key in ("tiers.fast.model", "tiers.deep.model"):
+            from alpi.providers.reasoning import supports_reasoning
+            tier = key.split(".")[1]
+            model_val = str(coerced or "").strip()
+            # Empty model clears the whole tier — a tier without a model has no meaning.
+            if not model_val:
+                _unset_dotted(data, f"tiers.{tier}")
+            else:
+                _repair_scalar_tier(data, tier)
+                _set_dotted(data, key, model_val)
+                if not supports_reasoning(model_val, providers):
+                    _unset_dotted(data, f"tiers.{tier}.effort")
+            _prune_empty_tiers(data)
+        elif key in ("tiers.fast.effort", "tiers.deep.effort"):
+            from alpi.providers.reasoning import normalise_effort, supports_reasoning
+            tier = key.split(".")[1]
             _repair_scalar_tier(data, tier)
-            _set_dotted(data, key, model_val)
-            if not supports_reasoning(model_val, providers):
-                _unset_dotted(data, f"tiers.{tier}.effort")
-        _prune_empty_tiers(data)
-    elif key in ("tiers.fast.effort", "tiers.deep.effort"):
-        from alpi.providers.reasoning import normalise_effort, supports_reasoning
-        tier = key.split(".")[1]
-        _repair_scalar_tier(data, tier)
-        normalised = normalise_effort(coerced)
-        tier_model = str(((data.get("tiers") or {}).get(tier) or {}).get("model") or "")
-        if normalised and tier_model and supports_reasoning(tier_model, providers):
-            _set_dotted(data, key, normalised)
+            normalised = normalise_effort(coerced)
+            tier_model = str(((data.get("tiers") or {}).get(tier) or {}).get("model") or "")
+            if normalised and tier_model and supports_reasoning(tier_model, providers):
+                _set_dotted(data, key, normalised)
+            else:
+                _unset_dotted(data, key)
+            _prune_empty_tiers(data)
+        elif key == "tui.shape":
+            _set_dotted(data, key, coerced)
+            _unset_dotted(data, "tui.fold")
+        elif key == "tools.read_image.model":
+            model_val = str(coerced or "").strip()
+            if model_val:
+                _set_dotted(data, key, model_val)
+            else:
+                _unset_dotted(data, key)
+                _prune_empty_read_image(data)
         else:
-            _unset_dotted(data, key)
-        _prune_empty_tiers(data)
-    elif key == "tui.shape":
-        _set_dotted(data, key, coerced)
-        _unset_dotted(data, "tui.fold")
-    elif key == "tools.read_image.model":
-        model_val = str(coerced or "").strip()
-        if model_val:
-            _set_dotted(data, key, model_val)
-        else:
-            _unset_dotted(data, key)
-            _prune_empty_read_image(data)
-    else:
-        _set_dotted(data, key, coerced)
-    _write_user_yaml(home, data)
+            _set_dotted(data, key, coerced)
+
+    _mutate_user_yaml(home, apply)
     _emit_config_changed(home, scope=key.split(".", 1)[0] or "field")
     if key == "alp.max_active_workgroups":
         _emit_inherited_cap_changed(home)
@@ -737,14 +739,16 @@ async def _config_unset_field(
     key = _config_key(params)
     _reject_removed_config_key(key)
     _reject_locked_appearance(str(params.get("profile") or ""), key)
-    data = _load_user_yaml(home)
-    _unset_dotted(data, key)
-    if key == "tui.shape":
-        _unset_dotted(data, "tui.fold")
-    _prune_empty_tiers(data)
-    if key == "tools.read_image.model":
-        _prune_empty_read_image(data)
-    _write_user_yaml(home, data)
+
+    def apply(data: dict[str, Any]) -> None:
+        _unset_dotted(data, key)
+        if key == "tui.shape":
+            _unset_dotted(data, "tui.fold")
+        _prune_empty_tiers(data)
+        if key == "tools.read_image.model":
+            _prune_empty_read_image(data)
+
+    _mutate_user_yaml(home, apply)
     _emit_config_changed(home, scope=key.split(".", 1)[0] or "field")
     if key == "alp.max_active_workgroups":
         _emit_inherited_cap_changed(home)
@@ -1121,6 +1125,13 @@ def _load_user_yaml(home: Path) -> dict[str, Any]:
         return {}
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     return data if isinstance(data, dict) else {}
+
+
+def _mutate_user_yaml(home: Path, apply) -> None:
+    with cfg_mod.config_lock(home):
+        data = _load_user_yaml(home)
+        apply(data)
+        _write_user_yaml(home, data)
 
 
 def _write_user_yaml(home: Path, data: dict[str, Any]) -> None:

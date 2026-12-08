@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -12,6 +14,11 @@ import yaml
 
 from alpi import yamlfast
 from alpi.secrets_io import safe_write_secret
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 
 log = logging.getLogger("alpi.config")
 
@@ -581,6 +588,32 @@ def load(home: Path) -> Config:
     )
 
 
+CONFIG_LOCK_WAIT_S = 5.0
+
+
+@contextlib.contextmanager
+def config_lock(home: Path):
+    # Not re-entrant: a holder that calls another locked writer hangs. Load inside it, or a concurrent change is lost.
+    if fcntl is None:
+        yield
+        return
+    home.mkdir(parents=True, exist_ok=True)
+    fd = os.open(home / ".config.lock", os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        deadline = time.monotonic() + CONFIG_LOCK_WAIT_S
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"config.yaml is busy: another writer has held {home / '.config.lock'} for {CONFIG_LOCK_WAIT_S:g}s") from None
+                time.sleep(0.05)
+        yield
+    finally:
+        os.close(fd)
+
+
 def save(cfg: Config) -> None:
     """Rewrite config.yaml from cfg; `_carry_unmanaged` decides which unmodelled keys of the old file survive."""
     data: dict[str, Any] = {
@@ -660,7 +693,8 @@ def save(cfg: Config) -> None:
         data["memory"] = {"review_interval": cfg.memory.review_interval}
 
     _carry_unmanaged(data, cfg.raw if isinstance(cfg.raw, dict) else {})
-    atomic_write_yaml(cfg.config_path, data)
+    with config_lock(cfg.config_path.parent):
+        atomic_write_yaml(cfg.config_path, data)
     from alpi.home import forget_tool_availability
     forget_tool_availability()
 

@@ -245,32 +245,33 @@ def _persistent_allowlist() -> list[str]:
 
 def _persist_always(pattern_desc: str) -> None:
     import yaml
+    from alpi.config import atomic_write_yaml, config_lock
     from alpi.home import get_home
     p = get_home() / "config.yaml"
-    if p.exists():
-        try:
-            data = yaml.safe_load(p.read_text())
-        except Exception:  # noqa: BLE001
-            raise ValueError("config.yaml could not be read as YAML, so the pattern was not saved") from None
-        data = {} if data is None else data
-    else:
-        data = {}
-    node: Any = data
-    for key in ("tools", "terminal", "approval"):
-        if not isinstance(node, dict):
-            break
-        if node.get(key) is None:
-            node[key] = {}
-        node = node[key]
-    if isinstance(node, dict) and node.get("allowlist") is None:
-        node["allowlist"] = []
-    allow = node.get("allowlist") if isinstance(node, dict) else None
-    if not isinstance(allow, list):
-        raise ValueError("config.yaml does not hold tools.terminal.approval.allowlist as a list, so the pattern was not saved")
-    if pattern_desc not in allow:
-        allow.append(pattern_desc)
-    from alpi.config import atomic_write_yaml
-    atomic_write_yaml(p, data)
+    with config_lock(get_home()):
+        if p.exists():
+            try:
+                data = yaml.safe_load(p.read_text())
+            except Exception:  # noqa: BLE001
+                raise ValueError("config.yaml could not be read as YAML, so the pattern was not saved") from None
+            data = {} if data is None else data
+        else:
+            data = {}
+        node: Any = data
+        for key in ("tools", "terminal", "approval"):
+            if not isinstance(node, dict):
+                break
+            if node.get(key) is None:
+                node[key] = {}
+            node = node[key]
+        if isinstance(node, dict) and node.get("allowlist") is None:
+            node["allowlist"] = []
+        allow = node.get("allowlist") if isinstance(node, dict) else None
+        if not isinstance(allow, list):
+            raise ValueError("config.yaml does not hold tools.terminal.approval.allowlist as a list, so the pattern was not saved")
+        if pattern_desc not in allow:
+            allow.append(pattern_desc)
+        atomic_write_yaml(p, data)
 
 
 _MAX_NESTED_DEPTH = 3

@@ -87,17 +87,18 @@ def apply(home: Path, shape: str | None = None, colour: str | None = None) -> st
     resolved = palette.shape_of(shape) if shape is not None else None
     if shape is not None and resolved is None:
         raise ValueError(f"shape must be one of {', '.join(palette.SHAPES)}")
-    path = home / "config.yaml"
-    raw = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
-    raw = raw if isinstance(raw, dict) else {}
-    tui = dict(raw["tui"]) if isinstance(raw.get("tui"), dict) else {}
-    if resolved is not None:
-        tui["shape"] = resolved
-        tui.pop("fold", None)
-    if colour is not None:
-        tui["accent"] = colour
-    raw["tui"] = tui
-    config.atomic_write_yaml(path, raw)
+    with config.config_lock(home):
+        path = home / "config.yaml"
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
+        raw = raw if isinstance(raw, dict) else {}
+        tui = dict(raw["tui"]) if isinstance(raw.get("tui"), dict) else {}
+        if resolved is not None:
+            tui["shape"] = resolved
+            tui.pop("fold", None)
+        if colour is not None:
+            tui["accent"] = colour
+        raw["tui"] = tui
+        config.atomic_write_yaml(path, raw)
     return pair_name(tui)
 
 

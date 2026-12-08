@@ -4848,15 +4848,11 @@ def workgroup_limit(ctx: click.Context, maximum: int | None, inherit: bool) -> N
     if inherit and h.parent.name != "profiles":
         raise click.UsageError("the default profile cannot inherit a workgroup limit")
     if inherit:
-        data = device_state._load_user_yaml(h)
-        device_state._unset_dotted(data, "alp.max_active_workgroups")
-        device_state._write_user_yaml(h, data)
+        device_state._mutate_user_yaml(h, lambda data: device_state._unset_dotted(data, "alp.max_active_workgroups"))
     if maximum is not None:
         if maximum < 0:
             raise click.BadParameter("must be 0 or a positive integer", param_hint="MAXIMUM")
-        data = device_state._load_user_yaml(h)
-        device_state._set_dotted(data, "alp.max_active_workgroups", maximum)
-        device_state._write_user_yaml(h, data)
+        device_state._mutate_user_yaml(h, lambda data: device_state._set_dotted(data, "alp.max_active_workgroups", maximum))
     current, origin = pipeline_queue.limit_origin(h)
     click.echo(
         f"active workgroups: {current if current else 'unlimited'} ({origin})"

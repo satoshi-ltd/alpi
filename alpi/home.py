@@ -253,6 +253,7 @@ _PRIVATE_EXISTING = ("alp", "cache", "browser")
 
 _GITIGNORE_ENTRIES = (
     ".env",
+    ".config.lock",
     "secrets/",
     "sessions/",
     "mentions/",

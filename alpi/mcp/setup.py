@@ -230,30 +230,34 @@ def _persist(
         k: v for k, v in env_vars.items() if not k.startswith("__inline__:")
     }
 
-    cfg_path = home / "config.yaml"
-    data: dict[str, Any] = {}
-    if cfg_path.exists():
-        data = yaml.safe_load(cfg_path.read_text()) or {}
-    mcp = data.setdefault("mcp", {})
-    servers = mcp.setdefault("servers", {})
-    servers[name] = {
-        "command": command,
-        "args": args,
-        "env": cleaned_env,
-    }
-    from alpi.config import atomic_write_yaml
-    atomic_write_yaml(cfg_path, data)
+    from alpi.config import config_lock
+    with config_lock(home):
+        cfg_path = home / "config.yaml"
+        data: dict[str, Any] = {}
+        if cfg_path.exists():
+            data = yaml.safe_load(cfg_path.read_text()) or {}
+        mcp = data.setdefault("mcp", {})
+        servers = mcp.setdefault("servers", {})
+        servers[name] = {
+            "command": command,
+            "args": args,
+            "env": cleaned_env,
+        }
+        from alpi.config import atomic_write_yaml
+        atomic_write_yaml(cfg_path, data)
 
 
 def _unpersist(home: Path, name: str) -> None:
+    from alpi.config import atomic_write_yaml, config_lock
+
     cfg_path = home / "config.yaml"
-    if not cfg_path.exists():
-        return
-    data = yaml.safe_load(cfg_path.read_text()) or {}
-    servers = ((data.get("mcp") or {}).get("servers") or {})
-    servers.pop(name, None)
-    from alpi.config import atomic_write_yaml
-    atomic_write_yaml(cfg_path, data)
+    with config_lock(home):
+        if not cfg_path.exists():
+            return
+        data = yaml.safe_load(cfg_path.read_text()) or {}
+        servers = ((data.get("mcp") or {}).get("servers") or {})
+        servers.pop(name, None)
+        atomic_write_yaml(cfg_path, data)
 
 
 

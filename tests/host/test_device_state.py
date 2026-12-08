@@ -2364,3 +2364,108 @@ async def test_the_retired_fallback_key_is_refused_and_absent_from_profile_detai
     assert "fallback_models" not in (home / "config.yaml").read_text()
     detail = await srv._dispatch({"id": "d", "method": "host.profile.detail", "params": {"profile": "default"}})
     assert "fallback_models" not in detail["result"]
+
+
+def test_two_writers_of_one_profile_config_both_land(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import threading
+    import time
+
+    home = tmp_path / "h"
+    home.mkdir()
+    (home / "config.yaml").write_text("model: openrouter/x\n")
+    real_load = host_device_state._load_user_yaml
+
+    def slow_load(h):
+        data = real_load(h)
+        time.sleep(0.3)
+        return data
+
+    monkeypatch.setattr(host_device_state, "_load_user_yaml", slow_load)
+    writers = [
+        threading.Thread(target=host_device_state._mutate_user_yaml, args=(home, lambda d, k=k: d.__setitem__(k, 1)))
+        for k in ("first", "second")
+    ]
+    for w in writers:
+        w.start()
+    for w in writers:
+        w.join()
+
+    saved = yaml.safe_load((home / "config.yaml").read_text())
+    assert saved["first"] == 1 and saved["second"] == 1 and saved["model"] == "openrouter/x"
+
+
+@pytest.mark.asyncio
+async def test_every_writer_of_config_yaml_takes_the_profile_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import contextlib
+
+    from alpi import appearance, config as cfg_mod
+    from alpi.home import set_active_home, reset_active_home
+    from alpi.mail import pgp_setup
+    from alpi.mcp import setup as mcp_setup
+    from alpi.tools import _approval
+
+    home = tmp_path / "profiles" / "lab"
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("model: openrouter/x\n")
+    held: list[str] = []
+    real = cfg_mod.config_lock
+
+    @contextlib.contextmanager
+    def spy(h):
+        held.append(str(h))
+        with real(h):
+            yield
+
+    monkeypatch.setattr(cfg_mod, "config_lock", spy)
+    monkeypatch.setattr(host_handlers, "_resolve_home", lambda profile: home)
+    srv = host_server.Server(home=home)
+    host_device_state.register(srv)
+
+    def took(write) -> bool:
+        held.clear()
+        write()
+        return held == [str(home)]
+
+    async def dispatch(method, params):
+        held.clear()
+        resp = await srv._dispatch({"id": "c", "method": method, "params": {"profile": "lab", **params}})
+        assert "error" not in resp, resp
+        return held == [str(home)]
+
+    assert await dispatch("host.config.set_field", {"key": "alp.max_active_workgroups", "value": 3})
+    assert await dispatch("host.config.unset_field", {"key": "alp.max_active_workgroups"})
+    assert took(lambda: cfg_mod.save(cfg_mod.load(home)))
+    assert took(lambda: appearance.apply(home, colour="#3fb37a"))
+    assert took(lambda: pgp_setup._write_email_cfg(home, "", False))
+    assert took(lambda: mcp_setup._persist(home, "docs", "npx", [], {}))
+    assert took(lambda: mcp_setup._unpersist(home, "docs"))
+    token = set_active_home(home)
+    try:
+        assert took(lambda: _approval._persist_always("git status"))
+    finally:
+        reset_active_home(token)
+
+
+def test_a_writer_that_cannot_take_the_config_lock_gives_up_instead_of_hanging(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import fcntl
+    import os
+    import time
+
+    from alpi import config as cfg_mod
+
+    home = tmp_path / "h"
+    home.mkdir()
+    monkeypatch.setattr(cfg_mod, "CONFIG_LOCK_WAIT_S", 0.3)
+    holder = os.open(home / ".config.lock", os.O_CREAT | os.O_RDWR, 0o600)
+    fcntl.flock(holder, fcntl.LOCK_EX)
+    try:
+        started = time.monotonic()
+        with pytest.raises(TimeoutError, match="config.yaml is busy"):
+            with cfg_mod.config_lock(home):
+                pass
+        assert time.monotonic() - started < 2
+    finally:
+        os.close(holder)
+    with cfg_mod.config_lock(home):
+        pass
+

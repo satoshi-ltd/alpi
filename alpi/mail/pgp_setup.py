@@ -57,21 +57,23 @@ def _read_yaml(home: Path) -> dict[str, Any]:
 
 def _write_email_cfg(home: Path, signing_key: str, encrypt: bool) -> Path:
     cfg_path = home / "config.yaml"
-    data = _read_yaml(home)
-    email = data.get("email")
-    email = dict(email) if isinstance(email, dict) else {}
-    if signing_key:
-        email["signing_key"] = signing_key
-        email["encrypt_when_pubkey_available"] = bool(encrypt)
-    else:
-        email.pop("signing_key", None)
-        email.pop("encrypt_when_pubkey_available", None)
-    if email:
-        data["email"] = email
-    else:
-        data.pop("email", None)
-    from alpi.config import atomic_write_yaml
-    atomic_write_yaml(cfg_path, data)
+    from alpi.config import config_lock
+    with config_lock(home):
+        data = _read_yaml(home)
+        email = data.get("email")
+        email = dict(email) if isinstance(email, dict) else {}
+        if signing_key:
+            email["signing_key"] = signing_key
+            email["encrypt_when_pubkey_available"] = bool(encrypt)
+        else:
+            email.pop("signing_key", None)
+            email.pop("encrypt_when_pubkey_available", None)
+        if email:
+            data["email"] = email
+        else:
+            data.pop("email", None)
+        from alpi.config import atomic_write_yaml
+        atomic_write_yaml(cfg_path, data)
     return cfg_path
 
 
