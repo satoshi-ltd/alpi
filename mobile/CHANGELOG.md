@@ -16,6 +16,7 @@ compatible alpi version.
 
 ## Unreleased
 
+- A profile's Tools list shows the Knowledge category in its place among the others instead of last.
 - With the daemon unreachable, the offline banner, the composer and the inbox hold still between retries instead of blinking every four seconds; retries slow to every 30 seconds and pause while the app is in the background.
 - With biometric unlock on, "Allow once" or "Deny" on a notification asks for Face ID or the fingerprint before it answers; refused, the app opens on the request behind the lock.
 - The app locks again after five minutes in the background, keeping the open chat underneath; on iOS the app switcher shows only its mark. Turning the lock on or off takes effect at once, and toasts stay off the lock screen.

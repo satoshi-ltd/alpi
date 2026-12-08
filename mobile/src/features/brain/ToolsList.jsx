@@ -9,23 +9,12 @@ import { usePullRefresh } from '../../hooks/usePullRefresh';
 import { useTheme } from '../../theme/ThemeContext';
 import { LoadFailed } from '../../components/LoadFailed';
 import { EMPTY } from '../../../../common/emptyCopy.mjs';
+import { TOOL_CATEGORY_ORDER } from '../../../../common/toolCategories.mjs';
 import { useSkeleton } from '../../hooks/useSkeleton';
 import { useReveal } from '../../hooks/useReveal';
 import { FadeIn } from '../../components/FadeIn';
 import { ListSkeleton } from '../../components/ListSkeleton';
 import { PullRefresh } from '../../components/PullRefresh';
-
-const CATEGORY_ORDER = [
-  'Filesystem',
-  'Workspace',
-  'Web',
-  'Memory',
-  'Comms',
-  'Agent',
-  'Media',
-  'System',
-  'Collab',
-];
 
 export function groupTools(toolList) {
   const rows = toolList ?? [];
@@ -36,8 +25,8 @@ export function groupTools(toolList) {
     return m;
   }, new Map());
   const cats = [
-    ...CATEGORY_ORDER.filter((c) => groups.has(c)),
-    ...[...groups.keys()].filter((c) => !CATEGORY_ORDER.includes(c)).sort(),
+    ...TOOL_CATEGORY_ORDER.filter((c) => groups.has(c)),
+    ...[...groups.keys()].filter((c) => !TOOL_CATEGORY_ORDER.includes(c)).sort(),
   ];
   return { rows, groups, cats, ordered: cats.flatMap((cat) => groups.get(cat)) };
 }
