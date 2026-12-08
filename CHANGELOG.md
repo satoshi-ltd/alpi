@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.20.4 — 2026-12-08 — a new console session starts from the current config
+
+- `/new`, `/clear` and resuming a session in the console rebuild the system prompt from the config and memory on disk: a tool denied, a skill changed or a memory written while the console was open used to stay out of (or linger in) the prompt until the console restarted, while the tool list itself had already changed.
+
 ## v0.20.3 — 2026-12-08 — a job is told to ask only when it can
 
 - alpi's own prompt text no longer tells a profile that denies `ask_user` to call it. A scheduled run of such a profile says in its reply what is missing (and uses `notify` when the job is silent and has it) and ends the run, instead of trying a tool it does not have and failing.

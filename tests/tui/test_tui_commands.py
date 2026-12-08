@@ -193,3 +193,20 @@ async def test_shape_refreshes_the_marker_without_a_restart(tui_profile_home) ->
         app._cmd_shape("pebble")
         await pilot.pause()
         assert app._fold_marker == fold_art.FALLBACK_GLYPH
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("command", ["/new", "/clear"])
+async def test_a_fresh_session_carries_a_tool_denied_while_the_console_was_open(tui_home, command) -> None:
+    from alpi import config as cfg_mod
+
+    rule = "call ``terminal`` with the literal command"
+    app = AlpiApp(home_dir=tui_home)
+    async with app.run_test(size=(120, 50)) as pilot:
+        assert rule in app.engine.session.messages[0]["content"]
+        cfg = cfg_mod.load(tui_home)
+        cfg.tools.deny = ["terminal"]
+        cfg_mod.save(cfg)
+        app._handle_slash(command)
+        await pilot.pause()
+        assert rule not in app.engine.session.messages[0]["content"]

@@ -54,3 +54,16 @@ def test_reset_session_clears_interrupt_flag(bootstrapped_home: Path) -> None:
     engine.reset_session()
 
     assert engine.interrupt_requested is False
+
+
+def test_reload_config_rebuilds_the_system_prompt_from_the_new_denies(bootstrapped_home: Path) -> None:
+    engine = Engine(home=bootstrapped_home, cfg=config.load(bootstrapped_home))
+    assert "call ``terminal`` with the literal command" in engine._system_prompt
+
+    cfg = config.load(bootstrapped_home)
+    cfg.tools.deny = ["terminal"]
+    engine.reload_config(cfg)
+    engine.reset_session()
+
+    assert "call ``terminal`` with the literal command" not in engine._system_prompt
+    assert engine.session.messages[0]["content"] == engine._system_prompt

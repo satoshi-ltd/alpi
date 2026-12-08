@@ -328,7 +328,7 @@ class AlpiApp(App):
         from alpi.cli import _continue_specific_session
 
         self.cfg = config.load(self.home)
-        self.engine.cfg = self.cfg
+        self.engine.reload_config(self.cfg)
         self.engine.reset_session()
         self._turn = None
         chat = self.query_one("#chat", VerticalScroll)
@@ -967,6 +967,9 @@ class AlpiApp(App):
     def _cmd_clear(self, _arg: str = "") -> None:
         if self._busy():
             return
+        # Keeps a session-only /model override, unlike /new, but takes the denies and the rest on disk.
+        self.engine._refresh_turn_config()
+        self.engine.reload_config(self.engine.cfg)
         self._fresh_session("(transcript cleared — new session {id})")
 
     def _cmd_attach(self, arg: str) -> None:
@@ -1003,7 +1006,7 @@ class AlpiApp(App):
             return
         # Reload cfg from disk so a session-only /model switch is forgotten.
         self.cfg = config.load(self.home)
-        self.engine.cfg = self.cfg
+        self.engine.reload_config(self.cfg)
         self._fresh_session("(new session — {id})")
 
     def _cmd_compact(self, _arg: str = "") -> None:
