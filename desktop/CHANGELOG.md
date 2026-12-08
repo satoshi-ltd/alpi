@@ -11,15 +11,13 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
-## Unreleased
+## v0.10.36 — 2026-12-08 — turn tools and skills off from the app
 
-- In a profile's Tools and Skills windows, an admin connection turns a tool or a skill off and back on with Disable and Enable in the header, the way Schedules pauses a job; an off row reads off, a tool a config pattern denies stays read-only and names the entry, and turning off something risky or a skill that jobs use asks first. Needs alpi ≥ 0.20.8 for the switches; with an older daemon the windows stay read-only.
-- The Tools window lists the Knowledge category in its place among the others instead of after them.
-- "Delete workgroup…" in the sidebar menu opens the delete confirmation instead of only the workgroup's settings, and a workgroup this daemon only joined no longer offers it.
+- In a profile's Tools and Skills windows, an admin connection turns a tool or a skill off and back on with Disable and Enable in the header, the way Schedules pauses a job; an off row reads off, a tool a config pattern denies stays read-only and names the entry, and turning off something risky or a skill that jobs use asks first.
+- The Tools window lists the Knowledge category in its place, and "Delete workgroup…" in the sidebar menu opens the delete confirmation; a workgroup this daemon only joined no longer offers it.
 - An agent reply can no longer borrow the app's own styles or window controls through raw HTML, so text a page or an email slipped into a reply cannot cover the window with a link.
-- After a dropped events connection the app catches up on everything the daemon still holds (500 events) instead of the newest 200, so fewer notifications and refreshes are missed after a burst.
-- When the daemon says its history no longer holds everything the app missed, the app reloads its lists, its inbox, its pending requests and the open chat once instead of trusting a partial replay.
-- Needs alpi ≥ 0.20 for that signal; with an older daemon it behaves as before.
+- After a dropped events connection the app catches up on everything the daemon still holds (500 events instead of 200), and when the daemon says even that missed something it reloads its lists, inbox, pending requests and the open chat once.
+- Needs alpi ≥ 0.20.8 for the switches and ≥ 0.20 for the reload signal; with an older daemon the windows stay read-only and the catch-up behaves as before.
 
 ## v0.10.35 — 2026-12-04 — profile settings without Fallbacks
 
