@@ -128,15 +128,22 @@ async def test_tools_list_marks_denied_tools(short_tmp: Path, monkeypatch) -> No
 
 
 @pytest.mark.asyncio
-async def test_tools_list_default_when_no_profile_config(short_tmp: Path) -> None:
-    """No config file = no deny filter; every tool is returned with ``denied: false``."""
+async def test_tools_list_of_a_profile_without_config_denies_nothing(short_tmp: Path, monkeypatch) -> None:
+    from alpi import home as home_mod
+
+    monkeypatch.setattr(home_mod, "_ROOT", short_tmp / "root")
+    home_mod.home_for("bare").mkdir(parents=True)
     srv = host_server.Server(home=short_tmp / "h")
     (short_tmp / "h").mkdir()
     host_tools_mod.register(srv)
-    resp = await srv._dispatch({
-        "id": "r",
-        "method": "host.tools.list",
-        "params": {"profile": "nonexistent"},
-    })
-    for t in resp["result"]["tools"]:
-        assert t["denied"] is False
+    resp = await srv._dispatch({"id": "r", "method": "host.tools.list", "params": {"profile": "bare"}})
+    assert resp["result"]["tools"] and all(t["denied"] is False for t in resp["result"]["tools"])
+
+
+@pytest.mark.asyncio
+async def test_tools_list_of_an_unknown_profile_is_not_found(short_tmp: Path) -> None:
+    srv = host_server.Server(home=short_tmp / "h")
+    (short_tmp / "h").mkdir()
+    host_tools_mod.register(srv)
+    resp = await srv._dispatch({"id": "r", "method": "host.tools.list", "params": {"profile": "nonexistent"}})
+    assert resp["error"]["code"] == -32004

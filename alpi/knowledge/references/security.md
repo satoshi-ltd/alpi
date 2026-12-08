@@ -198,12 +198,14 @@ Per-connection profile scope:
   out-of-scope returns `-32001 forbidden`.
 - Profile-agnostic verbs exempt from the per-call `profile` requirement:
   `host.version`, `host.profiles.list`, `host.profile.summaries`,
-  `host.workgroups.list`, `host.tools.list`, `host.events.subscribe`,
+  `host.workgroups.list`, `host.events.subscribe`,
   `host.events.history`, `host.approval.pending`,
-  `host.clarification.pending`, `host.activity.list`, `host.approval.respond`,
-  `host.clarification.respond`. Their list payloads are scope-filtered
+  `host.clarification.pending`, `host.activity.list`, `host.approval.respond`.
+  Their list payloads are scope-filtered
   before dispatch; event frames with an out-of-scope `data.profile` are
   dropped.
+- `host.tools.list` takes a profile like any profile verb: a scoped member asking for a profile outside its
+  scope, or without one, gets `-32001 forbidden`, and an unknown profile answers `-32004 not-found`.
 - `host.connections.create` sets the initial scope and
   `host.connections.update` retunes it without re-pairing. Promoting to
   `admin` clears scope. `host.connections.add_device` adds a separate

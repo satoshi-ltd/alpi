@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.20.1 — 2026-12-08 — a scoped device sees only its own profiles' tools
+
+- A paired device limited to some profiles could read the tool list and the denied tools of any other profile on the daemon; it now gets `forbidden` for a profile outside its scope, as with every other profile verb, and an unknown profile answers `not-found`.
+
 ## v0.20.0 — 2026-12-08 — an agent that wastes fewer calls
 
 - **Breaking — check before upgrading:** the `workflow` tool is removed (one reply already carries several calls and `skill_run` covers what models used it for; a model that still names it gets `unknown tool`); `alpi chat --once` exits 1 when the turn's only outcome was an error (not with `--emit-events`); shell commands run under bash, so one that relied on `sh`'s `echo` expanding `\n` needs `printf`; a shell command that names a credential file (`--kubeconfig ~/.kube/config`, `cp ~/.docker/config.json`) is refused like the file tools refuse it; with `tools.terminal.sandbox` on, shell commands, skill scripts and script jobs run confined (no `config.yaml`, `.env` or `schedule/` writes, no daemon socket, so `alpi` commands there answer "daemon not running"; skill scripts and script jobs also lose the network unless allowed and reads of `~/.ssh` and `~/.aws`, and are refused in Docker). Replies on one app socket may arrive out of order: match them by id. Every profile's first turn after the upgrade is uncached.

@@ -51,12 +51,15 @@ def register(server: host_server.Server) -> None:
 async def _tools_list(
     params: dict[str, Any], _server: host_server.Server,
 ) -> dict[str, Any]:
-    from alpi import config as cfg_mod, home as home_mod, tools as tools_mod
+    from alpi import config as cfg_mod, tools as tools_mod
+
+    from alpi.host.handlers import _resolve_home
 
     profile = str((params or {}).get("profile") or "").strip() or "default"
+    home = _resolve_home(profile)
     deny: frozenset[str] = frozenset()
     try:
-        cfg = cfg_mod.load(home_mod.home_for(profile))
+        cfg = cfg_mod.load(home)
         deny = _tool_policy.profile_denies(cfg)
     except Exception:  # noqa: BLE001 — config absent / malformed → no deny filter, list everything
         deny = frozenset()

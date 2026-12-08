@@ -1381,9 +1381,16 @@ async def test_scoped_member_can_call_workgroups_list_filtered(
 
 
 @pytest.mark.asyncio
-async def test_scoped_member_can_call_tools_list(short_tmp: Path) -> None:
-    row = devices.add(label="phone", role="member", profile_scope=["work"])
+@pytest.mark.parametrize("profile, allowed", [(None, False), ("personal", False), ("work", True), ("ghost", False)])
+async def test_a_scoped_member_lists_only_the_tools_of_a_profile_in_its_scope(
+    short_tmp: Path, profile: str | None, allowed: bool,
+) -> None:
+    from alpi import home as home_mod
     from alpi.host import tools as tools_mod
+
+    for name in ("work", "personal"):
+        home_mod.home_for(name).mkdir(parents=True)
+    row = devices.add(label="phone", role="member", profile_scope=["work", "ghost"])
     srv = host_server.Server(home=short_tmp)
     tools_mod.register(srv)
 
@@ -1391,14 +1398,14 @@ async def test_scoped_member_can_call_tools_list(short_tmp: Path) -> None:
     async def send(payload):
         sent.append(payload)
 
-    body = {
-        "id": "r", "method": "host.tools.list",
-        "params": {"auth_token": row["token"]},
-    }
-    await srv._handle_request(json.dumps(body), send, require_token=True)
+    params = {"auth_token": row["token"]} | ({"profile": profile} if profile else {})
+    await srv._handle_request(json.dumps({"id": "r", "method": "host.tools.list", "params": params}), send, require_token=True)
 
-    assert "error" not in sent[0]
-    assert isinstance(sent[0]["result"]["tools"], list)
+    if allowed:
+        assert isinstance(sent[0]["result"]["tools"], list)
+    else:
+        assert sent[0]["error"]["code"] == (-32004 if profile == "ghost" else -32001)
+        assert "result" not in sent[0]
 
 
 @pytest.mark.asyncio

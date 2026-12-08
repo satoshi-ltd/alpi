@@ -246,7 +246,6 @@ _SCOPE_FREE_METHODS = frozenset({
     "host.profiles.list",
     "host.profile.summaries",
     "host.workgroups.list",
-    "host.tools.list",
     "host.events.subscribe",
     "host.events.history",
     "host.approval.pending",
