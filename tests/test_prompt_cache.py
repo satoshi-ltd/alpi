@@ -452,6 +452,27 @@ def test_a_scheduled_report_is_told_its_numbers_can_be_a_chart(monkeypatch) -> N
     assert "A notified report" in hint and "three or more values" in hint and "Showing numbers" in hint
 
 
+@pytest.mark.parametrize("deny, asks", [("[ask_user]", False), ("[]", True)])
+def test_a_scheduled_turn_is_told_to_call_ask_user_only_when_it_has_it(tmp_path: Path, monkeypatch, deny: str, asks: bool) -> None:
+    monkeypatch.setenv("ALPI_PLATFORM", "cron")
+    (tmp_path / "config.yaml").write_text(f"model: openrouter/x\ntools:\n  deny: {deny}\n")
+
+    surface = pc.build_parts(tmp_path, cfg_mod.load(tmp_path))["surface"]
+
+    assert ("`ask_user`" in surface) is asks
+    assert "A command that needs approval is filed" in surface
+    assert "Your reply is auto-delivered" in surface
+    prompt = pc.render_cacheable(pc.build_parts(tmp_path, cfg_mod.load(tmp_path)))
+    assert ("ask_user" in prompt) is asks
+
+
+def test_a_silent_job_is_told_to_notify_only_when_the_profile_has_notify(monkeypatch) -> None:
+    monkeypatch.setenv("ALPI_PLATFORM", "cron")
+
+    assert "`notify`" in pc._platform_hint(frozenset({"notify"}))
+    assert "`notify`" not in pc._platform_hint(frozenset({"read_file"}))
+
+
 def test_a_cold_litellm_import_in_one_thread_does_not_break_another_asking_for_cache_support() -> None:
     import subprocess
     import sys

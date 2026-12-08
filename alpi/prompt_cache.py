@@ -42,18 +42,24 @@ PART_ORDER: tuple[str, ...] = (
 )
 
 
+_CRON_ASK = (
+    "When it cannot go on without the owner's decision, call `ask_user` once: the question is filed "
+    "for the owner, this run ends there and a follow-up run starts with the answer. A command that "
+    "needs approval is filed the same way. A run files one request; when a tool says it could not "
+    "file one, do what that result says. Do not ask in prose; nobody reads it live. "
+)
+_CRON_SILENT_NOTIFY = " (with `notify` too when the job is silent, since nobody reads its reply)"
+_CRON_NO_ASK = (
+    "When it cannot go on without the owner's decision, say in your reply what is missing" + _CRON_SILENT_NOTIFY + " and end "
+    "the run there. A command that needs approval is filed for the owner and the run ends there; "
+    "when a tool says it could not file one, do what that result says. "
+)
 PLATFORM_HINTS: dict[str, str] = {
     "cron": (
         "# SURFACE: scheduled job\n"
         "You are running as a scheduled job. No user is watching: "
         "execute the task fully and autonomously, making reasonable "
-        "decisions where needed. When it cannot go on without the "
-        "owner's decision, call `ask_user` once: the question is filed "
-        "for the owner, this run ends there and a follow-up run starts "
-        "with the answer. A command that needs approval is filed the "
-        "same way. A run files one request; when a tool says it could "
-        "not file one, do what that result says. Do not ask in prose; "
-        "nobody reads it live. Your reply is "
+        "decisions where needed. " + _CRON_ASK + "Your reply is "
         "auto-delivered to the job's configured destination; put the "
         "primary content directly in your response. The scheduled run's "
         "automatic delivery carries only your reply text, not "
@@ -66,9 +72,13 @@ PLATFORM_HINTS: dict[str, str] = {
 }
 
 
-def _platform_hint() -> str:
+def _platform_hint(available: frozenset[str] | None = None) -> str:
     platform = (os.environ.get("ALPI_PLATFORM") or "").strip().lower()
-    return PLATFORM_HINTS.get(platform, "")
+    hint = PLATFORM_HINTS.get(platform, "")
+    if platform == "cron" and available is not None and "ask_user" not in available:
+        no_ask = _CRON_NO_ASK if "notify" in available else _CRON_NO_ASK.replace(_CRON_SILENT_NOTIFY, "")
+        return hint.replace(_CRON_ASK, no_ask)
+    return hint
 
 
 def _generated_files_line(home: Path) -> str:
@@ -243,6 +253,7 @@ _SECTION_NEEDS_ALL: dict[str, frozenset[str]] = {
 # Same rule one level down, for `### ` headings inside a kept section.
 _SUBSECTION_TOOLS: dict[str, frozenset[str]] = {
     "### Running commands": frozenset({"terminal"}),
+    "### Asking the user": frozenset({"ask_user"}),
 }
 
 
@@ -360,7 +371,7 @@ def build_parts(home: Path, cfg, profile_scope: tuple[str, ...] = ()) -> dict[st
         containerised=cfg.tools.execution.backend == "docker", can_read="read_file" in available,
     )
     parts["system_time"] = clock.system_time_section()
-    parts["surface"] = _platform_hint()
+    parts["surface"] = _platform_hint(available)
     parts["guidance"] = guidance.render_guidance(cfg.model, cfg.providers)
     parts["knowledge_rule"] = _ALPI_KNOWLEDGE_RULE if "alpi_knowledge" in available else ""
     parts["skills_index"] = (skills_index_block(home, cfg_raw=cfg.raw) or "") if "skill" in available else ""

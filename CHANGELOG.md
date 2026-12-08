@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.20.3 — 2026-12-08 — a job is told to ask only when it can
+
+- alpi's own prompt text no longer tells a profile that denies `ask_user` to call it. A scheduled run of such a profile says in its reply what is missing (and uses `notify` when the job is silent and has it) and ends the run, instead of trying a tool it does not have and failing.
+
 ## v0.20.2 — 2026-12-08 — the tool list says what cannot run here
 
 - `host.tools.list` tells, for each tool, whether it can run for that profile on this machine and why not (no email account, a missing browser library), and names the profile's MCP servers without starting them, so an app can show a tool that is offered but unusable instead of listing it as ready. A member device sees only whether each tool can run, not why or which servers exist; older apps ignore the new fields.
