@@ -1587,6 +1587,11 @@ def _redact_payload_by_role(method: str, payload: dict[str, Any]) -> dict[str, A
         if isinstance(detail, dict):
             redacted["detail"] = {k: v for k, v in detail.items() if k in _MEMBER_DETAIL_KEEP}
         return {**payload, "result": redacted}
+    if method == "host.tools.list":
+        kept = {k: v for k, v in result.items() if k != "mcp_servers"}
+        if isinstance(kept.get("tools"), list):
+            kept["tools"] = [{**row, "unavailable_reason": ""} if isinstance(row, dict) else row for row in kept["tools"]]
+        return {**payload, "result": kept}
     if method == "host.events.history":
         events = result.get("events")
         if isinstance(events, list):

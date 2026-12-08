@@ -1108,6 +1108,11 @@ Verb namespaces in current shape:
   `model_reasoning_effort`); when a newer choice fails over an older confirmed one, the client refreshes and then shows
   what the daemon has.
 - **Workgroup pipeline display** — Phase chips on desktop and mobile show completed on an 18% success tint and blocked on a 14% danger tint over the pane. Running uses the selected ground, a semibold slug and the worker's mark in the working state (still under reduced motion); pending uses hover and skipped is struck through. Checks and state words stay out of the chips; accessible names and hover/tap details retain the state. The desktop chat strip starts with the literal `pipeline`, followed by phase chips and separators; mobile shows just the chips and separators. Neither repeats the pipeline's name or adds a pinned label or run-status suffix; the header keeps the run's progress and status.
+- **`host.tools.list({profile})`** — one row per built-in tool: `name, category, description, parameters`,
+  `denied` (by the profile's `tools.deny`), `available` and `unavailable_reason` (the same probe the model's schema
+  uses, run in that profile's home; `probe failed` when the probe itself raised), plus `mcp_servers`, the names of the profile's configured MCP servers, which
+  are not started: `host.mcp.tools({profile, name})` lists one server's tools. A member device gets the rows with
+  an empty `unavailable_reason` and no `mcp_servers`, as `host.mcp.tools` and the email status are admin-only.
 - **`host.skills.list`** — one row per skill: `category, name,
   description, path, size, status` (active | inactive | invalid),
   `reason` (why, when not active) and `keywords`. Pass

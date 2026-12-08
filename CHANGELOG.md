@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.20.2 — 2026-12-08 — the tool list says what cannot run here
+
+- `host.tools.list` tells, for each tool, whether it can run for that profile on this machine and why not (no email account, a missing browser library), and names the profile's MCP servers without starting them, so an app can show a tool that is offered but unusable instead of listing it as ready. A member device sees only whether each tool can run, not why or which servers exist; older apps ignore the new fields.
+
 ## v0.20.1 — 2026-12-08 — a scoped device sees only its own profiles' tools
 
 - A paired device limited to some profiles could read the tool list and the denied tools of any other profile on the daemon; it now gets `forbidden` for a profile outside its scope, as with every other profile verb, and an unknown profile answers `not-found`.

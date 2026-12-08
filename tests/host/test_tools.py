@@ -147,3 +147,120 @@ async def test_tools_list_of_an_unknown_profile_is_not_found(short_tmp: Path) ->
     host_tools_mod.register(srv)
     resp = await srv._dispatch({"id": "r", "method": "host.tools.list", "params": {"profile": "nonexistent"}})
     assert resp["error"]["code"] == -32004
+
+
+@pytest.mark.asyncio
+async def test_tools_list_says_which_tools_cannot_run_here_judged_in_the_profile_home(short_tmp: Path, monkeypatch) -> None:
+    from alpi import home as home_mod
+    from alpi.tools import _availability
+    from alpi.tools.terminal import Terminal as TerminalTool
+
+    monkeypatch.setattr(home_mod, "_ROOT", short_tmp / "root")
+    home = home_mod.home_for("lab")
+    home.mkdir(parents=True)
+    seen: list[str] = []
+
+    def check(cls):
+        seen.append(str(home_mod.get_home()))
+        return False, "no shell on this host"
+
+    monkeypatch.setattr(TerminalTool, "check", classmethod(check))
+    _availability.invalidate()
+    srv = host_server.Server(home=short_tmp)
+    host_tools_mod.register(srv)
+    resp = await srv._dispatch({"id": "r", "method": "host.tools.list", "params": {"profile": "lab"}})
+
+    by_name = {t["name"]: t for t in resp["result"]["tools"]}
+    assert by_name["terminal"]["available"] is False
+    assert by_name["terminal"]["unavailable_reason"] == "no shell on this host"
+    assert by_name["read_file"]["available"] is True and by_name["read_file"]["unavailable_reason"] == ""
+    assert seen == [str(home)]
+    _availability.invalidate()
+
+
+@pytest.mark.asyncio
+async def test_tools_list_names_the_profile_mcp_servers_without_starting_them(short_tmp: Path, monkeypatch) -> None:
+    from alpi import home as home_mod
+    from alpi.mcp import client as mcp_client
+
+    monkeypatch.setattr(home_mod, "_ROOT", short_tmp / "root")
+    home = home_mod.home_for("lab")
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("mcp:\n  servers:\n    tracker:\n      command: npx\n    docs:\n      command: npx\n")
+    monkeypatch.setattr(mcp_client.MCPClient, "start", lambda *a, **k: (_ for _ in ()).throw(AssertionError("started")))
+    srv = host_server.Server(home=short_tmp)
+    host_tools_mod.register(srv)
+    resp = await srv._dispatch({"id": "r", "method": "host.tools.list", "params": {"profile": "lab"}})
+
+    assert resp["result"]["mcp_servers"] == ["docs", "tracker"]
+
+
+@pytest.mark.asyncio
+async def test_a_member_device_gets_no_mcp_server_names_and_no_unavailable_reasons(short_tmp: Path, monkeypatch) -> None:
+    import json
+
+    from alpi import home as home_mod
+    from alpi.host import devices
+
+    monkeypatch.setattr(home_mod, "_ROOT", short_tmp / "root")
+    home = home_mod.home_for("lab")
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("mcp:\n  servers:\n    tracker:\n      command: npx\n")
+    devices._invalidate_cache()
+    row = devices.add(label="phone", role="member", profile_scope=["lab"])
+    srv = host_server.Server(home=short_tmp)
+    host_tools_mod.register(srv)
+    sent: list[dict] = []
+
+    async def send(payload):
+        sent.append(payload)
+
+    body = {"id": "r", "method": "host.tools.list", "params": {"auth_token": row["token"], "profile": "lab"}}
+    await srv._handle_request(json.dumps(body), send, require_token=True)
+    devices._invalidate_cache()
+
+    result = sent[0]["result"]
+    assert "mcp_servers" not in result
+    by_name = {t["name"]: t for t in result["tools"]}
+    assert by_name["email"]["available"] is False and by_name["email"]["unavailable_reason"] == ""
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mcp", ["[x]", "off", "\n  servers:\n    - name: gh\n      env: {GITHUB_TOKEN: ghp_secret}\n"])
+async def test_a_malformed_mcp_section_neither_leaks_settings_nor_clears_the_denies(short_tmp: Path, monkeypatch, mcp: str) -> None:
+    from alpi import home as home_mod
+
+    monkeypatch.setattr(home_mod, "_ROOT", short_tmp / "root")
+    home = home_mod.home_for("lab")
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text(f"tools:\n  deny: [terminal]\nmcp: {mcp}\n")
+    srv = host_server.Server(home=short_tmp)
+    host_tools_mod.register(srv)
+    resp = await srv._dispatch({"id": "r", "method": "host.tools.list", "params": {"profile": "lab"}})
+
+    assert resp["result"]["mcp_servers"] == []
+    assert "ghp_secret" not in str(resp)
+    assert {t["name"]: t for t in resp["result"]["tools"]}["terminal"]["denied"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_probe_that_raises_is_reported_without_its_exception_text(short_tmp: Path, monkeypatch) -> None:
+    from alpi import home as home_mod
+    from alpi.tools import _availability
+    from alpi.tools.terminal import Terminal as TerminalTool
+
+    monkeypatch.setattr(home_mod, "_ROOT", short_tmp / "root")
+    home_mod.home_for("lab").mkdir(parents=True)
+
+    def check(cls):
+        raise OSError("/secret/path")
+
+    monkeypatch.setattr(TerminalTool, "check", classmethod(check))
+    _availability.invalidate()
+    srv = host_server.Server(home=short_tmp)
+    host_tools_mod.register(srv)
+    resp = await srv._dispatch({"id": "r", "method": "host.tools.list", "params": {"profile": "lab"}})
+    _availability.invalidate()
+
+    assert {t["name"]: t for t in resp["result"]["tools"]}["terminal"]["unavailable_reason"] == "probe failed"
+    assert "/secret/path" not in str(resp)
