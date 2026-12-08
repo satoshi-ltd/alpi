@@ -10,10 +10,7 @@ import MarkdownBody from "../primitives/MarkdownBody.jsx";
 import styles from "./ToolsModal.module.css";
 import { EMPTY } from "../../../common/emptyCopy.mjs";
 import { firstSentence } from "../../../common/panelRow.mjs";
-
-const CATEGORY_ORDER = [
-  "Filesystem", "Workspace", "Web", "Memory", "Comms", "Agent", "Media", "System", "Collab",
-];
+import { TOOL_CATEGORY_ORDER } from "../../../common/toolCategories.mjs";
 
 export function formatType(schema) {
   if (!schema) return "any";
@@ -28,7 +25,7 @@ export function matchesTool(tool, query) {
   return [tool.name, tool.category, tool.description].filter(Boolean).join(" ").toLowerCase().includes(needle);
 }
 
-export function groupTools(tools, order) {
+export function groupTools(tools, order = TOOL_CATEGORY_ORDER) {
   const byCat = new Map();
   for (const t of tools) {
     const cat = t.category || "Other";
@@ -74,7 +71,7 @@ export function ToolsPanel({ open = true, profile, connectionId, owner = null, o
   }, [tools, selected]);
 
   const filtered = useMemo(() => tools.filter((t) => matchesTool(t, query)), [tools, query]);
-  const groups = useMemo(() => groupTools(filtered, CATEGORY_ORDER), [filtered]);
+  const groups = useMemo(() => groupTools(filtered), [filtered]);
   const active = tools.find((t) => t.name === selected?.name) || null;
 
   const list = (

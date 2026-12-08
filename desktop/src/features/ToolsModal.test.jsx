@@ -38,3 +38,14 @@ describe("groupTools", () => {
     expect(groups[0].tools.map((t) => t.name)).toEqual(["read_file"]);
   });
 });
+
+describe("tool category order", () => {
+  it("puts the daemon's Knowledge category in its place, not after the known ones", () => {
+    const tools = [
+      { name: "web_fetch", category: "Web" },
+      { name: "knowledge", category: "Knowledge" },
+      { name: "read_file", category: "Filesystem" },
+    ];
+    expect(groupTools(tools).map((g) => g.cat)).toEqual(["Filesystem", "Knowledge", "Web"]);
+  });
+});
