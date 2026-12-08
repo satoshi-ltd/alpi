@@ -1,6 +1,10 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Banner, Eyebrow } from "../primitives/index.js";
+import { Button, ConfirmDelete, Eyebrow } from "../primitives/index.js";
+import { useNotify } from "../primitives/Notification.jsx";
+import { subscribeDaemonEvent } from "../lib/daemon-bus.js";
+import { toastFailed } from "../../../common/toastSpec.mjs";
+import { toolSwitch, toolSwitchNeedsConfirm } from "../../../common/toolSwitchRules.mjs";
 import shell from "../primitives/BrowseModal.module.css";
 import { BrowseBody, BrowseDetailHead, BrowseRow, BrowseShell, FactTable } from "../primitives/BrowseModal.jsx";
 import { useSettled } from "../hooks/useSettled.js";
@@ -11,6 +15,8 @@ import styles from "./ToolsModal.module.css";
 import { EMPTY } from "../../../common/emptyCopy.mjs";
 import { firstSentence } from "../../../common/panelRow.mjs";
 import { TOOL_CATEGORY_ORDER } from "../../../common/toolCategories.mjs";
+
+const RELOAD_COALESCE_MS = 300;
 
 export function formatType(schema) {
   if (!schema) return "any";
@@ -46,24 +52,62 @@ export function ToolsPanel({ open = true, profile, connectionId, owner = null, o
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
 
+  const [reload, setReload] = useState(0);
+  const [switching, setSwitching] = useState(false);
+  const notify = useNotify();
+
   useEffect(() => {
     if (!open || !profile) return undefined;
     let cancelled = false;
-    setTools([]);
-    setSelected(null);
-    setError(null);
-    setLoading(true);
+    if (!reload) {
+      setTools([]);
+      setSelected(null);
+    }
+    setLoading(!reload);
     invoke("profile_tools", { profile, connectionId })
-      .then((rows) => { if (!cancelled) setTools(Array.isArray(rows) ? rows : []); })
+      .then((rows) => {
+        if (cancelled) return;
+        setError(null);
+        setTools(Array.isArray(rows) ? rows : []);
+      })
       .catch((e) => {
-        if (!cancelled) {
+        if (!cancelled && !reload) {
           setTools([]);
           setError(String(e));
         }
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
+  }, [open, profile, connectionId, reload]);
+
+  useEffect(() => {
+    if (!open || !profile) return undefined;
+    let timer = null;
+    const unsubscribe = subscribeDaemonEvent((event) => {
+      const frame = event?.payload?.frame ?? event?.payload ?? {};
+      const conn = event?.payload?.connection_id;
+      if (frame?.event !== "config_changed" || frame?.data?.profile !== profile || (conn && connectionId && conn !== connectionId)) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => setReload((n) => n + 1), RELOAD_COALESCE_MS);
+    });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
   }, [open, profile, connectionId]);
+
+  async function switchTool(tool, denied) {
+    setSwitching(true);
+    try {
+      await invoke("tools_set_denied", { profile, connectionId, name: tool.name, denied });
+      notify({ title: `${tool.name} ${denied ? "off" : "on"} — applies from the next turn`, kind: "success", subject: profile });
+    } catch (e) {
+      notify(toastFailed(`Could not turn ${tool.name} ${denied ? "off" : "on"}`, e, { subject: profile }));
+    } finally {
+      setSwitching(false);
+      setReload((n) => n + 1);
+    }
+  }
 
   useEffect(() => {
     if (!tools.length) { if (selected) setSelected(null); return; }
@@ -101,7 +145,7 @@ export function ToolsPanel({ open = true, profile, connectionId, owner = null, o
               key={t.name}
               title={t.name}
               sub={firstSentence(t.description)}
-              meta={t.denied ? "denied" : null}
+              meta={toolSwitch(t).word}
               off={!!t.denied}
               active={t.name === selected?.name}
               onSelect={() => setSelected(t)}
@@ -128,7 +172,7 @@ export function ToolsPanel({ open = true, profile, connectionId, owner = null, o
       loadingLabel="Loading tools"
     >
       {active ? (
-        <ToolDetail tool={active} />
+        <ToolDetail tool={active} onSwitch={switchTool} busy={switching} />
       ) : loading ? (
         <SkeletonReader />
       ) : (
@@ -138,29 +182,43 @@ export function ToolsPanel({ open = true, profile, connectionId, owner = null, o
   );
 }
 
-function ToolDetail({ tool }) {
+function ToolDetail({ tool, onSwitch, busy = false }) {
+  const [confirm, setConfirm] = useState(false);
   const props = tool.parameters?.properties || {};
   const required = new Set(tool.parameters?.required || []);
   const rows = Object.entries(props);
+  const sw = toolSwitch(tool);
+  const flip = () => (toolSwitchNeedsConfirm(tool.name, sw.turningOff) ? setConfirm(true) : onSwitch(tool, sw.turningOff));
+  const actions = sw.action ? (
+    <>
+      <Button size="sm" variant={sw.turningOff ? "ghost" : "secondary"} onClick={flip} disabled={busy} aria-label={`${sw.action} ${tool.name}`}>{sw.action}</Button>
+      <ConfirmDelete
+        anchored={false}
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        onConfirm={() => onSwitch(tool, sw.turningOff)}
+        title={`Turn ${tool.name} ${sw.turningOff ? "off" : "on"} for this profile?`}
+        consequence={sw.turningOff ? `The agent stops seeing ${tool.name} from its next turn.` : `The agent can use ${tool.name} from its next turn.`}
+        confirmLabel={sw.turningOff ? "Turn off" : "Turn on"}
+      />
+    </>
+  ) : null;
   return (
     <>
       <BrowseDetailHead
         title={tool.name}
-        state={tool.denied ? "denied" : null}
+        state={sw.word}
         id={tool.name}
+        actions={actions}
       />
       <div className={shell.detailBody}>
-        {tool.denied ? (
-          <div className={styles.deny}>
-            <Banner kind="warning">
-              Denied for this profile via <code>tools.deny</code> in <code>config.yaml</code>. The agent does not see this tool.
-            </Banner>
-          </div>
-        ) : null}
+
         <FactTable
           rows={[
             { label: "About", value: tool.description ? <MarkdownBody source={tool.description} className={shell.factMd} /> : null },
             { label: "Category", value: tool.category || null },
+            sw.word === "off" ? { label: "State", value: "Off for this profile. Applies from the next turn." } : null,
+            sw.word === "denied" ? { label: "State", value: <>Denied by {sw.deniedBy.length ? sw.deniedBy.map((e, i) => <Fragment key={e}>{i ? ", " : ""}<code>{e}</code></Fragment>) : <code>tools.deny</code>} in <code>config.yaml</code>; change it there.</> } : null,
           ]}
         />
         {rows.length > 0 ? (

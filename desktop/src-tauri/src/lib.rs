@@ -124,27 +124,25 @@ async fn profiles() -> serde_json::Value {
 }
 
 #[tauri::command]
-async fn profile_tools(profile: String, connection_id: Option<String>) -> serde_json::Value {
-    off_main(move || host_array_value_for(
+async fn profile_tools(profile: String, connection_id: Option<String>) -> Result<serde_json::Value, String> {
+    off_main(move || host_array_result_for(
         connection_id.as_deref(),
         "host.tools.list",
         serde_json::json!({ "profile": profile }),
         "tools",
     ))
-    .await
-    .unwrap_or(serde_json::Value::Array(vec![]))
+    .await?
 }
 
 #[tauri::command]
-async fn profile_skills(profile: String, connection_id: Option<String>) -> serde_json::Value {
-    off_main(move || host_array_value_for(
+async fn profile_skills(profile: String, connection_id: Option<String>) -> Result<serde_json::Value, String> {
+    off_main(move || host_array_result_for(
         connection_id.as_deref(),
         "host.skills.list",
         serde_json::json!({ "profile": profile }),
         "skills",
     ))
-    .await
-    .unwrap_or(serde_json::Value::Array(vec![]))
+    .await?
 }
 
 #[tauri::command]
@@ -566,6 +564,19 @@ fn host_array_value_for(
     res.ok()
         .and_then(|v| v.get(key).cloned())
         .unwrap_or_else(|| serde_json::Value::Array(vec![]))
+}
+
+fn host_array_result_for(
+    connection_id: Option<&str>,
+    method: &str,
+    params: serde_json::Value,
+    key: &str,
+) -> Result<serde_json::Value, String> {
+    let res = match connection_id {
+        Some(cid) => host_client::call_for(cid, method, params),
+        None => host_client::call(method, params),
+    }?;
+    Ok(res.get(key).cloned().unwrap_or_else(|| serde_json::Value::Array(vec![])))
 }
 
 fn sessions_via_alp(
@@ -2806,6 +2817,36 @@ async fn schedule_set_paused(
 }
 
 #[tauri::command]
+async fn tools_set_denied(
+    profile: String,
+    name: String,
+    denied: bool,
+    connection_id: Option<String>,
+) -> Result<(), String> {
+    alp_call_async_for(
+        connection_id,
+        "host.tools.set_denied",
+        serde_json::json!({"profile": profile, "name": name, "denied": denied}),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn skills_set_disabled(
+    profile: String,
+    name: String,
+    disabled: bool,
+    connection_id: Option<String>,
+) -> Result<(), String> {
+    alp_call_async_for(
+        connection_id,
+        "host.skills.set_disabled",
+        serde_json::json!({"profile": profile, "name": name, "disabled": disabled}),
+    )
+    .await
+}
+
+#[tauri::command]
 async fn schedule_fire(
     profile: String,
     id: String,
@@ -4527,6 +4568,8 @@ pub fn run() {
             schedules,
             schedule_remove,
             schedule_set_paused,
+            tools_set_denied,
+            skills_set_disabled,
             schedule_fire,
             daemon_restart,
             daemon_update,

@@ -38,6 +38,8 @@ export function memoryMeta(used, limit, flagWord = null) {
 
 export function skillMeta(skill, flagWord = null) {
   if (flagWord) return { meta: flagWord, tone: "danger" };
+  if (skill.status === "invalid") return { meta: "invalid", tone: "danger" };
+  if (skill.disabled === true) return { meta: "off", tone: null };
   if (skill.status && skill.status !== "active") return { meta: skill.status, tone: skill.status === "invalid" ? "danger" : null };
   return { meta: sizeLabel(skill.size), tone: null };
 }

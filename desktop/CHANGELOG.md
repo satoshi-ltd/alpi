@@ -13,6 +13,7 @@ daemon. Each release pins a minimum compatible alpi version.
 
 ## Unreleased
 
+- In a profile's Tools and Skills windows, an admin connection turns a tool or a skill off and back on with Disable and Enable in the header, the way Schedules pauses a job; an off row reads off, a tool a config pattern denies stays read-only and names the entry, and turning off something risky or a skill that jobs use asks first. Needs alpi ≥ 0.20.8 for the switches; with an older daemon the windows stay read-only.
 - The Tools window lists the Knowledge category in its place among the others instead of after them.
 - "Delete workgroup…" in the sidebar menu opens the delete confirmation instead of only the workgroup's settings, and a workgroup this daemon only joined no longer offers it.
 - An agent reply can no longer borrow the app's own styles or window controls through raw HTML, so text a page or an email slipped into a reply cannot cover the window with a link.

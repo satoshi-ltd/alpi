@@ -32,14 +32,3 @@
   color: var(--ink-3);
 }
 
-.deny {
-  margin: 0 0 var(--sp-12);
-}
-
-.deny code {
-  font-family: var(--font-mono);
-  font-size: var(--text-mono);
-  background: var(--hover);
-  padding: 0 var(--sp-8);
-  border-radius: var(--r-xs);
-}

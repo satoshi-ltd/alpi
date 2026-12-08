@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 globalThis.Element.prototype.scrollTo ??= () => {};
 
-const h = vi.hoisted(() => ({ invoke: vi.fn() }));
+const h = vi.hoisted(() => ({ invoke: vi.fn(), listeners: new Set() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
+vi.mock("../lib/daemon-bus.js", () => ({ subscribeDaemonEvent: (fn) => { h.listeners.add(fn); return () => h.listeners.delete(fn); } }));
+const emit = (profile, connection_id) => h.listeners.forEach((fn) => fn({ payload: { event: "config_changed", data: { profile }, ...(connection_id ? { connection_id } : {}) } }));
 
 import SkillsModal from "./SkillsModal.jsx";
 
@@ -150,5 +152,120 @@ describe("SkillsModal (mounted)", () => {
     const placeholder = await screen.findByRole("img", { name: "Loading file" });
     expect(placeholder.querySelectorAll("[class*=skLine]").length).toBeGreaterThan(1);
     expect(document.body.textContent).not.toMatch(/Loading/);
+  });
+});
+
+describe("SkillsModal switches", () => {
+  const ROWS = [
+    { ...SKILLS[0], disabled: false, jobs: 2 },
+    { name: "whoop", category: "personal", description: "Sync WHOOP", size: 3400, status: "inactive", reason: "turned off for this profile (skills.disabled in config.yaml)", keywords: [], disabled: true, jobs: 0 },
+  ];
+
+  function serve(rows) {
+    h.invoke.mockImplementation((cmd) => {
+      if (cmd === "profile_skills") return Promise.resolve(rows);
+      if (cmd === "profile_skill_read") return Promise.resolve(DETAIL);
+      if (cmd === "profile_skill_file") return Promise.resolve({ ftype: "md", binary: false, text: "x", size: 1 });
+      return Promise.resolve(null);
+    });
+  }
+
+  it("asks before turning off a skill that jobs use, then calls the daemon", async () => {
+    serve(ROWS);
+    render(<SkillsModal open onClose={() => {}} profile="muse" connectionId="c2" />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Disable / }));
+    expect(await screen.findByText("Turn off make-logo-svg?")).toBeTruthy();
+    expect(document.body.textContent).toContain("2 scheduled jobs use this skill");
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    await waitFor(() => expect(h.invoke).toHaveBeenCalledWith("skills_set_disabled", { profile: "muse", connectionId: "c2", name: "make-logo-svg", disabled: true }));
+  });
+
+  it("marks an off skill off in the list and offers Enable", async () => {
+    serve(ROWS);
+    render(<SkillsModal open onClose={() => {}} profile="muse" connectionId="c2" />);
+    const options = await screen.findAllByRole("option");
+    const whoop = options.find((o) => o.textContent.includes("whoop"));
+    expect(whoop.querySelector("[class*=rowMeta]").textContent).toBe("off");
+    fireEvent.click(whoop);
+    expect(await screen.findByText(/Off for this profile: left out of the skills index/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /^Enable / }));
+    await waitFor(() => expect(h.invoke).toHaveBeenCalledWith("skills_set_disabled", { profile: "muse", connectionId: "c2", name: "whoop", disabled: false }));
+  });
+
+  it("refetches after a switch so the row and the header lose off", async () => {
+    let rows = ROWS;
+    h.invoke.mockImplementation((cmd) => {
+      if (cmd === "profile_skills") return Promise.resolve(rows);
+      if (cmd === "profile_skill_read") return Promise.resolve(DETAIL);
+      if (cmd === "profile_skill_file") return Promise.resolve({ ftype: "md", binary: false, text: "x", size: 1 });
+      if (cmd === "skills_set_disabled") {
+        rows = [ROWS[0], { ...ROWS[1], status: "active", reason: "", disabled: false }];
+        return Promise.resolve({ ok: true });
+      }
+      return Promise.resolve(null);
+    });
+    render(<SkillsModal open onClose={() => {}} profile="muse" connectionId="c2" />);
+    const whoop = (await screen.findAllByRole("option")).find((o) => o.textContent.includes("whoop"));
+    fireEvent.click(whoop);
+    fireEvent.click(await screen.findByRole("button", { name: /^Enable / }));
+    expect(await screen.findByRole("button", { name: /^Disable whoop/ })).toBeTruthy();
+    const after = (await screen.findAllByRole("option")).find((o) => o.textContent.includes("whoop"));
+    expect(after.querySelector("[class*=rowMeta]")?.textContent ?? "").not.toBe("off");
+  });
+
+  it("re-reads the open skill on config_changed without leaving the file being read", async () => {
+    let reads = 0;
+    h.invoke.mockImplementation((cmd) => {
+      if (cmd === "profile_skills") return Promise.resolve(ROWS);
+      if (cmd === "profile_skill_read") {
+        reads += 1;
+        return Promise.resolve({ ...DETAIL, tree: [...DETAIL.tree, { name: "run.py", kind: "file", ftype: "py", size: 10 }] });
+      }
+      if (cmd === "profile_skill_file") return Promise.resolve({ ftype: "py", binary: false, text: "print('hi')", size: 11 });
+      return Promise.resolve(null);
+    });
+    render(<SkillsModal open onClose={() => {}} profile="muse" connectionId="c2" />);
+    fireEvent.click(await screen.findByText("run.py"));
+    await waitFor(() => expect(h.invoke).toHaveBeenCalledWith("profile_skill_file", expect.objectContaining({ path: "run.py" })));
+    emit("muse");
+    await waitFor(() => expect(reads).toBe(2));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByRole("heading", { name: "make-logo-svg" })).toBeTruthy();
+    expect(document.body.textContent).toContain("print('hi')");
+    expect(h.invoke.mock.calls.filter(([c]) => c === "profile_skill_file").at(-1)[1].path).toBe("run.py");
+  });
+
+  it("does not let a late re-read of the previous skill replace the one just selected", async () => {
+    const both = [
+      { ...ROWS[0], name: "alpha", status: "active", reason: "", disabled: false, jobs: 0 },
+      { ...ROWS[0], name: "beta", status: "active", reason: "", disabled: false, jobs: 0 },
+    ];
+    let slowAlpha = null;
+    let armed = false;
+    h.invoke.mockImplementation((cmd, args) => {
+      if (cmd === "profile_skills") return Promise.resolve(both);
+      if (cmd === "profile_skill_read") {
+        const d = { ...DETAIL, name: args.name };
+        if (armed && args.name === "alpha") return new Promise((r) => { slowAlpha = () => r(d); });
+        return Promise.resolve(d);
+      }
+      return Promise.resolve(null);
+    });
+    render(<SkillsModal open onClose={() => {}} profile="muse" connectionId="c2" />);
+    expect(await screen.findByRole("heading", { name: "alpha" })).toBeTruthy();
+    armed = true;
+    emit("muse");
+    await waitFor(() => expect(slowAlpha).toBeTruthy());
+    fireEvent.click((await screen.findAllByRole("option")).find((o) => o.textContent.includes("beta")));
+    expect(await screen.findByRole("heading", { name: "beta" })).toBeTruthy();
+    await act(async () => { slowAlpha(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.getByRole("heading", { name: "beta" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Disable / }).getAttribute("aria-label")).toBe("Disable beta");
+  });
+
+  it("offers no switch to a daemon that does not send disabled", async () => {
+    render(<SkillsModal open onClose={() => {}} profile="muse" connectionId="c2" />);
+    expect(await screen.findByRole("heading", { name: "make-logo-svg" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Enable|Disable/ })).toBeNull();
   });
 });

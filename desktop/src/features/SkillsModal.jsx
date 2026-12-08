@@ -1,6 +1,10 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { AlertBanner, Banner, Eyebrow, Icon } from "../primitives/index.js";
+import { AlertBanner, Banner, Button, ConfirmDelete, Eyebrow, Icon } from "../primitives/index.js";
+import { useNotify } from "../primitives/Notification.jsx";
+import { subscribeDaemonEvent } from "../lib/daemon-bus.js";
+import { toastFailed } from "../../../common/toastSpec.mjs";
+import { SKILL_OFF_REASON, skillSwitch } from "../../../common/toolSwitchRules.mjs";
 import Markdown from "../primitives/Markdown.jsx";
 import CodeView from "../primitives/CodeView.jsx";
 import shell from "../primitives/BrowseModal.module.css";
@@ -13,6 +17,8 @@ import { skillBanner, skillItem, skillWord } from "../../../common/attention.mjs
 import { EMPTY } from "../../../common/emptyCopy.mjs";
 import { skillFileIcon } from "../../../common/fileKind.mjs";
 import { factLabel, sizeLabel, skillMeta } from "../../../common/panelRow.mjs";
+
+const RELOAD_COALESCE_MS = 300;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -85,26 +91,64 @@ export function SkillsPanel({ open = true, profile, connectionId, owner = null, 
   const [fileLoading, setFileLoading] = useState(false);
   const [openDirs, setOpenDirs] = useState(() => new Set());
 
+  const [reload, setReload] = useState(0);
+  const [switching, setSwitching] = useState(false);
+  const notify = useNotify();
+
   useEffect(() => {
     if (!open || !profile) return undefined;
     let cancelled = false;
-    setSkills([]);
-    setSelected(null);
-    setDetail(null);
-    setFile(null);
-    setListError(null);
-    setListLoading(true);
+    if (!reload) {
+      setSkills([]);
+      setSelected(null);
+      setDetail(null);
+      setFile(null);
+    }
+    setListLoading(!reload);
     invoke("profile_skills", { profile, connectionId })
-      .then((rows) => { if (!cancelled) setSkills(Array.isArray(rows) ? rows : []); })
+      .then((rows) => {
+        if (cancelled) return;
+        setListError(null);
+        setSkills(Array.isArray(rows) ? rows : []);
+      })
       .catch((e) => {
-        if (!cancelled) {
+        if (!cancelled && !reload) {
           setSkills([]);
           setListError(String(e));
         }
       })
       .finally(() => { if (!cancelled) setListLoading(false); });
     return () => { cancelled = true; };
+  }, [open, profile, connectionId, reload]);
+
+  useEffect(() => {
+    if (!open || !profile) return undefined;
+    let timer = null;
+    const unsubscribe = subscribeDaemonEvent((event) => {
+      const frame = event?.payload?.frame ?? event?.payload ?? {};
+      const conn = event?.payload?.connection_id;
+      if (frame?.event !== "config_changed" || frame?.data?.profile !== profile || (conn && connectionId && conn !== connectionId)) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => setReload((n) => n + 1), RELOAD_COALESCE_MS);
+    });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
   }, [open, profile, connectionId]);
+
+  async function switchSkill(name, disabled) {
+    setSwitching(true);
+    try {
+      await invoke("skills_set_disabled", { profile, connectionId, name, disabled });
+      notify({ title: `${name} ${disabled ? "off" : "on"} — applies from the next turn`, kind: "success", subject: profile });
+    } catch (e) {
+      notify(toastFailed(`Could not turn ${name} ${disabled ? "off" : "on"}`, e, { subject: profile }));
+    } finally {
+      setSwitching(false);
+      setReload((n) => n + 1);
+    }
+  }
 
   const pickedRef = useRef(false);
   const settledRef = useRef(false);
@@ -120,6 +164,18 @@ export function SkillsPanel({ open = true, profile, connectionId, owner = null, 
     if (attention) settledRef.current = true;
     if (lost || lift) setSelected(want);
   }, [skills, selected, attention]);
+
+  const live = useRef({});
+  live.current = { open, selected, profile, connectionId };
+  useEffect(() => {
+    const { open: shown, selected: skill, profile: owner, connectionId: conn } = live.current;
+    if (!reload || !shown || !skill || !owner) return undefined;
+    let cancelled = false;
+    invoke("profile_skill_read", { profile: owner, name: skill.name, category: skill.category || null, connectionId: conn })
+      .then((d) => { if (!cancelled && d && sameSkill(live.current.selected, skill)) setDetail(d); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [reload]);
 
   useEffect(() => {
     if (!open || !selected || !profile) return undefined;
@@ -244,6 +300,9 @@ export function SkillsPanel({ open = true, profile, connectionId, owner = null, 
       {detail ? (
         <DetailPane
           detail={detail}
+          row={skills.find((s) => sameSkill(s, selected)) || null}
+          onSwitch={switchSkill}
+          busy={switching}
           selectedPath={selectedPath}
           openDirs={openDirs}
           onToggleDir={onToggleDir}
@@ -269,17 +328,36 @@ function SkillRow({ skill, active, onSelect, flag = null }) {
       sub={skill.description || null}
       meta={meta}
       metaTone={tone}
-      off={skill.status !== "active"}
+      off={skill.status !== "active" || skill.disabled === true}
       active={active}
       onSelect={onSelect}
     />
   );
 }
 
-function DetailPane({ detail, selectedPath, openDirs, onToggleDir, onSelectFile, file, fileLoading, flag = null }) {
-  const inactive = detail.status === "inactive";
+function DetailPane({ detail, row = null, onSwitch = null, busy = false, selectedPath, openDirs, onToggleDir, onSelectFile, file, fileLoading, flag = null }) {
+  const [confirm, setConfirm] = useState(false);
+  const sw = skillSwitch(row);
+  const off = sw.word === "off" || (!row && detail.reason === SKILL_OFF_REASON);
+  const inactive = detail.status === "inactive" && !(detail.reason === SKILL_OFF_REASON);
   const invalid = detail.status === "invalid";
-  const state = invalid ? "invalid" : inactive ? "inactive" : "active";
+  const state = invalid ? "invalid" : off ? "off" : inactive ? "inactive" : "active";
+  const name = row?.name || detail.name;
+  const flip = () => (sw.turningOff && sw.jobs > 0 ? setConfirm(true) : onSwitch?.(name, sw.turningOff));
+  const actions = sw.action && onSwitch ? (
+    <>
+      <Button size="sm" variant={sw.turningOff ? "ghost" : "secondary"} onClick={flip} disabled={busy} aria-label={`${sw.action} ${name}`}>{sw.action}</Button>
+      <ConfirmDelete
+        anchored={false}
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        onConfirm={() => onSwitch(name, true)}
+        title={`Turn off ${name}?`}
+        consequence={`${sw.jobs} scheduled ${sw.jobs === 1 ? "job uses" : "jobs use"} this skill. While it is off, their runs that call it fail. It applies from the next turn.`}
+        confirmLabel="Turn off"
+      />
+    </>
+  ) : null;
   return (
     <>
       <BrowseDetailHead
@@ -287,10 +365,12 @@ function DetailPane({ detail, selectedPath, openDirs, onToggleDir, onSelectFile,
         state={state}
         stateTone={invalid ? "danger" : null}
         id={detail.category ? `${detail.category}/${detail.name}` : detail.name}
+        actions={actions}
       />
 
       <div className={styles.article}>
         {flag ? <AlertBanner {...skillBanner(flag)} /> : null}
+
         {!flag && (inactive || invalid) ? (
           <Banner kind={invalid ? "danger" : "warning"}>
             {invalid ? "Invalid — " : "Inactive — "}
@@ -299,7 +379,7 @@ function DetailPane({ detail, selectedPath, openDirs, onToggleDir, onSelectFile,
           </Banner>
         ) : null}
 
-        <Frontmatter detail={detail} />
+        <Frontmatter detail={detail} sw={sw} />
 
         {detail.tree?.length ? (
           <div className={styles.dirBox}>
@@ -334,12 +414,15 @@ function Ids({ items }) {
   ));
 }
 
-function Frontmatter({ detail }) {
+function Frontmatter({ detail, sw = null }) {
   const requires = detail.requires || [];
+  const off = sw?.word === "off";
   return (
     <FactTable
       rows={[
         { label: "About", value: detail.description || null },
+        off ? { label: "State", value: "Off for this profile: left out of the skills index and refused when run. Applies from the next turn." } : null,
+        off && sw.jobs ? { label: "Jobs", value: `${sw.jobs} scheduled ${sw.jobs === 1 ? "job uses" : "jobs use"} this skill` } : null,
         { label: "Requires", value: requires.length ? <Ids items={requires.map((r) => ({ key: `${r.kind}:${r.name}`, name: r.name, missing: !r.resolved }))} /> : null },
         { label: "Tools", value: detail.tools?.length ? <Ids items={orderTools(detail.tools).map(displayTool).map((n) => ({ key: n, name: n, missing: false }))} /> : null },
         { label: "Platforms", value: detail.platforms?.length ? detail.platforms.join(", ") : null },
