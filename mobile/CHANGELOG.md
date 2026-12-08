@@ -14,13 +14,13 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
-## Unreleased
+## v0.10.27 — 2026-12-08 — turn tools and skills off from the app
 
-- On a tool's or a skill's page, an admin connection turns it off and back on with one wide Disable or Enable button, as a job page pauses a job; off rows read off, a tool a config pattern denies stays read-only and names the entry, and turning off something risky or a skill that jobs use asks first. Needs alpi ≥ 0.20.8 for the switches; with an older daemon the pages stay read-only.
-- A profile's Tools list shows the Knowledge category in its place among the others instead of last.
+- On a tool's or a skill's page, an admin connection turns it off and back on with one wide Disable or Enable button, as a job page pauses a job; off rows read off, a tool a config pattern denies stays read-only and names the entry, and turning off something risky or a skill that jobs use asks first. The Tools list shows the Knowledge category in its place.
 - With the daemon unreachable, the offline banner, the composer and the inbox hold still between retries instead of blinking every four seconds; retries slow to every 30 seconds and pause while the app is in the background.
 - With biometric unlock on, "Allow once" or "Deny" on a notification asks for Face ID or the fingerprint before it answers; refused, the app opens on the request behind the lock.
 - The app locks again after five minutes in the background, keeping the open chat underneath; on iOS the app switcher shows only its mark. Turning the lock on or off takes effect at once, and toasts stay off the lock screen.
+- Needs alpi ≥ 0.20.8 for the switches (with an older daemon the pages stay read-only) and ≥ 0.19.66 for the mic.
 
 ## v0.10.26 — 2026-12-04 — profile settings without Fallbacks
 
