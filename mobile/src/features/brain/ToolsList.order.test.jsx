@@ -27,3 +27,13 @@ describe('tool category order', () => {
     expect(cats).toEqual(['Filesystem', 'Knowledge', 'Web', 'Zzz']);
   });
 });
+
+describe('tool row words', () => {
+  it('reads off for a tool turned off and denied for one a pattern denies', async () => {
+    const { toolSwitch } = await import('../../../../common/toolSwitchRules.mjs');
+    expect(toolSwitch({ name: 'browser', denied: true, denied_by: ['browser'], switchable: true }).word).toBe('off');
+    expect(toolSwitch({ name: 'web_fetch', denied: true, denied_by: ['web_*'], switchable: false }).word).toBe('denied');
+    expect(toolSwitch({ name: 'read_file', denied: true }).word).toBe('denied');
+    expect(toolSwitch({ name: 'read_file', denied: false }).word).toBe(null);
+  });
+});

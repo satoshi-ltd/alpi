@@ -10,6 +10,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { LoadFailed } from '../../components/LoadFailed';
 import { EMPTY } from '../../../../common/emptyCopy.mjs';
 import { TOOL_CATEGORY_ORDER } from '../../../../common/toolCategories.mjs';
+import { toolSwitch } from '../../../../common/toolSwitchRules.mjs';
 import { useSkeleton } from '../../hooks/useSkeleton';
 import { useReveal } from '../../hooks/useReveal';
 import { FadeIn } from '../../components/FadeIn';
@@ -62,7 +63,7 @@ export function ToolsList({ profile: id, selectedName = null, onOpen }) {
                     <PanelRow
                       title={t.name}
                       sub={firstSentence(t.description) || null}
-                      meta={t.denied ? 'denied' : null}
+                      meta={toolSwitch(t).word}
                       off={!!t.denied}
                       selected={t.name === selectedName}
                       onPress={() => onOpen(t)}

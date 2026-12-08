@@ -20,6 +20,13 @@ import { useTheme } from '../../theme/ThemeContext';
 import { Busy } from '../../components/Busy';
 import { useBusyVisible } from '../../hooks/useBusyVisible';
 import { code } from '../../theme/code';
+import { Button } from '../../components/Button';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { useToast } from '../../components/Toast';
+import { useSkills } from '../../hooks/useDaemonData';
+import { toastFailed } from '../../../../common/toastSpec.mjs';
+import { SKILL_OFF_REASON, skillSwitch } from '../../../../common/toolSwitchRules.mjs';
+import { useEventEffect } from '../../hooks/useEvents';
 
 function idList(names, missing = () => false) {
   return names.flatMap((n, i) => [
@@ -38,6 +45,30 @@ export function SkillDetail({ profile: id, name, category, embedded = false, onB
   const [loading, setLoading] = useState(true);
   const holding = useBusyVisible(loading);
   const { att } = useAttention(id);
+  const skills = useSkills(id);
+  const toast = useToast();
+  const [confirming, setConfirming] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [reload, setReload] = useState(0);
+  useEventEffect(['config_changed'], (ev) => {
+    if (id && ev?.data?.profile === String(id)) setReload((n) => n + 1);
+  });
+  const row = (skills.data?.skills ?? []).find((s) => s.name === String(name) && (s.category ?? '') === String(category ?? '')) ?? null;
+  const sw = skillSwitch(row);
+  const apply = async (disabled) => {
+    setConfirming(false);
+    setSwitching(true);
+    try {
+      await call('host.skills.set_disabled', { profile: String(id), name: String(name), disabled });
+      toast({ title: `${String(name)} ${disabled ? 'off' : 'on'} — applies from the next turn`, kind: 'success', subject: String(id) });
+    } catch (e) {
+      toast(toastFailed(`Could not turn ${String(name)} ${disabled ? 'off' : 'on'}`, e?.message ?? e, { subject: String(id) }));
+    } finally {
+      setSwitching(false);
+      (skills.invalidate ?? skills.refresh)?.();
+      setReload((n) => n + 1);
+    }
+  };
 
   useEffect(() => {
     if (!id || !name) {
@@ -55,17 +86,18 @@ export function SkillDetail({ profile: id, name, category, embedded = false, onB
       })
       .catch(() => {
         if (cancelled) return;
-        setDetail(null);
+        if (!reload) setDetail(null);
         setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [id, name, category, call]);
+  }, [id, name, category, call, reload]);
 
   const flag = skillItem(att, detail?.category || (category ? String(category) : null), String(name));
   const banner = flag ? skillBanner(flag) : null;
-  const status = detail ? statusLabel(detail.status) : null;
+  const staleOff = detail?.reason === SKILL_OFF_REASON && row?.disabled === false;
+  const status = !detail ? null : detail.status === 'invalid' ? 'invalid' : sw.word === 'off' ? 'off' : staleOff ? 'active' : statusLabel(detail.status);
   const reason = detail?.reason ?? '';
   const requires = Array.isArray(detail?.requires) ? detail.requires : [];
   const tools = Array.isArray(detail?.tools) ? detail.tools : [];
@@ -92,8 +124,18 @@ export function SkillDetail({ profile: id, name, category, embedded = false, onB
             stateTone={status === 'invalid' ? 'danger' : null}
             id={detail.category ? `${detail.category}/${detail.name ?? String(name)}` : detail.name ?? String(name)}
           />
+          {sw.action ? (
+            <Button
+              title={sw.action}
+              accessibilityLabel={`${sw.action} ${String(name)}`}
+              variant={sw.turningOff ? 'secondary' : 'primary'}
+              fullWidth
+              loading={switching}
+              onPress={() => (sw.turningOff && sw.jobs > 0 ? setConfirming(true) : apply(sw.turningOff))}
+            />
+          ) : null}
 
-          {status !== 'active' && reason && !banner ? (
+          {status !== 'active' && status !== 'off' && reason && !banner ? (
             <Text
               accessibilityRole="alert"
               style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.sm, lineHeight: fontSizes.sm * lineHeights.normal, color: status === 'invalid' ? colors.dangerText : colors.ink2 }}
@@ -105,6 +147,8 @@ export function SkillDetail({ profile: id, name, category, embedded = false, onB
           <FactTable
             rows={[
               { label: 'About', value: detail.description || null },
+              status === 'off' ? { label: 'State', value: 'Off: left out of the skills index and refused when run. Applies from the next turn.' } : null,
+              status === 'off' && sw.jobs ? { label: 'Jobs', value: `${sw.jobs} scheduled ${sw.jobs === 1 ? 'job uses' : 'jobs use'} it` } : null,
               { label: 'Requires', value: requires.length ? idList(requires.map((r) => r.name), (n) => requires.some((r) => r.name === n && !r.resolved)) : null },
               { label: 'Tools', value: tools.length ? idList(tools.map((t) => String(t).replace('__', '.'))) : null },
               { label: 'Keywords', value: Array.isArray(detail.keywords) && detail.keywords.length ? detail.keywords.join(', ') : null },
@@ -145,6 +189,15 @@ export function SkillDetail({ profile: id, name, category, embedded = false, onB
           )}
         </ScrollView>
       )}
+      <ConfirmDialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        title={`Turn off ${String(name)}?`}
+        body={`${sw.jobs} scheduled ${sw.jobs === 1 ? 'job uses' : 'jobs use'} this skill. While it is off, their runs that call it fail. It applies from the next turn.`}
+        typed={false}
+        confirmLabel="Turn off"
+        onConfirm={() => apply(true)}
+      />
     </View>
   );
 }

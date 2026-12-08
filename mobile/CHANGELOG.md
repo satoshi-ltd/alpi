@@ -16,6 +16,7 @@ compatible alpi version.
 
 ## Unreleased
 
+- On a tool's or a skill's page, an admin connection turns it off and back on with one wide Disable or Enable button, as a job page pauses a job; off rows read off, a tool a config pattern denies stays read-only and names the entry, and turning off something risky or a skill that jobs use asks first. Needs alpi ≥ 0.20.8 for the switches; with an older daemon the pages stay read-only.
 - A profile's Tools list shows the Knowledge category in its place among the others instead of last.
 - With the daemon unreachable, the offline banner, the composer and the inbox hold still between retries instead of blinking every four seconds; retries slow to every 30 seconds and pause while the app is in the background.
 - With biometric unlock on, "Allow once" or "Deny" on a notification asks for Face ID or the fingerprint before it answers; refused, the app opens on the request behind the lock.

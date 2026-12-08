@@ -37,6 +37,11 @@ describe('Button accessibility', () => {
     fireEvent.click(button);
     expect(onPress).toHaveBeenCalledTimes(1);
   });
+
+  it('takes a fuller accessible name than its title when given one', () => {
+    render(<Button title="Disable" accessibilityLabel="Disable web_fetch" onPress={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Disable web_fetch' }).textContent).toBe('Disable');
+  });
 });
 
 

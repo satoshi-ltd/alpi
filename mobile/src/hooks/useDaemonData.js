@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 
 import { defaultAsTwin } from '../../../common/shapes.mjs';
 import { useEndpoint } from '../lib/EndpointContext';
+import { useEventEffect } from './useEvents';
 import { useTheme } from '../theme/ThemeContext';
 import { quiet } from '../lib/settled';
 import { DETAIL_ONLY_FIELDS, applyEditsToRows, editClock, releaseLanded, useProfileEdits } from '../lib/optimisticProfiles';
@@ -543,22 +544,29 @@ export function useProfileStorage(profile, opts = {}) {
   );
 }
 
+export function useRefreshOnConfigChange(result, profile) {
+  useEventEffect(['config_changed'], (ev) => {
+    if (profile && ev?.data?.profile === profile) (result.invalidate ?? result.refresh)?.();
+  });
+  return result;
+}
+
 export function useSkills(profile, opts = {}) {
-  return usePolledCall(
+  return useRefreshOnConfigChange(usePolledCall(
     'host.skills.list',
     { profile },
     [profile, opts.skipWhen],
     { skipWhen: !profile || opts.skipWhen },
-  );
+  ), profile);
 }
 
 export function useTools(profile, opts = {}) {
-  return usePolledCall(
+  return useRefreshOnConfigChange(usePolledCall(
     'host.tools.list',
     { profile },
     [profile, opts.skipWhen],
     { skipWhen: !profile || opts.skipWhen },
-  );
+  ), profile);
 }
 
 export function useEmailAccounts(profile, opts = {}) {

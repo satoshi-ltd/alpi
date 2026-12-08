@@ -68,6 +68,7 @@ vi.mock('../src/components/KeyboardPane', () => ({ KeyboardPane: ({ children }) 
 vi.mock('../src/hooks/useMemoryEditor', () => ({ useMemoryEditor: (id, name) => { h.editorArgs.push(name); return h.editor; } }));
 vi.mock('../src/hooks/useMasterDetail', () => ({ useMasterDetail: () => globalThis.__wide === true }));
 vi.mock('../src/hooks/useDaemonData', () => ({ useSkills: () => h.skills, useProfileMemory: () => h.mem }));
+vi.mock('../src/components/ConfirmDialog', () => ({ ConfirmDialog: () => null, Bold: ({ children }) => children }));
 vi.mock('../src/lib/EndpointContext', () => ({ useEndpoint: () => ({ call: async (_m, params) => ({ skill: { ...h.detail, category: params.category } }) }) }));
 
 import SkillsList from '../app/profile/[id]/brain/skills/index.jsx';

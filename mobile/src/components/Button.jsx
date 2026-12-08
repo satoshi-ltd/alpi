@@ -23,6 +23,7 @@ export function Button({
   loading = false,
   disabled = false,
   accent,
+  accessibilityLabel,
 }) {
   const { colors, fonts, fontSizes } = useTheme();
   const [focused, focusHandlers] = useFocusRing();
@@ -43,7 +44,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled: blocked, busy: loading }}
       onPress={onPress}
       disabled={blocked}
