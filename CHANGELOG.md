@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.20.10 — 2026-12-09 — a connection can end on a date
+
+- A connection can be given an end: `alpi setup → Connections` asks for one when it creates a connection (never, or 1, 7, 30 or 90 days, ending at the close of that day) and its detail changes or removes it, for connections made before too. The list shows "ends in 7 days" or "ended".
+- Past its end, every device of the connection stops working and its open sockets close; nothing is deleted. Moving the end or removing it brings every device back without pairing again (unless `host.token_ttl_days` ran out for a device meanwhile). A new device cannot be added to an ended connection.
+- `host.connections.create` and `host.connections.update` take `expires_at` (a timestamp; `null` removes it), and the connection rows carry `expires_at` and `expired`, so the apps can offer the same next.
+- An ended connection reaches the apps as a disabled one (`connection-disabled`, with `ended: true`), so apps released before this keep their pairing; the daemon's log says `connection expired`.
+
 ## v0.20.9 — 2026-12-09 — a web front end keeps adding people after a quiet spell
 
 - `host.token_ttl_days` no longer expires a provisioner device of a member connection, the one a web front end adds its users' devices through. It connects only when someone new arrives, so after that many days without a new person the front end could no longer add anyone, and nothing said why. One that had already lapsed works again after the upgrade, without pairing.

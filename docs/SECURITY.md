@@ -320,7 +320,9 @@ not reach.
   `connections.yaml` rejects everything. Pairing hands out a one-time grant
   that expires in ten minutes and can be exchanged exactly once; the daemon
   stores only SHA-256 digests of grants and device tokens, so a copy of the
-  store is not a credential. Devices can be revoked independently, may
+  store is not a credential. A connection can carry an end (`expires_at`):
+  past it, every device of the connection stops authenticating until the end
+  is moved or cleared. Devices can be revoked independently, may
   expire after `host.token_ttl_days` of inactivity (except a provisioning
   device on a member connection, which stays valid until revoked or until its
   connection is disabled, so provisioning belongs only on the server that needs

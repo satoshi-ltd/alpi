@@ -554,6 +554,30 @@ async def test_delegate_rejects_unknown_connection(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
+async def test_delegate_refuses_an_ended_connection(monkeypatch) -> None:
+    import time
+
+    from alpi.host import chat as dc
+    from alpi.host import connections
+
+    monkeypatch.setattr(connections, "list_connections", lambda: [{
+        "id": "conn_guest",
+        "status": "active",
+        "role": "admin",
+        "profile_scope": [],
+        "expires_at": int(time.time()) - 5,
+    }])
+    with pytest.raises(host_server.HandlerError) as error:
+        await dc._data_chat_delegate({
+            "profile": "smith",
+            "connection_id": "conn_guest",
+            "text": "audit",
+            "request_id": "ended",
+        }, host_server.Server(home=Path("/tmp")), lambda frame: None)
+    assert error.value.data == {"detail": "active connection not found"}
+
+
+@pytest.mark.asyncio
 async def test_delegate_preserves_member_profile_scope(monkeypatch) -> None:
     from alpi.host import chat as dc
     from alpi.host import connections

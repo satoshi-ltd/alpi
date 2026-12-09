@@ -3047,6 +3047,8 @@ def _devices_setup(h: Path) -> None:
             items.append(None)
             for last_seen, public, summary in shown:
                 state = " · disabled" if public["status"] == "disabled" else ""
+                if public.get("expires_at"):
+                    state += f" · {_format_connection_end(public['expires_at']).split(' · ')[0]}"
                 hint = (
                     f"{public['role']}{state} · {len(public['devices'])} devices · "
                     f"{int(summary.get('sessions') or 0)} sessions · "
@@ -3119,6 +3121,53 @@ def _format_last_seen(epoch) -> str:
     if delta < 86400:
         return f"{delta // 3600}h ago"
     return f"{delta // 86400}d ago"
+
+
+def _format_connection_end(expires_at) -> str:
+    if not expires_at:
+        return "never"
+    import datetime as _dt
+    import time as _time
+
+    end = _dt.datetime.fromtimestamp(int(expires_at)).astimezone()
+    date = f"{end.day} {end.strftime('%b')}"
+    if int(expires_at) <= int(_time.time()):
+        return f"ended {date}"
+    days = (end.date() - _dt.datetime.now().astimezone().date()).days
+    if days <= 0:
+        return f"ends today · {date}"
+    if days == 1:
+        return f"ends tomorrow · {date}"
+    return f"ends in {days} days · {date}"
+
+
+_END_UNCHANGED = object()
+
+
+def _choose_connection_end(h: Path | None, label: str, current=None, role: str = "member"):
+    """Return a timestamp, None for no end, or _END_UNCHANGED when cancelled."""
+    from alpi import ui
+    from alpi.host import connections as connections_mod
+
+    entries: list = [("Never", "never", "until you disable or delete it")]
+    for days in connections_mod.END_PRESET_DAYS:
+        end = connections_mod.end_after_days(days)
+        entries.append((f"In {days} day{'s' if days > 1 else ''}", days, _format_connection_end(end).split(" · ")[-1]))
+    choice = ui.menu(
+        ui.crumb("setup", "connections", label, "access ends"),
+        entries,
+        subtitle=" · ".join(filter(None, (
+            f"now: {_format_connection_end(current)}" if current else "every device of the connection stops then",
+            "admin: the local console still reaches the daemon after it ends" if role == "admin" else "",
+        ))),
+        home=h,
+        close="Cancel",
+    )
+    if choice is None:
+        return _END_UNCHANGED
+    if choice == "never":
+        return None
+    return connections_mod.end_after_days(int(choice))
 
 
 def _connection_profile_scope(h: Path, current: list[str] | None = None) -> list[str] | None:
@@ -3241,9 +3290,13 @@ def _device_add(h: Path, endpoints: list[dict[str, str]]) -> None:
         ):
             session_scope = "device"
 
+    expires_at = _choose_connection_end(h, label or "connection", role=role)
+    if expires_at is _END_UNCHANGED:
+        return ui.cancelled()
+
     connection, pairing = connections_mod.create_pairing_connection(
         label=label or "connection", role=role, profile_scope=profile_scope,
-        session_scope=session_scope,
+        session_scope=session_scope, expires_at=expires_at,
     )
 
     import io
@@ -3274,6 +3327,7 @@ def _device_add(h: Path, endpoints: list[dict[str, str]]) -> None:
     ui._console.print(buf.getvalue())
     ui._console.print(f"[dim]label:    [/dim] {connection['label']}")
     ui._console.print(f"[dim]role:     [/dim] {connection['role']}")
+    ui._console.print(f"[dim]access:   [/dim] {_format_connection_end(connection.get('expires_at'))}")
     ui._console.print("[dim]status:   [/dim] pending · expires in 10 minutes")
     _print_pairing_link(link, "desktop:  ")
     ui._console.print("")
@@ -3475,6 +3529,7 @@ def _device_detail(h: Path, connection_id: str) -> None:
             ("Profiles", "noop", profiles_display),
             ("Session scope", "session_scope", "per device" if session_scope == "device" else "per connection"),
             ("Status", "noop", public["status"]),
+            ("Access ends", "expires", _format_connection_end(public.get("expires_at"))),
             ("Last seen", "noop", _format_last_seen(public.get("last_seen"))),
             ("Sessions", "noop", str(int(summary.get("sessions") or 0))),
             (
@@ -3540,6 +3595,12 @@ def _device_detail(h: Path, connection_id: str) -> None:
                 connection_id, provisioner=provisioner,
             )
             _show_connection_pairing(h, endpoint, connection, pairing)
+        elif choice == "expires":
+            expires_at = _choose_connection_end(
+                None, public["label"], public.get("expires_at"), public["role"],
+            )
+            if expires_at is not _END_UNCHANGED:
+                connections_mod.update_connection(connection_id, expires_at=expires_at)
         elif choice == "session_scope":
             target_scope = "connection" if session_scope == "device" else "device"
             prompt = (

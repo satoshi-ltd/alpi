@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import secrets
 import threading
@@ -94,7 +95,7 @@ AUDITED_METHODS = frozenset({
 _COMMON_TARGET_KEYS = ("profile",)
 _TARGET_KEYS_BY_PREFIX = {
     "host.connections.": (
-        "connection_id", "device_id", "pairing_id", "status", "role", "profiles", "name",
+        "connection_id", "device_id", "pairing_id", "status", "role", "profiles", "name", "expires_at",
     ),
     "host.devices.": ("token_id", "role", "profiles"),
     "host.providers.": ("profile", "provider", "key", "model"),
@@ -162,7 +163,7 @@ def _safe_target(
     result = (response or {}).get("result")
     if isinstance(result, dict):
         for key in allowed:
-            if key not in candidates and key in result:
+            if key not in candidates and key in result and key != "expires_at":
                 candidates[key] = result[key]
     target: dict[str, Any] = {}
     for key in allowed:
@@ -175,6 +176,10 @@ def _safe_target(
                 target[key] = profiles
         elif key == "paused" and isinstance(value, bool):
             target[key] = value
+        elif key == "expires_at" and key in candidates:
+            finite = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+            if value is None or finite:
+                target[key] = int(value) if finite else None
     return target
 
 

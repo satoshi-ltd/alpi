@@ -892,7 +892,15 @@ listener other alpis use for `link.*` and `workgroup.*`.
 #### Connections and device credentials (`alpi/host/connections.py`)
 
 The store lives at `~/.alpi/host/connections.yaml` (mode 0600). A connection
-is the operational identity: `{id, label, role, profile_scope, status}`. Its
+is the operational identity: `{id, label, role, profile_scope, status,
+expires_at}`. `expires_at` (epoch seconds, optional) is judged on read, like
+`host.token_ttl_days`: once it has passed, every device of the connection stops
+authenticating (`connection-expired`), its live sockets drop on the next
+authorization pass, `add_device` and pairing exchanges are refused, and nothing
+is written; `status` stays `active`, so moving the end or clearing it brings
+every device back without pairing (unless `host.token_ttl_days` lapsed for a device
+meanwhile: an ended device does not refresh `last_seen`). An unreadable value counts
+as no end. Its
 `devices[]` each hold the SHA-256 digest of a separate opaque token
 (`token_hash`; the cleartext exists only on the client) plus self-reported
 client/name/version metadata and `last_seen`. Auth hashes the presented token
@@ -983,7 +991,10 @@ those over WS).
 Lifecycle:
 
 - **Create connection**: `host.connections.create(label, role, profiles,
-  session_scope?)` creates the parent identity and a ten-minute one-time grant.
+  session_scope?, expires_at?)` creates the parent identity and a ten-minute one-time grant.
+  `expires_at` must be a future timestamp at most a century ahead (`invalid-params`
+  otherwise); `alpi setup` offers never or 1, 7, 30 or 90 days, ending at the
+  close of that local day.
   The grant is embedded in the QR/link shown by `alpi setup → Connections → New
   connection`. The default role is `member`; the default scope is `connection`.
 - **Add device**: `host.connections.add_device(connection_id, provisioner?)`
@@ -999,11 +1010,17 @@ Lifecycle:
 - **Observe / cancel**: local/admin callers use
   `host.connections.pairing_status` and `host.connections.cancel_pairing`.
 - **Update / disable**: `host.connections.update` changes label, role,
-  profile scope or session scope. `host.connections.set_status` disables or enables every
+  profile scope, session scope or `expires_at` (a timestamp sets or moves the end,
+  `null` clears it, an absent key keeps it; any connection, including those made
+  before the field existed). `host.connections.list` and `host.connections.summary`
+  rows always carry `expires_at` (`null` when unset) and `expired`; clients offer
+  the end only when the key is present. `host.connections.set_status` disables or enables every
   linked credential without deleting sessions or usage.
 - **Use**: every WS request carries `auth_token`. Fail =
   JSON-RPC `{code: -32000, message: "auth-failed"}` and the
-  connection closes; the mobile app's auth-failed handler wipes
+  connection closes; an ended connection answers `data: {reason:
+  "connection-disabled", ended: true}`, so a client keeps its token as it does
+  for a disabled one; the mobile app's auth-failed handler wipes
   its endpoint and bounces back to the pair screen.
 - **Revoke / delete**: `host.connections.revoke_device` invalidates one
   device. `host.connections.delete` tombstones the parent and clears every

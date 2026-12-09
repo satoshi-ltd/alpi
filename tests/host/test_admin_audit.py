@@ -596,3 +596,23 @@ async def test_a_registration_the_handler_rejects_is_audited(
     assert len(entries) == 1
     assert entries[0]["method"] == "host.connections.register_device"
     assert entries[0]["result"] == "error"
+
+
+@pytest.mark.asyncio
+async def test_a_connection_end_is_recorded_when_set_or_cleared(tmp_path: Path) -> None:
+    import time
+
+    server = host_server.Server(home=tmp_path)
+    connections.register(server)
+    row, _device = connections.create_connection("Ana")
+    end = int(time.time()) + 86400
+
+    await _request(server, {"id": "a", "method": "host.connections.update", "params": {"connection_id": row["id"], "expires_at": end}})
+    await _request(server, {"id": "b", "method": "host.connections.update", "params": {"connection_id": row["id"], "expires_at": None}})
+
+    await _request(server, {"id": "c", "method": "host.connections.add_device", "params": {"connection_id": row["id"]}})
+
+    assert all("expires_at" not in e["target"] for e in _entries(tmp_path) if e["method"] == "host.connections.add_device")
+    targets = [e["target"] for e in _entries(tmp_path) if e["method"] == "host.connections.update"]
+    assert {"connection_id": row["id"], "expires_at": end} in targets
+    assert {"connection_id": row["id"], "expires_at": None} in targets

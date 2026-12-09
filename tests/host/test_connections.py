@@ -2104,3 +2104,246 @@ async def test_pairing_resolves_the_network_off_the_event_loop(monkeypatch, tmp_
     await connections._add_device({"connection_id": row["id"]}, Server(tmp_path))
 
     assert len(threads) >= 2 and threading.get_ident() not in threads
+
+
+def _stub_network(monkeypatch) -> None:
+    from alpi.host import network
+
+    monkeypatch.setattr(network, "resolve_host_endpoints", lambda _home: [{"url": "ws://100.64.10.2:49200", "label": "Direct"}])
+    monkeypatch.setattr(network, "resolve_host_endpoint", lambda _home: ("100.64.10.2", "tailscale"))
+    monkeypatch.setattr(network, "resolve_host_tcp_port", lambda _home: 49200)
+    monkeypatch.setattr(network, "resolve_host_pairing_name", lambda _home: "Alpi Host")
+
+
+def _end(connection_id: str, value) -> None:
+    data = connections.load_store()
+    for row in data["connections"]:
+        if row["id"] == connection_id:
+            row["expires_at"] = value
+    connections.save_store(data)
+
+
+def test_an_ended_connection_stops_authenticating_and_comes_back_when_extended(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    from alpi.host import server as host_server
+
+    _root(monkeypatch, tmp_path)
+    row, device = connections.create_connection("Ana", expires_at=int(time.time()) + DAY)
+    other, other_device = connections.create_connection("front-desk")
+    assert connections.authenticate(device["token"], min_interval=10**9).valid
+
+    _end(row["id"], int(time.time()) - 5)
+    before = connections.store_path().read_text()
+
+    auth = connections.authenticate(device["token"], min_interval=10**9)
+    assert auth.valid is False and auth.reason == "connection-expired"
+    assert (auth.connection_id, auth.device_id) == (row["id"], device["id"])
+    assert host_server._active_authorizations() == {(other["id"], other_device["id"])}
+    assert connections.store_path().read_text() == before
+    public = connections.public_connection(next(r for r in connections.list_connections() if r["id"] == row["id"]))
+    assert public["expired"] is True and public["status"] == "active"
+
+    assert connections.update_connection(row["id"], expires_at=connections.end_after_days(7))
+    assert connections.authenticate(device["token"], min_interval=10**9).valid
+    assert connections.update_connection(row["id"], expires_at=None)
+    assert connections.list_connections()[0]["expires_at"] is None
+
+
+@pytest.mark.parametrize("stored", ["soon", True, -5, 0, float("nan"), [1], 10**14])
+def test_an_unreadable_end_never_ends_a_connection(monkeypatch, tmp_path: Path, stored) -> None:
+    _root(monkeypatch, tmp_path)
+    row, device = connections.create_connection("Ana")
+    _end(row["id"], stored)
+
+    assert connections.list_connections()[0]["expires_at"] is None
+    assert connections.authenticate(device["token"], min_interval=10**9).valid
+
+
+@pytest.mark.asyncio
+async def test_create_takes_a_future_end_and_refuses_anything_else(monkeypatch, tmp_path: Path) -> None:
+    _root(monkeypatch, tmp_path)
+    _stub_network(monkeypatch)
+    now = int(time.time())
+
+    for bad in (now - 1, "2026-12-31", True, now + 101 * 365 * DAY, float("inf")):
+        with pytest.raises(HandlerError) as error:
+            await connections._create({"label": "Ana", "expires_at": bad}, Server(tmp_path))
+        assert error.value.code == -32602
+    assert connections.list_connections() == []
+
+    await connections._create({"label": "Ana", "expires_at": now + 7 * DAY}, Server(tmp_path))
+    await connections._create({"label": "Bo", "expires_at": None}, Server(tmp_path))
+    ends = {r["label"]: r["expires_at"] for r in connections.list_connections()}
+    assert ends == {"Ana": now + 7 * DAY, "Bo": None}
+
+
+@pytest.mark.asyncio
+async def test_update_sets_moves_clears_and_keeps_the_end(monkeypatch, tmp_path: Path) -> None:
+    _root(monkeypatch, tmp_path)
+    row, _device = connections.create_connection("Ana")
+    now = int(time.time())
+
+    await connections._update({"connection_id": row["id"], "expires_at": now + DAY}, Server(tmp_path))
+    assert connections.list_connections()[0]["expires_at"] == now + DAY
+    await connections._update({"connection_id": row["id"], "label": "Ana B"}, Server(tmp_path))
+    assert connections.list_connections()[0]["expires_at"] == now + DAY
+    await connections._update({"connection_id": row["id"], "expires_at": now + 30 * DAY}, Server(tmp_path))
+    assert connections.list_connections()[0]["expires_at"] == now + 30 * DAY
+    with pytest.raises(HandlerError) as error:
+        await connections._update({"connection_id": row["id"], "expires_at": now - DAY}, Server(tmp_path))
+    assert error.value.code == -32602
+    assert connections.list_connections()[0]["expires_at"] == now + 30 * DAY
+    await connections._update({"connection_id": row["id"], "expires_at": None}, Server(tmp_path))
+    assert connections.list_connections()[0]["expires_at"] is None
+
+
+@pytest.mark.asyncio
+async def test_an_ended_connection_takes_no_new_device(monkeypatch, tmp_path: Path) -> None:
+    _root(monkeypatch, tmp_path)
+    _stub_network(monkeypatch)
+    row, _device = connections.create_connection("Ana", expires_at=int(time.time()) + DAY)
+    _row, grant = connections.create_device_pairing(row["id"])
+    _end(row["id"], int(time.time()) - 5)
+
+    with pytest.raises(HandlerError) as error:
+        await connections._add_device({"connection_id": row["id"]}, Server(tmp_path))
+    assert error.value.code == -32602
+    with pytest.raises(connections.PairingExchangeError) as refused:
+        connections.exchange_pairing(grant["token"], client="mobile", name="phone", app_version="1")
+    assert refused.value.reason == "connection-expired"
+    assert len(connections.list_connections()[0]["devices"]) == 1
+
+
+def test_list_and_summary_rows_always_carry_the_end(monkeypatch, tmp_path: Path) -> None:
+    from alpi.host.usage import connections_summary
+
+    _root(monkeypatch, tmp_path)
+    connections.create_connection("Ana", expires_at=int(time.time()) - 5)
+    connections.create_connection("Bo")
+
+    rows = {r["label"]: r for r in connections_summary()["connections"]}
+    assert rows["Host"]["expires_at"] is None and rows["Host"]["expired"] is False
+    assert rows["Ana"]["expired"] is True and rows["Ana"]["expires_at"]
+    assert rows["Bo"]["expires_at"] is None and rows["Bo"]["expired"] is False
+
+
+def test_an_ended_connection_reaches_clients_as_disabled_so_they_keep_their_token() -> None:
+    from alpi.host import server as host_server
+
+    assert host_server._auth_failure_data("connection-expired") == {"reason": "connection-disabled", "ended": True}
+    assert host_server._auth_failure_data("token-expired") == {"reason": "token-expired"}
+
+
+@pytest.fixture
+def madrid_clock(monkeypatch):
+    monkeypatch.setenv("TZ", "Europe/Madrid")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+@pytest.mark.parametrize("start, days, last", [
+    ((2026, 3, 20), 30, (2026, 4, 19)),
+    ((2026, 3, 20), 90, (2026, 6, 18)),
+    ((2026, 10, 20), 7, (2026, 10, 27)),
+])
+def test_a_preset_ends_on_its_own_day_across_a_clock_change(madrid_clock, start, days, last) -> None:
+    noon = time.mktime((*start, 12, 0, 0, 0, 0, -1))
+    end = time.localtime(connections.end_after_days(days, noon))
+    assert (end.tm_year, end.tm_mon, end.tm_mday, end.tm_hour, end.tm_min) == (*last, 23, 59)
+    assert cli._format_connection_end(connections.end_after_days(days)).startswith(f"ends in {days} days")
+
+
+def test_a_preset_ends_at_the_close_of_the_local_day() -> None:
+    import datetime as dt
+
+    noon = dt.datetime(2026, 12, 9, 12, 0).astimezone().timestamp()
+    end = dt.datetime.fromtimestamp(connections.end_after_days(7, noon)).astimezone()
+    assert (end.date(), end.hour, end.minute) == (dt.date(2026, 12, 16), 23, 59)
+
+
+def test_console_new_connection_asks_for_the_end_and_stores_it(monkeypatch, tmp_path: Path) -> None:
+    root = _root(monkeypatch, tmp_path)
+    titles = []
+
+    def menu(title, entries, **_kwargs):
+        titles.append(title)
+        if "access ends" in title:
+            assert [e[0] for e in entries] == ["Never", "In 1 day", "In 7 days", "In 30 days", "In 90 days"]
+            return 7
+        return entries[0][1]
+
+    monkeypatch.setattr(ui, "menu", menu)
+    monkeypatch.setattr(ui, "text", lambda *_a, **_k: "Ana")
+    monkeypatch.setattr(ui, "confirm", lambda *_a, **_k: False)
+    monkeypatch.setattr(ui, "press_enter", lambda *_a, **_k: None)
+    monkeypatch.setattr(cli, "_connection_profile_scope", lambda *_a, **_k: [])
+    monkeypatch.setattr(cli, "resolve_host_pairing_name", lambda _h: "Alpi Host", raising=False)
+
+    cli._device_add(root, [{"url": "ws://100.64.10.2:49200", "label": "Direct"}])
+
+    stored = connections.list_connections(include_deleted=True)[0]
+    assert stored["label"] == "Ana"
+    assert stored["expires_at"] == connections.end_after_days(7)
+    assert any("access ends" in title for title in titles)
+
+
+def test_console_new_connection_cancelled_at_the_end_creates_nothing(monkeypatch, tmp_path: Path) -> None:
+    root = _root(monkeypatch, tmp_path)
+    monkeypatch.setattr(ui, "menu", lambda title, entries, **_k: None if "access ends" in title else entries[0][1])
+    monkeypatch.setattr(ui, "text", lambda *_a, **_k: "Ana")
+    monkeypatch.setattr(ui, "confirm", lambda *_a, **_k: False)
+    monkeypatch.setattr(cli, "_connection_profile_scope", lambda *_a, **_k: [])
+
+    cli._device_add(root, [{"url": "ws://100.64.10.2:49200", "label": "Direct"}])
+
+    assert connections.list_connections(include_deleted=True) == []
+
+
+def test_console_detail_shows_changes_and_removes_the_end(monkeypatch, tmp_path: Path) -> None:
+    root = _root(monkeypatch, tmp_path)
+    row, _device = connections.create_connection("Ana")
+    menus = []
+    choices = iter(["expires", 30, "expires", "never", None])
+
+    def menu(_title, entries, **_kwargs):
+        menus.append(entries)
+        return next(choices)
+
+    monkeypatch.setattr(ui, "menu", menu)
+
+    cli._device_detail(root, row["id"])
+
+    rows = [e for e in menus[0] if isinstance(e, tuple) and len(e) == 3]
+    assert ("Access ends", "expires", "never") in rows
+    after_set = {e[0]: e[2] for e in menus[2] if isinstance(e, tuple) and len(e) == 3}
+    assert after_set["Access ends"].startswith("ends in ")
+    assert connections.list_connections()[0]["expires_at"] is None
+
+
+def test_console_end_wording(monkeypatch) -> None:
+    now = time.time()
+    assert cli._format_connection_end(None) == "never"
+    assert cli._format_connection_end(int(now) - 60).startswith("ended ")
+    assert cli._format_connection_end(connections.end_after_days(1)).startswith("ends tomorrow · ")
+    assert cli._format_connection_end(connections.end_after_days(7)).startswith("ends in 7 days · ")
+
+
+def test_console_warns_in_the_end_menu_when_the_connection_is_admin(monkeypatch, tmp_path: Path) -> None:
+    root = _root(monkeypatch, tmp_path)
+    row, _device = connections.create_connection("ops", role="admin")
+    subtitles = []
+    choices = iter(["expires", 7, None])
+
+    def menu(_title, _entries, **kwargs):
+        subtitles.append(kwargs.get("subtitle", ""))
+        return next(choices)
+
+    monkeypatch.setattr(ui, "menu", menu)
+
+    cli._device_detail(root, row["id"])
+
+    assert "local console still reaches the daemon" in subtitles[1]
+    assert connections.list_connections()[0]["expires_at"] == connections.end_after_days(7)

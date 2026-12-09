@@ -53,9 +53,15 @@ _pending_migration: tuple[str, str] | None = None
 _ttl_cache: tuple[tuple[str, int, int] | None, int] | None = None
 _MAX_TTL_DAYS = 36500
 _MISSING = object()
+END_PRESET_DAYS = (1, 7, 30, 90)
+_MAX_END_SECONDS = _MAX_TTL_DAYS * 86400
 
 
 class StoreUnavailable(Exception):
+    pass
+
+
+class ConnectionEnded(Exception):
     pass
 
 
@@ -213,6 +219,42 @@ def device_expired(device: dict[str, Any], ttl_seconds: int, now: int | None = N
     return (now if now is not None else int(time.time())) - reference > ttl_seconds
 
 
+def _expires_at(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    if (
+        isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
+        or value <= 0 or value > time.time() + _MAX_END_SECONDS
+    ):
+        log.warning("ignoring unreadable connection expires_at: %r", value)
+        return None
+    return int(value)
+
+
+def connection_ended(row: dict[str, Any], now: int | None = None) -> bool:
+    end = row.get("expires_at")
+    return end is not None and end <= (now if now is not None else int(time.time()))
+
+
+def end_after_days(days: int, now: float | None = None) -> int:
+    import datetime as _dt
+
+    start = _dt.datetime.fromtimestamp(now if now is not None else time.time())
+    last_day = start.date() + _dt.timedelta(days=days)
+    return int(_dt.datetime.combine(last_day, _dt.time(23, 59, 59)).timestamp())
+
+
+def validate_expires_at(value: Any, now: int | None = None) -> int:
+    now = now if now is not None else int(time.time())
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError("expires_at must be a unix timestamp in seconds")
+    if value <= now:
+        raise ValueError("expires_at must be in the future")
+    if value > now + _MAX_END_SECONDS:
+        raise ValueError("expires_at is more than a century ahead")
+    return int(value)
+
+
 def _role(value: Any) -> str:
     value = str(value or "").strip().lower()
     return value if value in _VALID_ROLES else "member"
@@ -350,6 +392,7 @@ def _normalise_connection(row: Any) -> dict[str, Any] | None:
         "devices": devices,
         "pairings": pairings,
         "deleted_at": int(row["deleted_at"]) if row.get("deleted_at") else None,
+        "expires_at": _expires_at(row.get("expires_at")),
     }
 
 
@@ -692,6 +735,8 @@ def public_connection(row: dict[str, Any]) -> dict[str, Any]:
         "role": row.get("role") or "member",
         "profile_scope": list(row.get("profile_scope") or []),
         "session_scope": _session_scope(row.get("session_scope")),
+        "expires_at": row.get("expires_at"),
+        "expired": connection_ended(row),
         "devices": devices,
     }
 
@@ -728,7 +773,7 @@ def _new_pairing(now: int, provisioner: bool = False) -> tuple[dict[str, Any], d
 
 def create_pairing_connection(
     label: str, *, role: str = "member", profile_scope: list[str] | None = None,
-    session_scope: str = "connection",
+    session_scope: str = "connection", expires_at: int | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     with _locked():
         data = _load_inside_lock()
@@ -744,6 +789,7 @@ def create_pairing_connection(
             "session_scope": _session_scope(session_scope),
             "devices": [],
             "pairings": [stored_pairing],
+            "expires_at": expires_at,
         })
         data["connections"].append(connection)
         _atomic_write(data)
@@ -761,6 +807,8 @@ def create_device_pairing(
         )
         if connection is None:
             raise KeyError(connection_id)
+        if connection_ended(connection):
+            raise ConnectionEnded(connection_id)
         stored_pairing, pairing = _new_pairing(int(time.time()), provisioner=provisioner)
         connection["pairings"].append(stored_pairing)
         _atomic_write(data)
@@ -814,6 +862,8 @@ def exchange_pairing(
                     raise PairingExchangeError("pairing-used")
                 if status != "pending" or connection.get("status") != "active":
                     raise PairingExchangeError("pairing-invalid")
+                if connection_ended(connection, now):
+                    raise PairingExchangeError("connection-expired")
                 clean_client = client if client in _VALID_CLIENTS else "unknown"
                 device, issued = _mint_device(
                     32,
@@ -880,7 +930,7 @@ def cancel_pairing(connection_id: str, pairing_id: str) -> bool:
 
 def create_connection(
     label: str, *, role: str = "member", profile_scope: list[str] | None = None,
-    session_scope: str = "connection",
+    session_scope: str = "connection", expires_at: int | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     with _locked():
         data = _load_inside_lock()
@@ -895,6 +945,7 @@ def create_connection(
             "profile_scope": [] if _role(role) == "admin" else list(profile_scope or []),
             "session_scope": _session_scope(session_scope),
             "devices": [device],
+            "expires_at": expires_at,
         })
         data["connections"].append(connection)
         _atomic_write(data)
@@ -919,7 +970,7 @@ def add_device(connection_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
 def update_connection(
     connection_id: str, *, label: str | None = None, role: str | None = None,
     profile_scope: list[str] | None = None, status: str | None = None,
-    session_scope: str | None = None,
+    session_scope: str | None = None, expires_at: Any = _MISSING,
 ) -> bool:
     with _locked():
         clean_label = None
@@ -949,6 +1000,8 @@ def update_connection(
             if status not in {"active", "disabled"}:
                 return False
             row["status"] = status
+        if expires_at is not _MISSING:
+            row["expires_at"] = _expires_at(expires_at)
         _atomic_write(data)
         return True
 
@@ -1060,6 +1113,13 @@ def authenticate(token: str, min_interval: float = 60.0) -> AuthResult:
                 )
             if connection["status"] != "active":
                 continue
+            if connection_ended(connection, now):
+                return AuthResult(
+                    False,
+                    connection_id=connection["id"],
+                    device_id=device["id"],
+                    reason="connection-expired",
+                )
             if device_expired(device, token_ttl_seconds(), now, connection["role"]):
                 return AuthResult(
                     False,
@@ -1185,11 +1245,21 @@ async def _create(params: dict[str, Any], _server: host_server.Server) -> dict[s
         raise host_server.HandlerError(-32602, "invalid-params", data={"detail": "invalid role"})
     profiles = validate_profiles((params or {}).get("profiles") or [])
     session_scope = _session_scope_param(params)
+    raw_end = (params or {}).get("expires_at")
+    expires_at = None if raw_end is None else _expires_param(raw_end)
     network = await asyncio.to_thread(_pairing_network)
     connection, pairing = create_pairing_connection(
         label, role=role, profile_scope=profiles, session_scope=session_scope,
+        expires_at=expires_at,
     )
     return _pairing_payload(connection, pairing, network)
+
+
+def _expires_param(raw: Any) -> int:
+    try:
+        return validate_expires_at(raw)
+    except ValueError as exc:
+        raise host_server.HandlerError(-32602, "invalid-params", data={"detail": str(exc)}) from exc
 
 
 def _session_scope_param(params: dict[str, Any]) -> str:
@@ -1217,6 +1287,10 @@ async def _add_device(params: dict[str, Any], _server: host_server.Server) -> di
         connection, pairing = create_device_pairing(connection_id, provisioner=provisioner)
     except KeyError:
         raise host_server.HandlerError(-32004, "not-found", data={"detail": "connection not found"})
+    except ConnectionEnded:
+        raise host_server.HandlerError(
+            -32602, "invalid-params", data={"detail": "connection has ended: give it a new end first"},
+        )
     return _pairing_payload(connection, pairing, network)
 
 
@@ -1239,6 +1313,7 @@ async def _exchange_pairing(params: dict[str, Any], _server: host_server.Server)
             "pairing-expired": "pairing code expired",
             "pairing-used": "pairing code already used",
             "pairing-invalid": "pairing code invalid",
+            "connection-expired": "connection has ended",
         }
         raise host_server.HandlerError(
             -32011, exc.reason, data={"detail": messages[exc.reason]},
@@ -1285,12 +1360,17 @@ async def _update(params: dict[str, Any], _server: host_server.Server) -> dict[s
         raise host_server.HandlerError(-32602, "invalid-params", data={"detail": "invalid role"})
     profiles = validate_profiles(params["profiles"]) if "profiles" in params else None
     session_scope = _session_scope_param(params) if "session_scope" in params else None
+    expires_at: Any = _MISSING
+    if "expires_at" in params:
+        raw_end = params.get("expires_at")
+        expires_at = None if raw_end is None else _expires_param(raw_end)
     ok = update_connection(
         connection_id,
         label=label,
         role=str(role) if role is not None else None,
         profile_scope=profiles,
         session_scope=session_scope,
+        expires_at=expires_at,
     )
     if not ok:
         raise host_server.HandlerError(-32004, "not-found", data={"detail": "connection not found"})

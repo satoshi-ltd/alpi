@@ -96,7 +96,7 @@ provider caching.
 
 A refused request on the WebSocket host plane leaves a `WARNING` line in
 `service.log` of the form `host websocket refused: <reason> [<method>] (from=<origin>)`.
-Reasons: `no token sent`, `invalid token`, `connection disabled`, `source rate-limited
+Reasons: `no token sent`, `invalid token`, `connection disabled`, `connection expired`, `source rate-limited
 after authentication failures`, `device rate-limited after authentication failures`,
 `too many unauthenticated sockets from this source`, `daemon-wide unauthenticated
 socket limit reached`, `daemon at its connection limit`, `no request before the

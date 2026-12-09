@@ -907,6 +907,7 @@ class Server:
             kind = (
                 "no token sent" if not (params.get("auth_token") or raw_token)
                 else "connection disabled" if meta.reason == "connection-disabled"
+                else "connection expired" if meta.reason == "connection-expired"
                 else "invalid token"
             )
             self._log_rejection(kind, log_key, origin, str(body.get("method") or "?"))
@@ -932,7 +933,7 @@ class Server:
                 )
             error: dict[str, Any] = {"code": -32000, "message": "auth-failed"}
             if meta.reason:
-                error["data"] = {"reason": meta.reason}
+                error["data"] = _auth_failure_data(meta.reason)
             await send({"id": body.get("id"), "error": error})
             return None
         return line, body, meta
@@ -1144,7 +1145,7 @@ class Server:
                 )
                 error: dict[str, Any] = {"code": -32000, "message": "auth-failed"}
                 if meta.reason:
-                    error["data"] = {"reason": meta.reason}
+                    error["data"] = _auth_failure_data(meta.reason)
                 await send({
                     "id": body.get("id"),
                     "error": error,
@@ -1764,7 +1765,7 @@ def _authorization_policies() -> dict[tuple[str, str], AuthPolicy | None]:
                 connection["role"], connection["profile_scope"], connection["session_scope"],
             )
             for connection in data["connections"]
-            if connection["status"] == "active"
+            if connection["status"] == "active" and not connections_mod.connection_ended(connection)
             for device in connection["devices"]
             if device["status"] == "active"
             and device.get("token_hash")
@@ -1852,6 +1853,13 @@ def _actor(ctx: Any) -> str:
     return f"connection={_actor_id(ctx.connection_id)} device={_actor_id(ctx.device_id)}"
 
 
+def _auth_failure_data(reason: str) -> dict[str, Any]:
+    # Clients before CONN.EXPIRES treat any reason but connection-disabled as a revocation and drop the token.
+    if reason == "connection-expired":
+        return {"reason": "connection-disabled", "ended": True}
+    return {"reason": reason}
+
+
 def _check_token_meta(body: dict[str, Any], quiet: bool = False) -> AuthMeta:
     from alpi.host import connections as connections_mod
 
@@ -1873,6 +1881,8 @@ def _check_token_meta(body: dict[str, Any], quiet: bool = False) -> AuthMeta:
             log.warning("host auth-failed: no token sent (method=%s)", _loggable(method))
         elif auth.reason == "connection-disabled":
             log.warning("host auth-failed: connection disabled (method=%s)", _loggable(method))
+        elif auth.reason == "connection-expired":
+            log.warning("host auth-failed: connection expired (method=%s)", _loggable(method))
         else:
             log.warning(
                 "host auth-failed: invalid token (len=%d, method=%s)",

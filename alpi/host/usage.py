@@ -291,6 +291,8 @@ def connections_summary() -> dict[str, Any]:
         "status": "active",
         "role": "admin",
         "profile_scope": [],
+        "expires_at": None,
+        "expired": False,
         "devices": [],
         "last_seen": now,
         "sessions": counts.get("host", 0),
@@ -316,7 +318,7 @@ def connections_summary() -> dict[str, Any]:
             "paired": len(rows) - 1,
             "connected": sum(
                 1 for row in rows[1:]
-                if row["status"] == "active" and now - int(row.get("last_seen") or 0) < 180
+                if row["status"] == "active" and not row.get("expired") and now - int(row.get("last_seen") or 0) < 180
             ),
             "sessions": sum(counts.values()),
             "cost_14d": round(sum(

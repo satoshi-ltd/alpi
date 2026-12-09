@@ -340,3 +340,23 @@ def test_the_unlisted_proxy_line_cannot_be_multiplied_by_rotating_sources(short_
 
     assert len(_proxy_warnings(caplog)) == 1
     assert server.websocket_status()["unlisted_proxy_refusals"] == 200
+
+
+@pytest.mark.asyncio
+async def test_an_ended_connection_is_answered_as_disabled_with_ended(short_tmp, monkeypatch) -> None:
+    import time
+
+    connections.invalidate_cache()
+    server, url = await _start_security_test_server(short_tmp, monkeypatch)
+    _limits(server, device_limit=50)
+    row, device = connections.create_connection("Ana", expires_at=int(time.time()) + 86400)
+    data = connections.load_store()
+    data["connections"][0]["expires_at"] = int(time.time()) - 5
+    connections.save_store(data)
+    try:
+        reply, code, _why = await _attempt(url, device["token"])
+
+        assert reply["error"]["data"] == {"reason": "connection-disabled", "ended": True}
+        assert code == 1008
+    finally:
+        await server.stop()

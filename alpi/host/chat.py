@@ -82,7 +82,10 @@ async def _data_chat_delegate(
     from alpi.host import connections
     rows = await asyncio.to_thread(connections.list_connections)
     target = next(
-        (row for row in rows if row.get("id") == connection_id and row.get("status") == "active"),
+        (
+            row for row in rows
+            if row.get("id") == connection_id and row.get("status") == "active" and not connections.connection_ended(row)
+        ),
         None,
     )
     if target is None:
