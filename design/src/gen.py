@@ -1168,8 +1168,8 @@ def phone_connections():
 {m_section("Connections", "3 paired")}
 {m_group(
     conn_row("emulator-android", [], "admin · 2 devices · seen now", "$0.00"),
-    conn_row("front-desk", ["lingo"], "member · 1 device · seen now", "$0.12"),
-    conn_row("ops-team", ["doc", "abby", "yuri", "galt"], "member · 3 devices · seen 9m ago", "$0.44"),
+    conn_row("front-desk", ["lingo"], "member · 1 device · seen now · ends in 7 days", "$0.12"),
+    conn_row("ops-team", ["doc", "abby", "yuri", "galt"], "member · 3 devices · seen 9m ago · ends tomorrow", "$0.44"),
 )}
 </div>
 """
@@ -1190,6 +1190,7 @@ def phone_connection_detail():
     m_row("Role", "full control: can run commands where alpi runs", control=pill("admin", tone="warning"), chevron=False),
     m_row("Profiles", "blank = all", access_line([], "card", 15, "flex-end")),
     m_row("Session scope", "one thread per connection, or one per device", "connection"),
+    m_row("Access ends", "choose a day when every device stops", "never"),
     m_row("Enabled", "this phone goes offline with it · an admin elsewhere must re-enable it", control=switch(True, ALPI_ACCENT, "Enabled"), chevron=False),
     m_row("Sessions", "", "4", chevron=False),
     m_row("Last seen", "", "now", chevron=False, sep=False),
@@ -1210,7 +1211,7 @@ def phone_connection_detail():
 )}
 </div>
 """
-    return page("Phone · connection detail", 390, 1236, body)
+    return page("Phone · connection detail", 390, 1300, body)
 
 
 def fold_connection_detail():
@@ -1219,6 +1220,7 @@ def fold_connection_detail():
 {m_wide_row("Role", "full control: can run commands where alpi runs", control=pill("admin", tone="warning"), chevron=False)}
 {m_wide_row("Profiles", "blank = all", access_line([], "card", 15, "flex-end"))}
 {m_wide_row("Session scope", "one thread per connection, or one per device", "connection")}
+{m_wide_row("Access ends", "choose a day when every device stops", "never")}
 {m_wide_row("Enabled", "this phone goes offline with it · an admin elsewhere must re-enable it", control=switch(True, ALPI_ACCENT, "Enabled"), chevron=False)}
 {m_wide_row("Sessions", "", "4", chevron=False)}
 {m_wide_row("Last seen", "", "now", chevron=False)}
@@ -1375,7 +1377,7 @@ def build(desktop_boards):
         ("Profile settings", [("Fold-ProfileSettings.dc.html", fold_profile_settings(), X_FOLD, 852, 2000, "Fold · profile settings"), ("Phone-ProfileSettings.dc.html", phone_profile_settings(), X_PHONE, 390, 2360, "Phone · profile settings")]),
         ("Workgroup settings", [("Fold-WorkgroupSettings.dc.html", fold_wg_settings(), X_FOLD, 852, 2400, "Fold · workgroup settings"), ("Phone-WorkgroupSettings.dc.html", phone_wg_settings(), X_PHONE, 390, 2960, "Phone · workgroup settings")]),
         ("Profile panels", [("Phone-ProfilePanels.dc.html", mobile_panels_board(), X_FOLD, 1280, PANELS_MOBILE_H, "Phone · profile panels")]),
-        ("Connections", [("Fold-ConnectionDetail.dc.html", fold_connection_detail(), X_FOLD, 852, 1300, "Fold · connection detail"), ("Phone-Connections.dc.html", phone_connections(), X_PHONE, 390, 844, "Phone · connections"), ("Phone-ConnectionDetail.dc.html", phone_connection_detail(), X_PHONE + 470, 390, 1160, "Phone · connection detail")]),
+        ("Connections", [("Fold-ConnectionDetail.dc.html", fold_connection_detail(), X_FOLD, 852, 1300, "Fold · connection detail"), ("Phone-Connections.dc.html", phone_connections(), X_PHONE, 390, 844, "Phone · connections"), ("Phone-ConnectionDetail.dc.html", phone_connection_detail(), X_PHONE + 470, 390, 1224, "Phone · connection detail")]),
         ("App settings", [("Phone-Settings.dc.html", phone_settings(), X_PHONE, 390, 1100, "Phone · app settings")]),
         ("Notifications", [("Phone-Notifications.dc.html", phone_notifications(), X_PHONE, 390, 844, "Phone · notifications, filters and swipe"), ("Phone-NotificationPage.dc.html", phone_notification_page(), X_PHONE + 470, 390, 844, "Phone · notification page, actions at the thumb")]),
         ("Activity", [("Fold-Activity.dc.html", fold_activity(), X_FOLD, 852, FOLD_ACTIVITY_H, "Fold · activity"), ("Phone-Roster.dc.html", phone_roster(), X_PHONE, 390, 844, "Phone · roster"), ("Phone-Activity.dc.html", phone_activity(), X_PHONE + 470, 390, PHONE_ACTIVITY_H, "Phone · activity")]),

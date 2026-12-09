@@ -36,6 +36,7 @@
 :global([data-mode="dark"]) .accessName { color: var(--name-dark, var(--ink)); }
 .accessGone { color: var(--ink-3); font-size: var(--text-meta); text-decoration: line-through; }
 .accessMore, .metaRest { color: var(--ink-3); font-size: var(--text-meta); }
+.endWarning { color: var(--c-warning-text); font-size: var(--text-meta); }
 .metric { text-align: right; font-family: var(--font-sans); font-size: var(--text-meta); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
 .totalRow { min-height: var(--ctl-40); margin-top: var(--sp-8); padding: 0 var(--sp-12); display: grid; grid-template-columns: minmax(240px, 1fr) 126px 88px 112px; align-items: center; color: var(--ink-3); font-size: var(--text-meta); }
 .totalRow .metric { color: var(--ink-2); }

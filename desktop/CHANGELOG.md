@@ -11,6 +11,12 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.37 — 2026-12-09 — a connection can end on a date
+
+- New connection and Edit connection carry Access ends: never, or 1, 7, 30 or 90 days, each showing the date it lands on. Edit also keeps the current end or removes it with Never, for connections made before too.
+- The Connections list says how long each connection lasts ("ends in 7 days", the last day in the warning tone) and dims an ended one, which reads "ended 2 Dec"; giving it a new end brings its devices back without pairing again.
+- Needs alpi ≥ 0.20.10; with an older daemon the field is hidden.
+
 ## v0.10.36 — 2026-12-08 — turn tools and skills off from the app
 
 - In a profile's Tools and Skills windows, an admin connection turns a tool or a skill off and back on with Disable and Enable in the header, the way Schedules pauses a job; an off row reads off, a tool a config pattern denies stays read-only and names the entry, and turning off something risky or a skill that jobs use asks first.

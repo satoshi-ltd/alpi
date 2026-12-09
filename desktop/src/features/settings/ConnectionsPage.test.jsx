@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ConnectionsPage from "./ConnectionsPage.jsx";
 import styles from "./ConnectionsPage.module.css";
 
 const invoke = vi.fn();
+const notify = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args) => invoke(...args) }));
 vi.mock("../../primitives/Notification.jsx", () => ({
-  useNotify: () => vi.fn(),
+  useNotify: () => notify,
 }));
 
 const summary = {
@@ -456,5 +457,125 @@ describe("ConnectionsPage", () => {
     await screen.findByText(/No paired apps yet/);
     fireEvent.click(screen.getByRole("button", { name: "Refresh connections" }));
     await waitFor(() => expect(calls).toBe(2));
+  });
+});
+
+const editRow = (label) => fireEvent.click(within(screen.getByText(label).closest(`.${styles.row}`)).getByRole("button", { name: "Edit connection" }));
+
+describe("ConnectionsPage · access ends", () => {
+  const now = Math.floor(Date.now() / 1000);
+  const withEnds = {
+    ...summary,
+    connections: [
+      { id: "host", label: "Host", status: "active", role: "admin", profile_scope: [], expires_at: null, expired: false, devices: [], sessions: 0, cost_14d: 0, usage_days: [] },
+      { ...summary.connections[0], expires_at: null, expired: false },
+      { ...summary.connections[0], id: "conn_ana", label: "Ana", expires_at: now + 8 * 86400, expired: false },
+      { ...summary.connections[0], id: "conn_old", label: "Audit", expires_at: now - 60, expired: true },
+    ],
+  };
+
+  beforeEach(() => {
+    invoke.mockReset();
+    invoke.mockImplementation((command) => {
+      if (command === "connections_summary") return Promise.resolve(withEnds);
+      if (command === "devices_generate") return Promise.resolve({ connection_id: "conn_new", pairing_id: "p1", pairing_token: "g", pairing_status: "pending", url: "ws://h:1", label: "Guest" });
+      if (command === "connections_pairing_status") return Promise.resolve({ status: "pending" });
+      return Promise.resolve({ ok: true });
+    });
+  });
+
+  it("shows how long each connection lasts and dims an ended one", async () => {
+    const { container } = render(<ConnectionsPage profiles={[{ name: "atlas" }]} activeConnection={{ id: "local" }} />);
+    await screen.findByText("Ana");
+    expect(container.querySelector('[data-end="quiet"]').textContent).toMatch(/^ends in \d+ days$/);
+    const ended = container.querySelector('[data-end="ended"]');
+    expect(ended.textContent).toMatch(/^ended /);
+    expect(ended.closest(`.${styles.row}`).className).toContain(styles.disabledRow);
+    expect(screen.getByText("Javi").closest(`.${styles.row}`).querySelector("[data-end]")).toBeNull();
+  });
+
+  it("sends the chosen end when a connection is created", async () => {
+    render(<ConnectionsPage profiles={[]} activeConnection={{ id: "local" }} />);
+    fireEvent.click(await screen.findByText("New connection"));
+    fireEvent.change(screen.getByPlaceholderText(/MacBook Pro/), { target: { value: "Guest" } });
+    fireEvent.click(screen.getByRole("button", { name: "Access ends" }));
+    fireEvent.click(screen.getByText("In 7 days"));
+    expect(screen.getByText(/stops working at the end of that day/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Generate pairing code"));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("devices_generate", expect.objectContaining({ label: "Guest", expiresAt: expect.any(Number) })));
+    const sent = invoke.mock.calls.find(([command]) => command === "devices_generate")[1].expiresAt;
+    const end = new Date(sent * 1000);
+    expect([end.getHours(), end.getMinutes()]).toEqual([23, 59]);
+  });
+
+  it("brings an ended connection back from the edit modal with a new end", async () => {
+    render(<ConnectionsPage profiles={[{ name: "atlas" }]} activeConnection={{ id: "local" }} />);
+    await screen.findByText("Audit");
+    editRow("Audit");
+    expect(screen.getByText(/bring every device back/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Access ends" }));
+    fireEvent.click(screen.getByText("In 30 days"));
+    fireEvent.click(screen.getByText("Save changes"));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("connections_set_end", expect.objectContaining({ targetId: "conn_old", expiresAt: expect.any(Number) })));
+  });
+
+  it("removes an end with Never and leaves an untouched end alone", async () => {
+    render(<ConnectionsPage profiles={[{ name: "atlas" }]} activeConnection={{ id: "local" }} />);
+    await screen.findByText("Ana");
+    editRow("Ana");
+    fireEvent.click(screen.getByText("Save changes"));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("connections_update", expect.objectContaining({ targetId: "conn_ana" })));
+    expect(invoke.mock.calls.some(([command]) => command === "connections_set_end")).toBe(false);
+
+    editRow("Ana");
+    fireEvent.click(screen.getByRole("button", { name: "Access ends" }));
+    fireEvent.click(screen.getByText("Never"));
+    fireEvent.click(screen.getByText("Save changes"));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("connections_set_end", expect.objectContaining({ targetId: "conn_ana", expiresAt: null })));
+  });
+
+  it("offers no end to a daemon whose rows do not carry it", async () => {
+    invoke.mockImplementation((command) => command === "connections_summary" ? Promise.resolve(summary) : Promise.resolve({ ok: true }));
+    render(<ConnectionsPage profiles={[{ name: "atlas" }]} activeConnection={{ id: "local" }} />);
+    await screen.findByText("Javi");
+    fireEvent.click(screen.getByRole("button", { name: "Edit connection" }));
+    expect(screen.queryByRole("button", { name: "Access ends" })).toBeNull();
+    fireEvent.click(screen.getByText("Cancel"));
+    fireEvent.click(screen.getByText("New connection"));
+    expect(screen.queryByRole("button", { name: "Access ends" })).toBeNull();
+  });
+});
+
+describe("ConnectionsPage · access ends failures", () => {
+  it("refreshes the list and names the half that failed when the end cannot be saved", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const rows = { ...summary, connections: [{ ...summary.connections[0], expires_at: now + 86400 * 5, expired: false }] };
+    let summaries = 0;
+    invoke.mockReset();
+    invoke.mockImplementation((command) => {
+      if (command === "connections_summary") { summaries += 1; return Promise.resolve(rows); }
+      if (command === "connections_set_end") return Promise.reject(new Error("socket closed"));
+      return Promise.resolve({ ok: true });
+    });
+    render(<ConnectionsPage profiles={[{ name: "atlas" }]} activeConnection={{ id: "local" }} />);
+    await screen.findByText("Javi");
+    const before = summaries;
+    fireEvent.click(screen.getByRole("button", { name: "Edit connection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Access ends" }));
+    fireEvent.click(screen.getByText("Never"));
+    fireEvent.click(screen.getByText("Save changes"));
+    await waitFor(() => expect(summaries).toBeGreaterThan(before));
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Saved, but couldn’t change the end" }));
+  });
+
+  it("dims a row the daemon reports as ended even if the local clock disagrees", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    invoke.mockReset();
+    invoke.mockImplementation((command) => command === "connections_summary"
+      ? Promise.resolve({ ...summary, connections: [{ ...summary.connections[0], expires_at: now + 3600 * 30, expired: true }] })
+      : Promise.resolve({ ok: true }));
+    const { container } = render(<ConnectionsPage profiles={[{ name: "atlas" }]} activeConnection={{ id: "local" }} />);
+    await screen.findByText("Javi");
+    expect(container.querySelector('[data-end="ended"]')).not.toBeNull();
   });
 });

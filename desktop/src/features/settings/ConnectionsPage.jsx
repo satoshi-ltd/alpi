@@ -38,6 +38,7 @@ import { ALL_PROFILES, accessSpoken, connectionAccess } from "../../../../common
 import useExit from "../../hooks/useExit.js";
 import styles from "./ConnectionsPage.module.css";
 import { EMPTY } from "../../../../common/emptyCopy.mjs";
+import { connectionEnd, endChoices, shortDate, supportsConnectionEnd } from "../../../../common/connectionEnd.mjs";
 import { toastFailed } from "../../../../common/toastSpec.mjs";
 
 
@@ -137,6 +138,7 @@ export default function ConnectionsPage({
   }, [reload]);
 
   const rows = data?.connections || [];
+  const supportsEnd = supportsConnectionEnd(rows);
   const totals = data?.totals || {};
   const defaultProfile = profiles.find((profile) => profile.name === "default") || null;
   const heroTitle = profileLabel("default");
@@ -262,12 +264,13 @@ export default function ConnectionsPage({
           {visibleRows.map((row) => {
             const expanded = openId === row.id;
             const manageable = row.id !== "host";
+            const end = row.id === "host" ? null : connectionEnd(row.expires_at, Date.now(), row.expired);
             return (
               <div
                 key={row.id}
                 className={`${styles.group} ${expanded ? styles.activeGroup : ""} ${openId && !expanded ? styles.mutedGroup : ""}`}
               >
-                <div className={`${styles.row} ${manageable ? styles.manageableRow : ""} ${row.status === "disabled" ? styles.disabledRow : ""}`}>
+                <div className={`${styles.row} ${manageable ? styles.manageableRow : ""} ${row.status === "disabled" || end?.ended ? styles.disabledRow : ""}`}>
                   <button
                     type="button"
                     className={styles.rowToggle}
@@ -282,6 +285,7 @@ export default function ConnectionsPage({
                         <span className={styles.identityMeta}>
                           <ConnectionAccess row={row} profiles={profiles.length ? profiles : null} ground={expanded ? "card" : "bgPane"} />
                           <span className={styles.metaRest}>{row.role} · {deviceCount(row)}</span>
+                          {end && <span className={end.tone === "warning" ? styles.endWarning : styles.metaRest} data-end={end.tone}>{end.text}</span>}
                           {row.status === "disabled" && <Chip size="sm" state="off">disabled</Chip>}
                         </span>
                       )}
@@ -362,6 +366,7 @@ export default function ConnectionsPage({
       {creation.mounted && (
         <PairDeviceModal
           open={!creation.closing}
+          supportsEnd={supportsEnd}
           connectionId={activeConnection?.id || null}
           onClose={() => setCreating(false)}
           onPaired={() => {
@@ -380,6 +385,7 @@ export default function ConnectionsPage({
       {editTarget && (
         <EditConnectionModal
           row={editTarget}
+          supportsEnd={supportsEnd}
           profiles={profiles}
           connectionArg={connectionArg}
           onClose={() => setEditTarget(null)}
@@ -704,18 +710,22 @@ function ConnectionDetail({
 }
 
 
-function EditConnectionModal({ row, profiles, connectionArg, onClose, onSaved }) {
+function EditConnectionModal({ row, profiles, connectionArg, onClose, onSaved, supportsEnd = false }) {
   const notify = useNotify();
   const [label, setLabel] = useState(row.label || "");
   const [role, setRole] = useState(row.role || "member");
   const [scope, setScope] = useState(row.profile_scope || []);
   const [allProfiles, setAllProfiles] = useState(!(row.profile_scope || []).length);
   const [sessionScope, setSessionScope] = useState(row.session_scope === "device" ? "device" : "connection");
+  const [endChoice, setEndChoice] = useState(row.expires_at ? "keep" : "never");
+  const ends = useMemo(() => endChoices(), []);
+  const currentEnd = connectionEnd(row.expires_at, Date.now(), row.expired);
   const [busy, setBusy] = useState(false);
 
   async function save() {
     if (!label.trim() || busy || (role !== "admin" && !allProfiles && !scope.length)) return;
     setBusy(true);
+    let updated = false;
     try {
       await invoke("connections_update", {
         targetId: row.id,
@@ -725,10 +735,20 @@ function EditConnectionModal({ row, profiles, connectionArg, onClose, onSaved })
         sessionScope,
         ...connectionArg,
       });
+      updated = true;
+      const endChanged = supportsEnd && endChoice !== "keep" && !(endChoice === "never" && !row.expires_at);
+      if (endChanged) {
+        await invoke("connections_set_end", {
+          targetId: row.id,
+          expiresAt: endChoice === "never" ? null : ends.find((c) => c.value === endChoice)?.expiresAt,
+          ...connectionArg,
+        });
+      }
       notify({ title: "Connection updated", kind: "success" });
       onSaved();
     } catch (error) {
-      notify(toastFailed("Couldn’t update the connection", error));
+      notify(toastFailed(updated ? "Saved, but couldn’t change the end" : "Couldn’t update the connection", error));
+      if (updated) onSaved();
     } finally {
       setBusy(false);
     }
@@ -771,6 +791,27 @@ function EditConnectionModal({ row, profiles, connectionArg, onClose, onSaved })
             ]}
           />
         </div>
+        {supportsEnd && (
+          <div className={styles.manageField}>
+            <span className={styles.fieldLabel}>Access ends</span>
+            <SelectField
+              aria-label="Access ends"
+              value={endChoice}
+              onChange={setEndChoice}
+              fullWidth
+              portal
+              options={[
+                ...(row.expires_at ? [{ value: "keep", label: `Keep ${shortDate(row.expires_at)}`, caption: currentEnd?.text }] : []),
+                ...ends.map((c) => ({ value: c.value, label: c.label, caption: c.value === "never" ? "" : c.detail })),
+              ]}
+            />
+            <span className={styles.roleNote} data-end-note="">
+              {currentEnd?.ended
+                ? "Choose a new end or Never to bring every device back, without pairing again."
+                : "Every device of this connection stops working at the end of that day; sessions and spend stay."}
+            </span>
+          </div>
+        )}
         {role !== "admin" && (
           <div className={styles.manageField}>
             <span className={styles.fieldLabel}>Profiles access</span>

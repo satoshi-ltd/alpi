@@ -549,6 +549,12 @@
   gap: var(--sp-8);
 }
 
+.fieldHint {
+  font-size: var(--text-meta);
+  line-height: var(--lh-normal);
+  color: var(--ink-3);
+}
+
 .warn {
   font-size: var(--text-meta);
   color: var(--c-danger-text);

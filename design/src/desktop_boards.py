@@ -491,9 +491,10 @@ def desktop_connections():
     def metric(v, color=INK):
         return f'<span style="text-align: right; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; color: {color}">{v}</span>'
 
-    def crow(label, sub, seen, sessions, spend, expanded=False, host=False, scope=None):
+    def crow(label, sub, seen, sessions, spend, expanded=False, host=False, scope=None, ends="", warn=False):
+        end = f'<span style="font-size: 12px; color: {"#b3470e" if warn else INK3}">{ends}</span>' if ends else ""
         meta = (f'<span style="font-family: {MONO}; font-size: 12px; color: {INK3}">{sub}</span>' if host
-                else f'<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px">{access_line(scope or [], "card" if expanded else "bgPane", 12)}<span style="font-size: 12px; color: {INK3}">{sub}</span></span>')
+                else f'<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px">{access_line(scope or [], "card" if expanded else "bgPane", 12)}<span style="font-size: 12px; color: {INK3}">{sub}</span>{end}</span>')
         return (f'<div style="display: grid; {grid}; min-height: 60px; align-items: center; padding: 0 12px; {"" if expanded else BLEED}">'
                 f'<span style="display: flex; flex-direction: column; gap: 6px"><strong style="font-size: 15px; font-weight: 600; line-height: 1.3; color: {INK}">{label}</strong>{meta}</span>'
                 f'{metric(seen)}{metric(sessions)}{metric(spend)}</div>')
@@ -516,7 +517,7 @@ def desktop_connections():
 {head}
 {crow("Local host", "host.sock", "now", "10", "$1.09", host=True)}
 <div style="{BLEED}; border-radius: {R_SURFACE}px; background: {CARD}"><div>{crow("emulator-android", "admin · 2 devices", "now", "4", "$0.00", expanded=True)}</div>{detail}</div>
-<div style="opacity: 0.55">{crow("front-desk", "member · 1 device", "now", "1", "$0.12", scope=["lingo"])}{crow("ops-team", "member · 3 devices", "9m ago", "514", "$0.40", scope=["doc", "abby", "yuri", "galt"])}</div>
+<div style="opacity: 0.55">{crow("front-desk", "member · 1 device", "now", "1", "$0.12", scope=["lingo"], ends="ends in 7 days")}{crow("ops-team", "member · 3 devices", "9m ago", "514", "$0.40", scope=["doc", "abby", "yuri", "galt"], ends="ends tomorrow", warn=True)}</div>
 {total}
 </div>"""
     body = f"""<div style="display: flex; height: 100%">

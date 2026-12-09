@@ -69,10 +69,11 @@ def edit_connection_panel():
     body = (f'<div style="display: flex; flex-direction: column; gap: 14px">'
             f'{label_row("Label", ds_field("phone", 472))}'
             f'<div style="display: flex; gap: 16px">{label_row("Role", dropdown_trigger("Member"))}{label_row("Sessions", dropdown_trigger("Shared across its devices"))}</div>'
+            f'{label_row("Access ends", dropdown_trigger("Keep 16 Dec"))}'
             f'{label_row("Profiles", profiles_row)}'
             f'</div>')
     inner = modal("Edit connection", body, dialog_footer("Save"))
-    return panel("Modal · edit connection (Dropdown field for role and sessions)", inner, 600, 360)
+    return panel("Modal · edit connection (role, sessions and the end as Dropdown fields; the end offers Keep, Never and 1, 7, 30 or 90 days)", inner, 600, 470)
 
 
 def dropdown_row(label, caption="", active=False):
@@ -371,4 +372,4 @@ def desktop_overlays():
     return page("Desktop · overlays", 1280, OVERLAYS_H, body)
 
 
-OVERLAYS_H = 3560
+OVERLAYS_H = 3610

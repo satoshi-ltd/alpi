@@ -28,6 +28,7 @@ import { isComposing } from "../../../lib/composition.js";
 import useExit from "../../../hooks/useExit.js";
 import { menuMotion } from "../../../lib/menuMotion.js";
 import { toastFailed } from "../../../../../common/toastSpec.mjs";
+import { endChoices } from "../../../../../common/connectionEnd.mjs";
 
 function cacheKey(connectionId) {
   return connectionId || "local";
@@ -338,7 +339,7 @@ function DeviceDetailPopover({
   );
 }
 
-export function PairDeviceModal({ open, connectionId, onClose, onPaired }) {
+export function PairDeviceModal({ open, connectionId, onClose, onPaired, supportsEnd = false }) {
   const notify = useNotify();
   const connectionArg = useMemo(
     () => (connectionId ? { connectionId } : {}),
@@ -352,6 +353,8 @@ export function PairDeviceModal({ open, connectionId, onClose, onPaired }) {
   const [busy, setBusy] = useState(false);
   const [grantAdmin, setGrantAdmin] = useState(false);
   const [sessionScope, setSessionScope] = useState("connection");
+  const [endChoice, setEndChoice] = useState("never");
+  const ends = useMemo(() => endChoices(), [open]);
   const [profiles, setProfiles] = useState([]);
   const [scope, setScope] = useState([]);
   const [scopeMode, setScopeMode] = useState("all");
@@ -457,6 +460,7 @@ export function PairDeviceModal({ open, connectionId, onClose, onPaired }) {
         role: grantAdmin ? "admin" : "member",
         profiles: grantAdmin ? [] : (scopeMode === "restrict" ? scope : []),
         sessionScope,
+        ...(supportsEnd && endChoice !== "never" ? { expiresAt: ends.find((c) => c.value === endChoice)?.expiresAt } : {}),
         ...connectionArg,
       });
       pendingPairingRef.current = p.pairing_id
@@ -625,6 +629,27 @@ export function PairDeviceModal({ open, connectionId, onClose, onPaired }) {
           ]}
         />
       </div>
+
+      {supportsEnd && (
+        <div className={styles.field}>
+          <Eyebrow as="label">Access ends</Eyebrow>
+          <SelectField
+            aria-label="Access ends"
+            value={endChoice}
+            onChange={setEndChoice}
+            disabled={busy || Boolean(payload)}
+            fullWidth
+            portal
+            options={ends.map((c) => ({ value: c.value, label: c.label, caption: c.value === "never" ? "" : c.detail }))}
+          />
+          {endChoice !== "never" && (
+            <span className={styles.fieldHint} data-end-hint="">
+              Ends {ends.find((c) => c.value === endChoice)?.detail}: every device of this connection stops working at the end of that day. Sessions and spend stay; you can extend or remove it later.
+              {grantAdmin ? " The local console still reaches the daemon." : ""}
+            </span>
+          )}
+        </div>
+      )}
 
       <label className={styles.adminBanner}>
         <input

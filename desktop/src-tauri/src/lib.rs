@@ -1192,6 +1192,7 @@ async fn devices_generate(
     role: Option<String>,
     profiles: Option<Vec<String>>,
     session_scope: Option<String>,
+    expires_at: Option<i64>,
     connection_id: Option<String>,
 ) -> Result<serde_json::Value, String> {
     let role = role.unwrap_or_else(|| "member".into());
@@ -1202,6 +1203,9 @@ async fn devices_generate(
         });
         if let Some(scope) = session_scope {
             params["session_scope"] = serde_json::Value::String(scope);
+        }
+        if let Some(end) = expires_at {
+            params["expires_at"] = serde_json::Value::from(end);
         }
         match connection_id {
             Some(cid) => host_client::call_for(&cid, "host.devices.generate", params),
@@ -1369,6 +1373,21 @@ async fn connections_update(
         }
         connections_call(connection_id.as_deref(), "host.connections.update", params)
     }).await.map_err(|e| format!("join: {e}"))?
+}
+
+fn connection_end_params(target_id: String, expires_at: Option<i64>) -> serde_json::Value {
+    serde_json::json!({"connection_id": target_id, "expires_at": expires_at})
+}
+
+#[tauri::command]
+async fn connections_set_end(
+    target_id: String, expires_at: Option<i64>, connection_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || connections_call(
+        connection_id.as_deref(),
+        "host.connections.update",
+        connection_end_params(target_id, expires_at),
+    )).await.map_err(|e| format!("join: {e}"))?
 }
 
 #[tauri::command]
@@ -4626,6 +4645,7 @@ pub fn run() {
             connections_cancel_pairing,
             connections_update,
             connections_set_status,
+            connections_set_end,
             connections_delete,
             connections_revoke_device,
             audit_list,
@@ -5264,5 +5284,20 @@ mod chatgpt_callback_tests {
         assert_eq!(super::subscribe_retry_secs(false, &mut failures), 10);
         assert_eq!(super::subscribe_retry_secs(true, &mut failures), 2);
         assert_eq!(failures, 0);
+    }
+}
+
+#[cfg(test)]
+mod connection_end_tests {
+    use super::connection_end_params;
+
+    #[test]
+    fn an_end_is_sent_as_a_number_and_removing_it_sends_null() {
+        assert_eq!(
+            connection_end_params("conn_a".into(), Some(1_796_000_000)),
+            serde_json::json!({"connection_id": "conn_a", "expires_at": 1_796_000_000_i64}),
+        );
+        let cleared = connection_end_params("conn_a".into(), None);
+        assert!(cleared.get("expires_at").is_some_and(|v| v.is_null()));
     }
 }
