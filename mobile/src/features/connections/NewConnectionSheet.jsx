@@ -16,6 +16,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { EMPTY } from '../../../../common/emptyCopy.mjs';
 import { profileLabel } from '../../lib/profileName';
 import { toastFailed } from '../../../../common/toastSpec.mjs';
+import { endChoices } from '../../../../common/connectionEnd.mjs';
 
 const ROLES = [
   ['member', 'Member', 'chat + settings of scoped profiles'],
@@ -41,7 +42,7 @@ export function ProfilePicker({ profiles, selected, onToggle }) {
   );
 }
 
-export function NewConnectionSheet({ open, onClose, onCreated }) {
+export function NewConnectionSheet({ open, onClose, onCreated, supportsEnd = false }) {
   const toast = useToast();
   const { call } = useEndpoint();
   const summaries = useProfileSummaries();
@@ -49,6 +50,8 @@ export function NewConnectionSheet({ open, onClose, onCreated }) {
   const [role, setRole] = useState('member');
   const [scope, setScope] = useState([]);
   const [perDevice, setPerDevice] = useState(false);
+  const [endChoice, setEndChoice] = useState('never');
+  const ends = useMemo(() => endChoices(), [open]);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -57,6 +60,7 @@ export function NewConnectionSheet({ open, onClose, onCreated }) {
     setRole('member');
     setScope([]);
     setPerDevice(false);
+    setEndChoice('never');
     setBusy(false);
   }, [open]);
 
@@ -76,6 +80,7 @@ export function NewConnectionSheet({ open, onClose, onCreated }) {
         role,
         profiles: role === 'admin' ? [] : scope,
         session_scope: role === 'member' && perDevice ? 'device' : 'connection',
+        ...(supportsEnd && endChoice !== 'never' ? { expires_at: ends.find((c) => c.value === endChoice)?.expiresAt } : {}),
       });
       toast({ title: 'Connection created', hint: label.trim(), kind: 'success' });
       onClose?.();
@@ -126,7 +131,37 @@ export function NewConnectionSheet({ open, onClose, onCreated }) {
             </View>
           </>
         ) : null}
+        {supportsEnd ? (
+          <View style={{ gap: space.s2 }}>
+            <FieldLabel>Access ends</FieldLabel>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s2 }}>
+              {ends.map((choice) => {
+                const on = choice.value === endChoice;
+                const short = choice.value === 'never' ? 'Never' : choice.label.replace('In ', '');
+                return (
+                  <Pressable
+                    key={choice.value}
+                    onPress={() => setEndChoice(choice.value)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={choice.value === 'never' ? 'Access never ends' : `Access ends ${choice.label.toLowerCase()}, ${choice.detail}`}
+                  >
+                    <Pill tone={on ? 'on' : undefined} off={!on}>{short}</Pill>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {endChoice !== 'never' ? (
+              <EndHint text={`ends ${ends.find((c) => c.value === endChoice)?.detail} · every device stops then, sessions and spend stay`} />
+            ) : null}
+          </View>
+        ) : null}
       </ScrollView>
     </Sheet>
   );
+}
+
+function EndHint({ text }) {
+  const { colors, fonts, fontSizes } = useTheme();
+  return <Text style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.xs, color: colors.ink3 }}>{text}</Text>;
 }

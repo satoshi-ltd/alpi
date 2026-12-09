@@ -22,6 +22,8 @@ import { Bold, Code, ConfirmDialog } from '../../src/components/ConfirmDialog';
 import { UsageChart } from '../../src/components/UsageChart';
 import { PairingSheet } from '../../src/features/connections/PairingSheet';
 import { ProfilesScopeSheet } from '../../src/features/connections/ProfilesScopeSheet';
+import { ConnectionEndSheet } from '../../src/features/connections/ConnectionEndSheet';
+import { connectionEnd, supportsConnectionEnd } from '../../../common/connectionEnd.mjs';
 import { AccessLine, accessLabel } from '../../src/features/connections/AccessLine';
 import { deviceMeta, deviceTitle, relativeSeen, sessionScopeLabel } from '../../src/features/connections/format';
 import { useBack } from '../../src/hooks/useBack';
@@ -67,6 +69,8 @@ const CONNECTION_FAILED = {
   Renamed: 'Couldn’t rename the connection',
   'Role changed': 'Couldn’t change the role',
   'Session scope changed': 'Couldn’t change the session scope',
+  'End set': 'Couldn’t set the end',
+  'End removed': 'Couldn’t remove the end',
   'Device revoked': 'Couldn’t revoke the device',
   'Connection deleted': 'Couldn’t delete the connection',
 };
@@ -94,6 +98,7 @@ function ConnectionDetail() {
   const [confirm, setConfirm] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
   const [scopeOpen, setScopeOpen] = useState(false);
+  const [endOpen, setEndOpen] = useState(false);
   const [pairing, setPairing] = useState(null);
 
   const row = (summary.data?.connections ?? []).find((r) => r.id === id) ?? null;
@@ -180,6 +185,23 @@ function ConnectionDetail() {
                     helper={perDevice ? 'each device sees only the chats it started' : 'every device sees every chat'}
                     value={sessionScopeLabel(row)}
                     onPress={() => setConfirm('scope')}
+                  />
+                </>
+              ) : null}
+              {supportsConnectionEnd(summary.data?.connections) ? (
+                <>
+                  <RowSeparator />
+                  <Row
+                    label="Access ends"
+                    helper={
+                      row.expires_at
+                        ? connectionEnd(row.expires_at, Date.now(), row.expired)?.ended
+                          ? 'choose a new end or never to bring every device back, without pairing'
+                          : `${connectionEnd(row.expires_at)?.date} · every device stops at the end of that day`
+                        : 'choose a day when every device stops'
+                    }
+                    value={row.expires_at ? connectionEnd(row.expires_at, Date.now(), row.expired)?.text.replace(/^ends /, '') : 'never'}
+                    onPress={() => setEndOpen(true)}
                   />
                 </>
               ) : null}
@@ -278,6 +300,17 @@ function ConnectionDetail() {
         onSubmit={(value) => {
           if (!String(value ?? '').trim()) return;
           act('host.connections.update', { label: String(value).trim() }, 'Renamed');
+        }}
+      />
+      <ConnectionEndSheet
+        open={endOpen}
+        onClose={() => setEndOpen(false)}
+        subtitle={row.label || row.id}
+        current={row.expires_at ? null : 'never'}
+        onPick={(choice) => {
+          setEndOpen(false);
+          if (!row.expires_at && choice.expiresAt === null) return;
+          act('host.connections.update', { expires_at: choice.expiresAt }, choice.expiresAt ? 'End set' : 'End removed');
         }}
       />
       <ProfilesScopeSheet

@@ -11,6 +11,7 @@ import { Row, RowGroup, RowSeparator, SectionHeader } from '../../src/components
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { SyncBar } from '../../src/components/SyncBar';
 import { NewConnectionSheet } from '../../src/features/connections/NewConnectionSheet';
+import { supportsConnectionEnd } from '../../../common/connectionEnd.mjs';
 import { PairingSheet } from '../../src/features/connections/PairingSheet';
 import { AccessLine, accessLabel } from '../../src/features/connections/AccessLine';
 import { connectionMeta, relativeSeen } from '../../src/features/connections/format';
@@ -108,7 +109,9 @@ function ConnectionsScreen() {
                     value={
                       row.status === 'disabled'
                         ? <Pill tone="warn">disabled</Pill>
-                        : formatUsd(row.cost_14d)
+                        : row.expired
+                          ? <Pill tone="warn">ended</Pill>
+                          : formatUsd(row.cost_14d)
                     }
                     onPress={() => router.push(`/connections/${row.id}`)}
                   />
@@ -121,6 +124,7 @@ function ConnectionsScreen() {
 
       <NewConnectionSheet
         open={creating}
+        supportsEnd={supportsConnectionEnd(summary.data?.connections)}
         onClose={() => setCreating(false)}
         onCreated={(payload) => {
           summary.refresh();

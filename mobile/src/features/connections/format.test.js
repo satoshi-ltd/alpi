@@ -73,3 +73,12 @@ describe('connectionMeta', () => {
     expect(connectionMeta({ role: 'admin', devices: [{}, {}], sessions: 0 })).toBe('admin · 2 devices · seen never');
   });
 });
+
+describe('connection end in the meta line', () => {
+  it('adds the end after recency and leaves the host and unended rows alone', () => {
+    const now = Math.floor(Date.now() / 1000);
+    expect(connectionMeta({ role: 'member', devices: [{}], last_seen: null, expires_at: now - 60 })).toMatch(/^member · 1 device · seen never · ended \d+ \w{3}$/);
+    expect(connectionMeta({ role: 'member', devices: [], last_seen: null, expires_at: null })).toBe('member · 0 devices · seen never');
+    expect(connectionMeta({ id: 'host', role: 'admin', devices: [], last_seen: null, expires_at: now + 86400 * 5 })).toBe('admin · 0 devices · seen never');
+  });
+});

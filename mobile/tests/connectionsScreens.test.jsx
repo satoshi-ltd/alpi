@@ -378,3 +378,89 @@ describe('connection detail when the summary failed to load', () => {
     }
   });
 });
+
+describe('connection access ends', () => {
+  const now = Math.floor(Date.now() / 1000);
+  const WITH_ENDS = {
+    connections: [
+      { ...SUMMARY.connections[0], expires_at: null, expired: false },
+      { ...SUMMARY.connections[1], expires_at: now + 8 * 86400, expired: false },
+      { ...SUMMARY.connections[2], id: 'conn_3', label: 'Audit', status: 'active', role: 'member', expires_at: now - 60, expired: true },
+    ],
+  };
+
+  beforeEach(() => {
+    h.summary = WITH_ENDS;
+  });
+
+  it('adds the end to the list and marks an ended connection', () => {
+    render(<ConnectionsRoute />);
+    expect(screen.getByText(/^member · 2 devices · seen never · ends in \d+ days$/)).toBeTruthy();
+    expect(screen.getByText('ended')).toBeTruthy();
+    expect(screen.getByText(/· ended \d+ \w{3}$/)).toBeTruthy();
+  });
+
+  it('sends the chosen end when it creates a connection', async () => {
+    h.call.mockImplementation(async (method) =>
+      method === 'host.connections.create'
+        ? { connection_id: 'conn_9', pairing_id: 'pair_1', pairing_token: 'tok', pairing_status: 'pending', label: 'Guest', role: 'member', endpoints: [{ url: 'ws://10.0.0.2:49200', label: 'lan' }] }
+        : { status: 'pending' });
+    render(<ConnectionsRoute />);
+    fireEvent.click(screen.getByText('New'));
+    fireEvent.change(document.querySelector('input'), { target: { value: 'Guest' } });
+    fireEvent.click(screen.getByLabelText(/^Access ends in 7 days/));
+    expect(screen.getByText(/every device stops then, sessions and spend stay/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Create + pair'));
+    await waitFor(() => expect(h.call).toHaveBeenCalledWith('host.connections.create', expect.objectContaining({ label: 'Guest', expires_at: expect.any(Number) })));
+    const sent = h.call.mock.calls.find(([method]) => method === 'host.connections.create')[1].expires_at;
+    expect(new Date(sent * 1000).getHours()).toBe(23);
+  });
+
+  it('sends no end to a daemon that does not know it', async () => {
+    h.summary = SUMMARY;
+    render(<ConnectionsRoute />);
+    fireEvent.click(screen.getByText('New'));
+    expect(screen.queryByLabelText(/^Access ends/)).toBeNull();
+  });
+
+  it('shows the end on the connection page and changes it from the picker', async () => {
+    render(<ConnectionRoute />);
+    expect(screen.getByText('Access ends')).toBeTruthy();
+    fireEvent.click(screen.getByText('Access ends'));
+    fireEvent.click(screen.getByLabelText('In 30 days'));
+    await waitFor(() => expect(h.call).toHaveBeenCalledWith('host.connections.update', { connection_id: 'conn_1', expires_at: expect.any(Number) }));
+  });
+
+  it('brings an ended connection back by removing its end', async () => {
+    h.params = { id: 'conn_3' };
+    render(<ConnectionRoute />);
+    expect(screen.getByText(/bring every device back/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Access ends'));
+    fireEvent.click(screen.getByLabelText('Never'));
+    await waitFor(() => expect(h.call).toHaveBeenCalledWith('host.connections.update', { connection_id: 'conn_3', expires_at: null }));
+  });
+
+  it('leaves the row out for a daemon that does not know the end', () => {
+    h.summary = SUMMARY;
+    render(<ConnectionRoute />);
+    expect(screen.queryByText('Access ends')).toBeNull();
+  });
+});
+
+describe('connection access ends · edge cases', () => {
+  it('trusts the daemon when it says a connection has ended', () => {
+    const now = Math.floor(Date.now() / 1000);
+    h.summary = { connections: [{ ...SUMMARY.connections[1], expires_at: now + 3 * 86400, expired: true }] };
+    render(<ConnectionsRoute />);
+    expect(screen.getByText(/· ended \d+ \w{3}$/)).toBeTruthy();
+  });
+
+  it('sends nothing when Never is picked for a connection without an end', async () => {
+    h.summary = { connections: [{ ...SUMMARY.connections[1], expires_at: null, expired: false }] };
+    render(<ConnectionRoute />);
+    fireEvent.click(screen.getByText('Access ends'));
+    fireEvent.click(screen.getByLabelText('Never'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.call.mock.calls.some(([method]) => method === 'host.connections.update')).toBe(false);
+  });
+});

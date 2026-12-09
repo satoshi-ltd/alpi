@@ -1,4 +1,5 @@
 import { pairingLinkFromParams } from '../../lib/pairing';
+import { connectionEnd } from '../../../../common/connectionEnd.mjs';
 
 export function relativeSeen(ts) {
   const n = Number(ts);
@@ -35,7 +36,8 @@ export function connectionMeta(row) {
     row?.role,
     count((row?.devices ?? []).length, 'device'),
     `seen ${relativeSeen(row?.last_seen)}`,
-  ].join(' · ');
+    row?.id !== 'host' ? connectionEnd(row?.expires_at, Date.now(), row?.expired)?.text : null,
+  ].filter(Boolean).join(' · ');
 }
 
 export function sessionScopeLabel(row) {

@@ -14,6 +14,13 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.28 — 2026-12-09 — a connection can end on a date
+
+- New connection offers Access ends: never, or 1, 7, 30 or 90 days, with the date it lands on.
+- A connection's page shows its end and changes or removes it from a picker, for connections made before too; giving an ended connection a new end brings its devices back without pairing again.
+- The Connections list adds the end to each row ("ends in 7 days", "ended 2 Dec") and marks an ended connection.
+- Needs alpi ≥ 0.20.10; with an older daemon the end is hidden.
+
 ## v0.10.27 — 2026-12-08 — turn tools and skills off from the app
 
 - On a tool's or a skill's page, an admin connection turns it off and back on with one wide Disable or Enable button, as a job page pauses a job; off rows read off, a tool a config pattern denies stays read-only and names the entry, and turning off something risky or a skill that jobs use asks first. The Tools list shows the Knowledge category in its place.
