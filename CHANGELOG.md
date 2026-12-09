@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.20.9 — 2026-12-09 — a web front end keeps adding people after a quiet spell
+
+- `host.token_ttl_days` no longer expires a provisioner device of a member connection, the one a web front end adds its users' devices through. It connects only when someone new arrives, so after that many days without a new person the front end could no longer add anyone, and nothing said why. One that had already lapsed works again after the upgrade, without pairing.
+- Such a device stays valid until it is revoked or its connection is disabled, so give provisioning only to the server that needs it. On an admin connection, and for every other device, expiry works as before.
+
 ## v0.20.8 — 2026-12-08 — no skill switch the daemon would refuse
 
 - The skill list gives `disabled` and `jobs` only for skills in a category folder, the ones `skills.disabled` can turn off, so an app offers no Disable for a skill at the top of `skills/` or in an `@` or `_` folder that would always be refused.

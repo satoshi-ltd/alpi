@@ -887,7 +887,7 @@ def _check_credential_copies() -> list[Check]:
         days = ttl // 86400
         try:
             devices = [
-                device
+                (device, connection["role"])
                 for connection in connections_mod.list_connections()
                 if connection["status"] == "active"
                 for device in connection["devices"]
@@ -899,7 +899,7 @@ def _check_credential_copies() -> list[Check]:
                 f"{days} day(s) of inactivity · cannot be verified: the connection store is unreadable ({exc})",
             ))
         else:
-            stale = sum(1 for device in devices if connections_mod.device_expired(device, ttl))
+            stale = sum(1 for device, role in devices if connections_mod.device_expired(device, ttl, role=role))
             detail = f"{days} day(s) of inactivity · {len(devices) - stale} active, {stale} expired"
             out.append(Check(
                 "Security", "Device token expiry",

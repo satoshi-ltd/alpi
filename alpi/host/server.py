@@ -1768,7 +1768,7 @@ def _authorization_policies() -> dict[tuple[str, str], AuthPolicy | None]:
             for device in connection["devices"]
             if device["status"] == "active"
             and device.get("token_hash")
-            and not connections_mod.device_expired(device, ttl)
+            and not connections_mod.device_expired(device, ttl, role=connection["role"])
         }
     from alpi.host import devices as devices_mod
 

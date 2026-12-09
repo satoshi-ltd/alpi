@@ -200,9 +200,9 @@ def token_ttl_seconds() -> int:
     return seconds
 
 
-def device_expired(device: dict[str, Any], ttl_seconds: int, now: int | None = None) -> bool:
+def device_expired(device: dict[str, Any], ttl_seconds: int, now: int | None = None, role: str = "") -> bool:
     """True when inactivity has outlived the policy. Read-only: the row keeps its data and authenticates again if the operator lifts the TTL. Unreadable timestamps never expire a device — a parsing accident must not revoke anyone."""
-    if ttl_seconds <= 0:
+    if ttl_seconds <= 0 or (device.get("provisioner") and role == "member"):
         return False
     try:
         reference = int(device.get("last_seen") or device.get("created") or 0)
@@ -661,7 +661,7 @@ def list_connections(*, include_deleted: bool = False) -> list[dict[str, Any]]:
     return [row for row in rows if include_deleted or row["status"] != "deleted"]
 
 
-def _device_payload(device: dict[str, Any]) -> dict[str, Any]:
+def _device_payload(device: dict[str, Any], role: str = "") -> dict[str, Any]:
     return {
         "id": device["id"],
         "token_id": device.get("token_id") or "",
@@ -671,14 +671,14 @@ def _device_payload(device: dict[str, Any]) -> dict[str, Any]:
         "created": device.get("created") or 0,
         "last_seen": device.get("last_seen"),
         "status": device.get("status") or "active",
-        "expired": device.get("status") == "active" and device_expired(device, token_ttl_seconds()),
+        "expired": device.get("status") == "active" and device_expired(device, token_ttl_seconds(), role=role),
         "provisioner": bool(device.get("provisioner")),
     }
 
 
 def public_connection(row: dict[str, Any]) -> dict[str, Any]:
     devices = [
-        _device_payload(device)
+        _device_payload(device, row.get("role") or "member")
         for device in row.get("devices") or []
         if device.get("status") != "deleted"
     ]
@@ -1060,7 +1060,7 @@ def authenticate(token: str, min_interval: float = 60.0) -> AuthResult:
                 )
             if connection["status"] != "active":
                 continue
-            if device_expired(device, token_ttl_seconds(), now):
+            if device_expired(device, token_ttl_seconds(), now, connection["role"]):
                 return AuthResult(
                     False,
                     connection_id=connection["id"],

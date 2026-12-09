@@ -321,7 +321,10 @@ not reach.
   that expires in ten minutes and can be exchanged exactly once; the daemon
   stores only SHA-256 digests of grants and device tokens, so a copy of the
   store is not a credential. Devices can be revoked independently, may
-  expire after `host.token_ttl_days` of inactivity, and authentication
+  expire after `host.token_ttl_days` of inactivity (except a provisioning
+  device on a member connection, which stays valid until revoked or until its
+  connection is disabled, so provisioning belongs only on the server that needs
+  it), and authentication
   failures are throttled per source address, or per device when the failed
   token names one. The phone (from mobile 0.9.14) takes an `alpi://` pairing
   link only with a one-time grant, refuses a scanned QR that carries a device

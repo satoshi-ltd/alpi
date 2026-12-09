@@ -938,7 +938,11 @@ admin-role session reads are unaffected. A device
 flagged `provisioner` (minted from a pairing grant that carried the flag) may
 call `add_device`, `pairing_status`, `cancel_pairing` and `revoke_device` for
 its own connection without the admin role; it cannot grant provisioning, revoke
-itself, or reach any other admin verb.
+itself, or reach any other admin verb. `host.token_ttl_days` never expires a
+provisioner device of a member connection: it connects only when its front end
+adds someone, so its idleness says nothing; revocation and a disabled connection
+still cut it. On an admin connection the flag grants nothing and the device
+expires like any other.
 
 Sensitive mutations pass through one dispatcher audit boundary after their
 handler returns. `admin_audit.py` writes only allowlisted identifiers and the

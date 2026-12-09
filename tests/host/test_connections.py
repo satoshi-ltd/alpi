@@ -509,6 +509,69 @@ def test_an_unreadable_config_leaves_every_device_authenticating(monkeypatch, tm
     assert host_server._active_authorizations() == {(row["id"], device["id"])}
 
 
+def _pair_provisioner(row_id: str) -> dict:
+    _row, grant = connections.create_device_pairing(row_id, provisioner=True)
+    _row, device = connections.exchange_pairing(grant["token"], client="web", name="server", app_version="1")
+    return device
+
+
+def test_a_provisioner_device_outlives_the_inactivity_ttl_while_a_plain_device_lapses(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    from alpi.host import server as host_server
+
+    root = _root(monkeypatch, tmp_path)
+    row, plain = connections.create_connection("agora-web")
+    provisioner = _pair_provisioner(row["id"])
+    _with_ttl(root, 30)
+    _age_device(row["id"], plain["id"], 31 * DAY)
+    _age_device(row["id"], provisioner["id"], 400 * DAY)
+
+    assert connections.authenticate(plain["token"], min_interval=10**9).reason == "token-expired"
+    auth = connections.authenticate(provisioner["token"], min_interval=10**9)
+    assert auth.valid and auth.provisioner
+    assert host_server._active_authorizations() == {(row["id"], provisioner["id"])}
+    payload = {d["id"]: d for d in connections.public_connection(connections.list_connections()[0])["devices"]}
+    assert payload[provisioner["id"]]["expired"] is False
+    assert payload[plain["id"]]["expired"] is True
+
+
+def test_a_provisioner_device_on_an_admin_connection_still_lapses(monkeypatch, tmp_path: Path) -> None:
+    from alpi.host import server as host_server
+
+    root = _root(monkeypatch, tmp_path)
+    row, _plain = connections.create_connection("ops", role="admin")
+    provisioner = _pair_provisioner(row["id"])
+    _with_ttl(root, 30)
+    _age_device(row["id"], provisioner["id"], 31 * DAY)
+
+    assert connections.authenticate(provisioner["token"], min_interval=10**9).reason == "token-expired"
+    assert (row["id"], provisioner["id"]) not in host_server._active_authorizations()
+    payload = {d["id"]: d for d in connections.public_connection(connections.list_connections()[0])["devices"]}
+    assert payload[provisioner["id"]]["expired"] is True
+
+    connections.update_connection(row["id"], role="member")
+    assert connections.authenticate(provisioner["token"], min_interval=10**9).valid
+
+
+def test_a_provisioner_device_still_falls_with_its_revocation_or_its_connection(
+    monkeypatch, tmp_path: Path,
+) -> None:
+    root = _root(monkeypatch, tmp_path)
+    row, _plain = connections.create_connection("agora-web")
+    provisioner = _pair_provisioner(row["id"])
+    _with_ttl(root, 30)
+    _age_device(row["id"], provisioner["id"], 400 * DAY)
+
+    connections.update_connection(row["id"], status="disabled")
+    assert connections.authenticate(provisioner["token"], min_interval=10**9).reason == "connection-disabled"
+    connections.update_connection(row["id"], status="active")
+    assert connections.authenticate(provisioner["token"], min_interval=10**9).valid
+
+    assert connections.revoke_device(row["id"], provisioner["id"])
+    assert connections.authenticate(provisioner["token"], min_interval=10**9).reason == "device-revoked"
+
+
 def test_a_device_row_with_an_unusable_timestamp_is_not_expired(monkeypatch, tmp_path: Path) -> None:
     root = _root(monkeypatch, tmp_path)
     _with_ttl(root, 1)

@@ -111,7 +111,7 @@ on the client and auth hashes the presented value before comparing), client
 metadata and `last_seen`. Tokens never expire unless the operator sets
 `host.token_ttl_days`: then a device idle for that many days fails with
 `token-expired` and loses its live sockets until it pairs again, while a device
-in regular use never expires. The rule is applied on read, never written into
+in regular use never expires. A provisioning device on a member connection is exempt from that limit (it connects only when its web front end adds someone, so idleness says nothing) and stays valid until revoked or until its connection is disabled; recommend granting provisioning only to the server that needs it. On an admin connection it expires like any other device. The rule is applied on read, never written into
 the store, so lifting the policy restores the device.
 Changing a connection's `role`, `profile_scope` or `session_scope` closes its open
 sockets within a second (close `1008` "Authorization changed"), from the app or from
