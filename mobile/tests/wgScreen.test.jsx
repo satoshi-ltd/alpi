@@ -58,7 +58,9 @@ vi.mock('react-native', () => {
     AppState: { addEventListener: () => ({ remove: () => {} }), currentState: 'active' },
     Dimensions: { get: () => ({ height: 852, width: 393 }), addEventListener: () => ({ remove: () => {} }) },
     Keyboard: { addListener: () => ({ remove: () => {} }), dismiss: h.dismiss },
-    StyleSheet: { create: (s) => s },
+    StyleSheet: { create: (s) => s, absoluteFill: {} },
+    Modal: ({ children, visible }) => (visible ? React.createElement('div', { 'data-modal': 'open' }, children) : null),
+    useWindowDimensions: () => ({ width: 393, height: 852 }),
   };
 });
 
@@ -306,9 +308,10 @@ describe('Workgroup header menu', () => {
 });
 
 describe('Workgroup budget meter', () => {
-  it('draws a proportional bar when a budget is set', () => {
+  it('draws a proportional bar in the details the phone header opens when a budget is set', () => {
     h.wg = { ...WG, budget_usd: 4, spent_usd: 3 };
     render(<WorkgroupChat />);
+    fireEvent.click(screen.getByLabelText('alpha, workgroup details'));
     const meter = document.querySelector('[data-meter="Workgroup budget"]');
     expect(meter.getAttribute('data-pct')).toBe('0.75');
     expect(meter.textContent).toBe('$3.00/$4.00');
@@ -327,10 +330,11 @@ describe('Workgroup budget meter', () => {
 });
 
 describe('Workgroup header status', () => {
-  it('names the owner of the running phase in the meta', () => {
+  it('names the owner of the running phase in the Status row of the header details', () => {
     h.wg = { ...WG, pipeline_status: 'running', pipeline_phase: 'translate', phase_map: { translate: { owner: '@lingua' } } };
     render(<WorkgroupChat />);
-    expect(screen.getByText('· Working · translate · @lingua')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('alpha, workgroup details'));
+    expect(screen.getByText('Working · translate · @lingua')).toBeTruthy();
   });
 
   it('lights the header honeycomb in the colour of the profile that owns the running phase', () => {
@@ -346,7 +350,8 @@ describe('Workgroup header status', () => {
   it('names who a blocked phase waits on', () => {
     h.wg = { ...WG, pipeline_status: 'blocked', pipeline_phase: 'approval', phase_map: { approval: { owner: 'yuri' } } };
     render(<WorkgroupChat />);
-    expect(screen.getByText('· Needs you · approval · @yuri')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('alpha, workgroup details'));
+    expect(screen.getByText('Needs you · approval · @yuri')).toBeTruthy();
   });
 
   it('says nothing at rest', () => {

@@ -160,9 +160,9 @@ describe('chat pane top edge', () => {
     expect(chatHeaderTop(true)).toBeLessThan(space.s11);
   });
 
-  it('centres the phone title in a 56 pt bar instead of trimming its top', () => {
+  it('centres the phone hero 4 pt under the safe area instead of trimming its top', () => {
     const { container } = mount(<ChatHeader kind="profile" title="doc" />, false);
-    expect(rootStyle(container).minHeight).toBe(56);
+    expect(rootStyle(container).paddingTop).toBe(space.s1);
     expect(rootStyle(container).alignItems).toBe('center');
     expect(chatHeaderTop(true)).toBe(space.s2);
   });

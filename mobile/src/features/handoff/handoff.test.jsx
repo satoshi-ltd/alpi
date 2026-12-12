@@ -1,3 +1,4 @@
+import { MARK_SIZES } from '../../../../common/agentMarks.mjs';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
@@ -60,6 +61,13 @@ describe('handoff store', () => {
   it('flies between the two marks’ centres and shrinks from the row size to the header size', () => {
     const path = store.flightPath(FROM, { x: 150, y: 60, width: 28, height: 28 }, 40, 28);
     expect(path).toEqual({ left: 28, top: 312, dx: 116, dy: -258, scale: 0.7 });
+  });
+
+  it('lands at the size the header slot measures, the 48 pt hero on a phone, never the old 28', () => {
+    expect(store.landingSize({ x: 150, y: 60, width: 48, height: 48 })).toBe(48);
+    expect(store.landingSize({ x: 0, y: 0, width: 0, height: 0 })).toBe(MARK_SIZES.tile);
+    expect(store.landingSize(null)).toBe(MARK_SIZES.tile);
+    expect(store.flightPath(FROM, { x: 150, y: 60, width: 48, height: 48 }, 40, store.landingSize({ width: 48 })).scale).toBe(1.2);
   });
 
   it('drops a lift that never finds its header', () => {

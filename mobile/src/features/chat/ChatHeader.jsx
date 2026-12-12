@@ -6,6 +6,7 @@ import { radii, space, typeLeading } from '../../theme/tokens';
 
 import { WORKGROUP_SHAPE } from '../../../../common/shapes.mjs';
 import { NAME_TEXT, nameColor, nameSize, nameStyle } from '../../theme/name';
+import { nameTone } from '../../../../common/name.mjs';
 import { Fold } from '../../components/Fold';
 import { Icon } from '../../components/Icon';
 import { MetaStrip } from '../../components/MetaStrip';
@@ -18,9 +19,10 @@ import { useTheme } from '../../theme/ThemeContext';
 import { ProfileDetails } from './ProfileDetails';
 import { HandoffSlot } from '../handoff/HandoffSlot';
 
-export const PHONE_HEADER_H = 56;
-export const PHONE_SIDE_W = 88;
-export const HEADER_FADE = 16;
+export const HERO_MARK = MARK_SIZES.tile;
+export const PILL_H = space.s10;
+export const HEADER_FADE = space.s6;
+export const CAPSULE_MAX_W = '36%';
 
 export function headerMenuActions({
   noun = 'profile',
@@ -124,11 +126,11 @@ function SessionsTrigger({ onPress }) {
   );
 }
 
-function HeaderName({ kind, accent, paused, showName, title, size }) {
+function HeaderName({ kind, accent, paused, showName, title, size, ground = null }) {
   const { colors, fonts, fontScale = 1 } = useTheme();
   if (showName) {
     return (
-      <Text {...NAME_TEXT} style={[nameStyle(nameSize(size, fontScale), paused ? colors.ink3 : kind === 'workgroup' ? colors.ink : nameColor(accent, colors)), { flexShrink: 1 }]}>
+      <Text {...NAME_TEXT} style={[nameStyle(nameSize(size, fontScale), paused ? colors.ink3 : kind === 'workgroup' ? colors.ink : ground ? nameTone(accent, ground) ?? colors.ink : nameColor(accent, colors)), { flexShrink: 1 }]}>
         {title}
       </Text>
     );
@@ -167,9 +169,48 @@ function MetaLine({ meta }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>{meta}</View>;
 }
 
-function ProfileChip({ title, open, onPress, children }) {
+function Disc({ children }) {
   const { colors } = useTheme();
+  return (
+    <View testID="header-disc" style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radii.pill, backgroundColor: colors.fill, overflow: 'hidden' }}>
+      {children}
+    </View>
+  );
+}
+
+function NamePill({ pressed = false, children }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      testID="header-pill"
+      style={{
+        minHeight: PILL_H,
+        maxWidth: '100%',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.s2,
+        paddingHorizontal: space.s5,
+        borderRadius: radii.pill,
+        backgroundColor: pressed ? colors.pressed : colors.fill,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+function Hero({ kind, title, open, onPress, mark, name, extras, tail = false }) {
   const ref = useRef(null);
+  const [pressed, setPressed] = useState(false);
+  const column = { maxWidth: '100%', alignItems: 'center', gap: space.s1 };
+  if (!onPress) {
+    return (
+      <View style={column}>
+        {mark}
+        <NamePill>{name}{extras}</NamePill>
+      </View>
+    );
+  }
   const press = () => {
     const node = ref.current;
     if (typeof node?.measureInWindow === 'function') {
@@ -178,32 +219,32 @@ function ProfileChip({ title, open, onPress, children }) {
       onPress(null);
     }
   };
+  const feedback = { onPressIn: () => setPressed(true), onPressOut: () => setPressed(false) };
+  const slop = Math.max(0, (CHROME_BTN - PILL_H) / 2);
   return (
-    <Pressable
-      ref={ref}
-      onPress={press}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, profile details`}
-      accessibilityState={{ expanded: open }}
-      style={({ pressed }) => ({
-        minHeight: CHROME_BTN,
-        maxWidth: '100%',
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space.s4,
-        paddingLeft: space.s4,
-        paddingRight: space.s5,
-        borderRadius: radii.pill,
-        backgroundColor: pressed || open ? colors.pressed : 'transparent',
-      })}
-    >
-      {children}
-      <Icon name="chevron-down" size="xs" color={colors.ink3} />
-    </Pressable>
+    <View ref={ref} collapsable={false} style={column}>
+      <Pressable testID="hero-mark" onPress={press} {...feedback} accessible={false} importantForAccessibility="no-hide-descendants">
+        {mark}
+      </Pressable>
+      <NamePill pressed={pressed || open}>
+        <Pressable
+          onPress={press}
+          {...feedback}
+          hitSlop={{ top: slop, bottom: slop, left: space.s5, right: tail ? space.s2 : space.s5 }}
+          accessibilityRole="button"
+          accessibilityLabel={`${title}, ${kind === 'workgroup' ? 'workgroup' : 'profile'} details`}
+          accessibilityState={{ expanded: open }}
+          style={{ flexShrink: 1, minWidth: 0, minHeight: PILL_H, justifyContent: 'center' }}
+        >
+          {name}
+        </Pressable>
+        {extras}
+      </NamePill>
+    </View>
   );
 }
 
-export function ChatHeader({ kind, accent, shape, named = false, paused = false, mark = null, markColor = null, title, meta, details = null, flag = null, onBack, onMore, onPickSession, right, failedJobs = 0 }) {
+export function ChatHeader({ kind, accent, shape, named = false, paused = false, mark = null, markColor = null, title, meta, details = null, flag = null, onBack, onMore, onPickSession, right, tasks = null, failedJobs = 0 }) {
   const { colors, fontSizes } = useTheme();
   const { twoPane, sidebarOpen, toggleSidebar } = usePane();
   const showBack = useShowBack(onBack);
@@ -242,7 +283,7 @@ export function ChatHeader({ kind, accent, shape, named = false, paused = false,
   ) : null;
   const actionsRow = (withRight) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}>
-      {withRight ? right : null}
+      {withRight && (right || tasks) ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>{right}{tasks}</View> : null}
       {onPickSession ? <SessionsTrigger onPress={onPickSession} /> : null}
       {onMore ? (
         <HeaderButton anchored label={failedJobs > 0 ? `More, ${failedJobs} ${failedJobs === 1 ? 'job' : 'jobs'} failed` : 'More'} onPress={onMore}>
@@ -259,63 +300,38 @@ export function ChatHeader({ kind, accent, shape, named = false, paused = false,
   );
   const actions = actionsRow(true);
 
-  if (!twoPane && details) {
+  if (!twoPane) {
+    const heroMark = <Fold shape={kind === 'profile' ? shape : WORKGROUP_SHAPE} color={(kind !== 'profile' && markColor) || accent} size={HERO_MARK} seed={title} {...mark} state={paused ? 'paused' : mark?.state} />;
+    const controlsTop = space.s1 + (HERO_MARK - CHROME_BTN) / 2;
+    const hasActions = !!(tasks || onPickSession || onMore);
     return (
-      <View
-        testID="chat-header"
-        style={{ flexDirection: 'row', alignItems: 'center', minHeight: PHONE_HEADER_H, paddingHorizontal: space.s3, backgroundColor: colors.bg, zIndex: 2 }}
-      >
-        <View style={{ width: PHONE_SIDE_W, flexDirection: 'row', alignItems: 'center' }}>{backNode}</View>
-        <View testID="header-centre" style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s3 }}>
-          <ProfileChip
+      <View testID="chat-header" style={{ alignItems: 'center', paddingHorizontal: space.s6, paddingTop: space.s1, paddingBottom: space.s2, backgroundColor: colors.bg, zIndex: 2 }}>
+        <View testID="header-centre" style={{ maxWidth: '100%', alignItems: 'center', gap: space.s1 }}>
+          <Hero
+            kind={kind}
             title={title}
             open={detailsOpen}
-            onPress={(anchor) => {
+            mark={<HandoffSlot>{heroMark}</HandoffSlot>}
+            onPress={details ? (anchor) => {
               setDetailsAnchor(anchor);
               setDetailsOpen(true);
-            }}
-          >
-            <HandoffSlot>{markNode}</HandoffSlot>
-            <HeaderName kind={kind} accent={accent} paused={paused} showName={showName} title={title} size={titleSize} />
-          </ProfileChip>
-          <HeaderFlag flag={flag} />
-          {right}
+            } : null}
+            name={<HeaderName kind={kind} accent={accent} paused={paused} showName={showName} title={title} size={fontSizes.lg} ground={colors.fill} />}
+            extras={<><HeaderFlag flag={flag} />{right}</>}
+            tail={!!(flag || right)}
+          />
+          {details ? null : <MetaLine meta={meta} />}
         </View>
-        <View style={{ width: PHONE_SIDE_W, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' }}>{actionsRow(false)}</View>
+        {backNode ? <View testID="header-left" style={{ position: 'absolute', left: space.s6, top: controlsTop }}><Disc>{backNode}</Disc></View> : null}
+        {hasActions ? (
+          <View testID="header-right" style={{ position: 'absolute', right: space.s6, top: controlsTop, maxWidth: CAPSULE_MAX_W }}>
+            <Disc>{tasks ? <View testID="header-tasks" style={{ flexShrink: 1, minWidth: 0 }}>{tasks}</View> : null}{actionsRow(false)}</Disc>
+          </View>
+        ) : null}
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: '100%', height: HEADER_FADE }}>
           <EdgeFade side="top" color={colors.bg} size={HEADER_FADE} />
         </View>
         <ProfileDetails open={detailsOpen} anchor={detailsAnchor} onClose={() => setDetailsOpen(false)} name={title} accent={accent} details={details} />
-      </View>
-    );
-  }
-
-  if (!twoPane) {
-    return (
-      <View
-        testID="chat-header"
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          minHeight: PHONE_HEADER_H,
-          paddingHorizontal: space.s3,
-          backgroundColor: colors.bg,
-          zIndex: 2,
-        }}
-      >
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>{backNode}</View>
-        <View testID="header-centre" style={{ flexShrink: 1, minWidth: 0, alignItems: 'center', gap: space.s1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s3, maxWidth: '100%' }}>
-            <HandoffSlot>{markNode}</HandoffSlot>
-            <HeaderName kind={kind} accent={accent} paused={paused} showName={showName} title={title} size={titleSize} />
-            <HeaderFlag flag={flag} />
-          </View>
-          <MetaLine meta={meta} />
-        </View>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' }}>{actions}</View>
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: '100%', height: HEADER_FADE }}>
-          <EdgeFade side="top" color={colors.bg} size={HEADER_FADE} />
-        </View>
       </View>
     );
   }

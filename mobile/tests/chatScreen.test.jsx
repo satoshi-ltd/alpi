@@ -451,22 +451,22 @@ describe('Profile chat meters', () => {
 });
 
 describe('Profile chat shape', () => {
-  it('carries the profile shape into the header at header size', () => {
+  it('carries the profile shape into the phone header at tile size', () => {
     h.profile = { ...READY, shape: 'bell' };
     render(<ProfileChat />);
     const mark = document.querySelector('[data-shape="bell"]');
     expect(mark.getAttribute('data-color')).toBe('#abc123');
-    expect(mark.getAttribute('data-size')).toBe('28');
+    expect(mark.getAttribute('data-size')).toBe('48');
   });
 
   it('hands the header no shape for a profile that has none', () => {
     render(<ProfileChat />);
-    expect(document.querySelector('[data-shape="round"][data-size="28"]')).not.toBeNull();
+    expect(document.querySelector('[data-shape="round"][data-size="48"]')).not.toBeNull();
   });
 });
 
 describe('Profile chat header state', () => {
-  const header = () => document.querySelector('[data-size="28"]').getAttribute('data-state');
+  const header = () => document.querySelector('[data-size="48"]').getAttribute('data-state');
 
   it('rests while nothing runs', () => {
     render(<ProfileChat />);

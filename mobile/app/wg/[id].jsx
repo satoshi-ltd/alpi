@@ -74,7 +74,6 @@ const WG_STYLES = StyleSheet.create({
   ready: { opacity: 1 },
   listContent: { paddingTop: space.s5, paddingBottom: space.s5 },
   contentColumn: { alignSelf: 'center', width: '100%', maxWidth: CONTENT_MAX_W },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
   error: { paddingHorizontal: PANE_PAD_X, marginTop: space.s1 },
   rowPad: { paddingTop: space.s6 },
   banner: {
@@ -298,7 +297,7 @@ const WgList = forwardRef(function WgList(
 });
 
 function TasksHeaderButton({ tasks, accent, phase, profileOf, onPress }) {
-  const { colors, fonts, fontSizes } = useTheme();
+  const { colors, fonts, fontSizes, chromeScale } = useTheme();
   const closed = tasks.filter((t) => t.status === 'done' || t.status === 'skip').length;
   const total = tasks.length;
   const last = tasks[tasks.length - 1];
@@ -320,6 +319,8 @@ function TasksHeaderButton({ tasks, accent, phase, profileOf, onPress }) {
         gap: space.s2,
         paddingHorizontal: space.s4,
         minHeight: 44,
+        flexShrink: 1,
+        minWidth: 0,
         backgroundColor: pressed ? colors.pressed : colors.field,
         borderRadius: radii.pill,
       })}
@@ -331,7 +332,7 @@ function TasksHeaderButton({ tasks, accent, phase, profileOf, onPress }) {
       ) : (
         <Dot color={dotColor} pulse={last?.status === 'working'} />
       )}
-      <Text style={{ fontFamily: fonts.sans.semibold, fontSize: fontSizes.xs, color: colors.ink }}>
+      <Text numberOfLines={1} maxFontSizeMultiplier={chromeScale} style={{ flexShrink: 1, fontFamily: fonts.sans.semibold, fontSize: fontSizes.xs, color: colors.ink }}>
         {phase ? phase.count : `${closed}/${total}`}
       </Text>
     </Pressable>
@@ -604,12 +605,19 @@ function WorkgroupChatInner() {
           tail={`/$${budgetCap.toFixed(2)}`}
           pct={budgetUsed / budgetCap}
           color={accent}
-          showPercent={twoPane}
-          compactText={twoPane ? null : `· $${budgetUsed.toFixed(2)} spent`}
+          showPercent
         />
       ) : null}
     </>
   );
+
+  const headerDetails = {
+    hub: profileLabel(wg.hub_id),
+    hubMark: <Fold shape={hub?.shape} color={accent} />,
+    members: memberCount,
+    status: statusLine || null,
+    budget: budgetCap > 0 ? { value: `$${budgetUsed.toFixed(2)}`, tail: `/$${budgetCap.toFixed(2)}`, pct: budgetUsed / budgetCap } : null,
+  };
 
   const togglePause = canAdmin && wg.is_hub
     ? () =>
@@ -656,17 +664,14 @@ function WorkgroupChatInner() {
         flag={workgroupHeaderFlag({ mark: headerMark, status: statusLine, paused })}
         title={wg.name || wg.id}
         meta={meta}
+        details={headerDetails}
         onBack={goBack}
         onMore={(anchor) => {
           setMenuAnchor(anchor ?? null);
           setMenuOpen(true);
         }}
-        right={(
-          <View style={WG_STYLES.headerRight}>
-            <SoundWave accent={accent} />
-            {tasks.length || livePhase ? <TasksHeaderButton tasks={tasks} accent={accent} phase={livePhase} profileOf={profileOf} onPress={() => setTasksOpen(true)} /> : null}
-          </View>
-        )}
+        right={<SoundWave accent={accent} />}
+        tasks={tasks.length || livePhase ? <TasksHeaderButton tasks={tasks} accent={accent} phase={livePhase} profileOf={profileOf} onPress={() => setTasksOpen(true)} /> : null}
       />
       <DaemonBanner status={daemonStatus} paired={!!endpoint} onRetry={() => transcript.refresh()} />
       {taskState.error ? (

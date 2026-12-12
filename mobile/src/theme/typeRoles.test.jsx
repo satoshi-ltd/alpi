@@ -109,9 +109,9 @@ describe('one token per typographic role', () => {
 });
 
 describe('the phone → tablet step', () => {
-  it('keeps the chat title at nav-bar xl on the tablet, so an unfolded phone still reads like a phone', () => {
+  it('keeps the chat title at nav-bar xl on the tablet and a rung lower in the phone pill under the mark', () => {
     pane(false, <ChatHeader kind="workgroup" title="#alpha" />);
-    expect(sizeOf('#alpha')).toBe(fontSizes.xl);
+    expect(sizeOf('#alpha')).toBe(fontSizes.lg);
     cleanup();
     pane(true, <ChatHeader kind="workgroup" title="#alpha" />);
     expect(sizeOf('#alpha')).toBe(fontSizes.xl);

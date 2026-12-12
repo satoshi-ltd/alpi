@@ -1,3 +1,4 @@
+import { MARK_SIZES } from '../../../../common/agentMarks.mjs';
 import { useSyncExternalStore } from 'react';
 
 export const LIFT_TIMEOUT_MS = 700;
@@ -65,6 +66,10 @@ export function useHandoff() {
 export function useMarkAway(name) {
   const snap = () => flying(flight, name);
   return useSyncExternalStore(subscribe, snap, snap);
+}
+
+export function landingSize(to) {
+  return Number.isFinite(to?.width) && to.width > 0 ? to.width : MARK_SIZES.tile;
 }
 
 export function flightPath(from, to, fromSize, toSize) {

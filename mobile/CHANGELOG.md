@@ -14,6 +14,14 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.30 — 2026-12-13 — the chat header puts the agent first
+
+- The phone's chat header no longer looks like a toolbar: Back sits in a round button, Sessions and More share one capsule, and both use the composer's surface.
+- The agent's mark leads the header at a larger size with its live state, so you can see it think and work, and its name sits in a pill beneath it.
+- Tapping the mark or the name opens the details; on a workgroup they now hold the hub, members, status and budget that used to crowd a line under the name, and the tasks button joins the capsule.
+- A long workgroup name gets the whole width instead of being cut between the buttons.
+- Needs the same alpi as v0.10.29; nothing here needs a newer daemon.
+
 ## v0.10.29 — 2026-12-12 — the composer lights in the agent's colour
 
 - The composer's edge lights in the profile's colour: a light travels round it while a turn runs, it breathes while you dictate and it holds steady, in the warning colour, while the agent waits for you; with reduced motion it holds still.

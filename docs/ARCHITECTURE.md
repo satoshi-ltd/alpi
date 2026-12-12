@@ -1855,7 +1855,7 @@ hand, `design/drift.py` fails when they drift). Both clients, the site and the i
   `common/workgroupMarkState.mjs` maps a workgroup, its run and its task to that state (paused, offline, needs, queued, running,
   failed, idle), the phase counts, the phase slug (`step`) and the owner's name (`phaseOwnerName`), both from the same phase,
   which the meta says in words: `workgroupStatusLine` gives "Working · translate · @lingo" and "Needs you · approval · @yuri"
-  (desktop chat header meta, workgroups page status, the sidebar tip; the phone's workgroup header meta). The workgroup list
+  (desktop chat header meta, workgroups page status, the sidebar tip; the Status row of the details the phone's workgroup header opens). The workgroup list
   (`host.workgroups.list` with `include_pipeline_status`) sends `pipeline_phase` for `running`, `between` and `blocked`, so the
   workgroups page reads "Needs you · <phase> · @owner" on a blocked row, with its own warning dot; a failed task keeps the
   danger dot and "Needs attention".
@@ -2447,7 +2447,11 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   (`#6b6b6b` / `#969696`, 4.5:1 on every surface), `edge` (about 3:1, the off track of a switch, an unchecked box) and
   `accent` (alpi's ink, cream in dark). Surfaces part by tone and space, never by a grey rule: no hairlines between rows,
   headers or pickers on either client, and none anywhere on the phone; the chat header and the composer fade into the stream
-  with a gradient. **Type**: six sizes (`typeLadder`, `--text-*`): meta 12 (times, counts, hints: the floor, nothing smaller
+  with a gradient. On the phone the chat header has no bar: Back sits in a 44 pt disc and the other actions in one 44 pt capsule
+  (Sessions and More; a workgroup's tasks button and More), both on the composer's `fill`; the agent's mark leads at
+  `MARK_SIZES.tile` (48) over its name in a 32 pt pill at the read size, with the flag and the read-aloud wave inside it, and
+  a tap on the mark or the name opens the details (a workgroup's hub, members, status and budget live there, not in a
+  meta line); the read-aloud wave and the flag stay outside that button. Two panes keep the row header. **Type**: six sizes (`typeLadder`, `--text-*`): meta 12 (times, counts, hints: the floor, nothing smaller
   ships), small 14 (descriptions, previews, section labels, chips), ui 15 (rows, buttons, menus, fields, settings labels),
   read 16 (messages and the composer), title 20 (screen, dialog and sheet titles, names in headers), display 28 (first run,
   empty states, the phone's large titles); the old names in `fontSizes` alias onto these six. Geist 400/500/600 for every

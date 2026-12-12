@@ -38,7 +38,7 @@ vi.mock('react-native', () => {
         onClick: onPress,
         'aria-label': accessibilityLabel,
         'aria-expanded': accessibilityState?.expanded === undefined ? undefined : String(accessibilityState.expanded),
-        'data-hitslop': hitSlop === undefined ? undefined : String(hitSlop),
+        'data-hitslop': hitSlop === undefined ? undefined : typeof hitSlop === 'object' ? JSON.stringify(hitSlop) : String(hitSlop),
         'data-style': JSON.stringify(h.flatStyle(resolved)),
         ...p,
       },
@@ -68,7 +68,7 @@ vi.mock('../../theme/ThemeContext', () => ({
   useTheme: () => ({
     colors: {
       ink: '#000', ink2: '#333', ink3: '#666', ink4: '#999',
-      bg: '#fff', bgElev: '#fafafa', line: '#eee', line2: '#ddd', selected: '#eee', pressed: '#e0e0e0', accent: '#c90', warning: '#e08a3c', danger: '#c14545',
+      bg: '#fff', fill: '#f2f2f2', bgElev: '#fafafa', line: '#eee', line2: '#ddd', selected: '#eee', pressed: '#e0e0e0', accent: '#c90', warning: '#e08a3c', danger: '#c14545',
     },
     fonts: {
       sans: { regular: 'r', medium: 'm', semibold: 's' },
@@ -88,7 +88,7 @@ import { BACK_BLEED, BACK_INK_INSET, CHROME_BTN, PANE_PAD_X, TOGGLE_BLEED, tapSl
 import { fonts, iconSizes, mobile, radii, space } from '../../theme/tokens';
 import { MARK_SIZES } from '../../../../common/agentMarks.mjs';
 import { nameTone } from '../../../../common/name.mjs';
-import { ChatHeader, headerMenuActions, PHONE_HEADER_H } from './ChatHeader';
+import { CAPSULE_MAX_W, ChatHeader, HEADER_FADE, HERO_MARK, headerMenuActions, PILL_H } from './ChatHeader';
 
 function inTwoPane(node) {
   return render(<PaneContext.Provider value={{ twoPane: true, side: 'detail' }}>{node}</PaneContext.Provider>);
@@ -112,12 +112,16 @@ beforeEach(() => {
 });
 
 describe('ChatHeader profile fold', () => {
-  it('draws the profile fold at header size in the accent', () => {
+  it('leads the phone header with the profile fold at tile size in the accent, and keeps header size under two panes', () => {
     const { container } = render(<ChatHeader kind="profile" accent="#3899e2" shape="shield" title="@doc" />);
     const fold = container.querySelector('[data-shape]');
     expect(fold.getAttribute('data-shape')).toBe('shield');
     expect(fold.getAttribute('data-color')).toBe('#3899e2');
-    expect(fold.getAttribute('data-size')).toBe(String(MARK_SIZES.header));
+    expect(HERO_MARK).toBe(MARK_SIZES.tile);
+    expect(fold.getAttribute('data-size')).toBe(String(MARK_SIZES.tile));
+    cleanup();
+    const two = inTwoPane(<ChatHeader kind="profile" accent="#3899e2" shape="shield" title="@doc" />);
+    expect(two.container.querySelector('[data-shape]').getAttribute('data-size')).toBe(String(MARK_SIZES.header));
   });
 
   it('draws the legacy diamond when the profile never chose a fold', () => {
@@ -160,10 +164,17 @@ describe('ChatHeader profile fold', () => {
 });
 
 describe('ChatHeader name title', () => {
-  it('draws the name in the name face at the 20 pt title rung, a step darker than its mark on a light ground', () => {
+  it('draws the phone name in the name face at the 16 pt read rung, toned against the pill it sits on', () => {
     render(<ChatHeader kind="profile" named accent="#3899e2" title="@doc" />);
     const name = styleOf(screen.getByText('@doc'));
     expect(name.fontFamily).toBe(fonts.name);
+    expect(name.color).toBe(nameTone('#3899e2', '#f2f2f2'));
+    expect(name.fontSize).toBe(16);
+  });
+
+  it('keeps the 20 pt title rung and the page-ground tone under two panes', () => {
+    inTwoPane(<ChatHeader kind="profile" named accent="#3899e2" title="@doc" />);
+    const name = styleOf(screen.getByText('@doc'));
     expect(name.color).toBe(nameTone('#3899e2', '#fff'));
     expect(name.fontSize).toBe(20);
   });
@@ -222,12 +233,18 @@ describe('ChatHeader back chevron', () => {
 });
 
 describe('ChatHeader gutter', () => {
-  it('keeps the pane edge on two panes and seats the phone controls 8 pt in, so their 44 pt circles centre the title', () => {
+  it('keeps the pane edge on two panes and seats the phone discs 16 pt in, level with the mark row', () => {
     const two = inTwoPane(<ChatHeader kind="workgroup" title="#alpha" />);
     expect(headerStyle(two.container).paddingHorizontal).toBe(PANE_PAD_X);
     two.unmount();
-    const { container } = render(<ChatHeader kind="workgroup" title="#alpha" />);
-    expect(headerStyle(container).paddingHorizontal).toBe(space.s3);
+    const { container } = render(<ChatHeader kind="workgroup" title="#alpha" onBack={() => {}} onMore={() => {}} />);
+    expect(headerStyle(container).paddingHorizontal).toBe(space.s6);
+    const left = styleOf(container.querySelector('[testid="header-left"]'));
+    const right = styleOf(container.querySelector('[testid="header-right"]'));
+    expect(left.left).toBe(space.s6);
+    expect(right.right).toBe(space.s6);
+    expect(left.top).toBe(space.s1 + (HERO_MARK - CHROME_BTN) / 2);
+    expect(right.top).toBe(left.top);
   });
 });
 
@@ -248,11 +265,10 @@ describe('ChatHeader title scale', () => {
     expect(styleOf(screen.getByText('#alpha')).fontSize).toBe(20);
   });
 
-  it('sets the phone title at the same 20 pt in a 64 pt centred header', () => {
+  it('sets the phone title a rung lower, at 16 pt, centred under the mark', () => {
     const { container } = render(<ChatHeader kind="workgroup" title="#alpha" />);
-    expect(styleOf(screen.getByText('#alpha')).fontSize).toBe(20);
-    expect(headerStyle(container).minHeight).toBe(PHONE_HEADER_H);
-    expect(PHONE_HEADER_H).toBe(56);
+    expect(styleOf(screen.getByText('#alpha')).fontSize).toBe(16);
+    expect(headerStyle(container).alignItems).toBe('center');
   });
 });
 
@@ -264,35 +280,98 @@ describe('ChatHeader phone anatomy', () => {
     cost: { value: '$0.07', tail: '/$1.00', pct: 0.07 },
   };
 
-  it('draws one 56 pt row with the chip centred between two 88 pt side columns and no model line', () => {
-    const { container } = render(<ChatHeader kind="profile" named accent="#3899e2" title="doc" details={DETAILS} onBack={() => {}} onMore={() => {}} />);
-    expect(PHONE_HEADER_H).toBe(56);
-    expect(headerStyle(container).minHeight).toBe(56);
-    const [left, centre, right] = container.firstChild.children;
-    expect(styleOf(left).width).toBe(88);
-    expect(styleOf(right).width).toBe(88);
-    expect(styleOf(centre).justifyContent).toBe('center');
+  it('centres the mark and the name pill as one button, with Back in a disc and Sessions and More in one capsule', () => {
+    const { container } = render(<ChatHeader kind="profile" named accent="#3899e2" title="doc" details={DETAILS} onBack={() => {}} onPickSession={() => {}} onMore={() => {}} />);
+    const centre = container.querySelector('[testid="header-centre"]');
+    const left = container.querySelector('[testid="header-left"]');
+    const right = container.querySelector('[testid="header-right"]');
+    const hero = screen.getByLabelText('doc, profile details');
+    expect(centre.contains(hero)).toBe(true);
+    expect(centre.querySelector('[testid="hero-mark"] [data-size]').getAttribute('data-size')).toBe(String(HERO_MARK));
+    expect(hero.contains(screen.getByText('doc'))).toBe(true);
     expect(left.contains(screen.getByLabelText('Back'))).toBe(true);
+    expect(right.contains(screen.getByLabelText('Sessions'))).toBe(true);
     expect(right.contains(screen.getByLabelText('More'))).toBe(true);
-    expect(centre.contains(screen.getByLabelText('doc, profile details'))).toBe(true);
+    expect(right.querySelectorAll('[testid="header-disc"]')).toHaveLength(1);
+    for (const disc of container.querySelectorAll('[testid="header-disc"]')) {
+      expect(styleOf(disc).backgroundColor).toBe('#f2f2f2');
+      expect(styleOf(disc).borderRadius).toBe(radii.pill);
+    }
     expect(screen.queryByText('deepseek-v4.1-flash')).toBeNull();
-    expect(document.querySelector('[testid="header-model"]')).toBeNull();
   });
 
-  it('keeps a header extra such as the read-aloud wave beside the chip, out of the 88 pt action column', () => {
-    const { container } = render(<ChatHeader kind="profile" named accent="#3899e2" title="doc" details={DETAILS} right={<span data-testid="wave" />} onMore={() => {}} />);
-    const [, centre, right] = container.firstChild.children;
-    expect(centre.contains(screen.getByTestId('wave'))).toBe(true);
-    expect(right.contains(screen.getByTestId('wave'))).toBe(false);
+  it('keeps a header extra such as the read-aloud wave and the flag inside the name pill, out of the capsule', () => {
+    const { container } = render(<ChatHeader kind="profile" named accent="#3899e2" title="doc" details={DETAILS} flag={{ tone: 'warning', label: 'Context nearly full' }} right={<span data-testid="wave" />} onMore={() => {}} />);
+    const pill = container.querySelector('[testid="header-pill"]');
+    expect(pill.contains(screen.getByTestId('wave'))).toBe(true);
+    expect(pill.contains(container.querySelector('[testid="header-flag"]'))).toBe(true);
+    expect(container.querySelector('[testid="header-right"]').contains(screen.getByTestId('wave'))).toBe(false);
   });
 
-  it('sizes the chip to a 44 pt target with a pill radius and the mark at 28', () => {
+  it('leaves the wave and the flag outside the details button, so a screen reader reaches them on their own', () => {
+    const { container } = render(<ChatHeader kind="profile" named accent="#3899e2" title="doc" details={DETAILS} flag={{ tone: 'warning', label: 'Context nearly full' }} right={<button type="button" aria-label="Silence read-aloud" />} />);
+    const hero = screen.getByLabelText('doc, profile details');
+    expect(hero.contains(screen.getByLabelText('Silence read-aloud'))).toBe(false);
+    expect(hero.contains(container.querySelector('[testid="header-flag"]'))).toBe(false);
+    expect(hero.querySelector('button')).toBeNull();
+  });
+
+  it('opens the details from the mark as well, which stays out of the accessibility tree as a second button', () => {
     const { container } = render(<ChatHeader kind="profile" named accent="#3899e2" title="doc" details={DETAILS} />);
-    const chip = screen.getByLabelText('doc, profile details');
-    expect(styleOf(chip).minHeight).toBe(44);
-    expect(styleOf(chip).borderRadius).toBe(radii.pill);
-    expect(chip.querySelector('[data-size]').getAttribute('data-size')).toBe('28');
+    const mark = container.querySelector('[testid="hero-mark"]');
+    expect(mark.getAttribute('aria-label')).toBeNull();
+    expect(mark.getAttribute('importantforaccessibility')).toBe('no-hide-descendants');
+    fireEvent.click(mark);
+    expect(document.querySelector('[data-modal="open"]')).toBeTruthy();
+  });
+
+  it('gives the 32 pt name button 44 pt of touch and caps the capsule beside the mark, so a wide tasks button never covers it', () => {
+    const { container } = render(<ChatHeader kind="workgroup" named title="alpha" details={{ members: 3 }} tasks={<span />} onMore={() => {}} />);
+    const slop = JSON.parse(screen.getByLabelText('alpha, workgroup details').getAttribute('data-hitslop'));
+    expect(PILL_H + slop.top + slop.bottom).toBe(CHROME_BTN);
+    expect(styleOf(container.querySelector('[testid="header-right"]')).maxWidth).toBe(CAPSULE_MAX_W);
+    const slot = styleOf(container.querySelector('[testid="header-tasks"]'));
+    expect(slot.flexShrink).toBe(1);
+    expect(slot.minWidth).toBe(0);
+    expect(container.querySelector('[testid="header-right"]').lastChild.lastChild.contains(screen.getByLabelText('More'))).toBe(true);
+    expect(parseFloat(CAPSULE_MAX_W) / 100 * 320).toBeLessThanOrEqual((320 - HERO_MARK) / 2 - space.s6);
+  });
+
+  it('draws the name pill 32 pt tall on the composer fill with a pill radius, and opens nothing until tapped', () => {
+    const { container } = render(<ChatHeader kind="profile" named accent="#3899e2" title="doc" details={DETAILS} />);
+    const pill = styleOf(container.querySelector('[testid="header-pill"]'));
+    expect(PILL_H).toBe(32);
+    expect(pill.minHeight).toBe(PILL_H);
+    expect(pill.borderRadius).toBe(radii.pill);
+    expect(pill.backgroundColor).toBe('#f2f2f2');
     expect(container.querySelectorAll('[data-modal]')).toHaveLength(0);
+  });
+
+  it('seats the tasks button in the capsule before More on a workgroup, and opens hub, members, status and budget', () => {
+    const wgDetails = { hub: 'mira', hubMark: <span data-testid="hub-mark" />, members: 7, status: 'running · #qa', budget: { value: '$0.16', tail: '/$5.00', pct: 0.03 } };
+    const { container } = render(<ChatHeader kind="workgroup" named accent="#6572e4" title="alpha" details={wgDetails} meta={<span data-meta="hub">hub</span>} tasks={<span data-testid="tasks" />} onMore={() => {}} />);
+    const right = container.querySelector('[testid="header-right"]');
+    expect(right.contains(screen.getByTestId('tasks'))).toBe(true);
+    expect(document.querySelector('[data-meta]')).toBeNull();
+    fireEvent.click(screen.getByLabelText('alpha, workgroup details'));
+    for (const label of ['Hub', 'Members', 'Status', 'Budget']) expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.getByText('@mira')).toBeTruthy();
+    expect(screen.getByText('7')).toBeTruthy();
+    expect(screen.getByText('running · #qa')).toBeTruthy();
+    expect(screen.getByTestId('hub-mark')).toBeTruthy();
+    expect(screen.getByLabelText('Workgroup budget')).toBeTruthy();
+    expect(screen.queryByText('Model')).toBeNull();
+  });
+
+  it('keeps the tasks button beside the actions under two panes', () => {
+    inTwoPane(<ChatHeader kind="workgroup" title="alpha" tasks={<span data-testid="tasks" />} onMore={() => {}} />);
+    expect(screen.getByTestId('tasks')).toBeTruthy();
+  });
+
+  it('shows the meta word under a plain pill when there are no details to open', () => {
+    render(<ChatHeader kind="profile" title="@doc" meta="not paired" onBack={() => {}} />);
+    expect(screen.getByText('not paired')).toBeTruthy();
+    expect(screen.queryByLabelText('@doc, profile details')).toBeNull();
   });
 
   it('opens the details popover on a chip tap and closes it from the backdrop or Back', () => {
@@ -329,11 +408,12 @@ describe('ChatHeader phone anatomy', () => {
     expect(document.querySelector('[data-meta]')).toBeNull();
   });
 
-  it('fades the stream under the header instead of a rule', () => {
+  it('fades the stream under the header over 16 pt instead of a rule, short of the banners below', () => {
     const { container } = render(<ChatHeader kind="profile" title="doc" />);
     const styles = [...container.querySelectorAll('div')].map(styleOf);
     expect(styles.some((st) => st.borderBottomWidth)).toBe(false);
-    expect(styles.some((st) => st.position === 'absolute' && st.top === '100%')).toBe(true);
+    expect(HEADER_FADE).toBe(16);
+    expect(styles.some((st) => st.position === 'absolute' && st.top === '100%' && st.height === HEADER_FADE)).toBe(true);
   });
 });
 

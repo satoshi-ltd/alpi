@@ -72,6 +72,29 @@ function DetailsPopover({ anchor, onClose, name, accent, details }) {
             <Meter label="Context window" showPercent color={accent} {...details.context} />
           </Row>
         ) : null}
+        {details.hub ? (
+          <Row label="Hub">
+            <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>
+              {details.hubMark ?? null}
+              <Text numberOfLines={1} style={{ ...mono, flexShrink: 1 }}>{`@${details.hub}`}</Text>
+            </View>
+          </Row>
+        ) : null}
+        {Number.isFinite(details.members) ? (
+          <Row label="Members">
+            <Text style={mono}>{String(details.members)}</Text>
+          </Row>
+        ) : null}
+        {details.status ? (
+          <Row label="Status">
+            <Text numberOfLines={1} style={{ ...mono, flexShrink: 1 }}>{details.status}</Text>
+          </Row>
+        ) : null}
+        {details.budget ? (
+          <Row label="Budget">
+            <Meter label="Workgroup budget" showPercent color={accent} {...details.budget} />
+          </Row>
+        ) : null}
         {details.cost ? (
           <Row label="Cost today">
             <Meter label="Daily budget" showPercent color={accent} {...details.cost} />
