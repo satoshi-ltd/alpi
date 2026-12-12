@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { fmtTok, formatUsd as usd } from "../../lib/format.js";
+import { tintVars } from "../../lib/tintVars.js";
 import styles from "./Usage.module.css";
 import { usageRangeEmpty } from "../../../../common/emptyCopy.mjs";
 
@@ -46,7 +47,7 @@ export default function Usage({ days = [], accent = "var(--accent)", capLine = n
     capNum != null ? Math.max(0, Math.round((1 - todayCost / capNum) * 100)) : null;
 
   return (
-    <div className={styles.wrap} style={{ "--u-accent": accent }}>
+    <div className={styles.wrap} style={tintVars(accent, "--u-accent", "--u-lift")}>
       <div className={styles.stats}>
         <div className={styles.stat}>
           <div className={styles.statLabel}>Today</div>

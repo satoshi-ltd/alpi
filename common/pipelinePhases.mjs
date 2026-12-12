@@ -1,4 +1,5 @@
-export const PHASE_GROUND = { completed: ["success", 0.18], blocked: ["danger", 0.14] };
+export const PHASE_GROUND = { blocked: ["danger", 0.14] };
+export const PHASE_RING = { blocked: ["dangerText", 1.5] };
 
 export function phaseGround(state, status) {
   const spec = PHASE_GROUND[state];

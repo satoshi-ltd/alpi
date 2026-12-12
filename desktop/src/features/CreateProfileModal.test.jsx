@@ -7,6 +7,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => []) }));
 vi.mock("../primitives/Notification.jsx", () => ({ useNotify: () => () => {} }));
 
 import CreateProfileModal from "./CreateProfileModal.jsx";
+import { forgetBorn, isBorn } from "../../../common/bornProfiles.mjs";
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 
@@ -226,5 +227,63 @@ describe("closing New profile before the ChatGPT sign-in starts", () => {
     expect(onCreated).not.toHaveBeenCalled();
     expect(invoke).not.toHaveBeenCalledWith("chatgpt_sign_in_cancel");
     expect(screen.getByRole("button", { name: "Continue with ChatGPT" }).disabled).toBe(true);
+  });
+});
+
+describe("a created profile wakes", () => {
+  async function create(name, failCreate) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    invoke.mockReset();
+    invoke.mockImplementation(async (command) => {
+      if (command === "chatgpt_status") return { signed_in: false };
+      if (command === "chatgpt_sign_in") return { signed_in: true, email: "a@example.com", first_sign_in: true };
+      if (command === "profile_create" && failCreate) throw new Error("exists");
+      return [];
+    });
+    const onCreated = vi.fn();
+    render(<CreateProfileModal open existingNames={["default"]} onCreated={onCreated} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Ollama"));
+    fireEvent.click(await screen.findByText("ChatGPT plan"));
+    fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: name } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue with ChatGPT" }));
+    return onCreated;
+  }
+
+  it("marks the new profile as born so its row and hero mark play the wake", async () => {
+    forgetBorn();
+    const onCreated = await create("fresh", false);
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith("fresh"));
+    expect(isBorn("fresh")).toBe(true);
+    expect(isBorn("other")).toBe(false);
+  });
+
+  it("starts the born clock when the profile is opened, not while a slow sign-in is still pending", async () => {
+    forgetBorn();
+    const { invoke } = await import("@tauri-apps/api/core");
+    let finish;
+    invoke.mockReset();
+    invoke.mockImplementation((command) => {
+      if (command === "chatgpt_status") return Promise.resolve({ signed_in: false });
+      if (command === "chatgpt_sign_in") return new Promise((resolve) => { finish = resolve; });
+      return Promise.resolve([]);
+    });
+    const onCreated = vi.fn();
+    render(<CreateProfileModal open existingNames={["default"]} onCreated={onCreated} onClose={() => {}} />);
+    fireEvent.click(screen.getByText("Ollama"));
+    fireEvent.click(await screen.findByText("ChatGPT plan"));
+    fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "slow" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue with ChatGPT" }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("chatgpt_sign_in", { profile: "slow" }));
+    expect(isBorn("slow")).toBe(false);
+    finish({ signed_in: true, email: "a@example.com", first_sign_in: true });
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith("slow"));
+    expect(isBorn("slow")).toBe(true);
+  });
+
+  it("does not mark a profile the daemon refused to create", async () => {
+    forgetBorn();
+    await create("refused", true);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continue with ChatGPT" })).toBeEnabled());
+    expect(isBorn("refused")).toBe(false);
   });
 });

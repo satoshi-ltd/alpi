@@ -14,6 +14,15 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.29 — 2026-12-12 — the composer lights in the agent's colour
+
+- The composer's edge lights in the profile's colour: a light travels round it while a turn runs, it breathes while you dictate and it holds steady, in the warning colour, while the agent waits for you; with reduced motion it holds still.
+- A paused profile's mark wakes up when you resume it, the outline filling in and the eyes opening, and a profile you just created is born the same way.
+- In light mode, posts, marker cards and the usage chart tint with a lifted version of the profile's colour, so pale colours stay luminous instead of muddy.
+- An idle Activity, an empty Notifications inbox, a profile's Schedules, an unreachable daemon and a list that failed to load show the agent's mark in a calm pose instead of a blank.
+- The workflow strip, in chat and in a workgroup's Pipelines, separates phases with the icon set's chevron, a finished phase no longer paints green, a waiting phase goes quiet and a blocked one gets a red ring.
+- Needs the same alpi as v0.10.28; nothing here needs a newer daemon.
+
 ## v0.10.28 — 2026-12-09 — a connection can end on a date
 
 - New connection offers Access ends: never, or 1, 7, 30 or 90 days, with the date it lands on.

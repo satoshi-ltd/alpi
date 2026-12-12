@@ -25,6 +25,7 @@ vi.mock("../lib/updater.js", () => ({
 
 import Sidebar from "./Sidebar.jsx";
 import { MARK_SIZES } from "../../../common/agentMarks.mjs";
+import { forgetBorn, markBorn } from "../../../common/bornProfiles.mjs";
 import { nameTone } from "../../../common/name.mjs";
 import { palettes } from "../../../common/tokens.mjs";
 
@@ -160,5 +161,43 @@ describe("Sidebar tiles ignore the pointer", () => {
     const injected = [...document.querySelectorAll("style[data-agent-marks]")].map((s) => s.textContent).join("");
     expect(injected).toContain("vt-turn-idle");
     expect(injected).not.toMatch(/:hover/);
+  });
+});
+
+describe("Sidebar wake", () => {
+  afterEach(forgetBorn);
+
+  it("wakes the mark of a profile that was just created, on its tile", () => {
+    markBorn("doc");
+    render(<Sidebar {...BASE} profiles={PROFILES} pinned={{ profiles: ["doc"], workgroups: [] }} />);
+    const doc = within(group()).getByRole("button", { name: /^doc/ });
+    expect(doc.querySelector("[data-mark]").dataset.wake).toBe("born");
+  });
+
+  it("wakes it on its row when it is the open profile and not pinned", () => {
+    markBorn("doc");
+    render(<Sidebar {...BASE} profiles={PROFILES} pinned={{ profiles: [], workgroups: [] }} />);
+    const row = screen.getAllByRole("button", { name: /^doc/ }).find((el) => el.classList.contains("ds-sb-row"));
+    expect(row.querySelector("[data-mark]").dataset.wake).toBe("born");
+  });
+
+  it("does not wake the row of a profile that is not the open one: its mark stays still", () => {
+    markBorn("otto");
+    render(<Sidebar {...BASE} profiles={PROFILES} pinned={{ profiles: [], workgroups: [] }} />);
+    const row = screen.getAllByRole("button", { name: /^otto/ }).find((el) => el.classList.contains("ds-sb-row"));
+    expect(row.querySelector("[data-mark]").dataset.wake).toBeUndefined();
+  });
+
+  it("leaves every other mark alone", () => {
+    markBorn("doc");
+    render(<Sidebar {...BASE} profiles={PROFILES} pinned={{ profiles: ["doc"], workgroups: [] }} />);
+    const others = [...document.querySelectorAll("[data-mark]")].filter((el) => el.dataset.wake);
+    expect(others.length).toBeGreaterThan(0);
+    for (const el of others) expect(el.closest("button")?.textContent ?? "").toMatch(/doc/);
+  });
+
+  it("wakes nothing when no profile was created", () => {
+    render(<Sidebar {...BASE} profiles={PROFILES} pinned={{ profiles: ["doc"], workgroups: [] }} />);
+    expect(document.querySelectorAll("[data-wake]")).toHaveLength(0);
   });
 });

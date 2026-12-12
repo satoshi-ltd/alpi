@@ -31,6 +31,11 @@
   justify-content: flex-end;
 }
 
+.tinted {
+  --c-src: color-mix(in srgb, var(--c-lift) var(--lift-weight), var(--c));
+  background: color-mix(in var(--tint-space), var(--c-src) var(--t11), var(--bg-pane));
+}
+
 .bubble {
   padding: var(--sp-8) var(--sp-16);
   border-radius: var(--r-surface);

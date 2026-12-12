@@ -85,7 +85,7 @@ vi.mock('../../components/Icon', () => ({
 }));
 
 vi.mock('../../components/Fold', () => ({
-  Fold: ({ size }) => React.createElement('span', { 'data-testid': 'mark', 'data-size': size }),
+  Fold: ({ size, shape, state }) => React.createElement('span', { 'data-testid': 'mark', 'data-size': size, 'data-shape': shape, 'data-state': state }),
 }));
 
 vi.mock('../../components/Button', () => ({
@@ -270,13 +270,22 @@ describe('Roster empty states', () => {
     expect(screen.getByTestId('mark').getAttribute('data-size')).toBe('72');
   });
 
-  it('keeps the plain empty states for an unpaired phone, a daemon that is down and a failed load', () => {
+  it('keeps the plain empty state for an unpaired phone and a search with no match', () => {
     const { rerender } = render(<Roster items={[]} paired={false} device="phone" renderRow={plainRow} />);
     expect(screen.getByText('Not paired')).toBeTruthy();
     expect(screen.queryByTestId('mark')).toBeNull();
-    rerender(<Roster items={[]} paired daemonDown renderRow={plainRow} />);
-    expect(screen.getByText('Daemon unreachable')).toBeTruthy();
+    rerender(<Roster items={[]} paired daemonDown query="zzz" renderRow={plainRow} />);
     expect(screen.queryByTestId('mark')).toBeNull();
+  });
+
+  it('wears Twin offline while the daemon is down and Twin failed when the roster did not load', () => {
+    const { rerender } = render(<Roster items={[]} paired daemonDown renderRow={plainRow} />);
+    expect(screen.getByText('Daemon unreachable')).toBeTruthy();
+    expect(screen.getByTestId('mark').getAttribute('data-shape')).toBe('twin');
+    expect(screen.getByTestId('mark').getAttribute('data-state')).toBe('offline');
+    expect(screen.getByTestId('mark').getAttribute('data-size')).toBe('72');
+    rerender(<Roster items={[]} paired error={new Error('read timeout')} renderRow={plainRow} />);
+    expect(screen.getByTestId('mark').getAttribute('data-state')).toBe('failed');
   });
 
   it('keeps the first-profile page mounted through a background refresh of an empty roster', () => {

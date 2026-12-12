@@ -14,6 +14,7 @@ import { openVerb } from '../../lib/panes';
 import { profileNameError } from '../../lib/profileName';
 import { CLOUD_PROVIDERS } from '../../lib/providers';
 import { usePane } from '../../nav/PaneContext';
+import { markBorn } from '../../../../common/bornProfiles.mjs';
 import { toastFailed } from '../../../../common/toastSpec.mjs';
 
 const PROVIDERS = [{ id: 'ollama', label: 'Ollama' }, ...CLOUD_PROVIDERS];
@@ -85,6 +86,7 @@ export function CreateProfileSheet({ open, onClose }) {
         openrouterModel,
       });
       await summaries.refresh?.()?.catch(() => {});
+      markBorn(trimmed);
       toast({ title: `${trimmed} created`, kind: 'success', subject: trimmed });
       onClose?.();
       router[openVerb({ twoPane, pathname })](`/profile/${trimmed}/settings`);

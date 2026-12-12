@@ -1,3 +1,4 @@
+import { tintVars } from "../lib/tintVars.js";
 import styles from "./MessageBubble.module.css";
 
 export default function MessageBubble({
@@ -10,9 +11,7 @@ export default function MessageBubble({
   actionsAtRest = false,
 }) {
   const isRight = side === "right";
-  const background = tint
-    ? `color-mix(in srgb, ${tint} 11%, var(--bg-pane))`
-    : "var(--fill)";
+  const tinted = tint ? tintVars(tint) : { background: "var(--fill)" };
   return (
     <div className={`msg-row ${styles.root} ${isRight ? styles.rootRight : styles.rootLeft}`}>
       {meta && (
@@ -20,7 +19,7 @@ export default function MessageBubble({
           {meta}
         </div>
       )}
-      <div className={styles.bubble} style={{ maxWidth, background }}>
+      <div className={`${styles.bubble} ${tint ? styles.tinted : ""}`.trim()} style={{ maxWidth, ...tinted }}>
         {children}
       </div>
       {footer && (

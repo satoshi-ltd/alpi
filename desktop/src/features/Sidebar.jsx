@@ -27,6 +27,7 @@ import {
 import RelativeTime from "../primitives/RelativeTime.jsx";
 import { nameVars } from "../lib/nameVars.js";
 import { MARK_SIZES } from "../../../common/agentMarks.mjs";
+import { isBorn } from "../../../common/bornProfiles.mjs";
 import { profileLabel } from "../lib/profile-display.js";
 import { useReadState, markProfileRead } from "../hooks/useReadState.js";
 import { compareProfiles, orderedSidebarProfiles, orderPinnedItems } from "../lib/profile-order.js";
@@ -908,7 +909,7 @@ const ProfileRow = memo(function ProfileRow({
   const label = profileLabel(profile.name);
   const incompleteHint = `@${label}, needs provider — tap to set up`;
   const markState = profileMarkState({ incomplete, paused, rowState, pending, unread, live: active ? liveState : null });
-  const leadingDiamond = <Fold shape={profile.shape} color={profile.accent || undefined} state={markState} seed={profile.name} still={!active} />;
+  const leadingDiamond = <Fold shape={profile.shape} color={profile.accent || undefined} state={markState} seed={profile.name} still={!active} wake={isBorn(profile.name)} />;
   const bio = (profile.bio || profile.public_bio || "").trim();
 
   return (
@@ -1006,7 +1007,7 @@ const ProfileTile = memo(function ProfileTile({
       pip={TILE_PIP[markState] ?? null}
       ariaLabel={status ? `${label}, ${status}` : label}
       nameStyle={nameVars(profile.accent)}
-      mark={<Fold shape={profile.shape} color={profile.accent || undefined} state={markState} seed={profile.name} size={MARK_SIZES.tile} still={!active} />}
+      mark={<Fold shape={profile.shape} color={profile.accent || undefined} state={markState} seed={profile.name} size={MARK_SIZES.tile} still={!active} wake={isBorn(profile.name)} />}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
     />

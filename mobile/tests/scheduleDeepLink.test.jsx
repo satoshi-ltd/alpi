@@ -67,7 +67,7 @@ vi.mock('../src/hooks/useAttention', () => ({ useAttention: () => ({ att: h.att,
 vi.mock('../src/features/profile/PanelHeader', () => ({ PanelHeader: ({ right }) => React.createElement('header', {}, right) }));
 vi.mock('../src/components/Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('../src/hooks/useBack', () => ({ useBack: () => vi.fn() }));
-vi.mock('../src/hooks/useDaemonData', () => ({ useScheduleList: () => ({ data: { jobs: h.jobs }, loading: h.loading, refresh: vi.fn() }) }));
+vi.mock('../src/hooks/useDaemonData', () => ({ useScheduleList: () => ({ data: { jobs: h.jobs }, loading: h.loading, refresh: vi.fn() }), useProfileSummaries: () => ({ data: null }) }));
 vi.mock('../src/hooks/usePullRefresh', () => ({ usePullRefresh: () => ({}) }));
 vi.mock('../src/hooks/useEvents', () => ({ useEventEffect: () => {} }));
 vi.mock('../src/hooks/useMasterDetail', () => ({ useMasterDetail: () => h.wide }));

@@ -10,10 +10,11 @@ import { FadeIn } from '../../components/FadeIn';
 import { useSkeleton } from '../../hooks/useSkeleton';
 import { useReveal } from '../../hooks/useReveal';
 import { EmptyState } from '../../components/EmptyState';
+import { QuietMark } from '../../components/QuietMark';
 import { LoadFailed } from '../../components/LoadFailed';
 import { Row, RowGroup, RowSeparator, SectionHeader } from '../../components/Row';
 import { useActivity } from '../../hooks/useActivity';
-import { useScheduleList } from '../../hooks/useDaemonData';
+import { useProfileSummaries, useScheduleList } from '../../hooks/useDaemonData';
 import { useEventEffect } from '../../hooks/useEvents';
 import { usePullRefresh } from '../../hooks/usePullRefresh';
 import { jobMatches, jobTitle } from '../../lib/scheduleFormat';
@@ -47,6 +48,8 @@ export function JobList({ profile, selectedId = null, onOpen, embedded = false }
   const router = useRouter();
   const { colors } = useTheme();
   const schedule = useScheduleList(profile);
+  const summaries = useProfileSummaries();
+  const owner = summaries.data?.profiles?.find((p) => p.name === profile) ?? null;
   const { activity } = useActivity();
   const pull = usePullRefresh(() => schedule.refresh?.());
   const [query, setQuery] = useState('');
@@ -75,7 +78,7 @@ export function JobList({ profile, selectedId = null, onOpen, embedded = false }
     body = <LoadFailed label="schedule" error={loadError} onRetry={() => schedule.refresh?.()} />;
   } else if (jobs.length === 0) {
     body = (
-      <EmptyState title={EMPTY.schedule.title} detail={EMPTY.schedule.hint} action={{ label: 'New schedule', onPress: () => router.push(chatWithDraft(profile, NEW_SCHEDULE_DRAFT)) }} />
+      <EmptyState mark={summaries.data ? <QuietMark kind="schedule" owner={owner} /> : null} title={EMPTY.schedule.title} detail={EMPTY.schedule.hint} action={{ label: 'New schedule', onPress: () => router.push(chatWithDraft(profile, NEW_SCHEDULE_DRAFT)) }} />
     );
   } else {
     body = (

@@ -33,6 +33,7 @@ import { agentTurnTarget, retryTextFor, showsMoreButton } from '../../src/featur
 import { visibleWindow } from '../../src/lib/chatWindow';
 import { compactProducedTool } from '../../../common/producedAttachments.mjs';
 import { modelLabel, modelProvider } from '../../src/lib/modelLabel';
+import { isBorn } from '../../../common/bornProfiles.mjs';
 import { profileLabel } from '../../src/lib/profileName';
 import { mergeStreamingTurn, isInterruptedTurn, followableStub, liveTurnFor, consumeAutoRead, routedModelFor, baselineModelFor, turnFrontier, turnLandedSince, reasoningStreams } from '../../src/features/chat/chatTurns';
 import { ChatSkeleton } from '../../src/features/chat/ChatSkeleton';
@@ -49,6 +50,7 @@ import { useDictation } from '../../src/features/chat/useDictation';
 import { SessionsSheet } from '../../src/features/sheets/SessionsSheet';
 import { useChatSend } from '../../src/hooks/useChatSend';
 import { profileKey, useActivity } from '../../src/hooks/useActivity';
+import { composerLightMode } from '../../../common/composerLight.mjs';
 import { sessionMarkKey, useSessionMark } from '../../src/lib/sessionMark';
 import { oversizeError, resolveAttachmentMime, stageAttachment } from '../../src/lib/attachments';
 import { useProfileSummaries, useSessionsList } from '../../src/hooks/useDaemonData';
@@ -285,6 +287,7 @@ function ChatList({ turns, pendingTurn, hydrating, profileName, model, accent, s
           bio={intro?.bio}
           session={intro?.session}
           onContinue={onContinue}
+          wake={isBorn(profileName)}
         />
       </KeyboardDismissArea>
     );
@@ -847,6 +850,7 @@ function ProfileChatInner() {
               onStop={isStreaming ? streamCancel : follow.cancel}
               onSend={onComposerSend}
               dictation={dictation}
+              light={composerLightMode({ markState: headerMark, listening: dictation?.state === 'listening', disabled: paused || daemonDown })}
               seedText={composerSeed?.text}
               seedKey={composerSeed?.key}
               initialText={draftText}

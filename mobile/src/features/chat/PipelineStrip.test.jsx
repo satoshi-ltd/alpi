@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-import { phaseGround } from '../../../../common/pipelinePhases.mjs';
+import { PHASE_RING, phaseGround } from '../../../../common/pipelinePhases.mjs';
 
 afterEach(cleanup);
 
@@ -143,9 +143,19 @@ describe('PipelineStrip', () => {
     expect(container.querySelector('[data-icon="check"]')).toBeNull();
     expect(screen.getByLabelText('#media-update · @muse · completed').textContent).toBe('#media-update');
     expect(screen.getByLabelText('#media-build · @pixel · running').textContent).toBe('#media-build');
-    expect(ground('#media-update · @muse · completed')).toBe(phaseGround('completed', { success: '#0a0' }));
+    expect(ground('#media-update · @muse · completed')).toBe('#f4f4f4');
+    expect(phaseGround('completed', { success: '#0a0' })).toBeNull();
     expect(ground('#media-build · @pixel · running')).toBe('#eaeaea');
-    expect(ground('#media-qa · @lens · pending')).toBe('#f4f4f4');
+    expect(ground('#media-qa · @lens · pending')).toBe('transparent');
+  });
+
+  it('keeps a waiting phase quiet: no fill and the ink 3 text of a todo step, against the ink of a finished one', () => {
+    strip();
+    const slugColour = (label) => JSON.parse([...screen.getByLabelText(label).querySelectorAll('span')].find((n) => n.textContent.startsWith('#')).dataset.style).color;
+    expect(slugColour('#media-qa · @lens · pending')).toBe('#666');
+    expect(slugColour('#media-config · skipped')).toBe('#666');
+    expect(slugColour('#media-update · @muse · completed')).toBe('#000');
+    expect(slugColour('#media-build · @pixel · running')).toBe('#000');
   });
 
   it('keeps only steps even when the chain has scrolled off the left edge', () => {
@@ -167,6 +177,14 @@ describe('PipelineStrip', () => {
     expect(JSON.parse(blocked.dataset.style).backgroundColor).toBe(phaseGround('blocked', { danger: '#c00' }));
     expect(blocked.textContent).toBe('#media-build');
     expect(container.querySelector('[data-pill]')).toBeNull();
+    const ring = JSON.parse(blocked.querySelector('[data-testid="phase-ring"]').dataset.style);
+    expect(ring.borderColor).toBe('#a00');
+    expect(ring.borderWidth).toBe(PHASE_RING.blocked[1]);
+  });
+
+  it('rings only a blocked phase', () => {
+    const { container } = strip();
+    expect(container.querySelector('[data-testid="phase-ring"]')).toBeNull();
   });
 
   it('names the member a routed repair is addressed to, who ripples instead of the owner', () => {
@@ -209,14 +227,15 @@ describe('PipelineStrip', () => {
     expect(screen.queryByText('Jump to #media-update')).toBeNull();
   });
 
-  it('keeps the separators out of the accessibility tree', () => {
-    strip();
-    const separators = screen.getAllByText('›');
+  it('separates the phases with the icon set chevron and keeps it out of the accessibility tree', () => {
+    const { container } = strip();
+    const separators = container.querySelectorAll('[data-icon="chevron-right"]');
     expect(separators).toHaveLength(3);
     for (const s of separators) {
-      expect(s.getAttribute('data-a11y-hidden-ios')).toBe('true');
-      expect(s.getAttribute('data-a11y-android')).toBe('no-hide-descendants');
+      expect(s.parentElement.getAttribute('data-a11y-hidden-ios')).toBe('true');
+      expect(s.parentElement.getAttribute('data-a11y-android')).toBe('no-hide-descendants');
     }
+    expect(container.textContent).not.toMatch(/[→›]/);
   });
 
   it('keeps run status out of the strip in every state', () => {

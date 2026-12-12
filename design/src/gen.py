@@ -4,6 +4,8 @@ import os
 import subprocess
 from datetime import datetime, timezone
 
+from accent_lift import light_dark, lift_of, tint_amount
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "project")
 os.makedirs(ROOT, exist_ok=True)
 
@@ -470,7 +472,7 @@ DAYS = [("W", 0.22, 0.02), ("T", 0.30, 0.02), ("F", 0.10, 0.01), ("S", 0.24, 0.0
 
 def usage_chart(accent=DOC_ACCENT, today="$0.00", tin="102K", tout="831", cap="$1.00", left="100% left",
                 footer="30-day total $1.61 · 17.2M in / 277K out", days=DAYS, mobile=True, empty=False, ground=None, narrow=False):
-    in_col = mix(accent, 0.24) if ground is None else mix(accent, 0.24, ground)
+    in_col = tint(accent, 0.24) if ground is None else tint(accent, 0.24, ground)
     bars = []
     labels = []
     n = len(days)
@@ -514,6 +516,12 @@ def usage_chart(accent=DOC_ACCENT, today="$0.00", tin="102K", tout="831", cap="$
 
 def mix(color, amount, over="var(--bg-pane, #ffffff)"):
     return f"color-mix(in srgb, {color} {round(amount * 100)}%, {over})"
+
+
+def tint(color, amount, over="var(--bg-pane, #ffffff)"):
+    old = mix(color, amount, over)
+    lift = None if color.lower() == ALPI_ACCENT else lift_of(color)
+    return old if lift is None else light_dark(f"color-mix(in oklab, {lift} {round(tint_amount(amount) * 100)}%, {over})", old)
 
 
 

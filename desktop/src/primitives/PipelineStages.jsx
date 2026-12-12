@@ -1,10 +1,14 @@
-import { Fragment } from "react";
 import Fold from "./Fold.jsx";
+import Icon from "./Icon.jsx";
 import Skeleton from "./Skeleton.jsx";
 import Tip from "./Tip.jsx";
 import styles from "./PipelineStages.module.css";
 
 const STATE_WORD = { current: "running", skipped: "skipped", blocked: "blocked" };
+
+function Chevron() {
+  return <Icon name="chevron-right" size="sm" className={styles.chevron} />;
+}
 
 function Mark({ name, profileOf, pulse }) {
   if (!name) return null;
@@ -70,10 +74,10 @@ export default function PipelineStages({ phases = [], chips = null, profileOf = 
           </span>
         );
         return (
-          <Fragment key={chip.slug}>
+          <span key={chip.slug} className={styles.step}>
             {card ? <Tip text={card} side={i < items.length / 2 ? "l" : "r"} wide>{node}</Tip> : node}
-            {i < items.length - 1 && <span className={styles.arrow} aria-hidden>→</span>}
-          </Fragment>
+            {i < items.length - 1 && <Chevron />}
+          </span>
         );
       })}
     </div>
@@ -87,12 +91,12 @@ export function PipelinePlaceholder({ count, label }) {
   return (
     <div className={styles.row} role="status" aria-label={label}>
       {Array.from({ length: n }, (_, i) => (
-        <Fragment key={i}>
+        <span key={i} className={styles.step}>
           <span className={styles.ghost} data-phase-placeholder="" aria-hidden>
             <Skeleton width={`${GHOST_WIDTHS[i]}px`} height="22px" radius="var(--r-pill)" delay={0} />
           </span>
-          {i < n - 1 && <span className={styles.arrow} aria-hidden>→</span>}
-        </Fragment>
+          {i < n - 1 && <Chevron />}
+        </span>
       ))}
     </div>
   );

@@ -14,7 +14,6 @@ import {
 } from '../../common/notificationTriage.mjs';
 import { Button } from '../src/components/Button';
 import { MasterDetail } from '../src/components/MasterDetail';
-import { EmptyState } from '../src/components/EmptyState';
 import { NothingSelected } from '../src/components/NothingSelected';
 import { Eyebrow } from '../src/components/Eyebrow';
 import { ScreenHeader } from '../src/components/ScreenHeader';
@@ -25,6 +24,7 @@ import { TriageFilters } from '../src/features/notifications/TriageFilters';
 import { useBack } from '../src/hooks/useBack';
 import { useMasterDetail } from '../src/hooks/useMasterDetail';
 import { unreadMissingKey, useNotificationActions } from '../src/hooks/useOutputs';
+import { OutputsEmpty } from '../src/features/inbox/OutputsEmpty';
 import { adminConnectionsOf, isMemberOnly, markAllUnifiedRead, outputsEmptyState, outputsSubtitle, useUnifiedOutputs } from '../src/hooks/useUnifiedOutputs';
 import { useEndpoint } from '../src/lib/EndpointContext';
 import { freeze, pauseDeletes, resumeDeletes, setTrail, UNDO_TOAST_ID, useNotificationStore, withKey } from '../src/lib/notificationStore';
@@ -269,7 +269,7 @@ export default function OutputsScreen() {
         showSkeleton ? (
           <ListSkeleton flat rows={5} label="Loading outputs" />
         ) : showEmpty || filtered ? (
-          <EmptyState title={emptyCopy.title} detail={emptyCopy.detail} />
+          <OutputsEmpty copy={emptyCopy} />
         ) : null
       }
     />

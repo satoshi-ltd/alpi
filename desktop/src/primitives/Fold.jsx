@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { followPointer } from "../lib/gaze.js";
 import { useWindowFocus } from "../lib/windowFocus.js";
 import { shapeOf, TWIN_SHAPE, WORKGROUP_SHAPE } from "../../../common/shapes.mjs";
@@ -7,6 +7,7 @@ import { WG_CSS } from "../lib/workgroupMotion.js";
 import { currentCell, workgroupGap } from "../../../common/workgroupMarkState.mjs";
 import { BODY, EYE_SPLINE, MARK_SIZES, MOTION_CSS, MOTION_MIN, SEQUENCE, SHAPES, SMALL, STILL, TURN, TURN_CSS } from "../../../common/agentMarks.mjs";
 import { eyePair, eyePath as pathOf } from "../../../common/markEyes.mjs";
+import { WAKE_ASK_MS, WAKE_FILL_MS, WAKE_INK_FROM, WAKE_KEYS, WAKE_MS, WAKE_SPLINE, canWake, wakeStart } from "../../../common/markWake.mjs";
 import { markTones } from "../../../common/markTone.mjs";
 import { nameTone } from "../../../common/name.mjs";
 import { palettes } from "../../../common/tokens.mjs";
@@ -73,6 +74,10 @@ function useReducedMotion() {
   return useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, serverReducedMotion);
 }
 
+function gazeLook(follow) {
+  return follow ? { transform: `translate(calc(var(--gx, 0) * ${GAZE_EYE_X}px), calc(var(--gy, 0) * ${GAZE_EYE_Y}px))` } : undefined;
+}
+
 function Eyes({ spec, size, state, still, fill, follow, seed }) {
   const seq = still ? null : SEQUENCE[state];
   const drawn = useMemo(() => {
@@ -86,7 +91,7 @@ function Eyes({ spec, size, state, still, fill, follow, seed }) {
       splines: seq.keys.slice(1).map(() => EYE_SPLINE).join(";"),
     };
   }, [spec, size, state, seq]);
-  const look = follow ? { transform: `translate(calc(var(--gx, 0) * ${GAZE_EYE_X}px), calc(var(--gy, 0) * ${GAZE_EYE_Y}px))` } : undefined;
+  const look = gazeLook(follow);
   if (!drawn.values) return <g style={look}>{drawn.rest.map((d, side) => <path key={side} data-eye="" d={d} fill={fill} />)}</g>;
   const begin = `${delayFor(seed)}s`;
   return (
@@ -108,6 +113,85 @@ function stateFrom({ state, pulse, outlined, unfolded }) {
   return "idle";
 }
 
+function useWake({ state, wake, allowed }) {
+  const before = useRef(state);
+  const [run, setRun] = useState(null);
+  const [spent, setSpent] = useState(false);
+  const [woke, setWoke] = useState(false);
+  const started = run ? null : wakeStart({ before: before.current, state, born: wake && !spent });
+  if (run && state !== "idle") {
+    setRun(null);
+  } else if (started && allowed) {
+    setRun(started);
+    setSpent(true);
+    setWoke(true);
+  }
+  useEffect(() => {
+    before.current = state;
+  }, [state]);
+  useEffect(() => {
+    if (!run) return undefined;
+    const timer = setTimeout(() => setRun(null), WAKE_MS + 60);
+    return () => clearTimeout(timer);
+  }, [run]);
+  useEffect(() => {
+    if (!wake || spent) return undefined;
+    const timer = setTimeout(() => setSpent(true), WAKE_ASK_MS);
+    return () => clearTimeout(timer);
+  }, [wake, spent]);
+  return { waking: run && allowed ? run : null, woke };
+}
+
+function WakeInner({ spec, size, fill, start, pose, follow }) {
+  const nodes = useRef(new Set());
+  useLayoutEffect(() => {
+    nodes.current.forEach((node) => node.beginElement?.());
+  }, []);
+  const track = (node) => {
+    if (node) nodes.current.add(node);
+  };
+  const drawn = useMemo(() => {
+    const frames = WAKE_KEYS.map((key) => eyePair(spec, size, key).map(pathOf));
+    return {
+      first: frames[0],
+      values: [0, 1].map((side) => frames.map((pair) => pair[side]).join(";")),
+      times: WAKE_KEYS.map((key) => key[0]).join(";"),
+      splines: WAKE_KEYS.slice(1).map(() => WAKE_SPLINE).join(";"),
+    };
+  }, [spec, size]);
+  const fade = (values, keyTimes) => (
+    <animate ref={track} attributeName="opacity" values={values} keyTimes={keyTimes} dur={`${WAKE_FILL_MS / 1000}s`} begin="indefinite" fill="freeze" />
+  );
+  const hold = `0;${WAKE_INK_FROM};1`;
+  const thin = size < SMALL;
+  const eyes = (layer, paint, opacity, values) => (
+    <g data-wake-eyes={layer} opacity={opacity} style={{ transformOrigin: `${spec.eyeX}px ${spec.eyeY}px`, transform: parallax(pose) }}>
+      {fade(values, hold)}
+      <g style={gazeLook(follow)}>
+        {[0, 1].map((side) => (
+          <path key={side} d={drawn.first[side]} fill={paint}>
+            <animate ref={track} attributeName="d" values={drawn.values[side]} keyTimes={drawn.times} dur={`${WAKE_MS / 1000}s`} begin="indefinite" fill="freeze" calcMode="spline" keySplines={drawn.splines} />
+          </path>
+        ))}
+      </g>
+    </g>
+  );
+  return (
+    <>
+      {start === "paused" ? (
+        <path data-wake-ring="" d={spec.d} fill="none" stroke="var(--ink-3)" strokeWidth={thin ? 5.5 : 3.6} strokeDasharray={thin ? "8 6" : "6.5 5"} strokeLinecap="round" opacity="1">
+          <animate ref={track} attributeName="opacity" values="1;0" dur={`${WAKE_FILL_MS / 1000}s`} begin="indefinite" fill="freeze" />
+        </path>
+      ) : null}
+      <path data-body="" d={spec.d} fill={fill} opacity="0">
+        <animate ref={track} attributeName="opacity" values="0;1" dur={`${WAKE_FILL_MS / 1000}s`} begin="indefinite" fill="freeze" />
+      </path>
+      {eyes("neutral", "var(--ink-3)", 1, "1;1;0")}
+      {eyes("white", EYE, 0, "0;0;1")}
+    </>
+  );
+}
+
 function Signature({ spec, state }) {
   if (spec.balls && (state === "busy" || state === "working")) {
     const working = state === "working";
@@ -120,7 +204,7 @@ function Signature({ spec, state }) {
   return null;
 }
 
-function Mark({ id, color, px, state, seed, watch, still, className, style }) {
+function Mark({ id, color, px, state, seed, watch, still, wake = false, className, style }) {
   const alpi = id === TWIN_SHAPE;
   const name = alpi ? `alpi-twin${px < 24 ? "-small" : ""}` : SHAPES[id] ? id : "round";
   const spec = SHAPES[name];
@@ -129,13 +213,15 @@ function Mark({ id, color, px, state, seed, watch, still, className, style }) {
   const reduced = useReducedMotion();
   const awake = useWindowFocus();
   const animate = awake && !still && !reduced && px >= MOTION_MIN && (state !== "idle" || px >= SMALL);
+  const { waking, woke } = useWake({ state, wake, allowed: canWake({ state, px, still, reduced, awake }) });
+  const phase = woke ? "" : seed ?? id;
   const turning = !FLAT.includes(state);
   const follow = awake && !still && !!watch && !reduced && turning && px >= MARK_SIZES.hero;
   const gazeRef = useRef(null);
   useEffect(() => (follow ? followPointer(gazeRef.current, { look: true }) : undefined), [follow]);
   if (animate) ensureMotion();
   const pose = turning && !follow ? stillPose(state, px) : [0, 0, 0];
-  const liveTurn = animate && turning && !follow && TURN.live.includes(state);
+  const liveTurn = animate && !waking && turning && !follow && TURN.live.includes(state);
   let inner;
   if (state === "paused") {
     const thin = px < SMALL;
@@ -148,18 +234,20 @@ function Mark({ id, color, px, state, seed, watch, still, className, style }) {
     );
   } else if (state === "offline") {
     inner = <path data-body="" d={spec.d} fill={fill} opacity={0.3} />;
+  } else if (waking) {
+    inner = <WakeInner spec={spec} size={px} fill={fill} start={waking} pose={pose} follow={follow} />;
   } else {
     inner = (
       <>
         <path data-body="" d={spec.d} fill={fill} />
         <g className={liveTurn ? `vt-a vt-eyes-${state}` : undefined} style={{ transformOrigin: `${spec.eyeX}px ${spec.eyeY}px`, transform: parallax(pose), transition: liveTurn ? undefined : `transform ${EASE}` }}>
-          <Eyes spec={spec} size={px} state={state} still={!animate} fill={EYE} follow={follow} seed={seed ?? id} />
+          <Eyes spec={spec} size={px} state={state} still={!animate} fill={EYE} follow={follow} seed={phase} />
         </g>
         {animate ? <Signature spec={spec} state={state} /> : null}
       </>
     );
   }
-  if (animate && BODY[state]) {
+  if (animate && !waking && BODY[state]) {
     inner = (
       <g className={`am-a am-body-${BODY[state]}`} style={{ "--s": spec.stretch, "--w": spec.wobble, transformOrigin: `50px ${spec.originY}px` }}>
         {inner}
@@ -169,7 +257,7 @@ function Mark({ id, color, px, state, seed, watch, still, className, style }) {
   const slot = [styles.slot, tones ? styles.toned : null, className].filter(Boolean).join(" ");
   const toneVars = tones ? { "--mark-light": tones.light, "--mark-dark": tones.dark } : null;
   return (
-    <span className={slot} style={{ width: px, height: px, perspective: `${px * TURN.depth}px`, ...toneVars, ...style }} aria-hidden data-shape={id} data-mark={name} data-state={state} data-live={animate ? "" : undefined} data-watch={follow ? "" : undefined}>
+    <span className={slot} style={{ width: px, height: px, perspective: `${px * TURN.depth}px`, ...toneVars, ...style }} aria-hidden data-shape={id} data-mark={name} data-state={state} data-live={animate ? "" : undefined} data-watch={follow ? "" : undefined} data-wake={waking || undefined}>
       <span ref={gazeRef} style={follow ? { display: "block", transformStyle: "preserve-3d", transformOrigin: "50% 55%", transform: `rotateY(calc(var(--gx, 0) * ${GAZE_TURN_Y}deg)) rotateX(calc(var(--gy, 0) * ${-GAZE_TURN_X}deg))` } : { display: "block" }}>
       <svg
         className={liveTurn ? `vt-a vt-turn-${state}` : undefined}
@@ -180,7 +268,7 @@ function Mark({ id, color, px, state, seed, watch, still, className, style }) {
           display: "block",
           overflow: "visible",
           flexShrink: 0,
-          "--d": `${delayFor(seed ?? id)}s`,
+          "--d": `${delayFor(phase)}s`,
           transformOrigin: "50% 55%",
           transform: rotation(pose),
           transition: liveTurn ? undefined : `transform ${EASE}`,
@@ -323,11 +411,11 @@ function workgroupState({ state, pulse, outlined, unfolded }) {
   return "idle";
 }
 
-export default function Fold({ shape, color, size, pulse = false, outlined = false, unfolded = false, state, phase, cell, seed, watch = false, still = false, className = "", style }) {
+export default function Fold({ shape, color, size, pulse = false, outlined = false, unfolded = false, state, phase, cell, seed, watch = false, still = false, wake = false, className = "", style }) {
   const px = typeof size === "number" ? size : size === "md" ? MARK_SIZES.header : MARK_SIZES[size] ?? MARK_SIZES.row;
   const id = shapeOf(shape);
   if (id === WORKGROUP_SHAPE) {
     return <Honeycomb color={color} px={px} state={workgroupState({ state, pulse, outlined, unfolded })} phase={phase} cell={cell} seed={seed} still={still} className={className} style={style} />;
   }
-  return <Mark id={id} color={color} px={px} state={stateFrom({ state, pulse, outlined, unfolded })} seed={seed} watch={watch} still={still} className={className} style={style} />;
+  return <Mark id={id} color={color} px={px} state={stateFrom({ state, pulse, outlined, unfolded })} seed={seed} watch={watch} still={still} wake={wake} className={className} style={style} />;
 }

@@ -38,6 +38,7 @@ vi.mock('../../theme/ThemeContext', async () => {
   const tokens = await import('../../theme/tokens');
   return {
     useTheme: () => ({
+      mode: themeState.mode,
       colors: tokens.palettes[themeState.mode],
       fonts: { sans: { regular: 'Geist_400Regular' }, monoMedium: 'GeistMono_500Medium' },
       fontSizes: tokens.fontSizes,
@@ -57,6 +58,8 @@ vi.mock('../../components/RichText', () => ({
 import { BUBBLE_MAX_PANE } from '../../lib/panes';
 import { PaneContext } from '../../nav/PaneContext';
 import { state as motion } from '../../../tests/mocks/reanimated.js';
+import { mixHex } from '../../../../common/color.mjs';
+import { accentTint } from '../../../../common/tint.mjs';
 import { LONG_PRESS_MS, PULSE_FROM, PULSE_MS, ProfileAssistantMessage, ProfileUserMessage, WorkgroupMessage } from './Bubble';
 
 function bodySize(container) {
@@ -258,5 +261,28 @@ describe('a streaming reply', () => {
     expect(container.querySelector('[data-live]').getAttribute('data-live')).toBe('true');
     rerender(<ProfileAssistantMessage text="shipped" />);
     expect(container.querySelector('[data-live]').getAttribute('data-live')).toBe('false');
+  });
+});
+
+describe('workgroup bubble lift tint', () => {
+  const backgrounds = (container) => [...container.querySelectorAll('[data-style]')].map((n) => JSON.parse(n.getAttribute('data-style')).backgroundColor).filter(Boolean);
+
+  it('tints from the speaker\'s lift in light', () => {
+    themeState.mode = 'light';
+    const { container } = render(<WorkgroupMessage body="status?" speakerName="scout" speakerAccent="#3899e2" seq={7} />);
+    expect(backgrounds(container)).toContain(accentTint('#3899e2', '#ffffff', 0.11, 'light'));
+    expect(backgrounds(container)).not.toContain(mixHex('#3899e2', 0.11, '#ffffff'));
+  });
+
+  it('keeps today\'s mix in dark', () => {
+    themeState.mode = 'dark';
+    const { container } = render(<WorkgroupMessage body="status?" speakerName="scout" speakerAccent="#3899e2" seq={7} />);
+    expect(backgrounds(container)).toContain(mixHex('#3899e2', 0.11, palettes.dark.bgPane));
+  });
+
+  it('keeps a speaker with no accent on the neutral mix', () => {
+    themeState.mode = 'light';
+    const { container } = render(<WorkgroupMessage body="status?" speakerName="scout" seq={7} />);
+    expect(backgrounds(container)).toContain(mixHex(palettes.light.ink3, 0.11, palettes.light.bgPane));
   });
 });

@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); themeMode.mode = undefined; });
 
 const { fontOf, flatStyle } = vi.hoisted(() => ({
   fontOf: (style) => [style].flat(Infinity).filter(Boolean).reduce((f, s) => s.fontFamily ?? f, null),
@@ -30,8 +30,10 @@ vi.mock('react-native', () => {
   return { View, Text, Pressable, StyleSheet: { create: (s) => s } };
 });
 
+const themeMode = vi.hoisted(() => ({ mode: undefined }));
 vi.mock('../../theme/ThemeContext', () => ({
   useTheme: () => ({
+    mode: themeMode.mode,
     colors: { ink: '#000000', ink3: '#666666', bgPane: '#ffffff', warning: '#cc8800' },
     fonts: {
       sans: { regular: 'Geist_400Regular', medium: 'Geist_500Medium', semibold: 'Geist_600SemiBold' },
@@ -52,6 +54,7 @@ vi.mock('../../components/RichText', () => ({
 import { BUBBLE_MAX_PANE } from '../../lib/panes';
 import { ICONS } from '../../../../common/iconPaths.mjs';
 import { mixHex } from '../../../../common/color.mjs';
+import { accentTint } from '../../../../common/tint.mjs';
 import { PaneContext } from '../../nav/PaneContext';
 import { iconSizes, iconStrokeFor } from '../../theme/tokens';
 import { MarkerCard } from './MarkerCard';
@@ -175,5 +178,29 @@ describe('MarkerCard calm tint and lane', () => {
   it('carries the state in the eyebrow word', () => {
     render(<MarkerCard variant="done" hubColor="#0af0af" title="x" />);
     expect(screen.getByText('Done')).toBeTruthy();
+  });
+});
+
+describe('MarkerCard lift tint', () => {
+  const cardTint = (container) =>
+    [...container.querySelectorAll('div')].map((n) => JSON.parse(n.getAttribute('data-style') || '{}')).find((st) => st.backgroundColor)?.backgroundColor;
+
+  it.each([['task', 0.1], ['working', 0.1], ['done', 0.1]])('tints %s from the hub\'s lift in light', (variant, amount) => {
+    themeMode.mode = 'light';
+    const { container } = render(<MarkerCard variant={variant} hubColor="#3899e2" title="x" />);
+    expect(cardTint(container)).toBe(accentTint('#3899e2', '#ffffff', amount, 'light'));
+    expect(cardTint(container)).not.toBe(mixHex('#3899e2', amount, '#ffffff'));
+  });
+
+  it('keeps today\'s mix in dark', () => {
+    themeMode.mode = 'dark';
+    const { container } = render(<MarkerCard variant="task" hubColor="#3899e2" title="x" />);
+    expect(cardTint(container)).toBe(mixHex('#3899e2', 0.1, '#ffffff'));
+  });
+
+  it('keeps skip on the warning colour whatever the theme', () => {
+    themeMode.mode = 'light';
+    const { container } = render(<MarkerCard variant="skip" hubColor="#3899e2" title="x" />);
+    expect(cardTint(container)).toBe(mixHex('#cc8800', 0.12, '#ffffff'));
   });
 });

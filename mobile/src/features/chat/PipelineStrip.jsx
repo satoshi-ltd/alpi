@@ -5,7 +5,7 @@ import { lineHeights, space } from '../../theme/tokens';
 import { EdgeFade } from '../../components/EdgeFade';
 import { SkeletonBar } from '../../components/SkeletonBar';
 import { Sheet } from '../../components/Sheet';
-import { PhaseChip, PhaseMark } from '../workgroups/PhaseChip';
+import { PhaseChevron, PhaseChip, PhaseMark } from '../workgroups/PhaseChip';
 import { phaseJumpable, phaseUnavailable } from '../../lib/workgroupPipelines';
 import { chainChips, orderedPipelines, phaseCostLine, phaseTask, runChips } from '../../../../common/pipelinePhases.mjs';
 import { useTheme } from '../../theme/ThemeContext';
@@ -61,12 +61,11 @@ export function stripPlan({ run, pending = false, mode = false, status = null, p
 }
 
 function Placeholders({ count }) {
-  const { colors, fontSizes } = useTheme();
   return (
     <View testID="strip-placeholder" accessible accessibilityRole="progressbar" accessibilityLabel="Loading the pipeline" style={[STYLES.content, { overflow: 'hidden' }]}>
       {Array.from({ length: count }, (_, i) => (
         <View key={i} style={STYLES.step}>
-          {i > 0 ? <Text style={{ fontSize: fontSizes.xs, color: colors.ink3 }}>›</Text> : null}
+          {i > 0 ? <PhaseChevron /> : null}
           <SkeletonBar width={PLACEHOLDER_WIDTHS[i]} height={CHIP_H} delay={i * 80} />
         </View>
       ))}
@@ -115,7 +114,7 @@ function PhaseDetail({ chip, profileOf, jumpable }) {
 }
 
 export function PipelineStrip({ run, phaseMap = null, active = null, pending = false, mode = false, status = null, pipelines = null, launch = null, profileOf = null, loadedSeqs, onPickSeq }) {
-  const { colors, fontSizes } = useTheme();
+  const { colors } = useTheme();
   const surface = colors.bgPane ?? colors.bg;
   const plan = useMemo(() => stripPlan({ run, pending, mode, status, pipelines, launch, phaseMap, active }), [run, pending, mode, status, pipelines, launch, phaseMap, active]);
   const chips = plan.chips;
@@ -172,15 +171,7 @@ export function PipelineStrip({ run, phaseMap = null, active = null, pending = f
               centre();
             }}
           >
-            {i > 0 ? (
-              <Text
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                style={{ fontSize: fontSizes.xs, color: colors.ink3 }}
-              >
-                ›
-              </Text>
-            ) : null}
+            {i > 0 ? <PhaseChevron /> : null}
             <PhaseChip chip={chip} profileOf={profileOf} height={CHIP_H} hint="Shows the phase" onPress={() => setPicked(chip)} />
           </View>
         ))}

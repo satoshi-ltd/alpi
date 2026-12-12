@@ -1,6 +1,7 @@
 from conversation_boards import m_composer
 from desktop_boards import INK3, LINE2, MONO
 from gen import m_banner, m_conn_header, m_empty_state, m_roster, m_screen_header, m_toast, page
+from quiet_views import SCOUT, quiet_mark
 
 TITLES = {
     "activity": "Activity · nothing running",
@@ -25,24 +26,24 @@ def caption(key):
 
 
 def activity_empty():
-    return frame(m_screen_header("Activity", "Across profiles", glyph="") + m_empty_state("Nothing running", "Running turns, workgroup phases, schedules and anything waiting on you show up here."))
+    return frame(m_screen_header("Activity", "Across profiles", glyph="") + m_empty_state("Nothing running", "Running turns, workgroup phases, schedules and anything waiting on you show up here.", mark=quiet_mark("activity")))
 
 
 def notifications_empty():
-    return frame(m_screen_header("Notifications", "Inbox zero", glyph="") + m_empty_state("No notifications yet", "Notifications land here when an agent notifies you or a scheduled job fails."))
+    return frame(m_screen_header("Notifications", "Inbox zero", glyph="") + m_empty_state("No notifications yet", "Notifications land here when an agent notifies you or a scheduled job fails.", mark=quiet_mark("notifications")))
 
 
 def schedule_empty():
-    return frame(m_screen_header("scout", "Schedules · 0", glyph="") + m_empty_state("No scheduled jobs", "Ask the agent to set one up.", "New schedule"))
+    return frame(m_screen_header("scout", "Schedules · 0", glyph="") + m_empty_state("No scheduled jobs", "Ask the agent to set one up.", "New schedule", mark=quiet_mark("schedule", SCOUT)))
 
 
 def schedule_error():
-    return frame(m_screen_header("scout", "Schedules", glyph="") + m_empty_state("Couldn’t load schedule", "Cannot reach the daemon.", "Retry"))
+    return frame(m_screen_header("scout", "Schedules", glyph="") + m_empty_state("Couldn’t load schedule", "Cannot reach the daemon.", "Retry", mark=quiet_mark("loadFailed")))
 
 
 def roster_down():
     banner = m_banner("Daemon unreachable. Reconnecting…", "Retry", "danger", secondary="Manage")
-    return frame(m_conn_header(ring="#ffffff", collapse=False, bg="#ffffff", status="offline") + banner + m_empty_state("Daemon unreachable", "Profiles and workgroups show up again once the connection is back.", "Retry"), 360)
+    return frame(m_conn_header(ring="#ffffff", collapse=False, bg="#ffffff", status="offline") + banner + m_empty_state("Daemon unreachable", "Profiles and workgroups show up again once the connection is back.", "Retry", mark=quiet_mark("unreachable")), 360)
 
 
 def roster_rows_down():

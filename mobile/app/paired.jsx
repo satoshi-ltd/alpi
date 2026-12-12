@@ -83,7 +83,7 @@ export default function PairSuccess() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={firstRunScroll(insets, edge)}>
         <View style={firstRunColumn}>
           <View style={foldMarkStyle}>
-            <Fold shape={TWIN_SHAPE} size={MARK_SIZES.hero} />
+            <Fold shape={TWIN_SHAPE} size={MARK_SIZES.hero} wake />
           </View>
           <Text accessibilityRole="header" style={type.title}>{host ? `Paired with ${host}` : 'Paired'}</Text>
           {role ? <Text style={type.fact}>{pairedRoleLine(role, sharedCount)}</Text> : null}

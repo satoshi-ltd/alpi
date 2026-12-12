@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 
 import { mixHex } from '../../../common/color.mjs';
+import { accentTint } from '../../../common/tint.mjs';
 import { fmtTok, formatUsd } from '../../../common/format.mjs';
 import {
   barHeights,
@@ -75,7 +76,7 @@ export function usageMetrics(fontSizes) {
 }
 
 export function UsageChart({ days = [], accent, capLine = null, total30 = null, height = CHART_H }) {
-  const { colors, fonts, fontSizes } = useTheme();
+  const { colors, fonts, fontSizes, mode } = useTheme();
   const ground = useGroundTone();
   const legendLine = usageMetrics(fontSizes).legend;
   const [selected, setSelected] = useState(null);
@@ -85,7 +86,7 @@ export function UsageChart({ days = [], accent, capLine = null, total30 = null, 
   const empty = !hasUsage(days);
 
   const tint = accent ?? colors.accent;
-  const inColor = mixHex(tint, IN_TINT, ground);
+  const inColor = accent ? accentTint(accent, ground, IN_TINT, mode) : mixHex(tint, IN_TINT, ground);
   const today = todayOf(days);
   const totals = usageTotals(days);
   const avg = totals.cost / days.length;

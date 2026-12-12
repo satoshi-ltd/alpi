@@ -1,6 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { forgetBorn, isBorn } from '../../../../common/bornProfiles.mjs';
 
 afterEach(cleanup);
 
@@ -183,6 +184,26 @@ describe('CreateProfileSheet creation', () => {
     expect(h.refresh).toHaveBeenCalled();
     expect(h.close).toHaveBeenCalled();
     expect(h.replace).not.toHaveBeenCalled();
+  });
+
+  it('marks the new profile as born so its row and its first thread play the wake', async () => {
+    forgetBorn();
+    renderSheet();
+    fireEvent.change(screen.getByPlaceholderText(NAME), { target: { value: 'mira' } });
+    fireEvent.click(createButton());
+    await waitFor(() => expect(h.push).toHaveBeenCalledWith('/profile/mira/settings'));
+    expect(isBorn('mira')).toBe(true);
+    expect(isBorn('other')).toBe(false);
+  });
+
+  it('does not mark a profile the daemon refused to create', async () => {
+    forgetBorn();
+    h.create.mockRejectedValueOnce(new Error('nope'));
+    renderSheet();
+    fireEvent.change(screen.getByPlaceholderText(NAME), { target: { value: 'mira' } });
+    fireEvent.click(createButton());
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'danger' })));
+    expect(isBorn('mira')).toBe(false);
   });
 
   it('replaces instead of stacking when two panes sit on the list root', async () => {

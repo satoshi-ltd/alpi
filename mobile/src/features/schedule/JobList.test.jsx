@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   refresh: vi.fn(),
   state: { data: { jobs: [] }, loading: false, error: null },
   activity: { running: [] },
+  summaries: { profiles: [{ name: 'scout', shape: 'arch', accent: '#f05940' }] },
 }));
 
 vi.mock('react-native', () => {
@@ -24,7 +25,7 @@ vi.mock('../../components/Dot', () => ({ Dot: ({ color, pulse }) => React.create
 vi.mock('../../components/Field', () => ({
   Field: ({ value, onChangeText, placeholder }) => React.createElement('input', { value, placeholder, 'aria-label': 'search', onChange: (e) => onChangeText(e.target.value) }),
 }));
-vi.mock('../../components/EmptyState', () => ({ EmptyState: ({ title, detail, action }) => React.createElement('div', {}, `${title}|${detail}`, React.createElement('button', { type: 'button', onClick: action?.onPress }, action?.label)) }));
+vi.mock('../../components/EmptyState', () => ({ EmptyState: ({ title, detail, action, mark }) => React.createElement('div', {}, mark, `${title}|${detail}`, React.createElement('button', { type: 'button', onClick: action?.onPress }, action?.label)) }));
 vi.mock('../../components/ListSkeleton', () => ({ ListSkeleton: () => React.createElement('div', {}, 'skeleton') }));
 vi.mock('../../components/LoadFailed', () => ({
   LoadFailed: ({ label, error, onRetry }) => React.createElement('div', { role: 'alert' }, `Couldn't load ${label}: ${error}`, React.createElement('button', { type: 'button', onClick: onRetry }, 'Retry')),
@@ -35,7 +36,8 @@ vi.mock('../../components/Row', () => ({
   RowSeparator: () => null,
   SectionHeader: ({ children }) => React.createElement('h2', {}, children),
 }));
-vi.mock('../../hooks/useDaemonData', () => ({ useScheduleList: () => ({ ...h.state, refresh: h.refresh }) }));
+vi.mock('../../hooks/useDaemonData', () => ({ useScheduleList: () => ({ ...h.state, refresh: h.refresh }), useProfileSummaries: () => ({ data: h.summaries }) }));
+vi.mock('../../components/Fold', () => ({ Fold: ({ shape, color, state, size }) => React.createElement('span', { 'data-testid': 'mark', 'data-shape': shape, 'data-color': color, 'data-state': state, 'data-size': size }) }));
 vi.mock('../../hooks/useEvents', () => ({ useEventEffect: () => {} }));
 vi.mock('../../hooks/usePullRefresh', () => ({ usePullRefresh: () => ({ refreshing: false, onRefresh: vi.fn() }) }));
 vi.mock('../../hooks/useActivity', async (importOriginal) => ({ ...(await importOriginal()), useActivity: () => ({ activity: h.activity }) }));
@@ -69,6 +71,7 @@ beforeEach(() => {
   h.refresh.mockClear();
   h.state = { data: { jobs: JOBS }, loading: false, error: null };
   h.activity = { running: [] };
+  h.summaries = { profiles: [{ name: 'scout', shape: 'arch', accent: '#f05940' }] };
 });
 afterEach(cleanup);
 
@@ -148,8 +151,23 @@ describe('job list states', () => {
     mount();
     expect(screen.getByText('No scheduled jobs|Ask the agent to set one up.')).toBeTruthy();
     expect(screen.queryByLabelText('search')).toBeNull();
+    const mark = screen.getByTestId('mark');
+    expect(mark.getAttribute('data-shape')).toBe('arch');
+    expect(mark.getAttribute('data-color')).toBe('#f05940');
+    expect(mark.getAttribute('data-state')).toBe('idle');
     fireEvent.click(screen.getByText('New schedule'));
     expect(h.push).toHaveBeenCalledWith(`/chat/scout?draft=${encodeURIComponent('Schedule: ')}`);
+  });
+
+  it('draws no mark before the roster is known and Twin when the roster has no such profile', () => {
+    h.state = { data: { jobs: [] }, loading: false, error: null };
+    h.summaries = null;
+    const { unmount } = mount();
+    expect(screen.queryByTestId('mark')).toBeNull();
+    unmount();
+    h.summaries = { profiles: [{ name: 'other', shape: 'drop', accent: '#3899e2' }] };
+    mount();
+    expect(screen.getByTestId('mark').getAttribute('data-shape')).toBe('twin');
   });
 
   it('shows a skeleton while the first load runs', () => {

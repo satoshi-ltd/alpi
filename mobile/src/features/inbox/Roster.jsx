@@ -8,6 +8,7 @@ import { MARK_SIZES } from '../../../../common/agentMarks.mjs';
 
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { QuietMark } from '../../components/QuietMark';
 import { Eyebrow } from '../../components/Eyebrow';
 import { Fold } from '../../components/Fold';
 import { Icon } from '../../components/Icon';
@@ -163,7 +164,8 @@ function RosterEmpty({ paired, query, device, canCreate = false, daemonDown = fa
             ? [EMPTY.roster.title, EMPTY.roster.hint]
             : (({ title: t, hint: h }) => [t, h])(memberEmptyCopy(device ? `this ${device}` : null));
   const retry = paired && !needle && (daemonDown || error) && onRetry;
-  return <EmptyState title={title} detail={body} action={retry ? { label: 'Retry', onPress: onRetry } : null} />;
+  const quiet = paired && !needle ? (daemonDown ? 'unreachable' : error ? 'loadFailed' : null) : null;
+  return <EmptyState mark={quiet ? <QuietMark kind={quiet} /> : null} title={title} detail={body} action={retry ? { label: 'Retry', onPress: onRetry } : null} />;
 }
 
 export function Roster({

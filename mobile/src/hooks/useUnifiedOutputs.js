@@ -362,12 +362,14 @@ export function outputsEmptyState({
     return {
       title: 'Daemon unreachable',
       detail: 'This phone could not reach your daemon, so notifications waiting there are not shown. Check it is running, then pull down to retry.',
+      mark: 'unreachable',
     };
   }
   if (hasAdmin) {
     return {
       title: EMPTY.notifications.title,
       detail: EMPTY.notifications.hint,
+      mark: 'notifications',
     };
   }
   return {

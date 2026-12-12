@@ -1,0 +1,82 @@
+.light {
+  --light-core: var(--light-core-light);
+  --light-wash: var(--light-wash-light);
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-sheet);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-exit) var(--ease-exit);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-mode="light"])) .light {
+    --light-core: var(--light-core-dark);
+    --light-wash: var(--light-wash-dark);
+  }
+}
+:global([data-mode="dark"]) .light {
+  --light-core: var(--light-core-dark);
+  --light-wash: var(--light-wash-dark);
+}
+
+.visible {
+  opacity: 1;
+  transition: opacity var(--dur-enter) var(--ease-enter);
+}
+
+.still {
+  opacity: 1;
+  transition: none;
+}
+
+.inner {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--light-wash) 16%, transparent);
+}
+
+.ring {
+  position: absolute;
+  inset: calc(var(--light-width) / 2);
+  width: calc(100% - var(--light-width));
+  height: calc(100% - var(--light-width));
+  overflow: visible;
+}
+
+.ring rect {
+  stroke: var(--light-core);
+  stroke-linecap: round;
+}
+
+.track {
+  stroke-opacity: var(--light-track);
+}
+
+.arc {
+  animation: light-lap var(--dur-loop) linear infinite;
+}
+
+.arcGlow {
+  stroke-opacity: 0.28;
+}
+
+.breathe {
+  animation: light-breathe var(--dur-loop) ease-in-out infinite;
+}
+
+@keyframes light-lap {
+  to { stroke-dashoffset: -100; }
+}
+
+@keyframes light-breathe {
+  0%, 100% { opacity: var(--pulse-low); }
+  50% { opacity: 1; }
+}

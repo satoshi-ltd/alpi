@@ -11,6 +11,15 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.38 — 2026-12-12 — the composer lights in the agent's colour
+
+- The composer's edge lights in the profile's colour: a light travels round it while a turn runs, it breathes while you dictate and it holds steady, in the warning colour, while the agent waits for you; with reduced motion it holds still.
+- A paused profile's mark wakes up when you resume it, the outline filling in and the eyes opening, and a profile you just created is born the same way.
+- In light mode, posts, marker cards and the usage chart tint with a lifted version of the profile's colour, so pale colours stay luminous instead of muddy.
+- Activity when idle, an empty Notifications inbox and a profile's Schedules show the agent's mark in a calm pose instead of a blank.
+- The workflow strip separates phases with the icon set's chevron, a finished phase no longer paints green, a waiting phase goes quiet and a blocked one gets a red ring, so no state depends on hue alone.
+- Needs the same alpi as v0.10.37; nothing here needs a newer daemon.
+
 ## v0.10.37 — 2026-12-09 — a connection can end on a date
 
 - New connection and Edit connection carry Access ends: never, or 1, 7, 30 or 90 days, each showing the date it lands on. Edit also keeps the current end or removes it with Never, for connections made before too.

@@ -5,6 +5,7 @@ import { lineHeights, space } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeContext';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
+import { QuietMark } from './QuietMark';
 
 export function LoadFailed({ label, error, onRetry, inline = false, showDetail = false }) {
   const { colors, fonts, fontSizes } = useTheme();
@@ -23,5 +24,5 @@ export function LoadFailed({ label, error, onRetry, inline = false, showDetail =
       </View>
     );
   }
-  return <EmptyState alert title={message} detail={detail} action={onRetry ? { label: 'Retry', onPress: onRetry } : null} />;
+  return <EmptyState alert mark={<QuietMark kind="loadFailed" />} title={message} detail={detail} action={onRetry ? { label: 'Retry', onPress: onRetry } : null} />;
 }

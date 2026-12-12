@@ -1,7 +1,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { phaseGround } from '../../../../common/pipelinePhases.mjs';
+import { PHASE_RING, phaseGround } from '../../../../common/pipelinePhases.mjs';
 
 afterEach(cleanup);
 
@@ -19,7 +19,7 @@ vi.mock('react-native', () => {
 });
 
 const { COLORS } = vi.hoisted(() => ({
-  COLORS: { ink: '#000', ink2: '#333', ink3: '#666', ink4: '#999', line2: '#eee', field: '#fafafa', hover: '#f4f4f4', selected: '#eaeaea', success: '#0a0', danger: '#c00' },
+  COLORS: { ink: '#000', ink2: '#333', ink3: '#666', ink4: '#999', line2: '#eee', field: '#fafafa', hover: '#f4f4f4', selected: '#eaeaea', success: '#0a0', danger: '#c00', dangerText: '#a00' },
 }));
 
 vi.mock('../../theme/ThemeContext', () => ({
@@ -108,7 +108,8 @@ describe('PipelinesSection', () => {
     expect(setupChip.querySelector('[data-shape="arch"]')).toBeTruthy();
     expect(setupChip.querySelector('[data-icon="check"]')).toBeNull();
     expect(setupChip.textContent).toBe('#setup');
-    expect(JSON.parse(setupChip.dataset.style).backgroundColor).toBe(phaseGround('completed', COLORS));
+    expect(JSON.parse(setupChip.dataset.style).backgroundColor).toBe(COLORS.hover);
+    expect(JSON.parse(container.querySelector('[testID="phase-build"]').dataset.style).backgroundColor).toBe('transparent');
     expect(container.querySelector('[testID="phase-enrich"]').getAttribute('aria-label')).toContain('running');
     expect(container.querySelector('[testID="phase-enrich"]').querySelector('[data-shape]')).toBeNull();
     expect(container.querySelector('[testID="phase-media-update"]').querySelector('[data-shape="pill"]')).toBeTruthy();
@@ -123,6 +124,15 @@ describe('PipelinesSection', () => {
     expect(chip.textContent).toBe('#setup');
     expect(chip.getAttribute('aria-label')).toContain('blocked');
     expect(JSON.parse(chip.dataset.style).backgroundColor).toBe(phaseGround('blocked', COLORS));
+    const ring = JSON.parse(chip.querySelector('[testID="phase-ring"]').dataset.style);
+    expect(ring.borderColor).toBe(COLORS.dangerText);
+    expect(ring.borderWidth).toBe(PHASE_RING.blocked[1]);
+  });
+
+  it('separates the phases of every chain with the icon set chevron, never the arrow character', () => {
+    const { container } = render(<PipelinesSection workgroup={WG} profileOf={profileOf} />);
+    expect(container.querySelectorAll('[data-icon="chevron-right"]')).toHaveLength(6);
+    expect(container.textContent).not.toMatch(/[→›]/);
   });
 
   it('lists chains in recipe order after the launch chain, like desktop', () => {

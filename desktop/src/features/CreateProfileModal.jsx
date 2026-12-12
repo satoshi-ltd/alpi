@@ -1,3 +1,4 @@
+import { markBorn } from "../../../common/bornProfiles.mjs";
 import { useEffect, useId, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { DialogFooter, Eyebrow, Field, Modal } from "../primitives/index.js";
@@ -90,6 +91,7 @@ export default function CreateProfileModal({
           ? { title: `${trimmed} created`, hint: "Sign in from its Providers", kind: "success", subject: trimmed }
           : toastFailed(`${trimmed} created, but its provider wasn’t set`, plan ? daemonMessage(e) : e, { subject: trimmed }));
       }
+      markBorn(trimmed);
       // The dialog was reopened for another profile: its owner must not close it or leave for this one.
       if (attempt !== attemptRef.current && openRef.current) onCreatedBehind?.(trimmed);
       else onCreated?.(trimmed);

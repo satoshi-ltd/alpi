@@ -14,6 +14,7 @@ import { clearDraft, getDraft, setDraft } from "../lib/drafts.js";
 // Shares ChatPane's stylesheet on purpose — the composer renders inside the pane and reuses its class vocabulary.
 import styles from "../pages/ChatPane.module.css";
 import { effortLevels } from "../../../common/reasoningEfforts.mjs";
+import { composerLightMode } from "../../../common/composerLight.mjs";
 import { toastFailed } from "../../../common/toastSpec.mjs";
 
 function ChatComposer({
@@ -37,6 +38,7 @@ function ChatComposer({
   connectionId = null,
   onProfileSaved = null,
   canManageProfileSurfaces = true,
+  markState = null,
 }) {
   const notify = useNotify();
   const draftKey = activeProfile
@@ -255,6 +257,7 @@ function ChatComposer({
       value={text}
       onChange={updateText}
       dictation={dictation}
+      light={composerLightMode({ markState, listening: dictation?.state === "listening", disabled: paused || daemonOffline || !activeProfile?.model })}
       onSubmit={trySend}
       onCancel={onCancel}
       stopping={stopping}

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 
 import { STILL } from '../../../common/agentMarks.mjs';
+import { forgetBorn, markBorn } from '../../../common/bornProfiles.mjs';
 import { state as anim } from '../../tests/mocks/reanimated.js';
 
 afterEach(() => {
@@ -66,5 +67,26 @@ describe('roster motion', () => {
     anim.timings.length = 0;
     view.rerender(<>{roster(null)}</>);
     expect(anim.timings).toHaveLength(0);
+  });
+});
+
+describe('roster wake', () => {
+  afterEach(forgetBorn);
+
+  it('wakes the mark of a profile that was just created while its row is the open one', () => {
+    markBorn('mira');
+    const { container } = render(<Glyph kind="profile" shape="bell" color="#3899e2" name="mira" active />);
+    expect(container.querySelector('[data-mark]').getAttribute('data-wake')).toBe('born');
+  });
+
+  it('keeps the other rows and the rows that are not open quiet', () => {
+    markBorn('mira');
+    const { container } = render(
+      <>
+        <Glyph kind="profile" shape="bell" color="#3899e2" name="mira" />
+        <Glyph kind="profile" shape="bell" color="#3899e2" name="doc" active />
+      </>,
+    );
+    expect(container.querySelectorAll('[data-wake]')).toHaveLength(0);
   });
 });

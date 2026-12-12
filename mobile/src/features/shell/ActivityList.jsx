@@ -5,6 +5,7 @@ import { Pressable } from '../../components/Pressable';
 import { WORKGROUP_SHAPE } from '../../../../common/shapes.mjs';
 import { ICON_ROLES } from '../../../../common/iconRoles.mjs';
 import { EmptyState } from '../../components/EmptyState';
+import { QuietMark } from '../../components/QuietMark';
 import { Eyebrow } from '../../components/Eyebrow';
 import { Expand } from '../../components/Expand';
 import { Fold } from '../../components/Fold';
@@ -251,11 +252,11 @@ export function ActivityRow({ row, onPress, onRun, who }) {
   );
 }
 
-function Empty({ unsupported }) {
+export function ActivityEmpty({ unsupported }) {
   const [title, body] = !unsupported
     ? [EMPTY.activity.title, EMPTY.activity.hint]
     : ['Activity needs a newer daemon', 'Update alpi on this connection to see what is running and what waits on you.'];
-  return <EmptyState title={title} detail={body} />;
+  return <EmptyState mark={unsupported ? null : <QuietMark kind="activity" />} title={title} detail={body} />;
 }
 
 function SectionHeader({ label, tone, right = null }) {
@@ -499,7 +500,7 @@ export function ActivityList({
     const total = groups.counts.all;
     const failingTotal = shown.failing.reduce((n, g) => n + g.count, 0);
     if (total === 0) {
-      add(<Empty key="empty" unsupported={false} />);
+      add(<ActivityEmpty key="empty" unsupported={false} />);
     } else if (filter !== 'all' && groups.counts[filter] === 0) {
       add(<Quiet key="filter-empty">{FILTER_EMPTY[filter]}</Quiet>);
     } else if (filter === 'all' && groups.counts.needs === 0 && groups.counts.failing === 0) {
@@ -584,7 +585,7 @@ export function ActivityList({
       }
     }
   } else if (settled) {
-    add(<Empty key="unsupported" unsupported={unsupported} />);
+    add(<ActivityEmpty key="unsupported" unsupported={unsupported} />);
   }
 
   return (

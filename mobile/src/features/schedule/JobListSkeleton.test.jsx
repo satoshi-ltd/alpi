@@ -34,7 +34,7 @@ vi.mock('../../components/Row', () => ({
   RowSeparator: () => null,
   SectionHeader: ({ children }) => React.createElement('h2', {}, children),
 }));
-vi.mock('../../hooks/useDaemonData', () => ({ useScheduleList: () => ({ ...h.state, refresh: h.refresh }) }));
+vi.mock('../../hooks/useDaemonData', () => ({ useScheduleList: () => ({ ...h.state, refresh: h.refresh }), useProfileSummaries: () => ({ data: null }) }));
 vi.mock('../../hooks/useEvents', () => ({ useEventEffect: () => {} }));
 vi.mock('../../hooks/usePullRefresh', () => ({ usePullRefresh: () => ({ refreshing: false, onRefresh: vi.fn() }) }));
 vi.mock('../../hooks/useActivity', async (importOriginal) => ({ ...(await importOriginal()), useActivity: () => ({ activity: h.activity }) }));

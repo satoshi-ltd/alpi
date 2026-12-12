@@ -19,7 +19,7 @@ vi.mock('react-native', () => ({
 vi.mock('../../components/Button', () => ({ Button: () => null }));
 vi.mock('../../components/Icon', () => ({ Icon: ({ name }) => React.createElement('i', { 'data-icon': name }) }));
 vi.mock('../../components/Fold', () => ({
-  Fold: ({ shape, color, size }) => React.createElement('span', { 'data-mark': color, 'data-shape': String(shape), 'data-size': String(size) }),
+  Fold: ({ shape, color, size, wake }) => React.createElement('span', { 'data-mark': color, 'data-shape': String(shape), 'data-size': String(size), 'data-wake': wake ? 'yes' : undefined }),
 }));
 vi.mock('../../theme/ThemeContext', async () => {
   const tokens = await import('../../theme/tokens');
@@ -53,6 +53,13 @@ describe('EmptyThread', () => {
     expect(mark.getAttribute('data-mark')).toBe('#abc123');
     expect(mark.getAttribute('data-size')).toBe('72');
     expect(mark.getAttribute('data-shape')).toBe('shield');
+  });
+
+  it('lets the hero mark wake only when the profile was just created', () => {
+    const { rerender } = render(<EmptyThread heading="start a thread with doc" accent="#abc123" shape="shield" />);
+    expect(document.querySelector('[data-mark]').getAttribute('data-wake')).toBeNull();
+    rerender(<EmptyThread heading="start a thread with doc" accent="#abc123" shape="shield" wake />);
+    expect(document.querySelector('[data-mark]').getAttribute('data-wake')).toBe('yes');
   });
 
   it('drops the detail line when the subject has no model', () => {

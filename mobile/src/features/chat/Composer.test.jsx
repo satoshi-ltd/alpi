@@ -57,11 +57,12 @@ vi.mock('../../lib/haptics', () => ({ tap: () => h.haptics.push('tap'), selectio
 vi.mock('../../components/Icon', () => ({ Icon: ({ name }) => React.createElement('span', { 'data-icon': name }) }));
 vi.mock('../../components/Button', () => ({ Button: ({ title, onPress }) => React.createElement('button', { type: 'button', 'data-resume': title, onClick: onPress }, title) }));
 vi.mock('./AttachmentCards', () => ({ AttachmentCards: () => null }));
+vi.mock('./ComposerLight', () => ({ ComposerLight: ({ light, accent }) => React.createElement('i', { 'data-composer-light': light.kind, 'data-warm': String(!!light.warm), 'data-accent': accent ?? '' }) }));
 vi.mock('../../components/EdgeFade', () => ({ EdgeFade: ({ side }) => React.createElement('span', { 'data-fade': side }) }));
 vi.mock('./MentionPopover', () => ({ MentionPopover: ({ candidates, token }) => React.createElement('div', { 'data-mention': token, 'data-count': candidates.length }) }));
 vi.mock('../../theme/ThemeContext', async () => {
   const tokens = await import('../../theme/tokens');
-  return { useTheme: () => ({ colors: tokens.palettes.light, fonts: tokens.fonts, fontSizes: tokens.fontSizes }) };
+  return { useTheme: () => ({ colors: tokens.palettes.light, fonts: tokens.fonts, fontSizes: tokens.fontSizes, mode: 'light' }) };
 });
 
 import { state as keyboard } from '../../../tests/mocks/reanimated.js';
@@ -306,3 +307,34 @@ describe('initial text', () => {
   });
 });
 
+
+describe('composer light', () => {
+  const overlay = () => document.querySelector('[data-composer-light]');
+
+  it('draws no overlay at rest', () => {
+    render(<Composer onSend={() => {}} />);
+    expect(overlay()).toBeNull();
+  });
+
+  it('draws the overlay inside the pill, not beside it, while a light is asked for', () => {
+    render(<Composer onSend={() => {}} accent="#3899e2" light={{ kind: 'travel', warm: false }} />);
+    expect(overlay()).not.toBeNull();
+    const pill = JSON.parse(overlay().parentElement.getAttribute('data-style'));
+    expect(pill.minHeight).toBe(COMPOSER_H);
+    expect(pill.borderRadius).toBe(radii.sheet);
+    expect(overlay().getAttribute('data-composer-light')).toBe('travel');
+    expect(overlay().getAttribute('data-accent')).toBe('#3899e2');
+  });
+
+  it('hands over the warning flag for a waiting question', () => {
+    render(<Composer onSend={() => {}} light={{ kind: 'steady', warm: true }} />);
+    expect(overlay().getAttribute('data-warm')).toBe('true');
+  });
+
+  it('leaves the pill without an overlay once the light is gone', () => {
+    const { rerender } = render(<Composer onSend={() => {}} light={{ kind: 'steady', warm: true }} />);
+    expect(overlay()).not.toBeNull();
+    rerender(<Composer onSend={() => {}} light={null} />);
+    expect(overlay()).toBeNull();
+  });
+});

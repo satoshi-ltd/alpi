@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { IconBtn, RefreshBar, SearchIcon, Tip, XIcon } from "./index.js";
 import { useCopyFeedback } from "../hooks/useCopyFeedback.js";
 import Fold from "./Fold.jsx";
+import QuietMark from "./QuietMark.jsx";
 import { badgeCount } from "../../../common/countBadge.mjs";
 import { profileLabel } from "../lib/profile-display.js";
 import styles from "./BrowseModal.module.css";
@@ -98,6 +99,7 @@ export function BrowseBody({
   section = null,
   onSection = null,
   empty = null,
+  emptyMark = null,
   children,
 }) {
   const shell = useContext(ShellContext);
@@ -168,6 +170,7 @@ export function BrowseBody({
 
       {empty ? (
         <div className={styles.bodyEmpty} role="status">
+          {emptyMark ? <QuietMark kind={emptyMark} owner={owner} /> : null}
           <span className={styles.emptyTitle}>{empty.title}</span>
           {empty.hint ? <span className={styles.emptyHint}>{empty.hint}</span> : null}
         </div>

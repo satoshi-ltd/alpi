@@ -1,3 +1,4 @@
+import { isBorn } from '../../../common/bornProfiles.mjs';
 import { WORKGROUP_SHAPE } from '../../../common/shapes.mjs';
 import { workgroupMark, workgroupMarkAccent } from '../../../common/workgroupMarkState.mjs';
 import { parsePhase } from '../lib/workgroupMark';
@@ -35,5 +36,5 @@ export function Glyph({ kind, color, shape, name, active = false, state = null, 
     const lit = workgroupMarkAccent(mark, null, accentOf);
     return <Fold shape={WORKGROUP_SHAPE} color={typeof lit === 'string' && lit.startsWith('#') ? lit : tint} size={size} state={mark.state} phase={mark.phase} seed={name} still={!active} />;
   }
-  return <Fold shape={shape} color={tint} size={size} state={markState({ needsProvider, paused, offline, rowState, working, pending, unread, live: state })} seed={name} still={!active} />;
+  return <Fold shape={shape} color={tint} size={size} state={markState({ needsProvider, paused, offline, rowState, working, pending, unread, live: state })} seed={name} still={!active} wake={isBorn(name)} />;
 }

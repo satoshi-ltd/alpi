@@ -1,3 +1,4 @@
+import { tintVars } from "../lib/tintVars.js";
 import { CheckIcon, Dot, SkipIcon, XIcon } from "./index.js";
 import styles from "./MarkerCard.module.css";
 
@@ -60,7 +61,7 @@ export default function MarkerCard({
           {meta}
         </div>
       )}
-      <div className={`ds-marker ${variant}${compact ? " compact" : ""}`} style={{ "--c": hubColor }}>
+      <div className={`ds-marker ${variant}${compact ? " compact" : ""}`} style={tintVars(hubColor)}>
         <div className="ey">
           <MarkerIcon variant={variant} stale={stale} closeKind={closeKind} />
           <span>{label || CLOSE_LABEL[closeKind] || LABELS[variant] || variant.toUpperCase()}</span>

@@ -90,6 +90,23 @@
   color: var(--ink-3);
 }
 
+.quiet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-8);
+  padding: var(--sp-32) var(--sp-12);
+  text-align: center;
+  font-size: var(--text-ui);
+  line-height: var(--sp-16);
+  color: var(--ink-3);
+}
+
+.quietTitle {
+  color: var(--ink-2);
+  font-weight: var(--fw-semibold);
+}
+
 .calm {
   display: flex;
   align-items: center;

@@ -2,8 +2,11 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
+const h = vi.hoisted(() => ({ mode: undefined }));
+
 afterEach(() => {
   cleanup();
+  h.mode = undefined;
   delete globalThis.__tilesW;
 });
 
@@ -12,7 +15,7 @@ vi.mock('react-native', () => {
     React.useEffect(() => {
       if (onLayout) onLayout({ nativeEvent: { layout: { width: globalThis.__tilesW ?? 0 } } });
     }, []);
-    return React.createElement('div', { ...p, ...(accessibilityLabel ? { 'aria-label': accessibilityLabel } : {}) }, children);
+    return React.createElement('div', { ...p, 'data-style': JSON.stringify(Object.assign({}, ...[style].flat(Infinity).filter(Boolean))), ...(accessibilityLabel ? { 'aria-label': accessibilityLabel } : {}) }, children);
   };
   const Text = ({ children, style, numberOfLines, ...p }) => React.createElement('span', p, children);
   const Pressable = ({ children, onPress, style, accessibilityLabel, ...p }) =>
@@ -24,6 +27,7 @@ vi.mock('../theme/ThemeContext', async () => {
   const tokens = await import('../theme/tokens');
   return {
     useTheme: () => ({
+      mode: h.mode,
       colors: {
         bgPane: '#ffffff', line2: '#ddd', accent: '#8a5a0a',
         ink: '#000', ink2: '#333', ink3: '#666', ink4: '#999',
@@ -37,6 +41,8 @@ vi.mock('../theme/ThemeContext', async () => {
   };
 });
 
+import { mixHex } from '../../../common/color.mjs';
+import { accentTint } from '../../../common/tint.mjs';
 import { toUsageDays } from '../../../common/usage.mjs';
 import { UsageChart } from './UsageChart';
 
@@ -124,5 +130,30 @@ describe('UsageChart', () => {
     expect(screen.getByText('Cap / day')).toBeTruthy();
     const labels = [...document.querySelectorAll('span')].map((n) => n.textContent);
     expect(labels.indexOf('Input')).toBeLessThan(labels.indexOf('Cap / day'));
+  });
+});
+
+describe('UsageChart input tint', () => {
+  const backgrounds = (container) => [...container.querySelectorAll('[data-style]')].map((n) => JSON.parse(n.getAttribute('data-style')).backgroundColor).filter(Boolean);
+
+  it('draws the input bars from the accent\'s lift in light', () => {
+    h.mode = 'light';
+    const { container } = render(<UsageChart days={DAYS} accent="#3899e2" />);
+    const want = accentTint('#3899e2', '#ffffff', 0.24, 'light');
+    expect(want).toMatch(/^#[0-9a-f]{6}$/);
+    expect(backgrounds(container)).toContain(want);
+    expect(backgrounds(container)).not.toContain(mixHex('#3899e2', 0.24, '#ffffff'));
+  });
+
+  it('keeps today\'s mix of the accent in dark', () => {
+    h.mode = 'dark';
+    const { container } = render(<UsageChart days={DAYS} accent="#3899e2" />);
+    expect(backgrounds(container)).toContain(mixHex('#3899e2', 0.24, '#ffffff'));
+  });
+
+  it('keeps today\'s mix when the chart takes the app accent, which has no lift', () => {
+    h.mode = 'light';
+    const { container } = render(<UsageChart days={DAYS} />);
+    expect(backgrounds(container)).toContain(mixHex('#8a5a0a', 0.24, '#ffffff'));
   });
 });

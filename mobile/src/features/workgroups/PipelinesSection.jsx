@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { lineHeights, space } from '../../theme/tokens';
 
 import { RowGroup, RowSeparator, SectionHeader } from '../../components/Row';
-import { PhaseChip } from './PhaseChip';
+import { PhaseChevron, PhaseChip } from './PhaseChip';
 import { isLaunchless } from '../../lib/workgroupPipelines';
 import { chainChips, orderedPipelines, pipelineTrigger, runSummary, runSummaryLine } from '../../../../common/pipelinePhases.mjs';
 import { useTheme } from '../../theme/ThemeContext';
@@ -50,13 +50,12 @@ function Note({ children }) {
 }
 
 function Phases({ chips, profileOf }) {
-  const { colors, fonts, fontSizes } = useTheme();
   return (
     <View style={STYLES.chips}>
       {chips.map((chip, i) => (
         <View key={chip.slug} style={STYLES.step}>
           <PhaseChip chip={chip} profileOf={profileOf} />
-          {i < chips.length - 1 ? <Text style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.xs, color: colors.ink3 }}>→</Text> : null}
+          {i < chips.length - 1 ? <PhaseChevron /> : null}
         </View>
       ))}
     </View>

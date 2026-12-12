@@ -64,7 +64,7 @@ function Mark({ busy = false }) {
   const waiting = useBusyVisible(busy);
   return (
     <span className={styles.mark} style={{ width: MARK_SIZES.hero, height: MARK_SIZES.hero, margin: INK }} aria-hidden={busy ? "true" : undefined}>
-      {busy && waiting ? <BusyMark size={MARK_SIZES.hero} /> : <Fold shape={TWIN} size={MARK_SIZES.hero} />}
+      {busy && waiting ? <BusyMark size={MARK_SIZES.hero} /> : <Fold shape={TWIN} size={MARK_SIZES.hero} wake />}
     </span>
   );
 }

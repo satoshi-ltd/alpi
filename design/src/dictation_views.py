@@ -1,3 +1,4 @@
+from composer_light import lit
 from conversation_boards import d_send
 from desktop_boards import FILL, INK, INK3, SELECTED
 from gen import R_SHEET, di, mi
@@ -26,8 +27,8 @@ def pill(middle, right, phone=False, left=None):
             f'{left}<span style="flex: 1; min-width: 0; display: flex; align-items: center">{middle}</span>{right}</div>')
 
 
-def desktop_listening():
-    return pill(wave(), ring("square", "Stop and transcribe") + d_send("idle"))
+def desktop_listening(accent=None):
+    return lit(pill(wave(), ring("square", "Stop and transcribe") + d_send("idle")), accent, "listening")
 
 
 def frozen_wave(h=24):
@@ -66,5 +67,5 @@ def phone_transcribing():
     return transcribing(True, slow=True)
 
 
-def phone_listening():
-    return pill(wave(), ring("square", "Stop and transcribe", True) + d_send("idle"), True)
+def phone_listening(accent=None):
+    return lit(pill(wave(), ring("square", "Stop and transcribe", True) + d_send("idle"), True), accent, "listening")

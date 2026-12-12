@@ -91,9 +91,19 @@ describe("ProfilePanels", () => {
     render(<ProfilePanels section="skills" onSection={() => {}} onClose={() => {}} owner={OWNER} profile="lingua" connectionId={null} />);
     const status = await screen.findByRole("status");
     expect(status.textContent).toContain("No skills installed");
+    expect(status.querySelector("[data-shape]")).toBeNull();
     expect(screen.queryByLabelText("Search skills")).toBeNull();
     expect(screen.queryByText("Select a skill.")).toBeNull();
     expect(screen.getByRole("tab", { name: /Skills/ }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("shows the profile's own mark idle on a schedule with no jobs", async () => {
+    render(<Harness />);
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toContain("No scheduled jobs");
+    const mark = status.querySelector("[data-shape]");
+    expect(mark).toHaveAttribute("data-shape", OWNER.shape);
+    expect(mark).toHaveAttribute("data-state", "idle");
   });
 
   it("keeps the list and the detail side by side once there is a row", async () => {

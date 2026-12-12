@@ -139,9 +139,9 @@ def grouped(*groups):
     return list_box(*out)
 
 
-def empty_window(on, title, hint, h):
+def empty_window(on, title, hint, h, mark=""):
     body = (f'<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 20px; text-align: center">'
-            f'<span style="font-size: 15px; font-weight: 600; color: {P["ink2"]}">{title}</span><span style="font-size: 12px; line-height: 1.45; color: {P["ink3"]}">{hint}</span></div>')
+            f'{mark}<span style="font-size: 15px; font-weight: 600; color: {P["ink2"]}">{title}</span><span style="font-size: 12px; line-height: 1.45; color: {P["ink3"]}">{hint}</span></div>')
     return (f'<div style="height: {h}px; border-radius: {R_SHEET}px; overflow: hidden; background: var(--bg-elev, #ffffff); box-shadow: var(--shadow-edge-lg, 0 0 0 1px #b4b4b4); display: flex; flex-direction: column">'
             f'{head(on, 0)}{body}</div>')
 

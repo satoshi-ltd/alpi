@@ -7,6 +7,7 @@ from desktop_boards import (ELEV, SM_FLOAT, banner_bar, mono12, row as settings_
                             meterchip, phase_count, seg, selectish, settings_rail, sidebar_footer, state_chip, textarea, wg_mark)
 from desktop_overlays import checkbox, radio, dialog_footer, dropdown_row, dropdown_trigger, ds_field, menu_item, menu_sep, modal, toast_box
 from mobile_overlays import action_item, picker_row, separator, sheet_header
+from quiet_views import quiet_mark
 from loading_studies import BREATH_S, BUSY_TURN_S, DUR_SPIN, SPINNER_TURN_MS, STAGGER_MS, waiting
 
 AMBER, ACCENT_LIGHT, ACCENT_DARK = "#14110c", "#14110c", "#f3efe6"
@@ -341,7 +342,7 @@ def mobile_components_board():
              f'<div style="position: relative; width: 360px; height: 96px"><div style="position: absolute; left: 16px; right: 16px; bottom: 0">{toast_pile(({"title": "Couldn’t save settings", "hint": "The daemon refused the request.", "kind": "danger", "action": "Retry", "dismiss": True, "phone": True}, {"title": "doc paused", "subject": "doc", "colour": DOC_ACCENT, "action": "Undo", "phone": True}, {"title": "Copied", "kind": "success", "phone": True}), width=328)}</div></div>')
     banners = (f'<div style="width: 360px">{m_banner("Daemon unreachable. Reconnecting…", "Retry", "danger", secondary="Manage")}</div>'
                f'<div style="width: 360px">{m_banner("This profile is paused. You can read the history.", "Resume", "warning")}</div>')
-    empty = f'<div style="width: 360px; display: flex; flex-direction: column">{m_empty_state("Nothing running", "Running turns, workgroup phases and anything waiting on you show up here.")}</div><div style="width: 360px; display: flex; flex-direction: column">{m_empty_state("Couldn’t load schedule", "Cannot reach the daemon.", "Retry")}</div>'
+    empty = f'<div style="width: 360px; display: flex; flex-direction: column">{m_empty_state("Nothing running", "Running turns, workgroup phases and anything waiting on you show up here.", mark=quiet_mark("activity"))}</div><div style="width: 360px; display: flex; flex-direction: column">{m_empty_state("Couldn’t load schedule", "Cannot reach the daemon.", "Retry", mark=quiet_mark("loadFailed"))}</div>'
     load_failed = f'<div style="width: 360px; display: flex; align-items: center; gap: 10px; padding: 14px 16px"><span style="flex: 1; font-size: 14px; font-weight: 500; color: {DANGER}">Couldn’t load email accounts</span>{m_button("Retry", "secondary", "sm")}</div>'
     from conversation_boards import m_mention_chip, m_model_chip, m_tool
     m_scale = [("meta", 12), ("small", 14), ("ui", 15), ("chat", 16), ("title", 20), ("display", 28)]

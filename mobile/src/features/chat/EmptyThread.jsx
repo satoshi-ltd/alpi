@@ -48,7 +48,7 @@ function Continue({ session, onPress }) {
   );
 }
 
-export function EmptyThread({ heading, detail, accent, shape, state, bio, session, onContinue }) {
+export function EmptyThread({ heading, detail, accent, shape, state, bio, session, onContinue, wake = false }) {
   const { colors, fonts, fontSizes } = useTheme();
   const intro = bio ? (
     <Text
@@ -65,7 +65,7 @@ export function EmptyThread({ heading, detail, accent, shape, state, bio, sessio
       hero
       monoDetail
       maxWidth={CONTENT_MAX_W}
-      mark={<Fold shape={shape} color={accent ?? colors.ink3} size={MARK_SIZES.hero} state={state} />}
+      mark={<Fold shape={shape} color={accent ?? colors.ink3} size={MARK_SIZES.hero} state={state} wake={wake} />}
       title={heading}
       lead={intro}
       detail={detail}

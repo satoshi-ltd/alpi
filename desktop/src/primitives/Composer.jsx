@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, Fold, SendButton } from "./index.js";
+import ComposerLight from "./ComposerLight.jsx";
 import DictationWave from "./DictationWave.jsx";
 import MorphIcon from "./MorphIcon.jsx";
 import Tip from "./Tip.jsx";
@@ -31,6 +32,7 @@ export default function Composer({
   reasonAction = null,
   onReasonAction = null,
   dictation = null,
+  light = null,
 }) {
   const recording = !!dictation && dictation.state !== "idle";
   const dictState = dictation?.state ?? "idle";
@@ -240,6 +242,7 @@ export default function Composer({
         onMouseDown={focusOnBlankClick}
         onKeyDown={recording ? (e) => { if (e.key === "Escape") { e.preventDefault(); dictation.cancel(); } } : undefined}
       >
+        <ComposerLight light={light} accent={accent} />
         {topBar && <div className={styles.topBar}>{topBar}</div>}
         <div className={styles.line}>
         {recording ? (

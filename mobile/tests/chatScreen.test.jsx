@@ -131,10 +131,10 @@ vi.mock('../src/features/chat/Bubble', () => ({
 }));
 vi.mock('../src/features/chat/ChatSkeleton', () => ({ ChatSkeleton: () => React.createElement('div', { 'data-skeleton': 'chat' }) }));
 vi.mock('../src/features/chat/Composer', () => ({
-  Composer: ({ disabled, placeholder, modelChip, initialText, onSend, onResume, busy, onStop }) =>
+  Composer: ({ disabled, placeholder, modelChip, initialText, onSend, onResume, busy, onStop, light }) =>
     React.createElement(
       'div',
-      { 'data-composer': placeholder, 'data-disabled': String(!!disabled), 'data-initial': initialText ?? '', 'data-resume': String(!!onResume), 'data-busy': String(!!busy) },
+      { 'data-composer': placeholder, 'data-disabled': String(!!disabled), 'data-initial': initialText ?? '', 'data-resume': String(!!onResume), 'data-busy': String(!!busy), 'data-light': light ? `${light.kind}${light.warm ? ':warm' : ''}` : '' },
       React.createElement('button', { type: 'button', 'data-stop': '', onClick: () => onStop?.() }, 'stop'),
       modelChip ? React.createElement('button', { type: 'button', 'data-chip': modelChip.label, onClick: modelChip.onPress }, modelChip.label) : null,
       React.createElement('button', { type: 'button', 'data-send': '', onClick: () => onSend?.('thanks', []) }, 'send'),
@@ -707,6 +707,41 @@ describe('Profile chat dead ends show a way out', () => {
     } finally {
       h.noEndpoint = false;
     }
+  });
+});
+
+describe('the composer light follows the header mark', () => {
+  const light = () => document.querySelector('[data-composer]').getAttribute('data-light');
+
+  it('is off at rest', () => {
+    render(<ProfileChat />);
+    expect(light()).toBe('');
+  });
+
+  it('travels while a turn runs, and is off again once the daemon stops answering', () => {
+    h.params = { id: 'doc', sid: 's1' };
+    h.turns = [{ at: 3, user: 'do a long research', assistant: '', tools: [] }];
+    h.inFlight = true;
+    render(<ProfileChat />);
+    expect(light()).toBe('travel');
+    cleanup();
+    h.status = 'offline';
+    render(<ProfileChat />);
+    expect(light()).toBe('');
+  });
+
+  it('holds the warning light while a question or approval waits for this profile', () => {
+    h.needs = true;
+    render(<ProfileChat />);
+    expect(light()).toBe('steady:warm');
+  });
+
+  it('is off for a paused profile, even with a turn in flight', () => {
+    h.profile = { ...READY, paused: true };
+    h.params = { id: 'doc', sid: 's1' };
+    h.inFlight = true;
+    render(<ProfileChat />);
+    expect(light()).toBe('');
   });
 });
 

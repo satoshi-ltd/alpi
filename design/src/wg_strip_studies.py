@@ -1,7 +1,7 @@
 from gen import ladder_px, section_label
 from loading_studies import BREATH, bone
 from notif_studies import MONO, ell, flex, spacer, stack, wrap
-from wg_settings_studies import (P, PIPELINES, WG_NAME, name_text, glyph, mono, obj, phase_chip, phone)
+from wg_settings_studies import (P, PIPELINES, WG_NAME, chevron, name_text, glyph, mono, obj, phase_chip, phone)
 
 CHAIN = PIPELINES[0][1]
 STATES = {**{slug: "completed" for slug in CHAIN[:-1]}, "qa": "current"}
@@ -15,11 +15,11 @@ REPAIR_LINE = "restore the fr strings lens flagged…"
 
 
 def arrow_sep(size=11):
-    return f'<span style="font-size: {ladder_px(size)}px; color: {P["ink3"]}; flex-shrink: 0" aria-hidden="true">→</span>'
+    return chevron()
 
 
 def sep(size=11):
-    return f'<span style="font-size: {ladder_px(size)}px; color: {P["ink3"]}; flex-shrink: 0" aria-hidden="true">›</span>'
+    return chevron()
 
 
 def bullet():
@@ -80,7 +80,7 @@ def strip_row(chips, pad="9px 16px"):
             f'{eyebrow("pipeline")}{chips}</div>')
 
 
-def chips(states, key, owner=True, assignee=None, chain=CHAIN, size=10.5, height=21):
+def chips(states, key, owner=True, assignee=None, chain=CHAIN, size=12, height=32):
     out = []
     for i, slug in enumerate(chain):
         state = states.get(slug)
@@ -159,8 +159,8 @@ def fade(side):
 
 
 def m_strip(key="ms"):
-    before = "".join(phase_chip(s, "completed", f"{key}{i}", strong=True, height=30, size=12) + sep(12) for i, s in enumerate(CHAIN[4:7]))
-    current = phase_chip("qa", "current", f"{key}q", strong=True, height=30, size=12)
+    before = "".join(phase_chip(s, "completed", f"{key}{i}", strong=True) + sep(12) for i, s in enumerate(CHAIN[4:7]))
+    current = phase_chip("qa", "current", f"{key}q", strong=True)
     left = f'<div style="display: flex; justify-content: flex-end; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; min-width: 0">{before}</div>'
     return (f'<div style="position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 6px; height: 46px; background: {P["pane"]}; '
             f'">{left}{current}<span></span>{fade("left")}</div>')
@@ -218,7 +218,7 @@ GHOST_WIDTHS = _widths(_source("desktop", "src", "primitives", "PipelineStages.j
 PLACEHOLDER_WIDTHS = _widths(_source("mobile", "src", "features", "chat", "PipelineStrip.jsx"), "PLACEHOLDER_WIDTHS")
 def ghost_chips(count):
     n = min(max(count, 1), len(GHOST_WIDTHS))
-    return BREATH + "".join((arrow_sep() if i else "") + bone(f"{GHOST_WIDTHS[i]}px", 21, 6, i, "pl-ghost") for i in range(n))
+    return BREATH + "".join((arrow_sep() if i else "") + f'<span style="display: inline-flex; align-items: center; height: 32px">{bone(f"{GHOST_WIDTHS[i]}px", 22, 999, i, "pl-ghost")}</span>' for i in range(n))
 
 
 def d_before_run():
@@ -232,7 +232,7 @@ def d_before_run():
 
 
 def m_pending_strip(key="mbr"):
-    items = "".join((sep(12) if i else "") + phase_chip(slug, None, f"{key}{i}", True, None, True, 30, 12) for i, slug in enumerate(CHAIN))
+    items = "".join((sep(12) if i else "") + phase_chip(slug, None, f"{key}{i}", True, None, True) for i, slug in enumerate(CHAIN))
     return (f'<div style="position: relative; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px; overflow: hidden; white-space: nowrap; background: {P["pane"]}; '
             f'">{items}{fade("right")}</div>')
 

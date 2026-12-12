@@ -251,6 +251,20 @@ describe("ActivityPanel empty states", () => {
     mount({ activity: { needs_you: [], running: [], scheduled: [] } });
     expect(screen.getByText(/Nothing running/)).toBeInTheDocument();
     expect(screen.queryByRole("radiogroup")).toBeNull();
+    const mark = screen.getByRole("status").querySelector("[data-shape]");
+    expect(mark).toHaveAttribute("data-shape", "twin");
+    expect(mark).toHaveAttribute("data-state", "idle");
+  });
+
+  it("draws no hero mark while something is going on", () => {
+    mount();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect([...document.querySelectorAll("[data-shape]")].filter((el) => el.style.width === "72px")).toHaveLength(0);
+  });
+
+  it("draws no mark before the first answer has landed", () => {
+    mount({ activity: null });
+    expect(screen.getByRole("status").querySelector("[data-shape]")).toBeNull();
   });
 });
 

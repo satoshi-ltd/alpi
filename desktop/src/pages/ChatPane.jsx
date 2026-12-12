@@ -30,6 +30,7 @@ import Markdown from "../primitives/Markdown.jsx";
 import { ACCENT_HEXES } from "../../../common/accents.mjs";
 import ExportMenu from "../features/ExportMenu.jsx";
 import { MARK_SIZES } from "../../../common/agentMarks.mjs";
+import { isBorn } from "../../../common/bornProfiles.mjs";
 import { CONTINUE_LABEL, introBio, introSession } from "../../../common/threadIntro.mjs";
 import { displaySessionTitle, subscribeSessionTitles } from "../lib/session-titles.js";
 import { relativeTime } from "../lib/time.js";
@@ -306,7 +307,7 @@ export default function ChatPane({
         <div className={styles.emptyShell}>
           <div className={styles.emptyContent}>
             <div className={styles.emptyMark}>
-              <Fold shape={activeProfile?.shape} color={activeProfile?.accent || "var(--ink-3)"} size={MARK_SIZES.hero} state={heroState} watch />
+              <Fold shape={activeProfile?.shape} color={activeProfile?.accent || "var(--ink-3)"} size={MARK_SIZES.hero} state={heroState} watch wake={isBorn(activeProfile?.name)} />
             </div>
             <div className={styles.titleGroup}>
               <h1 className={styles.emptyHeading}>
@@ -438,6 +439,7 @@ export default function ChatPane({
         modelOverride={sessionModelOverride}
         onModelChange={setModelOverride}
         canManageProfileSurfaces={canManageProfileSurfaces}
+        markState={markState}
         rewriteDraft={rewriteDraft}
         onRewriteDraftApplied={onRewriteDraftApplied}
         pendingAttachment={pendingAttachment}
@@ -637,7 +639,7 @@ const Transcript = memo(function Transcript({
   if (showEmptyHint) {
     return (
       <div className={styles.empty}>
-        <Fold shape={shape} color={accent || "var(--accent)"} size={MARK_SIZES.hero} state={heroState} watch />
+        <Fold shape={shape} color={accent || "var(--accent)"} size={MARK_SIZES.hero} state={heroState} watch wake={isBorn(profileName)} />
         <div className={styles.emptyHeading}>Start a new thread</div>
         {profileBio && <p className={styles.emptyBio} title={profileBio}>{profileBio}</p>}
         {profileModel && (

@@ -328,6 +328,7 @@ describe('outputsEmptyState', () => {
     });
     expect(state.title).toBe('Daemon unreachable');
     expect(state.detail).toMatch(/could not reach/);
+    expect(state.mark).toBe('unreachable');
   });
 
   it('counts the daemons that did not answer when others did', () => {
@@ -340,16 +341,21 @@ describe('outputsEmptyState', () => {
     });
     expect(state.title).toBe('Some daemons did not answer');
     expect(state.detail).toMatch(/1 of 3 daemons/);
+    expect(state.mark).toBeUndefined();
   });
 
   it('reads as empty when every daemon answered', () => {
     const state = outputsEmptyState({ hasAdmin: true, paired: true, unreachable: false });
     expect(state.title).toBe('No notifications yet');
     expect(state.detail).toMatch(/Notifications land here/);
+    expect(state.mark).toBe('notifications');
   });
 
   it('member and unpaired copy wins over the reachability copy', () => {
     expect(outputsEmptyState({ memberOnly: true, unreachable: true }).detail).toMatch(/paired as a member/);
+    expect(outputsEmptyState({ memberOnly: true, unreachable: true }).mark).toBeUndefined();
+    expect(outputsEmptyState({ paired: false }).mark).toBeUndefined();
+    expect(outputsEmptyState({ paired: true }).mark).toBeUndefined();
     expect(outputsEmptyState({ hasAdmin: false, paired: false }).detail).toMatch(/Pair this phone/);
   });
 });

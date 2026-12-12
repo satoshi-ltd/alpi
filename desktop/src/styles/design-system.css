@@ -890,16 +890,17 @@ textarea.ds-field, textarea.field { resize: vertical; min-height: 88px; height: 
   max-width: 76%;
   padding: var(--sp-16) var(--sp-16) var(--sp-16);
   border-radius: var(--r-surface);
-  background: color-mix(in srgb, var(--c) 11%, var(--bg-pane));
+  --c-src: color-mix(in srgb, var(--c-lift) var(--lift-weight), var(--c));
+  background: color-mix(in var(--tint-space), var(--c-src) var(--t11), var(--bg-pane));
   position: relative;
   overflow: hidden;
 }
 .ds-marker.compact { padding: var(--sp-12) var(--sp-16); }
 .ds-marker.compact .ey { margin-bottom: 0; }
-.ds-marker.task    { background: color-mix(in srgb, var(--c) 18%, var(--bg-pane)); }
-.ds-marker.done    { background: color-mix(in srgb, var(--c) 18%, var(--bg-pane)); }
-.ds-marker.working { background: color-mix(in srgb, var(--c) 14%, var(--bg-pane)); }
-.ds-marker.skip    { background: color-mix(in srgb, var(--c) 11%, var(--bg-pane)); }
+.ds-marker.task    { background: color-mix(in var(--tint-space), var(--c-src) var(--t18), var(--bg-pane)); }
+.ds-marker.done    { background: color-mix(in var(--tint-space), var(--c-src) var(--t18), var(--bg-pane)); }
+.ds-marker.working { background: color-mix(in var(--tint-space), var(--c-src) var(--t14), var(--bg-pane)); }
+.ds-marker.skip    { background: color-mix(in var(--tint-space), var(--c-src) var(--t11), var(--bg-pane)); }
 .ds-marker .ey {
   font-family: var(--font-sans);
   font-size: var(--eyebrow-size);

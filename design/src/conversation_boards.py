@@ -1,4 +1,5 @@
-from gen import ic as _ic, R_SHEET, DANGER, DOC_ACCENT, WELL, FLOAT_EDGE, R_XS, R_CHIP, R_CONTROL, R_SURFACE, NEST, di as ic, identity_glyph, m_button, mi, mix, page, profile_mark, ladder_px, mono_px
+from gen import ic as _ic, R_SHEET, DANGER, DOC_ACCENT, WELL, FLOAT_EDGE, R_XS, R_CHIP, R_CONTROL, R_SURFACE, NEST, di as ic, identity_glyph, m_button, mi, mix, tint, page, profile_mark, ladder_px, mono_px
+from composer_light import lit
 from desktop_boards import ELEV, FILL, HOVER, INK, INK2, INK3, INK4, LINE, LINE2, MONO, PANE, SELECTED, SM_FLOAT, CARD
 
 AMBER = "#14110c"
@@ -146,7 +147,7 @@ def d_images():
 def d_peer():
     return (f'<div style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px">'
             f'<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: {INK3}">{profile_mark(DOC_ACCENT)}<span style="font-weight: 600; color: {INK}">@doc</span></div>'
-            f'<div style="max-width: 76%; padding: 12px 16px; border-radius: {R_SURFACE}px; background: {mix(DOC_ACCENT, 0.11)}; font-size: 16px; line-height: 1.65">The staging migration is safe to rerun; I added the missing index.</div></div>')
+            f'<div style="max-width: 76%; padding: 12px 16px; border-radius: {R_SURFACE}px; background: {tint(DOC_ACCENT, 0.11)}; font-size: 16px; line-height: 1.65">The staging migration is safe to rerun; I added the missing index.</div></div>')
 
 
 def d_ask_answered():
@@ -170,7 +171,7 @@ def d_send(state="idle", accent=AMBER):
     return f'<button aria-label="Send · ⌘↵" title="Send · ⌘↵" style="width: 40px; height: 40px; border: 0; border-radius: 999px; background: {bg}; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0">{ic("up", 20, fg)}</button>'
 
 
-def d_composer(text="", state="idle", hint=True, model=True, name="alpi", model_name="sonnet-4", reason=None, reason_action=None, dim=False, placeholder=None):
+def d_composer(text="", state="idle", hint=True, model=True, name="alpi", model_name="sonnet-4", reason=None, reason_action=None, dim=False, placeholder=None, accent=None, needs=False):
     shown = placeholder or f"Message {name}"
     value = f'<span style="font-size: 16px; line-height: 1.5; color: {INK}">{text}</span>' if text else f'<span style="font-size: 16px; line-height: 1.5; color: {INK3}">{shown}</span>'
     label = (f'<span style="display: inline-flex; min-width: 0; max-width: 160px; font-family: {MONO}; font-size: 13px; color: {INK2}">'
@@ -184,6 +185,7 @@ def d_composer(text="", state="idle", hint=True, model=True, name="alpi", model_
         why = f'<div style="display: flex; align-items: center; gap: 12px; min-height: 32px; padding: 0 12px 8px"><span style="flex: 1; min-width: 0; font-size: 14px; font-weight: 500; color: {INK2}">{reason}</span>{act}</div>'
     pill = (f'<div style="display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px; box-sizing: border-box; border-radius: {R_SHEET}px; background: #f2f2f2">'
             f'<span style="{fade} display: inline-flex">{iconbtn("plus", 40, 20, INK2)}</span><span style="flex: 1; min-width: 0; padding-left: 2px; {fade}">{value}</span><span style="display: inline-flex; align-items: center; gap: 8px; {fade}">{picker}{d_send(state)}</span></div>')
+    pill = lit(pill, accent, state, needs)
     return f'<div style="display: flex; flex-direction: column">{why}{pill}</div>' if why else pill
 
 
@@ -323,13 +325,14 @@ def desktop_conversation():
 {row(spec("Load skeleton · after 450 ms", d_skeleton(), 580), spec("Empty thread · the profile’s bio, three lines at most with the full text on hover, and Continue into its latest chat session; each only when there is one", d_empty(), 580))}
 {row(spec("Attachments · composer and message variants", d_attachment("deploy-report.pdf", "1.2 MB") + d_attachment("chart.png", "png · 240 KB", "message"), 380), spec("Produced images · 2-column grid, 4:3", d_images(), 380), spec("Ask user · answered and unanswered", d_ask_answered() + d_ask_missing(), 380))}
 {row(spec("Composer · idle", d_composer(), 580), spec("Composer · ready to send", d_composer("Open a fix for the lint error", "ready"), 580))}
-{row(spec("Composer · busy (Stop)", d_composer("Open a fix for the lint error", "busy"), 580), spec("Mention popover · peer alias caption, 1 px edge ring · jump to latest", row(d_mention(), d_jump()), 580))}
+{row(spec("Composer · busy (Stop): the edge lights while a turn runs, an arc travelling round it in the profile’s colour (neutral ink for alpi itself)", d_composer("Open a fix for the lint error", "busy"), 580), spec("Composer · a question or approval waits: the edge holds orange and does not travel", d_composer(needs=True), 580))}
+{row(spec("Mention popover · peer alias caption, 1 px edge ring · jump to latest", row(d_mention(), d_jump()), 580))}
 {row(spec("Composer · the trigger names only the model, capped with an ellipsis; the effort lives in the open menu", d_composer(model_name="claude-sonnet-4-5-20251001-extended"), 580), spec("Composer · paused: grey only here, with no edge; the input dims and the banner above is the one place that says it and offers Resume", d_composer(name="doc", dim=True, placeholder="Paused — resume to chat"), 580))}
-{row(spec("Composer · dictating: cancel on the left, the level wave scrolling across the whole pill (silence as dots), stop beside a held-off Send", _dictation("desktop_listening"), 580), spec("Composer · transcribing: the recorded wave stays, dimmed, under a band of light sweeping left to right; Send steps away, the spinner takes Stop’s slot, ✕ drops it; after 5 s one quiet line with the recording’s length", _dictation("desktop_transcribing"), 580))}
+{row(spec("Composer · dictating: cancel on the left, the level wave scrolling across the whole pill (silence as dots), stop beside a held-off Send, the edge breathing", _dictation("desktop_listening"), 580), spec("Composer · transcribing: the recorded wave stays, dimmed, under a band of light sweeping left to right; Send steps away, the spinner takes Stop’s slot, ✕ drops it; after 5 s one quiet line with the recording’s length", _dictation("desktop_transcribing"), 580))}
 {row(spec("Composer · landed: the field returns and the new words sit under the selected fill, which fades out in about a second, the caret after them; never sent", _dictation("desktop_landed"), 580))}
 {row(spec("Composer · offline: the placeholder stays normal, the reason line is the only offline text", d_composer(name="doc", dim=True, reason="Daemon offline — sending paused"), 580), spec("Mention popover · empty rows: no peers, no match", d_mention(empty="No peers yet. Add one in Connections.") + d_mention(empty="No peer matches @zz"), 580))}
 </div>"""
-    return page("System · desktop conversation", 1280, 3920, body)
+    return page("System · desktop conversation", 1280, 4060, body)
 
 
 
@@ -339,11 +342,11 @@ def d_post(name, color, text, seq, side="left", cost="1.2K · $0.01"):
     meta = "".join(meta_items if side == "left" else list(reversed(meta_items)))
     align = "flex-start" if side == "left" else "flex-end"
     return (f'<div style="display: flex; flex-direction: column; align-items: {align}; gap: 8px"><div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: {INK3}">{meta}</div>'
-            f'<div style="max-width: 76%; padding: 12px 16px; border-radius: {radius}; background: {mix(color, 0.11)}; font-size: 16px; line-height: 1.65">{text}</div></div>')
+            f'<div style="max-width: 76%; padding: 12px 16px; border-radius: {radius}; background: {tint(color, 0.11)}; font-size: 16px; line-height: 1.65">{text}</div></div>')
 
 
 def d_marker(variant, color, body, side="right"):
-    tints = {"task": (mix(color, 0.18), color), "working": (mix(color, 0.14), color), "done": (mix(color, 0.18), color), "blocked": (mix(DANGER_FILL, 0.12), DANGER), "skipped": (mix(WARNING, 0.12), WARNING_TEXT), "skip": (mix(color, 0.11), color)}
+    tints = {"task": (tint(color, 0.18), color), "working": (tint(color, 0.14), color), "done": (tint(color, 0.18), color), "blocked": (mix(DANGER_FILL, 0.12), DANGER), "skipped": (mix(WARNING, 0.12), WARNING_TEXT), "skip": (tint(color, 0.11), color)}
     bg, ey = tints[variant]
     icon = {"task": dot(ey), "working": dot(ey, ring=True), "done": ic("check", 11, ey), "blocked": ic("x", 11, ey), "skipped": ic("x", 11, ey), "skip": ic("x", 11, ey)}[variant]
     radius = f"{R_SURFACE}px"
@@ -479,7 +482,7 @@ def m_attachment(name, sub, variant="composer"):
             f'<span style="display: flex; flex-direction: column"><span style="font-size: 14px">{name}</span>{mono(sub, 11)}</span>{remove}</div>')
 
 
-def m_composer(text="", state="idle", workgroup=False, name="alpi", chip="", accent=AMBER, placeholder="", mention=None, resume=False):
+def m_composer(text="", state="idle", workgroup=False, name="alpi", chip="", accent=AMBER, placeholder="", mention=None, resume=False, needs=False):
     paused = state in ("offline", "paused")
     shown = placeholder or {"offline": "Daemon unreachable — sending paused", "paused": "Paused — resume to chat"}.get(state, f"Message {name}")
     value = f'<span style="font-size: 16px; line-height: 24px">{text}</span>' if text else f'<span style="font-size: 16px; line-height: 24px; color: {INK2 if paused else INK3}">{shown}</span>'
@@ -496,8 +499,10 @@ def m_composer(text="", state="idle", workgroup=False, name="alpi", chip="", acc
     mention_html = dim(m_mention_chip()) if (workgroup if mention is None else mention) else ""
     resume_html = f'<div style="display: flex; justify-content: flex-end; padding-top: 8px">{m_button("Resume profile", "secondary", "lg")}</div>' if resume else ""
     fade = f'<div style="height: 20px; margin-top: -20px; background: linear-gradient(transparent, {PANE})"></div>'
-    return (f'<div style="position: relative; padding: 0 16px 16px; background: {PANE}">{fade}<div style="display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px; box-sizing: border-box; border-radius: {R_SHEET}px; background: #f2f2f2">'
-            f'{plus}{mention_html}<span style="flex: 1; min-width: 0; padding-left: 2px">{value}</span>{model}{dim(send)}</div>{resume_html}</div>')
+    pill = (f'<div style="display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px; box-sizing: border-box; border-radius: {R_SHEET}px; background: #f2f2f2">'
+            f'{plus}{mention_html}<span style="flex: 1; min-width: 0; padding-left: 2px">{value}</span>{model}{dim(send)}</div>')
+    pill = lit(pill, None if accent == AMBER else accent, state, needs)
+    return f'<div style="position: relative; padding: 0 16px 16px; background: {PANE}">{fade}{pill}{resume_html}</div>'
 
 
 def m_header(kind="profile"):
@@ -587,20 +592,21 @@ def mobile_conversation():
 {row(spec("Work line · one 36 pt line with the 24 pt mark; a tap opens the steps in place and a step still opens its sheet", phone(work_line("done", secs="34s", steps=5, failed=1, open_=True, phone=True) + work_steps(m_reasoning(secs="3s"), m_tool("read_file", "deploy.log · 200 lines"), m_tool("shell", "npm run lint", "failed"), m_reasoning(True, "2s"), phone=True) + work_line("running", action="Reading deploy.log", secs="6s", phone=True)), 420, 16), spec("Attachments · composer and message", m_attachment("deploy-report.pdf", "1.2 MB") + m_attachment("chart.png", "png · 240 KB", "message"), 420))}
 {row(spec("Work line · the sentence alpi writes before its next tool call is the running step, never an answer", phone(m_user("How many force reviews in the last 30 days?") + work_line("running", action="Sweeping Bitbucket now", secs="1m 54s", phone=True)), 420, 16))}
 {row(spec("Composer · idle", phone(m_composer()), 420, 0), spec("Composer · ready", phone(m_composer("Open a fix", "ready")), 420, 0))}
-{row(spec("Composer · busy (Stop on the accent)", phone(m_composer("Open a fix", "busy")), 420, 0), spec("Jump to latest · floating, edged in the edge ink", m_jump(), 300))}
+{row(spec("Composer · busy (Stop on the accent): the edge lights while a turn runs", phone(m_composer("Open a fix", "busy")), 420, 0), spec("Composer · a question or approval waits: the edge holds orange", phone(m_composer(needs=True)), 420, 0))}
+{row(spec("Jump to latest · floating, edged in the edge ink", m_jump(), 300))}
 {row(spec("Composer · dictating (the mic shows only when the daemon can transcribe)", phone(_dictation("phone_listening")), 420, 0), spec("Composer · transcribing: the recorded wave dims under a moving band; Send steps away; after 5 s the recording’s length", phone(_dictation("phone_transcribing")), 420, 0))}
 {row(spec("Composer · daemon unreachable (controls dim, the reason stays readable on an edged well)", phone(m_composer(state="offline")), 420, 0), spec("Composer · paused (no Resume here; the banner above is the one place that offers it)", phone(m_composer(state="paused")), 420, 0))}
 {row(spec("Mention · 44 pt rows on the composer’s 16 pt edge, scrolls past four", phone(m_mention_popover((("mira", AMBER, True, "deepseek-v4.1"), ("morpheus", BUILDER, False, "sonnet-4"), ("maya", DOC_ACCENT, False, "gpt-5")), "m") + m_composer(workgroup=True, text="@m", mention=True)), 420, 0), spec("Mention · no match says so", phone(m_mention_popover() + m_composer(workgroup=True, text="@zz", mention=True)), 420, 0))}
 {row(spec("Banners and failures · paused is the warning banner with Resume; each failure is one row: icon, sentence, Retry", m_chat_states(), 420, 0), spec("Last agent message · the visible ‘…’ opens the same actions as a long press", phone(m_agent_text("Triglycerides moved most: <strong>142 → 88 mg/dL</strong> since March.", more=True)), 420, 16))}
 </div>"""
-    return page("System · mobile conversation", 1280, 3020, body)
+    return page("System · mobile conversation", 1280, 3230, body)
 
 
 def m_post(name, color, text, seq, side="left"):
     radius = f"{R_SURFACE}px"
     align = "flex-start" if side == "left" else "flex-end"
     return (f'<div style="display: flex; flex-direction: column; align-items: {align}; gap: 6px; padding: 0 16px"><div style="display: flex; align-items: center; gap: 6px">{profile_mark(color)}{mono(name, 12, INK3, 500)}{mono(f"#{seq}", 12, INK3, 500)}{mono("1.2K · $0.01", 12, INK3, 500)}</div>'
-            f'<div style="max-width: 90%; padding: 14px 16px; border-radius: {radius}; background: {mix(color, 0.11)}; font-size: 16px; line-height: 26.4px">{text}</div></div>')
+            f'<div style="max-width: 90%; padding: 14px 16px; border-radius: {radius}; background: {tint(color, 0.11)}; font-size: 16px; line-height: 26.4px">{text}</div></div>')
 
 
 def m_marker(variant, color, body, side="left"):
@@ -608,7 +614,7 @@ def m_marker(variant, color, body, side="left"):
     pct = {"task": 0.10, "working": 0.10, "done": 0.10, "skip": 0.12}[variant]
     skip = f'<span style="position: relative; width: 10px; height: 10px; box-sizing: border-box; border-radius: 999px; border: 1.5px solid {base}; overflow: hidden; display: inline-block"><span style="position: absolute; width: 14px; height: 1.5px; top: 3.5px; left: -2.5px; transform: rotate(45deg); background: {base}"></span></span>'
     icon = {"task": dot(base, 6), "working": dot(base, 6), "done": mi("check", 12, base), "skip": skip}[variant]
-    return (f'<div style="display: flex; flex-direction: column; align-items: flex-start; padding: 0 16px"><div style="max-width: 90%; padding: 14px 16px; border-radius: {R_SURFACE}px; background: {mix(base, pct)}">'
+    return (f'<div style="display: flex; flex-direction: column; align-items: flex-start; padding: 0 16px"><div style="max-width: 90%; padding: 14px 16px; border-radius: {R_SURFACE}px; background: {mix(base, pct) if variant == "skip" else tint(color, pct)}">'
             f'<div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-family: {MONO}; font-size: 14px; font-weight: 600; letter-spacing: 0.1em; color: {base}"><span style="width: 14px; display: inline-flex; justify-content: center">{icon}</span>{variant.upper()}</div>'
             f'<div style="font-size: 15px; line-height: 21px">{body}</div></div></div>')
 

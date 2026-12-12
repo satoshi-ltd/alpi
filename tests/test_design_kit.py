@@ -917,7 +917,7 @@ def test_kit_panels_and_charts_match_the_shipped_rows_and_bars():
 
 def test_kit_profile_names_pass_4_5_to_1_on_the_ground_of_each_theme():
     html = (REPO / "design" / "canvas" / "project" / "Desktop-Chat.dc.html").read_text()
-    pairs = re.findall(r"light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)", html)
+    pairs = re.findall(r"(?<!stroke: )light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)", html)
     assert pairs
     for light, dark in pairs:
         assert light != dark
@@ -952,3 +952,74 @@ def test_literal_boards_and_ink_names_never_switch_to_a_dark_name_tone():
     assert "light-dark(" not in (project / "System-Tokens.dc.html").read_text()
     for board in project.glob("*.dc.html"):
         assert "#898580" not in board.read_text(), board.name
+
+
+def _common_json(expr, module):
+    script = f"import * as m from {json.dumps(str(REPO / 'common' / module))}; process.stdout.write(JSON.stringify({expr}));"
+    return json.loads(subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, check=True, cwd=REPO).stdout)
+
+
+def test_views_draw_the_lift_tints_the_clients_ship():
+    sys.path.insert(0, str(REPO / "design" / "src"))
+    import gen
+
+    lifts = _common_json("m.LIFTS", "lift.mjs")
+    tokens = (REPO / "desktop" / "src" / "styles" / "tokens.css").read_text()
+    for amount, name in ((0.11, "--t11"), (0.14, "--t14"), (0.18, "--t18"), (0.24, "--t24")):
+        pct = re.search(rf"{name}: (\d+)%", tokens).group(1)
+        tint = gen.tint(gen.DOC_ACCENT, amount)
+        assert tint.startswith("light-dark(color-mix(in oklab, " + lifts[gen.DOC_ACCENT] + f" {pct}%, var(--bg-pane, #ffffff)), color-mix(in srgb, {gen.DOC_ACCENT} {round(amount * 100)}%"), name
+    assert gen.tint(gen.ALPI_ACCENT, 0.11) == gen.mix(gen.ALPI_ACCENT, 0.11)
+    assert gen.tint("var(--accent)", 0.11) == gen.mix("var(--accent)", 0.11)
+    assert lifts[gen.DOC_ACCENT] in gen.usage_chart(gen.DOC_ACCENT)
+
+
+def test_views_draw_the_quiet_marks_the_clients_ship():
+    panel_kit = _panel_kit()
+    import desktop_overlays as do
+    import mobile_state_studies as ms
+    import quiet_views
+
+    quiet = _common_json("m.QUIET", "quietMarks.mjs")
+    assert set(quiet) == {"activity", "notifications", "schedule", "unreachable", "loadFailed"}
+    for kind, spec in quiet.items():
+        drawn = quiet_views.quiet_mark(kind, quiet_views.SCOUT)
+        assert f'aria-label="{"arch" if spec["own"] else "alpi-twin"} turning {spec["state"]}"' in drawn, kind
+    twin = lambda state: f'aria-label="alpi-twin turning {state}"'
+    assert twin("idle") in ms.activity_empty() and twin("idle") in do.activity_empty_shell()
+    assert twin("done") in ms.notifications_empty() and twin("done") in do.notifications_empty_shell()
+    assert 'aria-label="arch turning idle"' in ms.schedule_empty()
+    assert twin("failed") in ms.schedule_error()
+    assert twin("offline") in ms.roster_down()
+    assert 'width="72"' not in panel_kit.empty_window("Skills", "No skills installed", "Ask the agent to build one.", 320)
+    assert 'width="72"' in panel_kit.empty_window("Schedules", "No scheduled jobs", "Ask the agent to set one up.", 360, quiet_views.quiet_mark("schedule", quiet_views.SCOUT))
+
+
+def test_views_draw_the_composer_light_the_clients_ship():
+    sys.path.insert(0, str(REPO / "design" / "src"))
+    import conversation_boards as cb
+    import dictation_views
+
+    warning = _common_json("m.palettes.light.warningText", "tokens.mjs")
+    for busy in (cb.d_composer(state="busy"), cb.m_composer(state="busy")):
+        assert busy.count('class="pr-arc') == 2 and busy.count('class="pr-track"') == 1 and 'class="pr-breathe"' not in busy
+        assert "@keyframes pr-lap" in busy and "stroke-dasharray: 22 78" in busy and "animation: pr-lap 1.4s linear infinite" in busy
+        assert "@media (prefers-reduced-motion: reduce)" in busy and ".pr-track, .pr-glow { display: none; }" in busy
+    for quiet in (cb.d_composer(), cb.d_composer(state="ready"), cb.m_composer(), cb.m_composer(state="paused"), cb.m_composer(state="offline")):
+        assert "pr-arc" not in quiet and "pr-breathe" not in quiet and "pointer-events: none" not in quiet and "<style>" not in quiet
+    low = _common_json("m.COMPOSER_LIGHT.low", "composerLight.mjs")
+    for listening in (dictation_views.desktop_listening(), dictation_views.phone_listening()):
+        assert 'class="pr-breathe"' in listening and 'class="pr-arc' not in listening
+        assert "@keyframes pr-breathe" in listening and f"0%, 100% {{ opacity: {low:g}; }}" in listening
+    for needs in (cb.d_composer(needs=True), cb.m_composer(needs=True)):
+        assert warning in needs and 'class="pr-arc' not in needs and 'class="pr-breathe"' not in needs
+    assert _common_json("m.liftOf('#3899e2')", "lift.mjs") in cb.d_composer(state="busy", accent="#3899e2")
+
+
+def test_every_generated_page_that_draws_the_composer_light_carries_its_motion_rules(tmp_path):
+    subprocess.run([sys.executable, str(REPO / "design" / "build.py"), "--out", str(tmp_path)], check=True, capture_output=True)
+    drawn = [page for page in tmp_path.rglob("*.html") if 'class="pr-arc' in page.read_text() or 'class="pr-breathe"' in page.read_text()]
+    assert {page.name for page in drawn} >= {"index.html", "desktop.html"}
+    for page in drawn:
+        text = page.read_text()
+        assert "@keyframes pr-lap" in text and "@keyframes pr-breathe" in text and "@media (prefers-reduced-motion: reduce)" in text, page.name

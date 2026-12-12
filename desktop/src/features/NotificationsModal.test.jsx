@@ -486,6 +486,8 @@ describe("NotificationsModal unreachable daemons", () => {
     renderInbox();
     expect(screen.getByText("Couldn't reach casa, mirai")).toBeInTheDocument();
     expect(screen.queryByText("Inbox zero")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect([...document.querySelectorAll("[data-shape]")].filter((el) => el.style.width === "72px")).toHaveLength(0);
   });
 });
 
@@ -863,6 +865,9 @@ describe("NotificationsModal triage", () => {
     for (const remove of screen.getAllByLabelText("Delete notification")) fireEvent.click(remove);
     expect(screen.queryAllByRole("option")).toHaveLength(0);
     expect(screen.getByRole("status").textContent).toContain(EMPTY.notifications.title);
+    const mark = screen.getByRole("status").querySelector("[data-shape]");
+    expect(mark).toHaveAttribute("data-shape", "twin");
+    expect(mark).toHaveAttribute("data-state", "done");
     expect(screen.queryByText("Select a notification.")).toBeNull();
     expect(screen.queryByLabelText("Search notifications")).toBeNull();
   });

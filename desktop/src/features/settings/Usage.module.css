@@ -1,5 +1,6 @@
 .wrap {
   --u-bar-w: 20px;
+  --u-src: color-mix(in srgb, var(--u-lift) var(--lift-weight), var(--u-accent));
 }
 
 .stats {
@@ -86,7 +87,7 @@
 .barIn {
   width: 100%;
   flex: 1;
-  background: color-mix(in srgb, var(--u-accent) 24%, transparent);
+  background: color-mix(in var(--tint-space), var(--u-src) var(--t24), transparent);
 }
 
 .barToday {
@@ -156,7 +157,7 @@
 }
 
 .swatchIn {
-  background: color-mix(in srgb, var(--u-accent) 24%, transparent);
+  background: color-mix(in var(--tint-space), var(--u-src) var(--t24), transparent);
 }
 
 .swatchOut {

@@ -22,6 +22,7 @@ import { validateTaskShape } from './parseMarkers';
 import { EdgeFade } from '../../components/EdgeFade';
 import { focusRingStyle, useFocusRing } from '../../components/focusRing';
 import { ToastHost } from '../../components/ToastHost';
+import { ComposerLight } from './ComposerLight';
 
 export const COMPOSER_H = 56;
 export const COMPOSER_BTN = 40;
@@ -138,6 +139,7 @@ export function Composer({
   offline = false,
   modelChip = null,
   dictation = null,
+  light = null,
 }) {
   const { colors, fonts , fontSizes} = useTheme();
   const insets = useSafeAreaInsets();
@@ -272,6 +274,7 @@ export function Composer({
             backgroundColor: colors.fill,
           }}
         >
+          {light ? <ComposerLight light={light} accent={accent} /> : null}
           {recording ? (
             <RoundButton label={dictation.state === 'transcribing' ? 'Cancel transcription' : 'Discard recording'} onPress={dictation.cancel} fill={colors.pressed}>
               <Icon name="x" size="md" color={colors.ink} />

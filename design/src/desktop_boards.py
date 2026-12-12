@@ -369,7 +369,7 @@ def desktop_chat():
     body = f"""<div style="display: flex; height: 100%">
 {d_sidebar(800)}
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: {PANE}">
-{header}{stream_shell(first + second, d_composer(state="busy", name="doc", model_name="deepseek-v4.1-flash"))}
+{header}{stream_shell(first + second, d_composer(state="busy", name="doc", model_name="deepseek-v4.1-flash", accent=DOC_ACCENT))}
 </div>
 </div>
 """

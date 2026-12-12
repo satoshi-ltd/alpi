@@ -23,4 +23,6 @@ def labelled(text, inner):
     return stack(f'<span style="font-family: {MONO}; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: {INK3}">{text}</span>', inner, gap=6)
 
 
-PROPOSALS = []
+from presence_boards import BOARDS
+
+PROPOSALS = list(BOARDS)

@@ -1,4 +1,5 @@
 import { mixHex } from "../../../../common/color.mjs";
+import { accentTint } from "../../../../common/tint.mjs";
 import { formatCostLine } from "../../../../common/format.mjs";
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -159,9 +160,9 @@ export function ProfileAssistantMessage({ text, ts, attachments, onLongPress, on
 }
 
 export function WorkgroupMessage({ body, speakerName, speakerAccent, speakerShape, isFromHub, seq, cost, onLongPress, profile }) {
-  const { colors, fonts, fontSizes } = useTheme();
+  const { colors, fonts, fontSizes, mode } = useTheme();
   const { twoPane } = usePane();
-  const bg = mixHex(speakerAccent ?? colors.ink3, 0.11, colors.bgPane);
+  const bg = speakerAccent ? accentTint(speakerAccent, colors.bgPane, 0.11, mode) : mixHex(colors.ink3, 0.11, colors.bgPane);
   const right = isFromHub;
 
   const seqStr = seq != null ? `#${seq}` : null;

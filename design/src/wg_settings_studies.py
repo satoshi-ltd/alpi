@@ -5,6 +5,7 @@ from paper_studies import text
 
 P = VIEW
 GREEN_BG, GREEN_FG = "rgba(63,179,122,0.16)", "#217a45"
+BLOCKED_WASH = "#c14545"
 
 PROFILES = {"mira": "dome", "scout": "arch", "muse": "clover", "quill": "cloud", "lingua": "drop", "pixel": "pill", "lens": "bell"}
 BIOS = {
@@ -120,32 +121,43 @@ def arrow():
     return f'<span style="font-size: 12px; color: {P["ink3"]}; flex-shrink: 0">→</span>'
 
 
-def phase_chip(slug, state=None, key="rip", owner=True, assignee=None, strong=False, height=21, size=10.5):
+def chevron():
+    return f'<span aria-hidden="true" style="display: inline-flex; flex-shrink: 0">{glyph("chevron-right", 16, P["ink3"])}</span>'
+
+
+def phase_ground(state):
+    if state == "blocked":
+        return f"color-mix(in srgb, {BLOCKED_WASH} 14%, transparent)"
+    return {"current": P["selected"], None: "transparent", "pending": "transparent"}.get(state, P["hover"])
+
+
+def phase_ring(state):
+    return f"box-shadow: inset 0 0 0 1.5px {P['danger']};" if state == "blocked" else ""
+
+
+def phase_chip(slug, state=None, key="rip", owner=True, assignee=None, strong=False, height=32, size=12):
     name = OWNER.get(slug) if owner else None
     working = state == "current" and not assignee
-    lead = (obj(name, size + 1.5, "working") if working else obj(name, size + 1.5)) if name else ""
-    slug_colour = {"completed": P["ink"], "current": P["ink"], "skipped": P["ink3"], "blocked": P["ink"]}.get(state, P["ink2"])
+    lead = obj(name, 12, "working" if working else "idle") if name else ""
+    slug_colour = {"completed": P["ink"], "current": P["ink"], "skipped": P["ink3"], "blocked": P["ink"]}.get(state, P["ink3"])
     deco = "text-decoration: line-through;" if state == "skipped" else ""
     weight = "font-weight: 600;" if state in ("current", "blocked") else ""
     handoff = ""
     if assignee:
-        handoff = flex(arrow(), obj(assignee, size + 1.5, "working") if state == "current" else obj(assignee, size + 1.5), mono("@" + assignee, size, P["ink"], 600 if strong else 400), gap=3,
+        handoff = flex(arrow(), obj(assignee, 12, "working" if state == "current" else "idle"), f'<span style="font-size: {size}px; color: {P["ink"]}; white-space: nowrap">@{assignee}</span>', gap=4,
                        extra="flex-shrink: 0")
-    bg = ("color-mix(in srgb, #3fb37a 18%, transparent)" if state == "completed" else
-          f"color-mix(in srgb, {P['danger']} 14%, transparent)" if state == "blocked" else
-          P["selected"] if state == "current" else P["hover"])
     word = {"current": "running", None: "pending"}.get(state, state)
     title = " · ".join(filter(None, ("#" + slug, "@" + name if name else None, "→ @" + assignee if assignee else None, word)))
-    pad = "0 6px 0 4px" if name else "0 6px"
-    return (f'<span title="{title}" style="display: inline-flex; align-items: center; gap: 4px; height: {height}px; padding: {pad}; border-radius: 6px; background: {bg}; flex-shrink: 0">'
-            f'{lead}<span style="font-family: {MONO}; font-size: {mono_px(size)}px; color: {slug_colour}; white-space: nowrap; {weight} {deco}">#{slug}</span>{handoff}</span>')
+    return (f'<span title="{title}" style="display: inline-flex; align-items: center; gap: 4px; height: {height}px; padding: 0 8px; border-radius: 999px; background: {phase_ground(state)}; '
+            f'{phase_ring(state)} box-sizing: border-box; flex-shrink: 0">'
+            f'{lead}<span style="font-size: {size}px; color: {slug_colour}; white-space: nowrap; {weight} {deco}">#{slug}</span>{handoff}</span>')
 
 
 def chain_flow(chain, states=None, key="rip", gap=4):
     states = states or {}
     parts = []
     for i, slug in enumerate(chain):
-        parts.append(f'<span style="display: inline-flex; align-items: center; gap: {gap}px">{phase_chip(slug, states.get(slug), key)}{arrow() if i < len(chain) - 1 else ""}</span>')
+        parts.append(f'<span style="display: inline-flex; align-items: center; gap: {gap}px">{phase_chip(slug, states.get(slug), key)}{chevron() if i < len(chain) - 1 else ""}</span>')
     return f'<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 5px {gap}px; min-width: 0">{"".join(parts)}</div>'
 
 
@@ -219,19 +231,16 @@ def m_phase_chip(slug, state=None):
     name = OWNER.get(slug)
     working = state == "current"
     lead = obj(name, 12, "working" if working else "idle") if name else ""
-    slug_colour = {"completed": P["ink"], "current": P["ink"], "skipped": P["ink3"], "blocked": P["ink"]}.get(state, P["ink2"])
+    slug_colour = {"completed": P["ink"], "current": P["ink"], "skipped": P["ink3"], "blocked": P["ink"]}.get(state, P["ink3"])
     deco = "text-decoration: line-through;" if state == "skipped" else ""
     weight = "font-weight: 600;" if state in ("current", "blocked") else ""
-    bg = ("color-mix(in srgb, #3fb37a 18%, transparent)" if state == "completed" else
-          f"color-mix(in srgb, {P['danger']} 14%, transparent)" if state == "blocked" else
-          P["selected"] if state == "current" else P["hover"])
-    return (f'<span style="display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 12px; box-sizing: border-box; border-radius: 999px; background: {bg}; flex-shrink: 0">'
+    return (f'<span style="display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 12px; box-sizing: border-box; border-radius: 999px; background: {phase_ground(state)}; {phase_ring(state)} flex-shrink: 0">'
             f'{lead}<span style="font-size: 14px; line-height: 1.3; color: {slug_colour}; white-space: nowrap; {weight} {deco}">#{slug}</span></span>')
 
 
 def m_chain_flow(chain, states=None):
     states = states or {}
-    parts = [f'<span style="display: inline-flex; align-items: center; gap: 8px">{m_phase_chip(slug, states.get(slug))}{text("→", 12, P["ink3"]) if i < len(chain) - 1 else ""}</span>'
+    parts = [f'<span style="display: inline-flex; align-items: center; gap: 8px">{m_phase_chip(slug, states.get(slug))}{chevron() if i < len(chain) - 1 else ""}</span>'
              for i, slug in enumerate(chain)]
     return f'<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; min-width: 0">{"".join(parts)}</div>'
 

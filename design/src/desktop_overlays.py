@@ -294,6 +294,24 @@ def failed(when, ok=""):
     return f'<span style="color: {DANGER}">failed {when}</span>' + (f" · last ok {ok}" if ok else "")
 
 
+def quiet_body(mark, title, hint, h=None, size=14, hint_size=14):
+    frame = f"height: {h}px; justify-content: center; padding: 24px 20px" if h else "padding: 32px 12px"
+    return (f'<div style="box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; {frame}">'
+            f'{mark}<span style="font-size: {size}px; font-weight: 600; color: {INK2}">{title}</span><span style="font-size: {hint_size}px; line-height: 1.45; color: {INK3}; max-width: 360px">{hint}</span></div>')
+
+
+def activity_empty_shell():
+    from quiet_views import quiet_mark
+    return shell(sheet_head("role:activity", "Activity", "⌘J") + quiet_body(quiet_mark("activity"), "Nothing running", "Running turns, workgroup phases, schedules and anything waiting on you show up here.") + '<div style="height: 12px"></div>', 520)
+
+
+def notifications_empty_shell():
+    from quiet_views import quiet_mark
+    head = (f'<div style="display: flex; align-items: center; gap: 10px; padding: 16px 20px 12px 20px">'
+            f'<span style="flex: 1; font-size: 20px; font-weight: 600; color: {INK}">Notifications</span>{iconbtn("x", "Close", 32, 16)}</div>')
+    return shell(head + quiet_body(quiet_mark("notifications"), "No notifications yet", "Notifications land here when an agent notifies you or a scheduled job fails.", 320, 15, 12), 720)
+
+
 def activity_panel_shell():
     review = button("Review", "primary", "sm")
     actions = button("Open", "ghost", "sm") + button("Retry", "ghost", "sm")
@@ -364,6 +382,8 @@ def desktop_overlays():
             f'<span style="font-size: 15px; color: {INK3}; max-width: 900px; line-height: 1.5">Palette, Activity and shortcuts share one Scrim and PanelShell; Activity opens on counts and filters, groups the failing jobs per profile (the first group open, Open and Retry on the hovered row, Retry all for admins), keeps Running and Upcoming apart and its eyebrows sticky; shortcuts render as KeyHint chips everywhere. Modals, dropdowns and menus register on useOverlay so Escape, focus and layering behave the same.</span></div>'
             f'<div style="display: flex; gap: 16px">{scrim_frame("Command palette ⌘K · New session first, recent sessions below", palette_idle(), 600, 400)}{scrim_frame("Command palette · a query searches profiles, workgroups and sessions", palette_search(), 600, 400)}</div>'
             f'<div style="display: flex; gap: 16px">{scrim_frame("Activity ⌘J · filters, failing jobs per profile, running, upcoming", activity_panel_shell(), 540, 700)}{scrim_frame("Keyboard shortcuts ⌘/", shortcuts_shell(), 680, 700)}</div>'
+            f'<div style="display: flex; gap: 16px">{scrim_frame("Activity ⌘J · nothing running: Twin idle above the line, once an answer has landed", activity_empty_shell(), 540, 340)}</div>'
+            f'<div style="display: flex; gap: 16px">{scrim_frame("Notifications ⌘O · inbox zero: Twin done above the line, in the browse window", notifications_empty_shell(), 760, 440)}</div>'
             f'<div style="display: flex; gap: 16px">{edit_connection_panel()}{dropdown_panel()}</div>'
             f'<div style="display: flex; gap: 16px">{profile_menu_panel()}{sessions_panel()}</div>'
             f'<div style="display: flex; gap: 14px">{confirm_panel()}{ask_panel()}{sidebar_hover_panel()}</div>'
@@ -372,4 +392,4 @@ def desktop_overlays():
     return page("Desktop · overlays", 1280, OVERLAYS_H, body)
 
 
-OVERLAYS_H = 3610
+OVERLAYS_H = 4600

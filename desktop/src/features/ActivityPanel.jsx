@@ -4,6 +4,7 @@ import { workgroupPhase } from "../../../common/workgroupMarkState.mjs";
 import { ACTIVITY_FILTERS, applyFilter, capDays, failingJobs, groupActivity, groupByDay, nextRun, stripProfilePrefix, visibleFilters } from "../../../common/activityGroups.mjs";
 import { Scrim, PanelShell } from "../primitives/Panels.jsx";
 import { Button, Fold, Icon, IconBtn, Kbd } from "../primitives/index.js";
+import QuietMark from "../primitives/QuietMark.jsx";
 import { useNotify } from "../primitives/Notification.jsx";
 import { useNow } from "../hooks/useNow.js";
 import { isMissingVerb, toEpochSeconds } from "../hooks/useActivity.js";
@@ -251,7 +252,11 @@ export default function ActivityPanel({
         {total > 0 && filterIds.length > 0 ? <Filters filter={filter} onChange={setFilter} counts={groups.counts} ids={filterIds} /> : null}
         <div className={`scroll ${styles.body}`}>
           {total === 0 ? (
-            <p className={styles.empty}>{EMPTY.activity.title}. {EMPTY.activity.hint}</p>
+            <div className={styles.quiet} role="status">
+              {activity ? <QuietMark kind="activity" /> : null}
+              <span className={styles.quietTitle}>{EMPTY.activity.title}</span>
+              <span>{EMPTY.activity.hint}</span>
+            </div>
           ) : filter !== "all" && groups.counts[filter] === 0 ? (
             <p className={styles.empty}>{FILTER_EMPTY[filter]}</p>
           ) : null}

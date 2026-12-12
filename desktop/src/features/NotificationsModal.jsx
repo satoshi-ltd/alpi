@@ -526,6 +526,7 @@ export default function NotificationsModal({
       actions={unreadCount > 0 ? <Button variant="ghost" onClick={onMarkAll}>Mark all read</Button> : null}
       search={{ value: query, onChange: setQuery, placeholder: "Search notifications…", label: "Search notifications" }}
       empty={settled && unreachable.length === 0 && visibleRows.length === 0 && !query ? EMPTY.notifications : null}
+      emptyMark="notifications"
       list={list}
     >
       {detail ? (

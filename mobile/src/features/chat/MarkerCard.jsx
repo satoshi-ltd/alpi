@@ -1,4 +1,5 @@
 import { mixHex } from "../../../../common/color.mjs";
+import { accentTint } from "../../../../common/tint.mjs";
 import { formatCostLine } from "../../../../common/format.mjs";
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -54,11 +55,11 @@ function MarkerIcon({ variant, color, stale }) {
 }
 
 export function MarkerCard({ variant = 'task', hubColor, hubShape, speakerName, isFromHub, seq, cost, title, children, label, stale = false, onLongPress }) {
-  const { colors, fonts, fontSizes } = useTheme();
+  const { colors, fonts, fontSizes, mode } = useTheme();
   const { twoPane } = usePane();
   const pct = TINTS[variant] ?? TINTS.task;
   const baseAccent = variant === 'skip' ? colors.warning : hubColor ?? colors.ink3;
-  const tint = mixHex(baseAccent, pct, colors.bgPane);
+  const tint = variant !== 'skip' && hubColor ? accentTint(hubColor, colors.bgPane, pct, mode) : mixHex(baseAccent, pct, colors.bgPane);
   const hasBody = Boolean(children);
   const compact = !title && !hasBody;
   const corner = { borderRadius: radii.surface };

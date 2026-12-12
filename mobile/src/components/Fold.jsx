@@ -5,8 +5,10 @@ import Svg, { G, Path } from 'react-native-svg';
 
 import { shapeOf, WORKGROUP_SHAPE } from '../../../common/shapes.mjs';
 import { MARK_SIZES } from '../../../common/agentMarks.mjs';
+import { canWake, WAKE_MS } from '../../../common/markWake.mjs';
 import { WG_CENTRES, WG_DANGER, WG_OUTWARD, WG_POP } from '../../../common/workgroupMark.mjs';
 import { animates, delayFor, eyesPath, eyeTrack, FLAT_STATES, loopSeconds, markFill, markName, markRotation, OFFLINE_OPACITY, OUTLINED_STATES, parallax, sampleTrack, SHAPES, stateFrom, stillEyes, stillPose, TURN_TRACKS, turnsLive } from '../lib/agentMark';
+import { useWake, wakeEyes, wakeLevels, wakeTrack } from '../lib/wakeMark';
 import { cellPaint, CHASE_TRACK, cellPaths, FILL_TRACK, parsePhase, turnKey, WG_ORDER, wgLive, wgPose, wgState, wgTrack } from '../lib/workgroupMark';
 import { useAppActive } from '../lib/appActive';
 import { useReduceMotion } from '../lib/reduceMotion';
@@ -99,7 +101,36 @@ function LiveMark({ spec, px, state, fill, eye, seed, tags }) {
   );
 }
 
-function ProfileMark({ id, color, px, state, seed, still }) {
+function WakeMark({ spec, px, fill, neutral, eye, start, tags }) {
+  const pose = useMemo(() => stillPose('idle', px), [px]);
+  const shift = useMemo(() => parallax(pose), [pose]);
+  const track = useMemo(() => wakeTrack(spec, px), [spec, px]);
+  const clock = useSharedValue(0);
+  useEffect(() => {
+    clock.value = 0;
+    clock.value = withTiming(WAKE_MS, { duration: WAKE_MS, easing: Easing.linear });
+    return () => cancelAnimation(clock);
+  }, [clock]);
+  const body = useAnimatedProps(() => ({ fillOpacity: wakeLevels(clock.value, start).fill }));
+  const ring = useAnimatedProps(() => ({ strokeOpacity: wakeLevels(clock.value, start).ring }));
+  const dim = useAnimatedProps(() => ({ d: wakeEyes(track, spec, clock.value, shift), fillOpacity: 1 - wakeLevels(clock.value, start).white }));
+  const lit = useAnimatedProps(() => ({ d: wakeEyes(track, spec, clock.value, shift), fillOpacity: wakeLevels(clock.value, start).white }));
+  const thin = px < 32;
+  return (
+    <Turned px={px} pose={pose}>
+      <Svg width={px} height={px} viewBox="0 0 100 100" style={{ overflow: 'visible' }} {...tags}>
+        {start === 'paused' ? (
+          <AnimatedPath testID="wake-ring" animatedProps={ring} d={spec.d} fill="none" stroke={neutral} strokeWidth={thin ? 5.5 : 3.6} strokeDasharray={thin ? '8 6' : '6.5 5'} strokeLinecap="round" />
+        ) : null}
+        <AnimatedPath testID="mark-body" animatedProps={body} d={spec.d} fill={fill} />
+        <AnimatedPath testID="wake-eyes-dim" animatedProps={dim} fill={neutral} />
+        <AnimatedPath testID="mark-eyes" animatedProps={lit} fill={eye} />
+      </Svg>
+    </Turned>
+  );
+}
+
+function ProfileMark({ id, color, px, state, seed, still, wake }) {
   const { colors, mode } = useTheme();
   const reduced = useReduceMotion();
   const awake = useAppActive();
@@ -107,11 +138,14 @@ function ProfileMark({ id, color, px, state, seed, still }) {
   const spec = SHAPES[name];
   const fill = markFill({ id, color, mode, fallback: colors.ink3 });
   const live = awake && !still && animates(state, px, reduced) && !FLAT_STATES.includes(state);
-  const tags = tagsOf(id, name, state);
+  const { waking, woke } = useWake({ state, wake, allowed: canWake({ state, px, still, reduced, awake }) });
+  const tags = { ...tagsOf(id, name, state), 'data-wake': waking || undefined };
   return (
     <Slot px={px}>
-      {live
-        ? <LiveMark spec={spec} px={px} state={state} fill={fill} eye={colors.markEye} seed={seed ?? id} tags={tags} />
+      {waking
+        ? <WakeMark spec={spec} px={px} fill={fill} neutral={colors.ink3} eye={colors.markEye} start={waking} tags={tags} />
+        : live
+        ? <LiveMark spec={spec} px={px} state={state} fill={fill} eye={colors.markEye} seed={woke ? '' : seed ?? id} tags={tags} />
         : <StillMark spec={spec} px={px} state={state} fill={fill} neutral={colors.ink3} eye={colors.markEye} tags={tags} />}
     </Slot>
   );
@@ -176,11 +210,11 @@ function Honeycomb({ color, px, state, phase, cell, seed, still }) {
   );
 }
 
-export function Fold({ shape, color, size, pulse = false, outlined = false, unfolded = false, still = false, state, seed, phase, cell }) {
+export function Fold({ shape, color, size, pulse = false, outlined = false, unfolded = false, still = false, wake = false, state, seed, phase, cell }) {
   const px = pxFor(size);
   const id = shapeOf(shape);
   if (id === WORKGROUP_SHAPE) {
     return <Honeycomb color={color} px={px} state={wgState({ state, pulse, outlined, unfolded })} phase={phase} cell={cell} seed={seed} still={still} />;
   }
-  return <ProfileMark id={id} color={color} px={px} state={stateFrom({ state, pulse, outlined, unfolded })} seed={seed} still={still} />;
+  return <ProfileMark id={id} color={color} px={px} state={stateFrom({ state, pulse, outlined, unfolded })} seed={seed} still={still} wake={wake} />;
 }

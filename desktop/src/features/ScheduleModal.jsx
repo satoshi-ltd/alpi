@@ -279,6 +279,7 @@ export function SchedulePanel({ open = true, profile, connectionId, openJob = nu
       count={jobs.length}
       kicker="jobs the agent runs on a schedule"
       empty={settled && !error && jobs.length === 0 && !query ? EMPTY.schedule : null}
+      emptyMark="schedule"
       search={{ value: query, onChange: setQuery, placeholder: "Search jobs…", label: "Search jobs" }}
       list={list}
       loading={loading}

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
+import { LIFTS } from "../../../../common/lift.mjs";
 import Usage, { fmtTok } from "./Usage.jsx";
 
 const PRICE_IN = 0.15 / 1e6;
@@ -258,5 +259,23 @@ describe("Usage bars follow the cost when the window pays", () => {
     expect(screen.getByText("$0.40")).toBeTruthy();
     expect(screen.getByText("400K")).toBeTruthy();
     expect(screen.getByText("50K")).toBeTruthy();
+  });
+});
+
+describe("Usage tint", () => {
+  const days = () => makeDays([{ tokIn: 4000, tokOut: 300, today: true }, { tokIn: 900, tokOut: 80 }]);
+
+  it("hands the stylesheet the profile's accent and its lift for the input bars", () => {
+    const { container } = render(<Usage days={days()} accent="#3899e2" />);
+    const wrap = container.firstChild;
+    expect(wrap.style.getPropertyValue("--u-accent")).toBe("#3899e2");
+    expect(wrap.style.getPropertyValue("--u-lift")).toBe(LIFTS["#3899e2"]);
+  });
+
+  it("keeps today's mix for the default accent, which is a CSS variable", () => {
+    const { container } = render(<Usage days={days()} />);
+    const wrap = container.firstChild;
+    expect(wrap.style.getPropertyValue("--tint-space")).toBe("srgb");
+    expect(wrap.style.getPropertyValue("--t24")).toBe("24%");
   });
 });
