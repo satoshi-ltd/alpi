@@ -1,6 +1,6 @@
 # alpi roadmap
 
-Updated 2026-12-04. Current versions live in the changelogs. The Queue runs top to bottom; the creator
+Updated 2026-12-09. Current versions live in the changelogs. The Queue runs top to bottom; the creator
 approves the next tasks from Proposed.
 
 This is the task pool. [ARCHITECTURE.md](ARCHITECTURE.md) owns current state and
@@ -77,12 +77,7 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-v0.20 is built on the `v0.20` branch. From alpi 0.20.0 (desktop 0.10.36, mobile 0.10.27) every task bumps and
-writes its changelog entry as on `main`; the branch merges to `main` when the creator says so. Urgent 0.19.x fixes still ship from `main`
-and are merged into the branch. The tasks come from the harness analysis of 2026-12-04 on 0.19.68: the fleet's run
-journals of 30 days (7,747 runs) and one long coding session.
-
-Both batches have shipped on the branch: the harness analysis and the eleven faults the creator chose on 2026-12-07.
+Empty. v0.20 merged to `main` on 2026-12-08 and shipped as alpi 0.20.8, desktop 0.10.36 and mobile 0.10.27.
 
 ## In progress
 
@@ -172,6 +167,13 @@ At most one agent task.
   had expired); stored sessions are redacted again on their next save; desktop builds from this branch reload
   after an events gap, older ones reconnect as before. The OS sandbox changes do not apply: no deployed daemon
   runs it.
+  observed (2026-12-09): the fleet daemon runs 0.20.8 since 2026-12-08 14:24 UTC. Its first 11.3 hours against the
+  same hours a day earlier on 0.19.66: 479 runs against 484, none failed on either side; tool calls failing 0.4 %
+  against 5.0 %, the curator's `skill` calls 2 of 1,858 against 264 of 2,064 (no argument refusal, no failed
+  booking script); the curator's pass 5 % cheaper and 8 % faster; no `credential path` refusal. The only tool
+  failing more often is Lobby's own 500-character limit on `lobby_ask_hotelier` reasons, which every pass resends
+  shorter; the skill now aims at 400. The atlas daemons run 0.20.8; casa's stay on 0.19 until the machine moves
+  (planned 2026-12-11/12).
   accept: that profile's skill runs succeed through `skill_run` in its first hour on 0.20; after the upgrade
   `alpi digest` shows no new failing tool on either daemon for a day (an old session that still names `workflow` gets
   `unknown tool`, which is expected), and no `credential path` refusal appears
@@ -444,6 +446,15 @@ The fleet runs one family; most users will run another.
   accept: the prune loop drops entries whose workgroup is gone; a test deletes a workgroup and finds its entry gone.
 
 #### Clients
+
+- **CONN.ENDED-COPY** — A device whose connection ended is told to ask for a new end, not to have it enabled
+  `bug · desktop, mobile · agent · normal`
+  note: since alpi 0.20.10 an ended connection answers `auth-failed` with `{reason: "connection-disabled", ended: true}`
+  so older apps keep their token. Both apps read only the reason and show "Connection disabled · Ask an admin to
+  enable it" (`mobile/app/_layout.jsx`, `mobile/src/lib/probe.js`, `desktop/src-tauri/src/host_client.rs`), but the
+  connection is still enabled and the cure is a new end.
+  accept: with `ended: true` both apps say the access ended and that an admin can give the connection a new end; a
+  disabled connection keeps today's copy; tests on both clients.
 
 - **DESK.PLATFORM-KEYS** — Shortcuts use the platform's modifier
   `bug · desktop · agent · normal`

@@ -11,6 +11,11 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.39 — 2026-12-13 — GPT-6.3 Astra
+
+- The model card shows GPT-6.3 Astra and the other newest models with their window, inputs and price.
+- Needs alpi v0.20.11 for GPT-6.3 Astra in the curated list; older daemons keep offering GPT-6.2 Astra.
+
 ## v0.10.38 — 2026-12-12 — the composer lights in the agent's colour
 
 - The composer's edge lights in the profile's colour: a light travels round it while a turn runs, it breathes while you dictate and it holds steady, in the warning colour, while the agent waits for you; with reduced motion it holds still.

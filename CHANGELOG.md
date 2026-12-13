@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.20.11 — 2026-12-13 — GPT-6.3 Astra
+
+- The curated OpenAI list offers GPT-6.3 Astra as the flagship, in place of GPT-6.2 Astra, at the same price and window.
+- The model windows and prices alpi budgets and reports against are refreshed from LiteLLM and OpenRouter. The newest models get a known window and price, and a few OpenRouter models now have a smaller window (Kimi K3.1 Pro is down to 770K), so a profile on one compacts sooner.
+- A profile pinned to GPT-6.2 Astra keeps working; alpi never changes a profile's model.
+
 ## v0.20.10 — 2026-12-09 — a connection can end on a date
 
 - A connection can be given an end: `alpi setup → Connections` asks for one when it creates a connection (never, or 1, 7, 30 or 90 days, ending at the close of that day) and its detail changes or removes it, for connections made before too. The list shows "ends in 7 days" or "ended".

@@ -293,7 +293,7 @@ def test_the_curated_anthropic_and_openai_lists_are_the_current_models() -> None
     from alpi.providers.curated import load_curated
 
     assert [m["id"] for m in load_curated("anthropic")] == ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
-    assert [m["id"] for m in load_curated("openai")] == ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"]
+    assert [m["id"] for m in load_curated("openai")] == ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"]
     for provider in ("anthropic", "openai"):
         assert all(m.get("reasoning") is True for m in load_curated(provider)), provider
 

@@ -14,6 +14,12 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.31 — 2026-12-13 — GPT-6.3 Astra
+
+- The OpenAI model picker offers GPT-6.3 Astra as the flagship, in place of GPT-6.2 Astra.
+- Model details show the newest models with their window, inputs and price.
+- Needs alpi v0.20.11 for GPT-6.3 Astra in the curated list; older daemons keep offering GPT-6.2 Astra.
+
 ## v0.10.30 — 2026-12-13 — the chat header puts the agent first
 
 - The phone's chat header no longer looks like a toolbar: Back sits in a round button, Sessions and More share one capsule, and both use the composer's surface.

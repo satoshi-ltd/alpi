@@ -36,7 +36,8 @@ def test_normalise_effort_canonicalises_or_drops(raw, expected) -> None:
 @pytest.mark.parametrize("model", [
     "openai/o3-mini",
     "openai/o4-mini",
-    "openai/gpt-6.2-astra",       # curated catalog
+    "openai/gpt-6.3-astra",       # curated catalog
+    "openai/gpt-6.2-astra",       # superseded, still in the catalog
     "openai/gpt-6.2-sol",         # curated catalog
     "openai/gpt-6.1-sol",         # custom-typed (regex fallback)
     "openai/gpt-6-luna",          # curated catalog

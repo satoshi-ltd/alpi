@@ -91,14 +91,14 @@ daily interactive alpi use.
 | Model | OpenRouter ID | Why |
 |---|---|---|
 | **DeepSeek V4.1 Flash** | `deepseek/deepseek-v4.1-flash` | **The alpi team's recommended default.** Low cache-read price, which suits an agent whose system prompt is large and stable. Text and image input, up to 1M context. First by weekly tokens among tool-capable models on OpenRouter (read 2026-10-21); released 2026-09-10 and not yet scored on the agentic index. |
-| **DeepSeek V4.1 Flash 1017** | `deepseek/deepseek-v4.1-flash-1017` | The 2026-10-17 build of V4.1 Flash. Text and image input, 1M context, $0.15 / $0.60 per MTok (V4.1 Flash is $0.06 / $0.12). Third by weekly tokens among tool-capable models (read 2026-10-21); not evaluated against V4.1 Flash. |
+| **DeepSeek V4.1 Flash 1017** | `deepseek/deepseek-v4.1-flash-1017` | The 2026-10-17 build of V4.1 Flash. Text and image input, 1M context, $0.15 / $0.60 per MTok (V4.1 Flash is $0.05 / $0.48). Third by weekly tokens among tool-capable models (read 2026-10-21); not evaluated against V4.1 Flash. |
 | **GLM 5.3 Flash** | `z-ai/glm-5.3-flash` | Highest published agentic index of the cheap tier (Artificial Analysis, via OpenRouter, read 2026-09-11); up to 1.25M context, image and video input. Reasoning is mandatory and defaults to `max`; `low` and `high` are also accepted, so set `model_reasoning.effort` deliberately. |
 | **DeepSeek V4 Flash 0731** | `deepseek/deepseek-v4-flash-0731` | Text only, up to 1.25M context, served by a large number of providers. Eleventh by weekly tokens among tool-capable models on OpenRouter (read 2026-10-21). |
 | **Claude Sonnet 5.5** | `anthropic/claude-sonnet-5.5` | Premium daily driver; strongest tool discipline and coding judgement at this tier. $2 / $10 per MTok, 1M context. |
 | **MiMo V2.6 Pro** | `xiaomi/mimo-v2.6-pro` | Pro tier of MiMo V2.6. Text, image, video and audio input, 1M context, $0.43 / $0.87 per MTok. |
 | **MiniMax M3.1 Flash** | `minimax/minimax-m3.1-flash` | MiniMax's cheap tier. Text, image and video input, 1M context, $0.15 / $0.60 per MTok. |
 | **Hy4 Flash** | `tencent/hy4-flash` | Tencent's cost-efficient Hy4 variant. Text and image input, 1M context, $0.07 / $0.28 per MTok. Second by weekly tokens among tool-capable models on OpenRouter (read 2026-12-03). |
-| **Kimi K3.1 Pro** | `moonshotai/kimi-k3.1-pro` | Moonshot's open-weight flagship. Text, image and video input, 1M context, $0.25 / $8.80 per MTok. Eighth by weekly tokens among tool-capable models (read 2026-12-03). |
+| **Kimi K3.1 Pro** | `moonshotai/kimi-k3.1-pro` | Moonshot's open-weight flagship. Text, image and video input, 770K context on OpenRouter, $0.25 / $8.10 per MTok. Eighth by weekly tokens among tool-capable models (read 2026-12-03). |
 
 If you can only choose one model for a skill-heavy profile, start with
 DeepSeek V4.1 Flash, the alpi team's recommendation. Move to Sonnet 5.5
@@ -140,7 +140,7 @@ long debugging sessions, schema changes, release work.
 | **Claude Fable 5.2** | `anthropic/claude-fable-5.2` | Ceiling: Anthropic's most capable widely released model, for long-running agents. $8 / $40 per MTok, cached input $0.20, 1M context. |
 | **Claude Opus 5.5** | `anthropic/claude-opus-5.5` | Flagship for complex agentic coding; supersedes Opus 5 at a lower price ($4 / $20 per MTok), 1M context. Thinking cannot be turned off; its default effort is `medium`. |
 | **Claude Sonnet 5.5** | `anthropic/claude-sonnet-5.5` | Best daily premium balance for coding-heavy profiles. |
-| **GPT-6.2 Astra** | `openai/gpt-6.2-astra` | OpenAI flagship ($8 / $40 per MTok, cached input $0.40, 1.05M context). |
+| **GPT-6.3 Astra** | `openai/gpt-6.3-astra` | OpenAI flagship ($8 / $40 per MTok, cached input $0.40, 1.05M context), reads audio as well as text, images and PDFs. |
 | **GPT-6.2 Sol** | `openai/gpt-6.2-sol` | OpenAI's recommended balance of intelligence and cost ($2 / $10 per MTok, cached input $0.10, 1.05M context), strong at coding. |
 | **Nemotron 3 Super** | `nvidia/nemotron-3-super-120b-a12b` | Open-weight engineering option; 256K context. |
 
@@ -185,7 +185,7 @@ latency and one less layer to break.
 | Anthropic | `anthropic/claude-opus-5.5` | `claude-opus-5-5` |
 | Anthropic | `anthropic/claude-sonnet-5.5` | `claude-sonnet-5-5` |
 | Anthropic | `anthropic/claude-haiku-5.5` | `claude-haiku-5-5` |
-| OpenAI | `openai/gpt-6.2-astra` | `gpt-6.2-astra` |
+| OpenAI | `openai/gpt-6.3-astra` | `gpt-6.3-astra` |
 | OpenAI | `openai/gpt-6.2-sol` | `gpt-6.2-sol` |
 | OpenAI | `openai/gpt-6.1-terra` | `gpt-6.1-terra` |
 | OpenAI | `openai/gpt-6-luna` | `gpt-6-luna` |
@@ -217,7 +217,7 @@ model does not call it).
 These still answer, so a profile that pins one keeps working, but the
 curated pickers no longer offer them: Claude Fable 5 and 5.1, Opus 5, Opus
 4.8 and Sonnet 5 (replaced by Fable 5.2, Opus 5.5 and Sonnet 5.5); GPT-6
-Astra (replaced by GPT-6.2 Astra, cheaper), GPT-6 Sol and GPT-6.1 Sol
+Astra and GPT-6.2 Astra (replaced by GPT-6.3 Astra at GPT-6.2's price), GPT-6 Sol and GPT-6.1 Sol
 (replaced by GPT-6.2 Sol at the same price) and the GPT-5.6 Sol, Terra and
 Luna lineup (replaced by the GPT-6 family).
 alpi never changes a profile's configured model; switch it yourself with
@@ -291,7 +291,7 @@ changes behavior until you opt in. Profiles still split roles best:
   DeepSeek V4.1 Flash, MiMo V2.6 Flash, Haiku 5.5, or GPT-6 Luna, with
   fewer skills and tighter prompts.
 - **Engineering profile**: Sonnet 5.5, Opus 5.5, Fable 5.2,
-  GPT-6.2 Sol or GPT-6.2 Astra.
+  GPT-6.2 Sol or GPT-6.3 Astra.
 - **Local/private profile**: a current Qwen-coder, Gemma, or codestral
   family model, sized to your VRAM.
 

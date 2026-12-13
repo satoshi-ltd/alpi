@@ -34,14 +34,14 @@ For profiles with many skills, persistent memory, database state, shell commands
 | Model | OpenRouter ID | Notes |
 |---|---|---|
 | DeepSeek V4.1 Flash | `deepseek/deepseek-v4.1-flash` | **The alpi team's recommended default.** Low cache-read price, suits an agent whose system prompt is large and stable. Text and image input, up to 1M context. First by weekly tokens among tool-capable models on OpenRouter (read 2026-10-21); released 2026-09-10 and not yet scored on the agentic index. |
-| DeepSeek V4.1 Flash 1017 | `deepseek/deepseek-v4.1-flash-1017` | The 2026-10-17 build of V4.1 Flash. Text and image input, 1M context, $0.15 / $0.60 per MTok (V4.1 Flash is $0.06 / $0.12). Third by weekly tokens among tool-capable models (read 2026-10-21); not evaluated against V4.1 Flash. |
+| DeepSeek V4.1 Flash 1017 | `deepseek/deepseek-v4.1-flash-1017` | The 2026-10-17 build of V4.1 Flash. Text and image input, 1M context, $0.15 / $0.60 per MTok (V4.1 Flash is $0.05 / $0.48). Third by weekly tokens among tool-capable models (read 2026-10-21); not evaluated against V4.1 Flash. |
 | GLM 5.3 Flash | `z-ai/glm-5.3-flash` | Highest published agentic index of the cheap tier (Artificial Analysis, via OpenRouter, read 2026-09-11); up to 1.25M context, image and video in. Reasoning is mandatory and defaults to `max`, with `low` and `high` also accepted — set `model_reasoning.effort` deliberately. |
 | DeepSeek V4 Flash 0731 | `deepseek/deepseek-v4-flash-0731` | Text only, up to 1.25M context, served by a large number of providers. Eleventh by weekly tokens among tool-capable models on OpenRouter (read 2026-10-21). |
 | Claude Sonnet 5.5 | `anthropic/claude-sonnet-5.5` | Premium daily driver; strongest tool discipline at this tier. $2 / $10 per MTok, 1M. |
 | MiMo V2.6 Pro | `xiaomi/mimo-v2.6-pro` | Pro tier of MiMo V2.6. Text, image, video and audio in, 1M context, $0.43 / $0.87 per MTok. |
 | MiniMax M3.1 Flash | `minimax/minimax-m3.1-flash` | MiniMax's cheap tier. Text, image and video in, 1M context, $0.15 / $0.60 per MTok. |
 | Hy4 Flash | `tencent/hy4-flash` | Tencent's cost-efficient Hy4 variant. Text and image in, 1M context, $0.07 / $0.28 per MTok; second by weekly tokens among tool-capable models (read 2026-12-03). |
-| Kimi K3.1 Pro | `moonshotai/kimi-k3.1-pro` | Moonshot's open-weight flagship. Text, image and video in, 1M context, $0.25 / $8.80 per MTok; eighth by weekly tokens (read 2026-12-03). |
+| Kimi K3.1 Pro | `moonshotai/kimi-k3.1-pro` | Moonshot's open-weight flagship. Text, image and video in, 770K context on OpenRouter, $0.25 / $8.10 per MTok; eighth by weekly tokens (read 2026-12-03). |
 
 Pick one for a skill-heavy profile: start with DeepSeek V4.1 Flash, the alpi team's recommendation; move to Sonnet 5.5 when budget allows and tool discipline matters more than price. `deepseek/deepseek-v4-pro-0813` is the pro tier (2026-08 build); the alpi team recommends the flash tier for cost and quality.
 
@@ -74,7 +74,7 @@ When a wrong tool call is expensive: refactors, code review, long debugging, sch
 | Claude Fable 5.2 | `anthropic/claude-fable-5.2` | Ceiling: Anthropic's most capable widely released model ($8 / $40 per MTok, cached $0.20, 1M). |
 | Claude Opus 5.5 | `anthropic/claude-opus-5.5` | Flagship for agentic coding ($4 / $20 per MTok, 1M); thinking cannot be turned off, default effort `medium`. |
 | Claude Sonnet 5.5 | `anthropic/claude-sonnet-5.5` | Best daily premium balance for coding-heavy profiles. |
-| GPT-6.2 Astra | `openai/gpt-6.2-astra` | OpenAI flagship ($8 / $40 per MTok, cached $0.40, 1.05M). |
+| GPT-6.3 Astra | `openai/gpt-6.3-astra` | OpenAI flagship ($8 / $40 per MTok, cached $0.40, 1.05M); reads audio too. |
 | GPT-6.2 Sol | `openai/gpt-6.2-sol` | OpenAI's recommended balance ($2 / $10 per MTok, cached $0.10, 1.05M), strong at coding. OpenAI's 1.05M is input plus output; on the native route alpi budgets against LiteLLM's ~922K input share, through OpenRouter against ~1.017M. |
 | Nemotron 3 Super | `nvidia/nemotron-3-super-120b-a12b` | Open-weight engineering option; 256K context. |
 
@@ -96,7 +96,7 @@ When the user has ANTHROPIC_API_KEY or OPENAI_API_KEY, native routes work and us
 | Anthropic | `anthropic/claude-opus-5.5` | `claude-opus-5-5` |
 | Anthropic | `anthropic/claude-sonnet-5.5` | `claude-sonnet-5-5` |
 | Anthropic | `anthropic/claude-haiku-5.5` | `claude-haiku-5-5` |
-| OpenAI | `openai/gpt-6.2-astra` | `gpt-6.2-astra` |
+| OpenAI | `openai/gpt-6.3-astra` | `gpt-6.3-astra` |
 | OpenAI | `openai/gpt-6.2-sol` | `gpt-6.2-sol` |
 | OpenAI | `openai/gpt-6.1-terra` | `gpt-6.1-terra` |
 | OpenAI | `openai/gpt-6-luna` | `gpt-6-luna` |
@@ -105,7 +105,7 @@ With GEMINI_API_KEY the picker offers `gemini/gemini-4-carbon` (Google's stronge
 
 A profile can also run on the owner's ChatGPT plan instead of an API key: `alpi chatgpt login` (or `alpi setup -> Model -> ChatGPT plan`) opens OpenAI's Sign in with ChatGPT in the browser of the machine that runs it, and the account's models are then offered as `chatgpt-plan/<model>` everywhere. Usage counts against the plan (shared with every other app on it) and is recorded at no cost; a reached limit stops the turn and points at https://chatgpt.com/settings/usage. `alpi chatgpt status` shows the account and models, `alpi chatgpt logout` ends it. Each profile signs in separately. You cannot sign in for the user: tell them where. In the desktop app or on the phone: Profile settings -> Providers -> ChatGPT plan -> Continue with ChatGPT (the phone asks them to paste the address the browser ends on, because OpenAI answers at 127.0.0.1). The first sign-in shows "You're using your ChatGPT plan" until they dismiss it, and the model picker offers Manage usage, which opens ChatGPT's usage settings (on desktop beside the ChatGPT plan heading of the picker; the account view under Providers always has it). On a server without a browser: `alpi chatgpt login --paste`. An OpenAI API key (`openai/<model>`) is a separate provider and keeps working. On the plan alpi sends a prompt cache key that stays the same through a conversation; cached tokens are whatever OpenAI reports, about half of the input in alpi's own measurement (a third without the key). Never copy one profile's `secrets/chatgpt.json` into another: the tokens rotate and the copies end each other; the other profile signs in itself.
 
-Checked against LiteLLM's price map and OpenRouter on 2026-11-19. Superseded but still served (a profile that pins one keeps working; never change a profile's model yourself): Claude Fable 5 and 5.1, Opus 5, Opus 4.8, Sonnet 5; GPT-6 Astra (replaced by GPT-6.2 Astra), GPT-6 Sol and GPT-6.1 Sol (replaced by GPT-6.2 Sol) and GPT-5.6 Sol/Terra/Luna. Claude refuses a forced tool call whenever it thinks (always on Fable, Opus 5.5 and Sonnet 5.5; on any Claude with an effort set), and alpi never forces one then.
+Checked against LiteLLM's price map and OpenRouter on 2026-12-13. Superseded but still served (a profile that pins one keeps working; never change a profile's model yourself): Claude Fable 5 and 5.1, Opus 5, Opus 4.8, Sonnet 5; GPT-6 Astra and GPT-6.2 Astra (replaced by GPT-6.3 Astra), GPT-6 Sol and GPT-6.1 Sol (replaced by GPT-6.2 Sol) and GPT-5.6 Sol/Terra/Luna. Claude refuses a forced tool call whenever it thinks (always on Fable, Opus 5.5 and Sonnet 5.5; on any Claude with an effort set), and alpi never forces one then.
 
 ## Prompt caching
 
