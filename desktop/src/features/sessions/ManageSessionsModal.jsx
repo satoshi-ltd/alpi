@@ -1,3 +1,4 @@
+import { modKey, platformKeys } from "../../lib/platform.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { profileLabel } from "../../lib/profile-display.js";
 import { OverlayScope, useOverlay } from "../../hooks/useOverlay.js";
@@ -198,7 +199,7 @@ export default function ManageSessionsModal({
   useEffect(() => {
     if (!open) return undefined;
     function onKey(e) {
-      const meta = e.metaKey || e.ctrlKey;
+      const meta = modKey(e);
       if (!meta || (e.key !== "a" && e.key !== "A")) return;
       if (!isTop() || e.target.closest?.("input, textarea, [contenteditable]")) return;
       e.preventDefault();
@@ -414,7 +415,7 @@ export default function ManageSessionsModal({
         <footer className={styles.footer}>
           <div className={styles.footerLeft}>
             {selectedCount === 0
-              ? "Shift+click to select range · ⌘A to select all"
+              ? `Shift+click to select range · ${platformKeys("⌘A")} to select all`
               : `Selected ${selectedCount} · ${formatKB(selectedBytes)} to free`}
           </div>
           <div className={styles.footerRight}>

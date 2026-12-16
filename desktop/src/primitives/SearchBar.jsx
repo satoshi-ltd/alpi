@@ -1,3 +1,4 @@
+import { platformKeys } from "../lib/platform.js";
 import { useEffect, useRef } from "react";
 import { I, Icon, Tip } from "./index.js";
 import styles from "./SearchBar.module.css";
@@ -52,7 +53,7 @@ export default function SearchBar({
       <span className={`mono tnum ${styles.counter} ${noHits ? styles.danger : ""}`}>
         {counter}
       </span>
-      <Tip text="Previous · ⇧↵" side="r">
+      <Tip text={platformKeys("Previous · ⇧↵")} side="r">
         <button
           type="button"
           className={`iconbtn ${styles.iconbtn}`}

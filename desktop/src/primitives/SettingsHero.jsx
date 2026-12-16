@@ -1,3 +1,4 @@
+import { platformKeys } from "../lib/platform.js";
 import ChatHeader from "./ChatHeader.jsx";
 import {
   ArrowLeftIcon,
@@ -44,7 +45,7 @@ export default function SettingsHero({
         </Tip>
       )}
       {onOpenChat && (
-        <Tip text="Back to chat · ⌘," side="r">
+        <Tip text={`Back to chat · ${platformKeys("⌘,")}`} side="r">
           <IconBtn onClick={onOpenChat} aria-label="Back to chat">
             <ArrowLeftIcon />
           </IconBtn>

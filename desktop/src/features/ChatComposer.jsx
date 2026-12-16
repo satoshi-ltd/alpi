@@ -1,3 +1,4 @@
+import { platformKeys } from "../lib/platform.js";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import AttachmentChips from "../primitives/AttachmentChips.jsx";
@@ -250,7 +251,7 @@ function ChatComposer({
     ? "Daemon offline"
     : paused
       ? "Profile is paused"
-      : "Send (⌘↵)";
+      : `Send (${platformKeys("⌘↵")})`;
 
   return (
     <Composer

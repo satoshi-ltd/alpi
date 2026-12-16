@@ -1,3 +1,4 @@
+import { modLabel } from "../lib/platform.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { WORKGROUP_SHAPE } from "../../../common/shapes.mjs";
 import { workgroupPhase } from "../../../common/workgroupMarkState.mjs";
@@ -242,7 +243,7 @@ export default function ActivityPanel({
           <Icon name={ICON_ROLES.activity} />
           <h2 className={styles.headTitle}>Activity</h2>
           <span className={styles.headKeys} aria-hidden>
-            <Kbd>⌘</Kbd>
+            <Kbd>{modLabel()}</Kbd>
             <Kbd>J</Kbd>
           </span>
           <IconBtn tip="Close" tipSide="l" onClick={onClose}>

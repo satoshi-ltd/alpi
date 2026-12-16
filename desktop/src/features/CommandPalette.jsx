@@ -1,3 +1,4 @@
+import { platformKeys } from "../lib/platform.js";
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { WORKGROUP_SHAPE } from "../../../common/shapes.mjs";
@@ -132,7 +133,7 @@ export function entityGroups({
   onOpenSession,
   now = Date.now(),
 }) {
-  const hint = (n) => (n ? `⌘${n}` : undefined);
+  const hint = (n) => (n ? platformKeys(`⌘${n}`) : undefined);
   const hubAccent = Object.fromEntries(profiles.map((p) => [p.name, p.accent]));
   return [
     {

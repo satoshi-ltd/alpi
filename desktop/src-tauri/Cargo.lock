@@ -34,7 +34,7 @@ dependencies = [
 
 [[package]]
 name = "alpi-desktop"
-version = "0.10.40"
+version = "0.10.41"
 dependencies = [
  "base64 0.22.1",
  "chrono",

@@ -2524,7 +2524,9 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   never following the pointer), the default profile the first tile; then 40 px
   rows with 24 px marks and 15 px names under 14 px sentence-case section labels; the footer holds Settings, notifications,
   Activity, Search (it opens the palette, ⌘K in its tooltip), the theme button and the version, all 32 px round icon
-  buttons, the bell and Activity showing a plain 8 px danger dot. The chat header is
+  buttons, the bell and Activity showing a plain 8 px danger dot. App shortcuts answer ⌘ alone on macOS and Ctrl alone on
+  Windows and Linux, where labels read `Ctrl+K` or `Ctrl+Shift+N` (`lib/platform.js`); send on Enter and zoom answer
+  either key everywhere. The chat header is
   56 px under the 38 px titlebar band (`--titlebar-h`), level with the connection switcher, its items centred on one line
   from the pane's 32 px edge (`--pane-pad-x`): the mark at 28, the name in Bricolage at 20 (an `h1` outside the menu button,
   which it names through `aria-labelledby`) and a chevron; the pill opens the profile menu holding Model, the full model id,

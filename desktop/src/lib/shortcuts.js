@@ -1,3 +1,5 @@
+import { isMac, modifierWords, platformKeys } from "./platform.js";
+
 export const SHORTCUTS = [
   { id: "palette", keys: "⌘K", group: "General", label: "Command palette" },
   { id: "shortcuts", keys: "⌘/", group: "General", label: "Keyboard shortcuts" },
@@ -28,18 +30,30 @@ export const SHORTCUTS = [
 const BY_ID = new Map(SHORTCUTS.map((s) => [s.id, s]));
 
 export function shortcutKeys(id) {
-  return BY_ID.get(id)?.keys ?? null;
+  return platformKeys(BY_ID.get(id)?.keys ?? null);
 }
 
 const MODIFIERS = new Set(["⌘", "⇧", "⌥", "⌃"]);
 
+const WORD = /^(Ctrl|Alt|Shift)\+/;
+
+function keyOf(rest) {
+  return !rest || /\s/.test(rest) || Array.from(rest).length > 5 ? null : rest;
+}
+
 export function keyTokens(hint) {
   if (typeof hint !== "string") return null;
-  const text = hint.trim();
+  let text = hint.trim();
+  const words = [];
+  for (let m = WORD.exec(text); m; m = WORD.exec(text)) {
+    words.push(m[1]);
+    text = text.slice(m[0].length);
+  }
+  if (words.length) return keyOf(text) ? [...words, text] : null;
   const chars = Array.from(text);
   let i = 0;
   while (i < chars.length && MODIFIERS.has(chars[i])) i += 1;
-  const rest = chars.slice(i).join("");
-  if (!rest || /\s/.test(rest) || Array.from(rest).length > 5) return null;
-  return [...chars.slice(0, i), rest];
+  const rest = keyOf(chars.slice(i).join(""));
+  if (!rest) return null;
+  return [...(isMac() ? chars.slice(0, i) : modifierWords(chars.slice(0, i))), rest];
 }

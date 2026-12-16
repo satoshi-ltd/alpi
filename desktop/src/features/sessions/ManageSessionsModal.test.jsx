@@ -215,6 +215,13 @@ describe("ManageSessionsModal", () => {
   it("selects every visible session on ⌘A, but never while typing in a field", async () => {
     render(<ManageSessionsModal open profile="doc" currentSessionId="live" onClose={() => {}} />);
     await screen.findByText("stub");
+    fireEvent.keyDown(document.body, { key: "a", ctrlKey: true });
+    expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
+    Object.defineProperty(window.navigator, "platform", { value: "Win32", configurable: true });
+    fireEvent.keyDown(document.body, { key: "a", ctrlKey: true });
+    Object.defineProperty(window.navigator, "platform", { value: "", configurable: true });
+    expect(screen.getByRole("button", { name: /Delete 2/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.keyDown(document.body, { key: "a", metaKey: true });
     expect(screen.getByRole("button", { name: /Delete 2/ })).toBeInTheDocument();
 

@@ -9,6 +9,10 @@ vi.mock("@tauri-apps/api/window", () => ({
   }),
 }));
 
+function setPlatform(value) {
+  Object.defineProperty(window.navigator, "platform", { value, configurable: true });
+}
+
 function press(key, options = {}) {
   const event = new KeyboardEvent("keydown", {
     key,
@@ -43,6 +47,7 @@ function mountWindowChrome(overrides = {}) {
 }
 
 afterEach(() => {
+  setPlatform("");
   vi.restoreAllMocks();
 });
 
@@ -267,7 +272,9 @@ describe("useWindowChrome while an overlay is open", () => {
     press("n", { metaKey: true });
     expect(press(",", { metaKey: true }).defaultPrevented).toBe(true);
     press("1", { metaKey: true });
+    setPlatform("Win32");
     expect(press("f", { ctrlKey: true }).defaultPrevented).toBe(true);
+    setPlatform("");
     expect(press("c", { metaKey: true }).defaultPrevented).toBe(false);
     expect(chrome.onNewSession).not.toHaveBeenCalled();
     expect(onOpenSettings).not.toHaveBeenCalled();
@@ -317,5 +324,33 @@ describe("useWindowChrome while an overlay is open", () => {
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(1);
     hook.unmount();
+  });
+});
+
+describe("useWindowChrome platform modifier", () => {
+
+  it("answers only ⌘ on macOS, so Ctrl+K, Ctrl+N and Ctrl+F keep editing text", () => {
+    setPlatform("MacIntel");
+    const onTogglePalette = vi.fn();
+    const chrome = mountWindowChrome({ onTogglePalette, viewRef: { current: { kind: "profile" } }, onToggleSearch: vi.fn() });
+    for (const key of ["k", "n", "f", "o", "1"]) expect(press(key, { ctrlKey: true }).defaultPrevented, key).toBe(false);
+    expect(onTogglePalette).not.toHaveBeenCalled();
+    expect(chrome.onNewSession).not.toHaveBeenCalled();
+    expect(press("k", { metaKey: true }).defaultPrevented).toBe(true);
+    expect(onTogglePalette).toHaveBeenCalledTimes(1);
+    chrome.unmount();
+  });
+
+  it.each(["Win32", "Linux x86_64"])("answers only Ctrl on %s", (platform) => {
+    setPlatform(platform);
+    const onTogglePalette = vi.fn();
+    const chrome = mountWindowChrome({ onTogglePalette });
+    expect(press("k", { metaKey: true }).defaultPrevented).toBe(false);
+    expect(onTogglePalette).not.toHaveBeenCalled();
+    press("k", { ctrlKey: true });
+    press("n", { ctrlKey: true });
+    expect(onTogglePalette).toHaveBeenCalledTimes(1);
+    expect(chrome.onNewSession).toHaveBeenCalledTimes(1);
+    chrome.unmount();
   });
 });

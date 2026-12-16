@@ -1,3 +1,4 @@
+import { platformKeys } from "../lib/platform.js";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import MorphIcon from "../primitives/MorphIcon.jsx";
 import { profileLabel } from "../lib/profile-display.js";
@@ -997,7 +998,7 @@ function WorkgroupComposer({ paused, offline, mentions, onSend, hubName, hubAcce
       canSend={canSend}
       accent={hubAccent ?? null}
       placeholder={placeholder}
-      sendTitle={paused ? "Workgroup is paused" : offline ? "Reconnecting…" : `Send (⌘↵) · @${profileLabel(hubName)} formulates as #task #<slug>`}
+      sendTitle={paused ? "Workgroup is paused" : offline ? "Reconnecting…" : `Send (${platformKeys("⌘↵")}) · @${profileLabel(hubName)} formulates as #task #<slug>`}
       reason={taskShape.ok ? null : taskShape.error}
       disabledTitle={
         taskShape.ok ? "Type a message" : "#task needs a #<slug>"

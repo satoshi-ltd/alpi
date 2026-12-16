@@ -1,3 +1,4 @@
+import { platformKeys } from "../lib/platform.js";
 import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, Fold, SendButton } from "./index.js";
 import ComposerLight from "./ComposerLight.jsx";
@@ -17,7 +18,7 @@ export default function Composer({
   busy = false,
   canSend = true,
   placeholder = "Send a message…",
-  sendTitle = "Send (⌘↵)",
+  sendTitle = `Send (${platformKeys("⌘↵")})`,
   disabledTitle = "Type a message",
   leading = null,
   leftActions = null,

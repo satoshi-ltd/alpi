@@ -1,3 +1,4 @@
+import { modKey } from "../lib/platform.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const HL_NAME = "alpi-search";
@@ -41,7 +42,7 @@ export function useTranscriptSearch(scrollRef, open, earliestTurn = 0) {
   useEffect(() => {
     if (!open) return;
     function onKey(e) {
-      if (!(e.metaKey || e.ctrlKey)) return;
+      if (!modKey(e)) return;
       if (e.key.toLowerCase() !== "g") return;
       e.preventDefault();
       e.stopPropagation();

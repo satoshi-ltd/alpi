@@ -1,3 +1,4 @@
+import { modKey } from "../lib/platform.js";
 import { useEffect, useRef } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { modalLayerOpen } from "./useOverlay.js";
@@ -60,7 +61,7 @@ export function useWindowChrome({
     if (!viewRef) return;
     function onKey(e) {
       const { onNewSession, onJumpToProfile, onNewProfile, onNewWorkgroup, onOpenSettings, onToggleSearch, onToggleSidebarSearch, onTogglePalette, onClosePalette, activeProfileName, historyKind, onOpenHistory, onRefreshThread, onToggleContextPause, onToggleReadAloud, onBrowseTools, onBrowseSkills, onBrowseMemory, onBrowseSchedule, onToggleNotifications, onToggleActivity, onToggleShortcuts } = latest.current;
-      const cmd = e.metaKey || e.ctrlKey;
+      const cmd = modKey(e);
       if (!cmd) return;
       const key = e.key.toLowerCase();
       const canSidebarSearch = !!sidebarSearchAvailableRef?.current;

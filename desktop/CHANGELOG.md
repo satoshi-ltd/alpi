@@ -11,6 +11,13 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.41 — 2026-12-16 — shortcuts use your platform's key
+
+- On macOS only ⌘ triggers app shortcuts. Ctrl+K, Ctrl+N, Ctrl+F and the rest edit text in the composer again instead of opening the palette, a new session or the search.
+- On Windows and Linux shortcuts answer Ctrl, and every label, tooltip and the shortcuts sheet says Ctrl+K or Ctrl+Shift+N instead of showing ⌘.
+- Sending with Ctrl+Enter and zooming with Ctrl and +, - or 0 keep working on every platform.
+- Works with any alpi version the app already supports.
+
 ## v0.10.40 — 2026-12-16 — an ended connection says so
 
 - When a connection is past its end, the banner, the connection pill and its tooltip say the connection ended and that an admin can give it a new end. Before, they said it was disabled and asked to have it enabled, which was not the cure.

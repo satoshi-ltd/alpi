@@ -1,3 +1,4 @@
+import { modLabel } from "../lib/platform.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -139,7 +140,7 @@ export default function SessionsButton({
         >
           <PlusIcon className={styles.newIcon} />
           <span className={styles.newLabel}>New session</span>
-          <span className={styles.kbd}><Kbd>⌘</Kbd><Kbd>N</Kbd></span>
+          <span className={styles.kbd}><Kbd>{modLabel()}</Kbd><Kbd>N</Kbd></span>
         </button>
         <div className={styles.scroll}>
           {shownSessions.length === 0 && (
