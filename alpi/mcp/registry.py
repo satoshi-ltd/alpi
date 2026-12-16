@@ -8,6 +8,7 @@ import json
 import logging
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 from alpi import config as cfg_mod
@@ -22,9 +23,24 @@ _ATEXIT_REGISTERED = False
 _SPAWN_RETRY_BACKOFF_S = 60.0
 
 
-def _config_signature(servers: dict) -> str:
+def _config_signature(servers: dict, home: Path | None = None) -> str:
+    # The values behind `env:NAME` are part of the signature, so a rotated secret respawns its server.
+    resolved: dict[str, str] = {}
+    if home is not None:
+        from alpi.home import read_profile_env
+
+        refs = {
+            v[len("env:"):]
+            for spec in servers.values() if isinstance(spec, dict) and isinstance(spec.get("env"), dict)
+            for v in spec["env"].values() if isinstance(v, str) and v.startswith("env:")
+        }
+        try:
+            env = read_profile_env(home) if refs else {}
+            resolved = {ref: hashlib.sha256(env.get(ref, "").encode("utf-8")).hexdigest() for ref in sorted(refs)}
+        except Exception:
+            resolved = {}
     return hashlib.sha256(
-        json.dumps(servers, sort_keys=True, default=str).encode("utf-8")
+        json.dumps([servers, resolved], sort_keys=True, default=str).encode("utf-8")
     ).hexdigest()
 
 
@@ -70,7 +86,7 @@ def _ensure_entry(cfg: cfg_mod.Config) -> dict[str, Any] | None:
         with _CACHE_LOCK:
             _evict_home_locked(home_key)
         return None
-    sig = _config_signature(servers)
+    sig = _config_signature(servers, cfg.home)
     key = (home_key, sig)
     now = time.monotonic()
 
@@ -154,7 +170,7 @@ def cached_clients(cfg: cfg_mod.Config) -> list[MCPClient]:
     servers = (cfg.raw.get("mcp") or {}).get("servers") or {}
     if not isinstance(servers, dict) or not servers:
         return []
-    key = (str(cfg.home), _config_signature(servers))
+    key = (str(cfg.home), _config_signature(servers, cfg.home))
     with _CACHE_LOCK:
         entry = _CACHE.get(key)
         return list(entry["clients"]) if entry else []

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.20.13 — 2026-12-16 — an MCP server added from an app or `alpi mcp add` is checked
+
+- Adding an MCP server from the apps or with `alpi mcp add` now runs the same malware lookup as `alpi setup → MCPs`: a known-malicious `npx` package is refused with the advisory and nothing is saved. The lookup now also reads `pkg@version` and `--package=pkg`, which it used to skip in the wizard too.
+- A value typed into the server's env (a token, say) no longer lands in `config.yaml`. It is stored in the profile's `.env` under a name of its own (`MCP_<SERVER>__<KEY>_…`) and the config keeps a reference to it; removing or replacing the server removes it. A value already written as `env:NAME` is kept as it is.
+- Changing a secret an MCP server references restarts that server on the daemon's next turn; it used to need a daemon restart.
+- `host.mcp.add` answers `warnings` when the lookup could not be reached and still adds the server, as the console does. The apps do not show that warning yet.
+- Servers already in `config.yaml` are not touched.
+
 ## v0.20.12 — 2026-12-16 — a peer no longer carries a budget nothing enforced
 
 - A peer's entry in `peers.yaml` no longer has a `budget` field. It was stored and never read, so it promised a limit that did not exist; what stops a peer's request is the profile's own daily budget, its `allow` list, `tools.allow` and `rate_limit`.

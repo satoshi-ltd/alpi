@@ -71,3 +71,9 @@ def test_check_fails_open_on_network_error() -> None:
     assert len(out) == 1
     assert out[0].startswith("⚠")
     assert "unreachable" in out[0]
+
+
+def test_extract_npm_args_reads_versioned_and_flagged_packages() -> None:
+    assert _osv.extract_npm_args(["-y", "mcp-remote@latest", "@scope/pkg@1.2.3", "--package=evil", "npx-evil", "npx", "--transport"]) == {
+        "mcp-remote", "@scope/pkg", "evil", "npx-evil",
+    }

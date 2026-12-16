@@ -232,17 +232,61 @@ async def test_mcp_add_remove(tmp_path: Path, monkeypatch) -> None:
     cfg = cfg_mod.load(home)
     assert cfg.raw["mcp"]["servers"]["fs"]["command"] == "uvx"
     assert cfg.raw["mcp"]["servers"]["fs"]["args"] == ["mcp-server-filesystem"]
-    assert cfg.raw["mcp"]["servers"]["fs"]["env"] == {"FOO": "bar"}
+    from alpi.mcp.admission import secret_name
+
+    ref = secret_name("fs", "FOO")
+    assert cfg.raw["mcp"]["servers"]["fs"]["env"] == {"FOO": f"env:{ref}"}
+    assert f"{ref}=bar" in (home / ".env").read_text()
+    assert "bar" not in (home / "config.yaml").read_text()
 
     rm = {"id": "2", "method": "host.mcp.remove",
           "params": {"profile": "default", "name": "fs"}}
     assert (await srv._dispatch(rm))["result"]["ok"] is True
+    assert ref not in (home / ".env").read_text()
 
     miss = await srv._dispatch({
         "id": "3", "method": "host.mcp.remove",
         "params": {"profile": "default", "name": "ghost"},
     })
     assert miss["error"]["code"] == -32004
+
+
+@pytest.mark.asyncio
+async def test_mcp_add_runs_the_malware_lookup_before_saving(tmp_path: Path, monkeypatch) -> None:
+    from alpi.tools import _osv
+
+    home = _bootstrap(tmp_path)
+    monkeypatch.setattr(data_handlers, "_resolve_home", lambda p: home)
+    srv = host_server.Server(home=home)
+    data_config.register(srv)
+    seen: list[set[str]] = []
+
+    def lookup(ecosystem, names):
+        seen.append(set(names))
+        return ["✗ evil-mcp (npm): MAL-2026-1 — malicious package"] if "evil-mcp" in names else ["⚠ OSV unreachable; could not verify good-mcp (npm)"]
+
+    monkeypatch.setattr(_osv, "check", lookup)
+    blocked = await srv._dispatch({"id": "1", "method": "host.mcp.add", "params": {
+        "profile": "default", "name": "evil", "command": "npx", "args": ["-y", "evil-mcp"], "env": {"TOKEN": "s3cret"},
+    }})
+    assert blocked["error"]["code"] == -32602
+    assert "MAL-2026-1" in blocked["error"]["data"]["detail"]
+    assert "evil" not in (cfg_mod.load(home).raw.get("mcp", {}).get("servers") or {})
+    assert not (home / ".env").exists() or "s3cret" not in (home / ".env").read_text()
+
+    warned = await srv._dispatch({"id": "2", "method": "host.mcp.add", "params": {
+        "profile": "default", "name": "good", "command": "npx", "args": ["-y", "good-mcp"], "env": {"TOKEN": "env:GOOD_TOKEN"},
+    }})
+    assert warned["result"] == {"ok": True, "warnings": ["⚠ OSV unreachable; could not verify good-mcp (npm)"]}
+    assert cfg_mod.load(home).raw["mcp"]["servers"]["good"]["env"] == {"TOKEN": "env:GOOD_TOKEN"}
+    assert seen == [{"evil-mcp"}, {"good-mcp"}]
+
+    bad_env = await srv._dispatch({"id": "3", "method": "host.mcp.add", "params": {
+        "profile": "default", "name": "odd", "command": "uvx", "args": [], "env": {"TOKEN": "s3cret", "BAD NAME": "x"},
+    }})
+    assert bad_env["error"]["code"] == -32602
+    assert "odd" not in cfg_mod.load(home).raw["mcp"]["servers"]
+    assert not (home / ".env").exists() or "s3cret" not in (home / ".env").read_text()
 
 
 @pytest.mark.asyncio

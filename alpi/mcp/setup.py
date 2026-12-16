@@ -114,16 +114,17 @@ def _wizard(
     )
     args = _split_args(args_raw or "")
 
-    from alpi.tools._osv import check, extract_npm_args
-    if command in ("npx", "npm") or any(a.endswith("npx") for a in [command]):
-        advisories = [a for a in check("npm", extract_npm_args(args)) if a.startswith("✗")]
-        if advisories:
-            ui._console.print("")
-            ui.fail("OSV malware check blocked this server:")
-            for a in advisories:
-                ui.fail("  " + a)
-            ui.press_enter()
-            return
+    from alpi.mcp.admission import ServerBlocked, check_packages
+    try:
+        for warning in check_packages(command, args):
+            ui.warn(warning)
+    except ServerBlocked as blocked:
+        ui._console.print("")
+        ui.fail("OSV malware check blocked this server:")
+        for a in blocked.advisories:
+            ui.fail("  " + a)
+        ui.press_enter()
+        return
 
     env_vars = _ask_env_vars(home, existing=current_env)
 
@@ -238,6 +239,7 @@ def _persist(
             data = yaml.safe_load(cfg_path.read_text()) or {}
         mcp = data.setdefault("mcp", {})
         servers = mcp.setdefault("servers", {})
+        replaced = servers.get(name)
         servers[name] = {
             "command": command,
             "args": args,
@@ -245,6 +247,8 @@ def _persist(
         }
         from alpi.config import atomic_write_yaml
         atomic_write_yaml(cfg_path, data)
+    from alpi.mcp.admission import forget_env
+    forget_env(home, name, replaced, keep=cleaned_env)
 
 
 def _unpersist(home: Path, name: str) -> None:
@@ -256,8 +260,10 @@ def _unpersist(home: Path, name: str) -> None:
             return
         data = yaml.safe_load(cfg_path.read_text()) or {}
         servers = ((data.get("mcp") or {}).get("servers") or {})
-        servers.pop(name, None)
+        spec = servers.pop(name, None)
         atomic_write_yaml(cfg_path, data)
+    from alpi.mcp.admission import forget_env
+    forget_env(home, name, spec)
 
 
 

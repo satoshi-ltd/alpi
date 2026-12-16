@@ -31,12 +31,23 @@ def extract_pypi_imports(source: str) -> set[str]:
 
 def extract_npm_args(args: Iterable[str]) -> set[str]:
     """Extract npm package names from an argv list (e.g. ``npx -y @scope/pkg``)."""
-    names: set[str] = set()
-    for a in args or []:
-        if a.startswith("-") or a.startswith("npx") or not a:
+    return set(npm_packages(args))
+
+
+def npm_packages(args: Iterable[str]) -> list[str]:
+    """The npm package names of an argv list, in argv order: the package a runner executes comes first."""
+    names: list[str] = []
+    for raw in args or []:
+        a = str(raw)
+        if a.startswith("--package="):
+            a = a[len("--package="):]
+        if not a or a.startswith("-") or a in ("npx", "npm", "exec"):
             continue
-        if _NPM_PKG_RE.match(a):
-            names.add(a)
+        at = a.rfind("@")
+        if at > 0:
+            a = a[:at]
+        if _NPM_PKG_RE.match(a) and a not in names:
+            names.append(a)
     return names
 
 

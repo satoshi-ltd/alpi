@@ -1884,7 +1884,7 @@ def mcp() -> None:
 @click.option("--args", "args_str", default="",
               help="Space-separated arguments. Use shell-style quoting.")
 @click.option("--env", "env_pairs", multiple=True,
-              help="KEY=VALUE env var. Repeat for multiple.")
+              help="KEY=VALUE env var, or KEY=env:NAME to reference the profile's .env. A literal value is stored in .env, not in config.yaml. Repeat for multiple.")
 @click.pass_context
 def mcp_add(
     ctx: click.Context, name: str, command: str,
@@ -1908,14 +1908,16 @@ def mcp_add(
         k, v = pair.split("=", 1)
         env[k.strip()] = v.strip()
 
+    from alpi.mcp import admission
+
     h: Path = ctx.obj["home"]
-    cfg = config.load(h)
-    cfg.raw.setdefault("mcp", {}).setdefault("servers", {})[name] = {
-        "command": command.strip(),
-        "args": args,
-        "env": env,
-    }
-    config.save(cfg)
+    try:
+        warnings = admission.check_packages(command.strip(), args)
+        admission.save_server(h, name, command.strip(), args, env)
+    except ValueError as e:
+        raise click.ClickException(str(e))
+    for warning in warnings:
+        click.echo(warning, err=True)
     click.echo(f"added MCP {name!r}")
 
 
@@ -1925,12 +1927,10 @@ def mcp_add(
 def mcp_remove(ctx: click.Context, name: str) -> None:
     """Drop an MCP server entry."""
     h: Path = ctx.obj["home"]
-    cfg = config.load(h)
-    servers = cfg.raw.setdefault("mcp", {}).setdefault("servers", {})
-    if name not in servers:
+    from alpi.mcp import admission
+
+    if not admission.remove_server(h, name):
         raise click.ClickException(f"no MCP named {name!r}")
-    servers.pop(name)
-    config.save(cfg)
     click.echo(f"removed MCP {name!r}")
 
 

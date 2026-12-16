@@ -889,7 +889,7 @@ The run ledger records what answered each turn. Agent turns stream, and litellm 
 
 | Key | Default | Notes |
 |---|---|---|
-| `mcp.servers` | `{}` | Map of `<name> → {command, args, env}`. Each server is a **local stdio subprocess** the daemon spawns — alpi has no native HTTP/SSE MCP transport. Secrets in `env` use the `env:VAR_NAME` reference (resolved from the profile `.env` at spawn). Add via `alpi setup → MCPs`; hand-editing is supported. |
+| `mcp.servers` | `{}` | Map of `<name> → {command, args, env}`. Each server is a **local stdio subprocess** the daemon spawns — alpi has no native HTTP/SSE MCP transport. Secrets in `env` use the `env:VAR_NAME` reference (resolved from the profile `.env` at spawn). Add via `alpi setup → MCPs`, `alpi mcp add` or the apps: the three run the OSV malware lookup for an `npx`/`npm` package (`pkg`, `pkg@version`, `--package=pkg`) and refuse a known-malicious one, and `alpi mcp add` and the apps move a literal `env` value into the profile `.env` as `MCP_<SERVER>__<KEY>_<digest>`, leaving that `env:` reference here (removing or replacing the server removes the line). Like every `.env` value it is in the environment of the profile's skill scripts and scheduled scripts, not of its shell. A changed value behind an `env:` reference respawns the server on the daemon's next turn; an open TUI keeps its servers until restarted. Hand-editing is supported and is not checked. |
 
 An entry is `command` + `args` + `env`. alpi launches it as a local subprocess
 and speaks MCP over stdio, so a **remote HTTP endpoint must be bridged** (below).

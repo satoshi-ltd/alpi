@@ -1211,7 +1211,12 @@ Verb namespaces in current shape:
   **`host.profile.{create,delete}`**,
   **`host.mcp.{add,remove}`**, **`host.email.remove`**,
   **`host.sandbox.{set,network}`**, **`host.voice.set_voice`**
-  — config mutations. Each is a thin wrapper around the same
+  — config mutations. `host.mcp.add` runs `mcp/admission.py`, the one path the wizard and `alpi mcp add` also take: the
+  OSV malware lookup for an `npx`/`npm` package (a hit answers `invalid-params` with the advisory and saves nothing; an
+  unreachable lookup adds the server and returns `warnings`), then literal `env` values move to the profile `.env` as
+  `MCP_<SERVER>__<KEY>_<digest>` (validated before anything is written) and `config.yaml` keeps the `env:` reference;
+  `host.mcp.remove`, and a replacement that no longer uses one, drop those lines. The registry's signature covers the
+  values behind `env:` references, so a rotated secret respawns its server. Each is a thin wrapper around the same
   internal helper the matching CLI subcommand calls. The
   `host.peers.pending_*` verbs surface unpinned-sender entries
   recorded by the ALP server (see [ALP.md → Pending invites](ALP.md#pending-invites));

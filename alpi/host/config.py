@@ -583,15 +583,18 @@ async def _mcp_add(
             -32602, "invalid-params", data={"detail": "command required"},
         )
     home = _resolve_home(str(params.get("profile") or ""))
-    cfg = cfg_mod.load(home)
-    cfg.raw.setdefault("mcp", {}).setdefault("servers", {})[name] = {
-        "command": command,
-        "args": [str(a) for a in args],
-        "env": {str(k): str(v) for k, v in env.items()},
-    }
-    cfg_mod.save(cfg)
+    args = [str(a) for a in args]
+    import asyncio
+
+    from alpi.mcp import admission
+
+    try:
+        warnings = await asyncio.to_thread(admission.check_packages, command, args)
+        admission.save_server(home, name, command, args, env)
+    except ValueError as e:
+        raise host_server.HandlerError(-32602, "invalid-params", data={"detail": str(e)})
     _emit_config_changed(home, scope="mcp")
-    return {"ok": True}
+    return {"ok": True, "warnings": warnings}
 
 
 async def _mcp_remove(
@@ -599,15 +602,12 @@ async def _mcp_remove(
 ) -> dict[str, Any]:
     name = str(params.get("name") or "").strip()
     home = _resolve_home(str(params.get("profile") or ""))
-    cfg = cfg_mod.load(home)
-    servers = cfg.raw.get("mcp", {}).get("servers", {}) or {}
-    if name not in servers:
+    from alpi.mcp import admission
+
+    if not admission.remove_server(home, name):
         raise host_server.HandlerError(
             -32004, "not-found", data={"detail": f"no MCP {name!r}"},
         )
-    del servers[name]
-    cfg.raw["mcp"]["servers"] = servers
-    cfg_mod.save(cfg)
     _emit_config_changed(home, scope="mcp")
     return {"ok": True}
 
