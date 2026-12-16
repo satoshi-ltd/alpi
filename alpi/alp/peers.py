@@ -71,7 +71,6 @@ class Peer:
     alias: str = ""                                # optional display label
     address: str | None = None                     # host:port for inter-machine; None for intra-profile
     allow: list[str] = field(default_factory=list)
-    budget: dict[str, Any] = field(default_factory=dict)
     rate_limit: dict[str, Any] = field(default_factory=dict)
     tools: Any = field(default_factory=dict)
 
@@ -164,7 +163,6 @@ def load(home: Path) -> list[Peer]:
             alias=str(entry.get("alias") or ""),
             address=entry.get("address"),
             allow=[str(m) for m in (entry.get("allow") or [])],
-            budget=dict(entry.get("budget") or {}),
             rate_limit=dict(entry.get("rate_limit") or {}),
             tools=entry.get("tools") if "tools" in entry else {},
         ))
@@ -180,8 +178,6 @@ def save_unsafe(home: Path, peers: list[Peer]) -> None:
             entry.pop("alias", None)
         if entry.get("address") is None:
             entry.pop("address", None)
-        if not entry.get("budget"):
-            entry.pop("budget", None)
         if not entry.get("rate_limit"):
             entry.pop("rate_limit", None)
         if entry.get("tools") == {}:

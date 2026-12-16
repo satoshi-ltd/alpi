@@ -34,7 +34,7 @@ alpi --version
 
 - **ALP** (Alpi Link Protocol): each profile owns an Ed25519 keypair; peers pin pubkeys out of band and grant explicit capabilities (`link.ping`, `link.ask`, `workgroup.post`). Fail-closed; no discovery service, shared account, or central broker.
   - ALP.1: same-machine profiles over Unix sockets.
-  - ALP.2: inter-machine over Noise_XK TCP, per-peer budget + rate limits.
+  - ALP.2: inter-machine over Noise_XK TCP, per-peer rate limits and tool policy.
   - ALP.3: hub-anchored shared workgroups (multiple alpis + optional humans).
 - **Host plane** (separate from ALP): control surface for paired desktop/mobile clients to reach their own daemon — `host.*` over local Unix socket or remote WebSocket. A connection groups role/profile scope, sessions and usage with multiple per-device credentials. `Connections` sets the companion endpoint; `Peer TCP listener` sets ALP peer traffic.
 

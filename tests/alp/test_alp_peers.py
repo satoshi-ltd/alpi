@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 
 import pytest
@@ -34,6 +35,19 @@ def test_save_trims_empty_optional_fields(tmp_path: Path) -> None:
     assert "alias" not in text
     assert "address" not in text
     assert "budget" not in text
+
+
+def test_a_peer_carries_no_budget_and_an_old_file_loses_it_on_the_next_save(tmp_path: Path) -> None:
+    assert "budget" not in {f.name for f in dataclasses.fields(Peer)}
+    peers_mod.path(tmp_path).parent.mkdir(parents=True, exist_ok=True)
+    peers_mod.path(tmp_path).write_text(
+        "- id: old\n  pubkey: AAA=\n  allow: [link.ping]\n  budget: {usd_per_day: 2}\n  rate_limit: {per_minute: 5}\n"
+    )
+    loaded = peers_mod.load(tmp_path)
+    assert loaded[0].id == "old" and loaded[0].rate_limit == {"per_minute": 5}
+    peers_mod.save(tmp_path, loaded)
+    text = peers_mod.path(tmp_path).read_text()
+    assert "budget" not in text and "per_minute" in text
 
 
 def test_get_by_id_and_pubkey(tmp_path: Path) -> None:

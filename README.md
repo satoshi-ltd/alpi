@@ -69,7 +69,7 @@ The design goal is sovereignty:
   on-demand email tool (IMAP or Gmail) the agent reads and sends through — not
   an inbound channel; a client for local MCP servers.
 - **ALP.** Same-machine links over Unix sockets, inter-machine links over
-  Noise_XK with per-peer rate limits and budgets, and hub-anchored workgroups
+  Noise_XK with per-peer rate limits and tool policy, and hub-anchored workgroups
   for teams of agents — see [docs/ALP.md](docs/ALP.md) and
   [docs/WORKGROUPS.md](docs/WORKGROUPS.md).
 - **Operations.** `alpi doctor`, `alpi audit`, merged logs, an administrative
@@ -156,7 +156,7 @@ opt-in OS sandbox.
 Peers pin pubkeys out of band and grant explicit capabilities such as
 `link.ping`, `link.ask`, and `workgroup.post`. ALP.1 handles same-machine
 profiles over Unix sockets. ALP.2 handles inter-machine links with
-Noise_XK over TCP plus budgets and rate limits. ALP.3 adds
+Noise_XK over TCP plus per-peer rate limits. ALP.3 adds
 hub-anchored workgroups.
 
 **Host plane** is separate from ALP. It is the device-facing control

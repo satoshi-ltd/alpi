@@ -100,7 +100,7 @@ Client-side diagnostics (SDK Python exceptions, no JSON-RPC code, never on wire)
 
 - "Desktop/mobile use ALP?" → no, `host.*`; ALP is alpi-to-alpi.
 - "Two profiles on one machine as separate peers?" → yes, each profile has its own identity.
-- "Debug a peer?" → check identity, peer list, transport reachability, logs, budget.
+- "Debug a peer?" → check identity, peer list, transport reachability, logs, and the profile's own daily budget (a peer has no budget of its own; per-peer limits are `allow`, `tools.allow` and `rate_limit`).
 - "Peer shows offline but is running?" → roster tracks workgroup traffic recency (`last_seen_at`), not reachability; probe with `link.ping`. See "Liveness vs presence".
 
 ## Related topics

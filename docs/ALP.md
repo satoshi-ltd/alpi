@@ -697,7 +697,8 @@ The goal of ALP's security design is to ensure that:
 - ALP does **not** prevent denial of service from a
   *legitimate* peer that sends rate-limit-compliant junk. The
   per-peer `allow` list is the operator's tool for excluding a
-  misbehaving peer; budget and rate-limit caps are defence-in-
+  misbehaving peer; the profile's own daily budget and the per-peer
+  rate limit (a peer has no budget of its own) are defence-in-
   depth, not a full DoS mitigation.
 
 ### Operational guidance

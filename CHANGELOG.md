@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.20.12 — 2026-12-16 — a peer no longer carries a budget nothing enforced
+
+- A peer's entry in `peers.yaml` no longer has a `budget` field. It was stored and never read, so it promised a limit that did not exist; what stops a peer's request is the profile's own daily budget, its `allow` list, `tools.allow` and `rate_limit`.
+- A `peers.yaml` that still has the key loads as before and loses it on the next save.
+
 ## v0.20.11 — 2026-12-13 — GPT-6.3 Astra
 
 - The curated OpenAI list offers GPT-6.3 Astra as the flagship, in place of GPT-6.2 Astra, at the same price and window.
