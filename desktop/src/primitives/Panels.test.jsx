@@ -93,6 +93,19 @@ describe("ConnectionPanel revoked row", () => {
   });
 });
 
+describe("ConnectionPanel ended row", () => {
+  const row = { id: "r", kind: "remote", name: "casa", host: "casa:49200", status: "disabled", revoked: false };
+
+  it("tags a connection past its end as ended, and a disabled one as disabled", () => {
+    const ended = render(<ConnectionPanel open onClose={() => {}} activeId="local" connections={[{ ...row, error: "alp -32000: auth-failed — connection-disabled (ended)" }]} />);
+    expect(ended.getByText("ended")).toBeInTheDocument();
+    expect(ended.queryByText("disabled")).toBeNull();
+    ended.unmount();
+    const off = render(<ConnectionPanel open onClose={() => {}} activeId="local" connections={[{ ...row, error: "alp -32000: auth-failed — connection-disabled" }]} />);
+    expect(off.getByText("disabled")).toBeInTheDocument();
+  });
+});
+
 describe("ConnectionPanel update tag", () => {
   const row = { id: "r", kind: "remote", name: "casa", host: "casa:49200", status: "online", revoked: false, update_available: "0.16.19" };
 

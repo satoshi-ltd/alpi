@@ -13,3 +13,7 @@ export function isRateLimitedError(text) {
 export function describeConnectionError(text) {
   return isRateLimitedError(text) ? RATE_LIMITED_MESSAGE : plainError(text);
 }
+
+export function connectionEnded(connection) {
+  return connection?.status === "disabled" && String(connection?.error ?? "").includes("connection-disabled (ended)");
+}

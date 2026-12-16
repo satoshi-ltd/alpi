@@ -13,6 +13,10 @@ describe("connectionFailureMessage", () => {
     expect(connectionFailureMessage({ name: "office", status: "disabled" })).toBe(
       "office — connection disabled by host. Ask an admin to enable it in Settings → Connections.",
     );
+    expect(connectionFailureMessage({ name: "office", status: "disabled", error: "alp -32000: auth-failed — connection-disabled (ended)" })).toBe(
+      "office — connection ended. Ask an admin to give it a new end in Settings → Connections.",
+    );
+    expect(connectionFailureMessage({ name: "office", status: "disabled", error: "alp -32000: auth-failed — connection-disabled" })).toContain("enable it");
     expect(connectionFailureMessage({ name: "office", status: "auth-failed" })).toBe(
       "office — token rejected. Re-pair device from Settings.",
     );

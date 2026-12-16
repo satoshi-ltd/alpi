@@ -78,6 +78,12 @@ const FAILURES = {
     action: "Try again",
     keepLink: true,
   },
+  ended: {
+    title: () => "This connection has ended",
+    hint: "Ask the host admin to give it a new end in Settings → Connections.",
+    action: "Try again",
+    keepLink: true,
+  },
   "too-old": {
     title: () => "alpi on the host is too old",
     hint: "Update alpi on the host, then try again.",
@@ -115,6 +121,7 @@ const UNREACHABLE = /unreachable|timed out|timeout|refused|network|connection (c
 export function pairingFailureKind(statusOrError) {
   const text = String(statusOrError?.message ?? statusOrError ?? "").toLowerCase();
   if (statusOrError?.code === -32011 || /pairing-(used|expired|invalid)|-32011/.test(text)) return "link-used";
+  if (text === "ended" || /connection-disabled \(ended\)/.test(text)) return "ended";
   if (text === "disabled" || /connection-disabled/.test(text)) return "disabled";
   if (text === "rate-limited" || /rate-limited|too-many|too many/.test(text)) return "rate-limited";
   if (statusOrError?.transport === true || text === "offline" || UNREACHABLE.test(text)) return "unreachable";

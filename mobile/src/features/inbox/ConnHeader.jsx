@@ -16,6 +16,7 @@ export function statusWord(status) {
   if (status === 'offline') return 'offline · retrying…';
   if (status === 'auth-failed') return 'sign-in failed';
   if (status === 'disabled') return 'disabled';
+  if (status === 'ended') return 'ended';
   return 'connecting…';
 }
 
@@ -37,7 +38,7 @@ export function ConnHeader({
       ? [colors.success, colors.successText ?? colors.ink2]
       : status === 'offline' || status === 'auth-failed'
         ? [colors.danger, colors.dangerText ?? colors.ink2]
-        : status === 'disabled'
+        : status === 'disabled' || status === 'ended'
           ? [colors.ink3, colors.ink3]
           : [colors.warning, colors.warningText ?? colors.ink2];
   const titleSize = twoPane ? fontSizes.lg : fontSizes.xl;

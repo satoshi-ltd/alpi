@@ -11,6 +11,12 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.40 — 2026-12-16 — an ended connection says so
+
+- When a connection is past its end, the banner, the connection pill and its tooltip say the connection ended and that an admin can give it a new end. Before, they said it was disabled and asked to have it enabled, which was not the cure.
+- A connection an admin disabled keeps its wording.
+- Needs alpi v0.20.10 or newer to tell the two apart; with an older daemon nothing changes.
+
 ## v0.10.39 — 2026-12-13 — GPT-6.3 Astra
 
 - The model card shows GPT-6.3 Astra and the other newest models with their window, inputs and price.

@@ -326,6 +326,22 @@ await test('connection-disabled reports its reason without masquerading as rejec
   await assert.rejects(p, /auth-failed/);
   assert.strictEqual(failures.length, 1);
   assert.strictEqual(failures[0].reason, 'connection-disabled');
+  assert.strictEqual(failures[0].ended, false);
+  setAuthFailedHandler(null);
+});
+
+await test('an ended connection tells the handler so, beside the disabled reason older apps read', async () => {
+  _resetPoolForTests();
+  nextWs = null;
+  const failures = [];
+  setAuthFailedHandler((failure) => { failures.push(failure); });
+  const p = call(endpoint, 'host.protected', {});
+  nextWs.open();
+  const id = JSON.parse(nextWs.sent[0]).id;
+  nextWs.message({ id, error: { code: -32000, message: 'auth-failed', data: { reason: 'connection-disabled', ended: true } } });
+  await assert.rejects(p, /auth-failed/);
+  assert.strictEqual(failures[0].reason, 'connection-disabled');
+  assert.strictEqual(failures[0].ended, true);
   setAuthFailedHandler(null);
 });
 

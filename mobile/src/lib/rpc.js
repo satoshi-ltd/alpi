@@ -45,7 +45,7 @@ export function setAuthFailedHandler(cb) {
 function maybeAuthFailed(err, endpoint, method) {
   if (err?.code === AUTH_FAILED && err?.message === 'auth-failed') {
     try {
-      _authFailedHandler?.({ endpoint, method, reason: err?.data?.reason ?? null });
+      _authFailedHandler?.({ endpoint, method, reason: err?.data?.reason ?? null, ended: err?.data?.ended === true });
     } catch { /* */ }
   }
 }

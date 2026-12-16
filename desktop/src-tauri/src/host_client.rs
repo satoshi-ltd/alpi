@@ -528,6 +528,14 @@ struct ControlError {
     data: Option<Value>,
 }
 
+// Appended to connection-disabled when the daemon says the connection ended; the UI reads it to pick the copy.
+const ENDED_SUFFIX: &str = " (ended)";
+
+fn disabled_reason(data: Option<&Value>) -> String {
+    let ended = data.and_then(|d| d.get("ended")).and_then(|v| v.as_bool()) == Some(true);
+    format!("connection-disabled{}", if ended { ENDED_SUFFIX } else { "" })
+}
+
 fn format_rpc_error(err: &ControlError) -> String {
     let detail = err
         .data
@@ -542,6 +550,8 @@ fn format_rpc_error(err: &ControlError) -> String {
         .trim();
     if detail.is_empty() {
         format!("alp {}: {}", err.code, err.message)
+    } else if detail == "connection-disabled" {
+        format!("alp {}: {} — {}", err.code, err.message, disabled_reason(err.data.as_ref()))
     } else {
         format!("alp {}: {} — {}", err.code, err.message, detail)
     }
@@ -1990,11 +2000,12 @@ where
                 .get("data")
                 .and_then(|data| data.get("reason"))
                 .and_then(|value| value.as_str());
-            Some(reason.unwrap_or("").to_string())
+            let reason = reason.unwrap_or("");
+            Some(if reason == "connection-disabled" { disabled_reason(err.get("data")) } else { reason.to_string() })
         });
         if let Some(reason) = auth_error {
-            if reason == "connection-disabled" {
-                return Err("alp -32000: auth-failed — connection-disabled".to_string());
+            if reason.starts_with("connection-disabled") {
+                return Err(format!("alp -32000: auth-failed — {reason}"));
             }
             // A transient socket-identity change must not latch revoked; a bare auth-failed (unknown/removed grant) still does.
             if reason != "socket-identity-changed" {
@@ -3503,6 +3514,29 @@ mod tests {
             format_rpc_error(&error),
             "alp -32000: auth-failed — connection-disabled"
         );
+    }
+
+    #[test]
+    fn an_ended_connection_is_marked_and_still_classified_as_disabled() {
+        let error = ControlError {
+            code: -32000,
+            message: "auth-failed".to_string(),
+            data: Some(json!({"reason": "connection-disabled", "ended": true})),
+        };
+        let text = format_rpc_error(&error);
+        assert_eq!(text, "alp -32000: auth-failed — connection-disabled (ended)");
+        assert_eq!(classify_remote_error(&text), ConnectionStatus::Disabled);
+        assert!(!is_revocation_error(&text));
+        assert!(!should_retry_remote_ws(&text));
+        assert_eq!(disabled_reason(Some(&json!({"ended": true}))), "connection-disabled (ended)");
+        assert_eq!(disabled_reason(Some(&json!({"ended": "yes"}))), "connection-disabled");
+        assert_eq!(disabled_reason(None), "connection-disabled");
+        let other = ControlError {
+            code: -32001,
+            message: "forbidden".to_string(),
+            data: Some(json!({"reason": "scope", "ended": true})),
+        };
+        assert_eq!(format_rpc_error(&other), "alp -32001: forbidden — scope");
     }
 
     #[test]

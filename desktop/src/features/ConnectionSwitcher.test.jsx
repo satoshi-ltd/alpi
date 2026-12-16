@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 
-import { connectionEndpoint, forgetWithNotice, useFireOnce } from "./ConnectionSwitcher.jsx";
+import { connectionEndpoint, forgetWithNotice, tooltipFor, useFireOnce } from "./ConnectionSwitcher.jsx";
 
 describe("connectionEndpoint", () => {
   it("shows the complete URL returned for current remote connections", () => {
@@ -68,5 +68,13 @@ describe("forgetWithNotice", () => {
     const notify = vi.fn();
     await forgetWithNotice(async () => {}, notify, "remote");
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe("tooltipFor", () => {
+  it("says a connection ended instead of disabled when the daemon marks it so", () => {
+    const ended = { status: "disabled", error: "alp -32000: auth-failed — connection-disabled (ended)" };
+    expect(tooltipFor(ended, "disabled")).toBe("Connection ended");
+    expect(tooltipFor({ status: "disabled", error: "alp -32000: auth-failed — connection-disabled" }, "disabled")).toBe("Connection disabled by host");
   });
 });

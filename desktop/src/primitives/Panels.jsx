@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { I } from "./icons.jsx";
 import KeyHint from "./KeyHint.jsx";
 import { fuzzyMatch, splitByRanges } from "../lib/fuzzy.js";
+import { connectionEnded } from "../lib/connection-status.js";
 import { canSelfUpdate, updateHint } from "../../../common/updateHint.mjs";
 import styles from "./Panels.module.css";
 import ConnectElsewhere from "./ConnectElsewhere.jsx";
@@ -172,7 +173,7 @@ export function ConnectionPanel({
                         offline
                       </span>
                     )}
-                    {r.status === "disabled" && <span className="tag">disabled</span>}
+                    {r.status === "disabled" && <span className="tag">{connectionEnded(r) ? "ended" : "disabled"}</span>}
                     {r.revoked && (
                       <span className={`tag ${styles.tagOffline}`}>revoked</span>
                     )}

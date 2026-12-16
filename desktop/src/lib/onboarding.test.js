@@ -29,6 +29,10 @@ describe("onboarding copy", () => {
     expect(pairingFailureKind("auth-failed")).toBe("link-used");
     expect(pairingFailureKind("alp -32011: pairing-used — pairing code already used")).toBe("link-used");
     expect(pairingFailureKind("disabled")).toBe("disabled");
+    expect(pairingFailureKind("alp -32000: auth-failed — connection-disabled")).toBe("disabled");
+    expect(pairingFailureKind("ended")).toBe("ended");
+    expect(pairingFailureKind("alp -32000: auth-failed — connection-disabled (ended)")).toBe("ended");
+    expect(pairingFailure("ended", "casa").hint).toBe("Ask the host admin to give it a new end in Settings → Connections.");
     expect(pairingFailureKind(new Error("-32601 method-not-found"))).toBe("too-old");
     expect(pairingFailureKind(new Error("Too many authentication attempts from this IP"))).toBe("rate-limited");
     expect(pairingFailureKind("websocket closed by daemon (1013 auth-rate-limited)")).toBe("rate-limited");

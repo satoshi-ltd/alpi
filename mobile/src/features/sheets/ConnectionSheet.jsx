@@ -23,7 +23,7 @@ import { toastFailed } from '../../../../common/toastSpec.mjs';
 function statusColor(status, colors) {
   if (status === 'online' || status === 'connected') return colors.success;
   if (status === 'offline' || status === 'auth-failed') return colors.danger;
-  if (status === 'disabled') return colors.ink3;
+  if (status === 'disabled' || status === 'ended') return colors.ink3;
   return colors.warning;
 }
 
@@ -107,8 +107,8 @@ export function ConnectionSheet({ open, onClose }) {
                   helper={version ? `${c.url} · v${version}` : c.url}
                   value={
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s2 }}>
-                      {status === 'disabled' ? (
-                        <Pill>disabled</Pill>
+                      {status === 'disabled' || status === 'ended' ? (
+                        <Pill>{status}</Pill>
                       ) : c.id === activeId ? (
                         <Pill>current</Pill>
                       ) : status === 'offline' ? (

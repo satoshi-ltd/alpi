@@ -56,6 +56,13 @@ describe("ConnPill", () => {
     expect(screen.getByText("disabled")).toBeInTheDocument();
     expect(screen.queryByText("offline")).not.toBeInTheDocument();
   });
+
+  it("says ended for a connection past its end", () => {
+    render(<ConnPill kind="remote" name="office" host="1.2.3.4:7423" status="disabled" ended />);
+    expect(screen.getByRole("button").getAttribute("aria-label")).toBe("office, ended, 1.2.3.4:7423");
+    expect(document.body.innerHTML).toContain("Connection ended");
+    expect(document.body.innerHTML).not.toContain("Connection disabled by host");
+  });
 });
 
 describe("ConnPill labelled by a visible or hidden caption", () => {

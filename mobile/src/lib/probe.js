@@ -1,4 +1,4 @@
-// Status set: 'online' | 'offline' | 'disabled' | 'auth-failed' | 'rate-limited' | 'probing' | 'unknown'.
+// Status set: 'online' | 'offline' | 'disabled' | 'ended' | 'auth-failed' | 'rate-limited' | 'probing' | 'unknown'.
 
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
@@ -73,6 +73,9 @@ export async function probe(endpoint, { onSummaries = null } = {}) {
     }
     if (e instanceof RpcError && e.code === AUTH_FAILED) {
       if (e.data?.reason === 'connection-disabled') {
+        if (e.data?.ended === true) {
+          return { status: 'ended', version: null, updateAvailable: null, deviceName: null, deviceId: null, role: null, connectionId: null, ownDeviceId: null, summaries: null };
+        }
         return { status: 'disabled', version: null, updateAvailable: null, deviceName: null, deviceId: null, role: null, connectionId: null, ownDeviceId: null, summaries: null };
       }
       return { status: 'auth-failed', version: null, updateAvailable: null, deviceName: null, deviceId: null, role: null, connectionId: null, ownDeviceId: null, summaries: null };

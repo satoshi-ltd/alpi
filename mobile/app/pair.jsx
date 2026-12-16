@@ -198,7 +198,7 @@ export default function Pair() {
         rememberSpentPairing(grant);
         return fail('link-used', host, 'sign-in', exchangedCredentialSaved);
       }
-      if (status === 'disabled') return fail('disabled', host, 'sign-in', exchangedCredentialSaved);
+      if (status === 'disabled' || status === 'ended') return fail(status, host, 'sign-in', exchangedCredentialSaved);
       if (status === RATE_LIMITED_STATUS) return fail('rate-limited', host, 'reach', exchangedCredentialSaved);
       if (status !== 'online') return fail('unreachable', host, 'reach', exchangedCredentialSaved);
       if (!deviceId) return fail('too-old', host, 'sign-in', exchangedCredentialSaved);

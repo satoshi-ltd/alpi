@@ -1020,7 +1020,9 @@ Lifecycle:
   JSON-RPC `{code: -32000, message: "auth-failed"}` and the
   connection closes; an ended connection answers `data: {reason:
   "connection-disabled", ended: true}`, so a client keeps its token as it does
-  for a disabled one; the mobile app's auth-failed handler wipes
+  for a disabled one, and both apps read `ended` to say the connection ended and
+  that an admin can give it a new end, instead of asking to have it enabled (an
+  app that does not read it shows the disabled copy); the mobile app's auth-failed handler wipes
   its endpoint and bounces back to the pair screen.
 - **Revoke / delete**: `host.connections.revoke_device` invalidates one
   device. `host.connections.delete` tombstones the parent and clears every

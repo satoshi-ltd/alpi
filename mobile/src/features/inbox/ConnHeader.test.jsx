@@ -199,6 +199,8 @@ describe('ConnHeader status', () => {
     expect(screen.getByText('sign-in failed')).toBeTruthy();
     rerender(<ConnHeader name="casa" host="h" status="disabled" onConnPress={() => {}} />);
     expect(screen.getByText('disabled')).toBeTruthy();
+    rerender(<ConnHeader name="casa" host="h" status="ended" onConnPress={() => {}} />);
+    expect(screen.getByText('ended')).toBeTruthy();
     rerender(<ConnHeader name="casa" host="h" status="unknown" onConnPress={() => {}} />);
     expect(screen.getByText('connecting…')).toBeTruthy();
   });

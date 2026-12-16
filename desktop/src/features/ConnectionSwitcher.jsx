@@ -7,12 +7,13 @@ import { useNotify } from "../primitives/Notification.jsx";
 import {
   RATE_LIMITED,
   RATE_LIMITED_MESSAGE,
+  connectionEnded,
 } from "../lib/connection-status.js";
 import styles from "./ConnectionSwitcher.module.css";
 import { toastFailed } from "../../../common/toastSpec.mjs";
 
-function tooltipFor(_connection, status) {
-  if (status === "disabled") return "Connection disabled by host";
+export function tooltipFor(connection, status) {
+  if (status === "disabled") return connectionEnded(connection) ? "Connection ended" : "Connection disabled by host";
   if (status === RATE_LIMITED) return RATE_LIMITED_MESSAGE;
   return status === "offline" || status === "auth-failed"
     ? "Daemon offline — click to retry"
@@ -112,6 +113,7 @@ export default function ConnectionSwitcher({
         name={label}
         host={caption}
         status={activeStatus}
+        ended={connectionEnded(active)}
         onClick={handleOpen}
         tipText={tooltipFor(active, activeStatus)}
       />

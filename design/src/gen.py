@@ -634,7 +634,7 @@ def m_roster(selected="doc", compact=True, wg_selected=False, offline=False, til
 
 
 CONN_STATUS = {"online": ("online", "#3fb37a", "#217a45"), "offline": ("offline · retrying…", "#c14545", "#b73737"), "connecting": ("connecting…", "#e08a3c", "#b3470e"),
-               "auth-failed": ("sign-in failed", "#c14545", "#b73737"), "disabled": ("disabled", "#6b6b6b", "#6b6b6b")}
+               "auth-failed": ("sign-in failed", "#c14545", "#b73737"), "disabled": ("disabled", "#6b6b6b", "#6b6b6b"), "ended": ("ended", "#6b6b6b", "#6b6b6b")}
 
 
 def m_conn_header(ring="#f6f6f6", collapse=True, bg="#f6f6f6", selected=False, status="online"):

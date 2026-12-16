@@ -14,6 +14,12 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.33 — 2026-12-16 — an ended connection says so
+
+- When a connection is past its end, the banner, the toast, the home header and the Connection sheet say it ended and that an admin can give it a new end. Before, they said it was disabled and asked to have it enabled, which was not the cure.
+- A connection an admin disabled keeps its wording.
+- Needs alpi v0.20.10 or newer to tell the two apart; with an older daemon nothing changes.
+
 ## v0.10.32 — 2026-12-16 — the chat header fits its space
 
 - The chat header is tighter at rest: the agent's mark is a little smaller and sits right on its name, giving the thread back 14 pt.

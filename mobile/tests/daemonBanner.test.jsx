@@ -18,7 +18,7 @@ vi.mock('../src/components/Banner', () => ({
     ),
 }));
 
-import { DAEMON_STATUS_BANNERS, DaemonBanner, isDaemonDown } from '../src/components/DaemonBanner';
+import { DAEMON_STATUS_BANNERS, DaemonBanner, connectionStoppedToast, isDaemonDown, stoppedStatus } from '../src/components/DaemonBanner';
 
 const SURFACES = [
   'app/index.jsx',
@@ -88,11 +88,25 @@ describe('DaemonBanner', () => {
   });
 
   it('offers no action when the status has no recovery the phone can drive', () => {
-    for (const status of ['disabled', 'auth-failed']) {
+    for (const status of ['disabled', 'ended', 'auth-failed']) {
       render(<DaemonBanner status={status} onRetry={vi.fn()} />);
       expect(document.querySelector('[data-banner-action]'), status).toBeNull();
       cleanup();
     }
+  });
+
+  it('tells an ended connection apart from a disabled one: the cure is a new end, not enabling it', () => {
+    render(<DaemonBanner status="ended" />);
+    expect(document.body.textContent).toContain('This connection has ended. Ask an admin to give it a new end');
+    expect(document.body.textContent).not.toContain('enable');
+    cleanup();
+    render(<DaemonBanner status="disabled" />);
+    expect(document.body.textContent).toContain('Ask an admin to enable it');
+    expect(isDaemonDown('ended')).toBe(true);
+    expect([stoppedStatus(true), stoppedStatus(false), stoppedStatus(undefined)]).toEqual(['ended', 'disabled', 'disabled']);
+    expect(sourceOf('app/_layout.jsx')).toContain('markStatus?.(failedId, stoppedStatus(ended));');
+    expect(connectionStoppedToast(true)).toEqual({ title: 'Connection ended', hint: 'Ask an admin to give it a new end in Settings → Connections', kind: 'warning' });
+    expect(connectionStoppedToast(false).hint).toBe('Ask an admin to enable it in Settings → Connections');
   });
 
   it('drops the action label when the surface passes no retry handler', () => {

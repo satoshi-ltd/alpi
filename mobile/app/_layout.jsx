@@ -40,6 +40,7 @@ import { hasLiveSocket, setAuthFailedHandler, setRateLimitedHandler } from '../s
 import { RATE_LIMITED_STATUS } from '../src/lib/rateLimit';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeContext';
 import { Busy } from '../src/components/Busy';
+import { connectionStoppedToast, stoppedStatus } from '../src/components/DaemonBanner';
 
 // Hold native splash until fonts load so first frame isn't unstyled text.
 SplashScreen.preventAutoHideAsync().catch(() => { /* */ });
@@ -55,7 +56,7 @@ function AuthFailedBridge() {
     stateRef.current = { activeId, forget, connections, markConnectionStatus };
   }, [activeId, forget, connections, markConnectionStatus]);
   useEffect(() => {
-    setAuthFailedHandler(async ({ endpoint, reason } = {}) => {
+    setAuthFailedHandler(async ({ endpoint, reason, ended } = {}) => {
       const {
         activeId: active,
         forget: forgetFn,
@@ -65,12 +66,8 @@ function AuthFailedBridge() {
       const failedId = endpoint?.id;
       if (!failedId) return;
       if (reason === 'connection-disabled') {
-        markStatus?.(failedId, 'disabled');
-        toast({
-          title: 'Connection disabled',
-          hint: 'Ask an admin to enable it in Settings → Connections',
-          kind: 'warning',
-        });
+        markStatus?.(failedId, stoppedStatus(ended));
+        toast(connectionStoppedToast(ended));
         return;
       }
       try { await forgetFn?.(failedId); } catch { /* */ }

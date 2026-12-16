@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RATE_LIMITED, RATE_LIMITED_MESSAGE } from "./lib/connection-status.js";
+import { RATE_LIMITED, RATE_LIMITED_MESSAGE, connectionEnded } from "./lib/connection-status.js";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { safeUnlisten } from "./lib/tauri-listen.js";
@@ -111,6 +111,9 @@ export function canRefreshProfileThread(view, sessionData) {
 }
 
 export function connectionFailureMessage(connection) {
+  if (connectionEnded(connection)) {
+    return `${connection?.name ?? "Remote"} — connection ended. Ask an admin to give it a new end in Settings → Connections.`;
+  }
   if (connection?.status === "disabled") {
     return `${connection?.name ?? "Remote"} — connection disabled by host. Ask an admin to enable it in Settings → Connections.`;
   }

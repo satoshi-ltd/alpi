@@ -71,6 +71,14 @@ describe('probe', () => {
     expect(result).toEqual({ status: 'disabled', version: null, updateAvailable: null, deviceName: null, deviceId: null, role: null, connectionId: null, ownDeviceId: null, summaries: null });
   });
 
+  it('marks ended when the connection is past its end, and disabled when ended is anything but true', async () => {
+    const { probe } = await import('./probe');
+    mockCall.mockRejectedValueOnce(new RpcError(AUTH_FAILED, { reason: 'connection-disabled', ended: true }));
+    expect((await probe({ ip: '100.64.0.1', port: 49200, token: 't' })).status).toBe('ended');
+    mockCall.mockRejectedValueOnce(new RpcError(AUTH_FAILED, { reason: 'connection-disabled', ended: 'yes' }));
+    expect((await probe({ ip: '100.64.0.1', port: 49200, token: 't' })).status).toBe('disabled');
+  });
+
   it('online with null deviceId when host.version transiently fails — pairing layer surfaces the missing-identity error', async () => {
     const { probe } = await import('./probe');
     mockCall

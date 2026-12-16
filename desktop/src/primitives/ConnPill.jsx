@@ -23,6 +23,7 @@ export default function ConnPill({
   onClick,
   tipText = "Switch connection",
   labelledBy = null,
+  ended = false,
 }) {
   const valueId = useId();
   const isDisabled = status === "disabled";
@@ -30,13 +31,13 @@ export default function ConnPill({
   const isProbing = status === "probing";
   const isRateLimited = status === RATE_LIMITED;
   const statusColor = STATUS_COLORS[status] || STATUS_COLORS.unknown;
-  const stateWord = isDisabled ? "disabled" : isRateLimited ? "rate limited" : isOffline ? "offline" : isProbing ? "connecting" : "online";
+  const stateWord = isDisabled ? (ended ? "ended" : "disabled") : isRateLimited ? "rate limited" : isOffline ? "offline" : isProbing ? "connecting" : "online";
   const spoken = host ? `${name}, ${stateWord}, ${host}` : `${name}, ${stateWord}`;
   return (
     <Tip
       text={
         isDisabled
-          ? "Connection disabled by host"
+          ? ended ? "Connection ended" : "Connection disabled by host"
           : isRateLimited
           ? RATE_LIMITED_MESSAGE
           : isOffline
