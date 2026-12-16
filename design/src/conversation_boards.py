@@ -505,17 +505,17 @@ def m_composer(text="", state="idle", workgroup=False, name="alpi", chip="", acc
     return f'<div style="position: relative; padding: 0 16px 16px; background: {PANE}">{fade}{pill}{resume_html}</div>'
 
 
-def m_header(kind="profile"):
+def m_header(kind="profile", compact=False):
     from brand_boards import app_name
     from desktop_boards import wg_mark
     from gen import m_phone_header
     more = f'<button aria-label="More" class="m-chrome">{mi("more", 20, INK)}</button>'
     if kind == "profile":
         sessions = f'<button aria-label="Sessions" class="m-chrome">{mi("history", 20, INK2)}</button>'
-        return m_phone_header(identity_glyph("alpi", AMBER, 48), app_name("alpi", 16, None, "#f2f2f2"), sessions + more, "alpi, profile details")
+        return m_phone_header(identity_glyph("alpi", AMBER, 28 if compact else 40), app_name("alpi", 16, None, "#f2f2f2"), sessions + more, "alpi, profile details", compact=compact)
     tasks = (f'<span role="button" aria-label="#qa · @lens · 7 of 8" style="display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px; border-radius: 999px; background: #f2f2f2">'
              f'{profile_mark(BUILDER, 14)}<span style="font-weight: 600; font-size: 12px; color: {INK}; white-space: nowrap">7 of 8</span></span>')
-    return m_phone_header(wg_mark(AMBER, 48), app_name("launch-crew", 16, None, "#f2f2f2"), tasks + more, "launch-crew, workgroup details")
+    return m_phone_header(wg_mark(AMBER, 28 if compact else 40), app_name("launch-crew", 16, None, "#f2f2f2"), tasks + more, "launch-crew, workgroup details", compact=compact, side=134)
 
 
 def m_jump():
@@ -589,7 +589,7 @@ def m_chat_states():
 def mobile_conversation():
     body = f"""<div style="padding: 40px 48px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box">
 {h1("Conversation · phone and Fold", "The phone draws the same conversation with touch rules: bubbles at radius 4, chat text at 16, actions behind a long press (with Select text), steps that open into a sheet, and a composer where Return adds a line and the model chip sits beside attach.")}
-{row(spec("Chat header · profile: Back in a disc, Sessions and More in one capsule, the 48 pt mark over the name pill, one button for details", m_header("profile"), 420, 0), spec("Chat header · workgroup: the tasks button joins the capsule; hub, members, status and budget open from the pill", m_header("workgroup"), 420, 0), spec("Empty thread · bio up to five lines and Continue into the latest chat session, each only when there is one", m_empty(), 300))}
+{row(spec("Chat header · profile: Back in a disc, Sessions and More in one capsule, the 40 pt mark over the name pill, one button for details", m_header("profile"), 420, 0), spec("Chat header · while the keyboard is up, in landscape and at accessibility text sizes: one 44 pt row, the 28 pt mark inside the name pill", m_header("profile", compact=True), 420, 0), spec("Chat header · workgroup: the tasks button joins the capsule; hub, members, status and budget open from the pill", m_header("workgroup"), 420, 0), spec("Chat header · workgroup while typing: the pill takes the span between Back and the capsule", m_header("workgroup", compact=True), 420, 0), spec("Empty thread · bio up to five lines and Continue into the latest chat session, each only when there is one", m_empty(), 300))}
 {row(spec("User message · neutral selected tone, radius 4, long press for actions", phone(m_user("Can you summarize yesterday’s deploy logs?")), 420, 16), spec("Alpi message · rich text: heading, quote, list, code, routed model", phone(m_assistant()), 420, 16))}
 {row(spec("Work line · one 36 pt line with the 24 pt mark; a tap opens the steps in place and a step still opens its sheet", phone(work_line("done", secs="34s", steps=5, failed=1, open_=True, phone=True) + work_steps(m_reasoning(secs="3s"), m_tool("read_file", "deploy.log · 200 lines"), m_tool("shell", "npm run lint", "failed"), m_reasoning(True, "2s"), phone=True) + work_line("running", action="Reading deploy.log", secs="6s", phone=True)), 420, 16), spec("Attachments · composer and message", m_attachment("deploy-report.pdf", "1.2 MB") + m_attachment("chart.png", "png · 240 KB", "message"), 420))}
 {row(spec("Work line · the sentence alpi writes before its next tool call is the running step, never an answer", phone(m_user("How many force reviews in the last 30 days?") + work_line("running", action="Sweeping Bitbucket now", secs="1m 54s", phone=True)), 420, 16))}

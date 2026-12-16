@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 afterEach(cleanup);
 
@@ -8,7 +8,13 @@ const h = vi.hoisted(() => ({
   pathname: '/wg/alpha',
   canGoBack: vi.fn(() => true),
   flatStyle: (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean)),
+  compact: false,
+  reduceMotion: false,
 }));
+
+vi.mock('../../hooks/useCompactHeader', async (orig) => ({ ...(await orig()), useCompactHeader: (scale) => { h.scale = scale; return h.compact; } }));
+vi.mock('../../lib/reduceMotion', () => ({ useReduceMotion: () => h.reduceMotion }));
+vi.mock('../handoff/HandoffSlot', () => ({ HandoffSlot: ({ children, track }) => { h.track = track; return children; } }));
 
 vi.mock('expo-router', () => ({
   usePathname: () => h.pathname,
@@ -16,11 +22,12 @@ vi.mock('expo-router', () => ({
 }));
 
 vi.mock('react-native', () => {
-  const View = ({ children, style, accessibilityLabel, ...p }) =>
+  const View = ({ children, style, accessibilityLabel, onLayout, ...p }) =>
     React.createElement(
       'div',
       {
         ...p,
+        ...(onLayout ? { onCopy: () => onLayout({ nativeEvent: { layout: { width: 120 } } }) } : {}),
         ...(accessibilityLabel ? { 'aria-label': accessibilityLabel } : {}),
         'data-style': JSON.stringify(h.flatStyle(style)),
       },
@@ -76,6 +83,7 @@ vi.mock('../../theme/ThemeContext', () => ({
       monoMedium: 'monoMedium',
     },
     fontSizes: { xs: 12, sm: 14, md: 15, lg: 16, xl: 20, display: 28 },
+    textScale: 1.15,
     shadow: { popover: { shadowOpacity: 0.1 } },
   }),
 }));
@@ -85,10 +93,12 @@ vi.mock('../../components/Icon', () => ({ Icon: ({ name }) => React.createElemen
 
 import { PaneContext } from '../../nav/PaneContext';
 import { BACK_BLEED, BACK_INK_INSET, CHROME_BTN, PANE_PAD_X, TOGGLE_BLEED, tapSlop } from '../../lib/panes';
-import { fonts, iconSizes, mobile, radii, space } from '../../theme/tokens';
+import { fonts, iconSizes, mobile, motion, radii, space } from '../../theme/tokens';
 import { MARK_SIZES } from '../../../../common/agentMarks.mjs';
 import { nameTone } from '../../../../common/name.mjs';
-import { CAPSULE_MAX_W, ChatHeader, HEADER_FADE, HERO_MARK, headerMenuActions, PILL_H } from './ChatHeader';
+import { CAPSULE_MAX_W, ChatHeader, HEADER_FADE, HERO_GAP, HERO_MARK, headerMenuActions, PILL_H, ROW_MARK } from './ChatHeader';
+import { A11Y_TEXT, compactHeader } from '../../hooks/useCompactHeader';
+import { spaceMicro } from '../../../../common/tokens.mjs';
 
 function inTwoPane(node) {
   return render(<PaneContext.Provider value={{ twoPane: true, side: 'detail' }}>{node}</PaneContext.Provider>);
@@ -107,18 +117,20 @@ function labels(actions) {
 }
 
 beforeEach(() => {
+  h.compact = false;
+  h.reduceMotion = false;
   h.pathname = '/wg/alpha';
   h.canGoBack.mockClear().mockReturnValue(true);
 });
 
 describe('ChatHeader profile fold', () => {
-  it('leads the phone header with the profile fold at tile size in the accent, and keeps header size under two panes', () => {
+  it('leads the phone header with the profile fold at list size in the accent, and keeps header size under two panes', () => {
     const { container } = render(<ChatHeader kind="profile" accent="#3899e2" shape="shield" title="@doc" />);
     const fold = container.querySelector('[data-shape]');
     expect(fold.getAttribute('data-shape')).toBe('shield');
     expect(fold.getAttribute('data-color')).toBe('#3899e2');
-    expect(HERO_MARK).toBe(MARK_SIZES.tile);
-    expect(fold.getAttribute('data-size')).toBe(String(MARK_SIZES.tile));
+    expect(HERO_MARK).toBe(MARK_SIZES.list);
+    expect(fold.getAttribute('data-size')).toBe(String(MARK_SIZES.list));
     cleanup();
     const two = inTwoPane(<ChatHeader kind="profile" accent="#3899e2" shape="shield" title="@doc" />);
     expect(two.container.querySelector('[data-shape]').getAttribute('data-size')).toBe(String(MARK_SIZES.header));
@@ -794,5 +806,113 @@ describe('profile details sheet width', () => {
     expect(narrow.width).toBeLessThan(320);
     expect(narrow.left).toBeGreaterThan(0);
     expect(narrow.left + narrow.width).toBeLessThan(320);
+  });
+});
+
+describe('ChatHeader fits its space', () => {
+  const DETAILS = { model: 'deepseek-v4.1-flash' };
+  const header = () => <ChatHeader kind="profile" named accent="#3899e2" title="doc" details={DETAILS} onBack={() => {}} onPickSession={() => {}} onMore={() => {}} />;
+
+  it('stacks a list-size mark two points above the pill and keeps four points below at rest', () => {
+    const { container } = render(header());
+    expect(HERO_GAP).toBe(spaceMicro.tight);
+    expect(styleOf(screen.getByLabelText('doc, profile details').parentElement.parentElement).gap).toBe(spaceMicro.tight);
+    expect(headerStyle(container).paddingTop).toBe(space.s1);
+    expect(headerStyle(container).paddingBottom).toBe(space.s1);
+    expect(styleOf(container.querySelector('[testid="header-pill"]')).minHeight).toBe(PILL_H);
+    expect(container.querySelector('[testid="hero-mark"] [data-size]').getAttribute('data-size')).toBe(String(MARK_SIZES.list));
+  });
+
+  it('condenses into one 44 pt row with the mark inside the pill, level with the discs', () => {
+    h.compact = true;
+    const { container } = render(header());
+    const pill = container.querySelector('[testid="header-pill"]');
+    const hero = screen.getByLabelText('doc, profile details');
+    expect(ROW_MARK).toBe(MARK_SIZES.header);
+    expect(styleOf(pill).minHeight).toBe(CHROME_BTN);
+    expect(pill.contains(container.querySelector('[testid="hero-mark"]'))).toBe(true);
+    expect(pill.querySelector('[data-size]').getAttribute('data-size')).toBe(String(ROW_MARK));
+    expect(hero.getAttribute('aria-expanded')).toBe('false');
+    expect(styleOf(hero).minHeight).toBe(CHROME_BTN);
+    expect(JSON.parse(hero.getAttribute('data-hitslop')).top).toBe(0);
+    expect(styleOf(container.querySelector('[testid="header-left"]')).top).toBe(space.s1);
+    expect(styleOf(container.querySelector('[testid="header-right"]')).top).toBe(space.s1);
+    const centre = styleOf(container.querySelector('[testid="header-centre"]'));
+    expect(centre.marginLeft).toBe(CHROME_BTN + space.s2);
+    expect(centre.marginRight).toBe(space.s2);
+    fireEvent.click(hero);
+    expect(hero.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('keeps the mark a 44 pt target in both forms', () => {
+    const rest = render(header());
+    expect(rest.container.querySelector('[testid="hero-mark"]').getAttribute('data-hitslop')).toBe(String((CHROME_BTN - HERO_MARK) / 2));
+    rest.unmount();
+    h.compact = true;
+    const row = render(header());
+    expect(row.container.querySelector('[testid="hero-mark"]').getAttribute('data-hitslop')).toBe(String((CHROME_BTN - ROW_MARK) / 2));
+  });
+
+  it('hands the hero frame to the handoff slot, so a header that moves is measured again', () => {
+    render(header());
+    expect(h.track).toBeNull();
+    fireEvent.copy(screen.getByLabelText('doc, profile details').parentElement.parentElement);
+    expect(h.track).toBe('undefined:undefined:120:undefined');
+  });
+
+  it('keeps the two-pane row whatever the phone form would be', () => {
+    h.compact = true;
+    const { container } = inTwoPane(header());
+    expect(container.querySelector('[testid="header-pill"]')).toBeNull();
+    expect(container.querySelector('[data-size]').getAttribute('data-size')).toBe(String(MARK_SIZES.header));
+  });
+
+  it('animates only the change of form, and changes it at once under reduce motion', () => {
+    vi.useFakeTimers();
+    const view = render(header());
+    expect(view.container.firstChild.getAttribute('data-layout')).toBeNull();
+    h.compact = true;
+    view.rerender(header());
+    expect(view.container.firstChild.getAttribute('data-layout')).toBe('LinearTransition');
+    act(() => vi.advanceTimersByTime(motion.duration.base * 2));
+    expect(view.container.firstChild.getAttribute('data-layout')).toBeNull();
+    view.unmount();
+    h.compact = false;
+    h.reduceMotion = true;
+    const still = render(header());
+    h.compact = true;
+    still.rerender(header());
+    expect(still.container.firstChild.getAttribute('data-layout')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('reads the app text size into the compact test, and forgets the capsule once it is gone', () => {
+    h.compact = true;
+    const view = render(<ChatHeader kind="workgroup" title="#alpha" details={{}} onMore={() => {}} />);
+    expect(h.scale).toBe(1.15);
+    fireEvent.copy(view.container.querySelector('[testid="header-right"]'));
+    expect(styleOf(view.container.querySelector('[testid="header-centre"]')).marginRight).toBe(120 + space.s2);
+    view.rerender(<ChatHeader kind="workgroup" title="#alpha" details={{}} />);
+    expect(styleOf(view.container.querySelector('[testid="header-centre"]')).marginRight).toBe(space.s2);
+  });
+
+  it('gives the name the span between Back and the capsule, measured, in the compact row', () => {
+    h.compact = true;
+    const { container } = render(<ChatHeader kind="workgroup" title="#alpha" details={{}} onMore={() => {}} tasks={<span>7 of 8</span>} />);
+    const right = container.querySelector('[testid="header-right"]');
+    expect(styleOf(container.querySelector('[testid="header-centre"]')).marginLeft).toBe(space.s2);
+    fireEvent.copy(right);
+    expect(styleOf(container.querySelector('[testid="header-centre"]')).marginRight).toBe(120 + space.s2);
+  });
+
+  it.each([
+    [{ keyboard: true, width: 390, height: 844, fontScale: 1 }, true],
+    [{ keyboard: false, width: 844, height: 390, fontScale: 1 }, true],
+    [{ keyboard: false, width: 390, height: 844, fontScale: A11Y_TEXT + 0.01 }, true],
+    [{ keyboard: false, width: 390, height: 844, fontScale: A11Y_TEXT }, false],
+    [{ keyboard: false, width: 390, height: 844, fontScale: 1 }, false],
+    [{}, false],
+  ])('condenses only while space is short: %o → %s', (input, expected) => {
+    expect(compactHeader(input)).toBe(expected);
   });
 });

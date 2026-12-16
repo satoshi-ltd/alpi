@@ -44,6 +44,14 @@ export function landHandoff(name) {
   if (flight.phase === 'open' || flight.phase === 'back') set({ ...flight, phase: 'rest' });
 }
 
+export function reaimHandoff(name, to) {
+  if (flight?.name !== name || flight.phase !== 'rest' || !to) return false;
+  const at = flight.to;
+  if (at && at.x === to.x && at.y === to.y && at.width === to.width && at.height === to.height) return true;
+  set({ ...flight, to });
+  return true;
+}
+
 export function flyBack(name, motion) {
   if (flight?.name !== name || flight.phase !== 'rest' || !motion) return false;
   set({ ...flight, motion, phase: 'back' });
@@ -69,7 +77,7 @@ export function useMarkAway(name) {
 }
 
 export function landingSize(to) {
-  return Number.isFinite(to?.width) && to.width > 0 ? to.width : MARK_SIZES.tile;
+  return Number.isFinite(to?.width) && to.width > 0 ? to.width : MARK_SIZES.list;
 }
 
 export function flightPath(from, to, fromSize, toSize) {

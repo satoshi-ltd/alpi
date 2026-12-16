@@ -22,6 +22,7 @@ function wrap(tag) {
       ...props,
       style: flat(style),
       'data-entering': entering ? String(entering.label ?? 'anim') : undefined,
+      'data-layout': layout ? String(layout.label ?? 'anim').split(':')[0] : undefined,
     });
   };
 }

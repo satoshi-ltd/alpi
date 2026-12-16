@@ -3,25 +3,26 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 
-const nav = vi.hoisted(() => ({ listeners: {}, motion: null, routes: [{ key: 'index' }, { key: 'chat' }] }));
+const nav = vi.hoisted(() => ({ listeners: {}, motion: null, routes: [{ key: 'index' }, { key: 'chat' }], rect: [150, 60, 28, 28], layout: true }));
 
 vi.mock('react-native', async () => {
   const React = await import('react');
   const View = React.forwardRef(({ children, testID, style, onLayout }, ref) => {
-    React.useImperativeHandle(ref, () => ({ measureInWindow: (cb) => cb(150, 60, 28, 28) }));
-    React.useEffect(() => { onLayout?.({ nativeEvent: { layout: {} } }); }, []);
+    React.useImperativeHandle(ref, () => ({ measureInWindow: (cb) => cb(...nav.rect) }));
+    React.useEffect(() => { if (nav.layout) onLayout?.({ nativeEvent: { layout: {} } }); }, []);
     return React.createElement('div', { 'data-testid': testID, 'data-style': JSON.stringify(style) }, children);
   });
   class Value { constructor(v) { this.v = v; } interpolate(c) { return { interpolate: c }; } }
   const op = (name) => (...a) => Object.assign(new Value(0), { op: name, args: a });
   return { View, Animated: { View, Value, add: op('add'), multiply: op('multiply'), subtract: op('subtract') } };
 });
-vi.mock('expo-router', () => ({
-  useNavigation: () => ({
+vi.mock('expo-router', () => {
+  const navigation = {
     addListener: (name, fn) => { nav.listeners[name] = fn; return () => { delete nav.listeners[name]; }; },
     getState: () => ({ routes: nav.routes }),
-  }),
-}));
+  };
+  return { useNavigation: () => navigation };
+});
 vi.mock('react-native-screens', () => ({
   useTransitionProgress: () => {
     if (!nav.motion) throw new Error('outside native stack');
@@ -44,29 +45,88 @@ afterEach(() => {
   nav.listeners = {};
   nav.motion = null;
   nav.routes = [{ key: 'index' }, { key: 'chat' }];
+  nav.rect = [150, 60, 28, 28];
+  nav.layout = true;
   vi.useRealTimers();
 });
 
-function Screen({ name = 'doc', enabled = true }) {
+function Screen({ name = 'doc', enabled = true, track = null }) {
   const handoff = useHandoffScreen(name, enabled);
   return (
     <HandoffScreen.Provider value={handoff}>
-      <HandoffSlot><i data-testid="header-mark" /></HandoffSlot>
+      <HandoffSlot track={track}><i data-testid="header-mark" /></HandoffSlot>
       <HandoffLayer />
     </HandoffScreen.Provider>
   );
 }
 
 describe('handoff store', () => {
+  it('re-aims a landed flight at where the header mark now rests, and never one still in the air', () => {
+    store.beginHandoff({ name: 'doc', shape: 'bell', accent: '#3899e2', from: FROM });
+    const motion = { progress: new Animated.Value(0) };
+    store.aimHandoff('doc', { x: 150, y: 60, width: 40, height: 40 }, motion);
+    expect(store.reaimHandoff('doc', { x: 120, y: 64, width: 28, height: 28 })).toBe(false);
+    store.landHandoff('doc');
+    expect(store.reaimHandoff('lingo', { x: 0, y: 0, width: 28, height: 28 })).toBe(false);
+    expect(store.reaimHandoff('doc', { x: 120, y: 64, width: 28, height: 28 })).toBe(true);
+    expect(store.currentHandoff().to).toEqual({ x: 120, y: 64, width: 28, height: 28 });
+    expect(store.currentHandoff().phase).toBe('rest');
+  });
+
+  it('measures a header mark that moves after landing, so the back flight leaves from where it is', () => {
+    nav.motion = { progress: new Animated.Value(0), closing: new Animated.Value(0) };
+    store.beginHandoff({ name: 'doc', shape: 'bell', accent: '#3899e2', from: FROM });
+    store.aimHandoff('doc', { x: 150, y: 60, width: 40, height: 40 }, nav.motion);
+    store.landHandoff('doc');
+    const view = render(<Screen track="a" />);
+    expect(store.currentHandoff().to).toEqual({ x: 150, y: 60, width: 28, height: 28 });
+    nav.rect = [102, 64, 28, 28];
+    view.rerender(<Screen track="a" />);
+    expect(store.currentHandoff().to.x).toBe(150);
+    view.rerender(<Screen track="b" />);
+    expect(store.currentHandoff().to).toEqual({ x: 102, y: 64, width: 28, height: 28 });
+  });
+
+  it('leaves a lift to its first layout: a slot not yet laid out does not drop the flight', () => {
+    nav.motion = { progress: new Animated.Value(0), closing: new Animated.Value(0) };
+    nav.layout = false;
+    nav.rect = [0, 0, 0, 0];
+    store.beginHandoff({ name: 'doc', shape: 'bell', accent: '#3899e2', from: FROM });
+    render(<Screen />);
+    expect(store.currentHandoff()?.phase).toBe('lift');
+  });
+
+  it('keeps the same flight when a landed mark is measured where it already rests', () => {
+    store.beginHandoff({ name: 'doc', shape: 'bell', accent: '#3899e2', from: FROM });
+    store.aimHandoff('doc', { x: 150, y: 60, width: 40, height: 40 }, { progress: new Animated.Value(0) });
+    store.landHandoff('doc');
+    const landed = store.currentHandoff();
+    expect(store.reaimHandoff('doc', { x: 150, y: 60, width: 40, height: 40 })).toBe(true);
+    expect(store.currentHandoff()).toBe(landed);
+  });
+
+  it('re-measures when a cancelled back flight settles, so a header that changed form meanwhile is found', () => {
+    nav.motion = { progress: new Animated.Value(0), closing: new Animated.Value(0) };
+    store.beginHandoff({ name: 'doc', shape: 'bell', accent: '#3899e2', from: FROM });
+    store.aimHandoff('doc', { x: 150, y: 60, width: 40, height: 40 }, nav.motion);
+    store.landHandoff('doc');
+    render(<Screen />);
+    act(() => store.flyBack('doc', nav.motion));
+    nav.rect = [90, 70, 28, 28];
+    act(() => store.landHandoff('doc'));
+    expect(store.currentHandoff().phase).toBe('rest');
+    expect(store.currentHandoff().to).toEqual({ x: 90, y: 70, width: 28, height: 28 });
+  });
+
   it('flies between the two marks’ centres and shrinks from the row size to the header size', () => {
     const path = store.flightPath(FROM, { x: 150, y: 60, width: 28, height: 28 }, 40, 28);
     expect(path).toEqual({ left: 28, top: 312, dx: 116, dy: -258, scale: 0.7 });
   });
 
-  it('lands at the size the header slot measures, the 48 pt hero on a phone, never the old 28', () => {
+  it('lands at the size the header slot measures, and at the resting hero size when it has none', () => {
     expect(store.landingSize({ x: 150, y: 60, width: 48, height: 48 })).toBe(48);
-    expect(store.landingSize({ x: 0, y: 0, width: 0, height: 0 })).toBe(MARK_SIZES.tile);
-    expect(store.landingSize(null)).toBe(MARK_SIZES.tile);
+    expect(store.landingSize({ x: 0, y: 0, width: 0, height: 0 })).toBe(MARK_SIZES.list);
+    expect(store.landingSize(null)).toBe(MARK_SIZES.list);
     expect(store.flightPath(FROM, { x: 150, y: 60, width: 48, height: 48 }, 40, store.landingSize({ width: 48 })).scale).toBe(1.2);
   });
 

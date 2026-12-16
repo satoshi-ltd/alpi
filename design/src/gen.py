@@ -690,18 +690,24 @@ def m_chat_header(title, accent, meta_html, two_pane=False, back=True, meta_item
                 f'<span style="display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px 0 6px; border-radius: 999px">{identity_glyph(title, accent, 28)}{app_name(title, 20, accent, "#ffffff")}{mi("chev-d", 16, "#6b6b6b")}</span>'
                 f'<span style="flex: 1"></span><button aria-label="Sessions" class="m-chrome">{mi("history", 20, "#454545")}</button>{more}{fade}</div>')
     sessions = f'<button aria-label="Sessions" class="m-chrome">{mi("history", 20, "#454545")}</button>'
-    return m_phone_header(identity_glyph(title, accent, 48), app_name(title, 16, accent, "#f2f2f2"), sessions + more, f"{title}, profile details", back, m_chat_details() if details_open else "", details_open)
+    return m_phone_header(identity_glyph(title, accent, 40), app_name(title, 16, accent, "#f2f2f2"), sessions + more, f"{title}, profile details", back, m_chat_details() if details_open else "", details_open)
 
 
-def m_phone_header(mark_html, name_html, actions_html, label, back=True, popover="", open_=False, pill_extra=""):
+def m_phone_header(mark_html, name_html, actions_html, label, back=True, popover="", open_=False, pill_extra="", compact=False, side=88):
     fade = '<div style="position: absolute; left: 0; right: 0; top: 100%; height: 16px; background: linear-gradient(#ffffff, transparent); pointer-events: none"></div>'
-    disc = lambda inner, side: f'<span style="position: absolute; {side}: 16px; top: 6px; {"max-width: 36%; " if side == "right" else ""}display: inline-flex; align-items: center; border-radius: 999px; background: #f2f2f2">{inner}</span>'
+    disc = lambda inner, side: f'<span style="position: absolute; {side}: 16px; top: {4 if compact else 2}px; {"max-width: 36%; " if side == "right" else ""}display: inline-flex; align-items: center; border-radius: 999px; background: #f2f2f2">{inner}</span>'
     back_html = disc(f'<button aria-label="Back" class="m-chrome">{mi("back", 20, "#141414")}</button>', "left") if back else ""
     pill_fill = "rgba(20,20,20,0.12)" if open_ else "#f2f2f2"
-    pill = (f'<span style="display: inline-flex; align-items: center; gap: 8px; min-height: 32px; max-width: 100%; box-sizing: border-box; padding: 0 12px; border-radius: 999px; background: {pill_fill}">'
-            f'<span role="button" aria-expanded="{"true" if open_ else "false"}" aria-label="{label}" style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{name_html}</span>{pill_extra}</span>')
-    hero = f'<span style="display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 100%">{mark_html}{pill}</span>'
-    return (f'<div style="position: relative; z-index: 2; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; padding: 4px 16px 8px; background: #ffffff">'
+    button = f'<span role="button" aria-expanded="{"true" if open_ else "false"}" aria-label="{label}" style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{name_html}</span>'
+    if compact:
+        pill = (f'<span style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; box-sizing: border-box; padding: 0 12px 0 8px; border-radius: 999px; background: {pill_fill}">'
+                f'{mark_html}{button}{pill_extra}</span>')
+        hero = f'<span style="align-self: stretch; display: flex; justify-content: center; min-width: 0; margin: 0 {side + 8}px 0 {52 if back else 8}px">{pill}</span>'
+    else:
+        pill = (f'<span style="display: inline-flex; align-items: center; gap: 8px; min-height: 32px; max-width: 100%; box-sizing: border-box; padding: 0 12px; border-radius: 999px; background: {pill_fill}">'
+                f'{button}{pill_extra}</span>')
+        hero = f'<span style="display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 100%">{mark_html}{pill}</span>'
+    return (f'<div style="position: relative; z-index: 2; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; padding: 4px 16px 4px; background: #ffffff">'
             f'{hero}{back_html}{disc(actions_html, "right")}{fade}{popover}</div>')
 
 

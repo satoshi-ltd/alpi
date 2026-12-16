@@ -844,7 +844,10 @@ def test_kit_views_draw_the_ds_v2_shell_on_both_clients():
     assert f"max-width: {t['stream']}px" in chat and "border-top" not in chat
     assert "background: #f2f2f2" in cb.d_user("hi") and "background" not in cb.d_assistant("hi", meta=False)
     phone_head = gen.m_chat_header("doc", "#3899e2", "")
-    assert "deepseek" not in phone_head and 'aria-label="doc, profile details"' in phone_head and 'width="48"' in phone_head and "min-height: 32px" in phone_head and "grid-template-columns" not in phone_head
+    assert "deepseek" not in phone_head and 'aria-label="doc, profile details"' in phone_head and 'width="40"' in phone_head and "min-height: 32px" in phone_head and "gap: 2px" in phone_head and "grid-template-columns" not in phone_head
+    import conversation_boards
+    row_head = conversation_boards.m_header("profile", compact=True)
+    assert 'width="28"' in row_head and "min-height: 44px" in row_head and 'aria-label="alpi, profile details"' in row_head
     roster = gen.m_roster_row("doc", "#3899e2", compact=False)
     assert f"min-height: {t['rowPhone']}px" in roster and "width: 40px; height: 40px" in roster
     assert gen.m_tiles().count("data-tile=") >= 2

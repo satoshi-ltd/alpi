@@ -14,6 +14,13 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.32 — 2026-12-16 — the chat header fits its space
+
+- The chat header is tighter at rest: the agent's mark is a little smaller and sits right on its name, giving the thread back 14 pt.
+- While the keyboard is up, in landscape and at the largest text sizes, the header folds into one row with the mark inside the name pill, giving the thread back 44 pt; it grows back when the keyboard leaves.
+- The change animates, and is instant with reduce motion.
+- Needs alpi v0.20.11 or newer, the same as v0.10.31; nothing here needs a newer daemon.
+
 ## v0.10.31 — 2026-12-13 — GPT-6.3 Astra
 
 - The OpenAI model picker offers GPT-6.3 Astra as the flagship, in place of GPT-6.2 Astra.

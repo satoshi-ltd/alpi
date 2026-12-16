@@ -2449,9 +2449,14 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   headers or pickers on either client, and none anywhere on the phone; the chat header and the composer fade into the stream
   with a gradient. On the phone the chat header has no bar: Back sits in a 44 pt disc and the other actions in one 44 pt capsule
   (Sessions and More; a workgroup's tasks button and More), both on the composer's `fill`; the agent's mark leads at
-  `MARK_SIZES.tile` (48) over its name in a 32 pt pill at the read size, with the flag and the read-aloud wave inside it, and
-  a tap on the mark or the name opens the details (a workgroup's hub, members, status and budget live there, not in a
-  meta line); the read-aloud wave and the flag stay outside that button. Two panes keep the row header. **Type**: six sizes (`typeLadder`, `--text-*`): meta 12 (times, counts, hints: the floor, nothing smaller
+  `MARK_SIZES.list` (40), `spaceMicro.tight` over its name in a 32 pt pill at the read size, with the flag and the
+  read-aloud wave inside it, and a tap on the mark or the name opens the details (a workgroup's hub, members, status and
+  budget live there, not in a meta line); the read-aloud wave and the flag stay outside that button. While the keyboard is
+  up, in landscape and above a 1.35 text scale (the system's times the app's; `useCompactHeader`) the header condenses into
+  one 44 pt row level with the discs, the mark at `MARK_SIZES.header` inside the pill, which takes the span between Back and
+  the measured capsule, and grows back when none holds; only that change animates, instant under reduce motion, and a landed
+  handoff re-measures the mark so the back flight leaves from where it now rests. A profile that is not ready keeps its meta
+  line under the pill in both forms. Two panes keep the row header. **Type**: six sizes (`typeLadder`, `--text-*`): meta 12 (times, counts, hints: the floor, nothing smaller
   ships), small 14 (descriptions, previews, section labels, chips), ui 15 (rows, buttons, menus, fields, settings labels),
   read 16 (messages and the composer), title 20 (screen, dialog and sheet titles, names in headers), display 28 (first run,
   empty states, the phone's large titles); the old names in `fontSizes` alias onto these six. Geist 400/500/600 for every
