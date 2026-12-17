@@ -166,7 +166,7 @@ export function CreateProfileSheet({ open, onClose }) {
               mono
               autoCapitalize="none"
               autoCorrect={false}
-              helper="Stored encrypted on the daemon's .env"
+              helper="Stored in the daemon's .env"
             />
             {providerId === 'openrouter' ? (
               <Field

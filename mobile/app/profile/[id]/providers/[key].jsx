@@ -111,7 +111,7 @@ export default function ProviderKey() {
     );
   }
 
-  // Encrypted keys are never echoed back — `profile.provider_keys` only tells us IF the env is set.
+  // Keys are never echoed back — `profile.provider_keys` only tells us IF the env is set.
   const isExisting = (profile?.provider_keys ?? []).some((k) => k.env === info.env);
   const trimmed = value.trim();
   const canSave = trimmed.length > 0;
@@ -183,7 +183,7 @@ export default function ProviderKey() {
           ) : null}
           <Text style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.sm, color: colors.ink3 }}>
             Get a key at <Text style={{ ...code(fonts, fontSizes.sm), color: colors.ink2 }}>{info.console}</Text>. Keys are
-            stored encrypted on the daemon's <Text style={{ ...code(fonts, fontSizes.sm), color: colors.ink2 }}>.env</Text>.
+            stored in the daemon's <Text style={{ ...code(fonts, fontSizes.sm), color: colors.ink2 }}>.env</Text>.
           </Text>
           <Button
             title={isExisting ? 'Save changes' : 'Add key'}
@@ -203,7 +203,7 @@ export default function ProviderKey() {
         title={`Remove ${info.env}`}
         body={
           <>
-            Clears <Code>{info.env}</Code> from the daemon's encrypted env. <Bold>Any model that needs this provider will stop working until you set it again.</Bold>
+            Clears <Code>{info.env}</Code> from the daemon's .env. <Bold>Any model that needs this provider will stop working until you set it again.</Bold>
           </>
         }
         expected={info.env}

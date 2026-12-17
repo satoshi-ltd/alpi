@@ -14,6 +14,13 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.34 — 2026-12-16 — an unchecked MCP server says so
+
+- Adding an MCP server now tells you when the daemon could not reach the malware lookup: the server is added, and the toast says it went in without the check instead of a plain "added".
+- Provider keys and MCP values are no longer described as "stored encrypted". The screens now say they are kept in the daemon's `.env`, which is a plain file only the daemon's user can read.
+- Pairing with a code for a connection that is past its end says the connection has ended, not that the link was already used.
+- The unchecked-server message needs alpi v0.20.13 or newer; with an older daemon nothing changes.
+
 ## v0.10.33 — 2026-12-16 — an ended connection says so
 
 - When a connection is past its end, the banner, the toast, the home header and the Connection sheet say it ended and that an admin can give it a new end. Before, they said it was disabled and asked to have it enabled, which was not the cure.

@@ -13,6 +13,7 @@ import { ConfirmDeleteAction, DialogFooter } from "../../../primitives/index.js"
 import styles from "../Settings.module.css";
 import { EMPTY, emptyLine } from "../../../../../common/emptyCopy.mjs";
 import { toastFailed } from "../../../../../common/toastSpec.mjs";
+import { mcpAddedToast } from "../../../../../common/mcpAdd.mjs";
 
 export function McpField({ profile, connectionId, onSaved }) {
   const [adding, setAdding] = useState(false);
@@ -179,7 +180,7 @@ function McpAddModal({ profile, connectionId, existingNames, onClose, onSaved })
         .split("\n")
         .map((l) => l.trim())
         .filter((l) => l && l.includes("="));
-      await invoke("mcp_add", {
+      const added = await invoke("mcp_add", {
         profile: profile.name,
         connectionId,
         name: trimmed,
@@ -187,7 +188,7 @@ function McpAddModal({ profile, connectionId, existingNames, onClose, onSaved })
         args: args.trim(),
         env: envPairs,
       });
-      notify({ title: "MCP server added", hint: trimmed, kind: "success" });
+      notify(mcpAddedToast(trimmed, added));
       onSaved();
     } catch (e) {
       notify(toastFailed("Couldn’t add the MCP server", e));

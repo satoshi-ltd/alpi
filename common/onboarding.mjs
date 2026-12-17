@@ -120,6 +120,7 @@ const UNREACHABLE = /unreachable|timed out|timeout|refused|network|connection (c
 
 export function pairingFailureKind(statusOrError) {
   const text = String(statusOrError?.message ?? statusOrError ?? "").toLowerCase();
+  if (/connection-expired|connection has ended/.test(text)) return "ended";
   if (statusOrError?.code === -32011 || /pairing-(used|expired|invalid)|-32011/.test(text)) return "link-used";
   if (text === "ended" || /connection-disabled \(ended\)/.test(text)) return "ended";
   if (text === "disabled" || /connection-disabled/.test(text)) return "disabled";

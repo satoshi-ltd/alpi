@@ -11,6 +11,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     App, AppHandle, Emitter, Manager,
 };
+use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
 
 const SNAPSHOT_CAP_BYTES: usize = 64 * 1024;
 
@@ -31,7 +32,11 @@ const TRAY_22: [&[u8]; 4] = tray_set!("22");
 const TRAY_24: [&[u8]; 4] = tray_set!("24");
 const TRAY_32: [&[u8]; 4] = tray_set!("32");
 const TRAY_36: [&[u8]; 4] = tray_set!("36");
-const TOGGLE_ACCELERATOR: &str = "CmdOrCtrl+Shift+A";
+const TOGGLE_ACCELERATOR: &str = "Super+Shift+A";
+
+pub fn toggle_shortcut() -> Shortcut {
+    Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::KeyA)
+}
 
 #[derive(Default)]
 struct TrayState {
@@ -454,6 +459,12 @@ mod tests {
 
     fn facts(value: Value) -> Facts {
         serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn the_open_item_names_the_shortcut_that_is_registered() {
+        use std::str::FromStr;
+        assert_eq!(Shortcut::from_str(TOGGLE_ACCELERATOR).unwrap(), toggle_shortcut());
     }
 
     #[test]

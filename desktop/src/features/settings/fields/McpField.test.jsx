@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 
-const h = vi.hoisted(() => ({ invoke: vi.fn() }));
+const h = vi.hoisted(() => ({ invoke: vi.fn(), notify: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
-vi.mock("../../../primitives/Notification.jsx", () => ({ useNotify: () => () => {} }));
+vi.mock("../../../primitives/Notification.jsx", () => ({ useNotify: () => h.notify }));
 
 import { McpField } from "./McpField.jsx";
 
@@ -60,5 +60,16 @@ describe("McpField — every daemon call is scoped to the connection", () => {
       "mcp_add",
       expect.objectContaining({ profile: "work", name: "fs", command: "uvx", connectionId: CONN }),
     );
+  });
+
+  it("says so when the daemon could not run the malware check", async () => {
+    h.notify.mockReset();
+    h.invoke.mockImplementation(async (cmd) => (cmd === "mcp_add" ? { ok: true, warnings: ["⚠ OSV unreachable"] } : []));
+    render(<McpField profile={{ name: "work", mcps: [] }} connectionId={CONN} onSaved={() => {}} />);
+    await act(async () => { fireEvent.click(screen.getByText("Add MCP")); });
+    fireEvent.change(screen.getByPlaceholderText("github · notion · linear"), { target: { value: "fs" } });
+    fireEvent.change(screen.getByPlaceholderText("npx · uvx · python · /path/to/server"), { target: { value: "npx" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add" })); });
+    expect(h.notify).toHaveBeenCalledWith(expect.objectContaining({ title: "fs added without the malware check", kind: "info" }));
   });
 });

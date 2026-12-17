@@ -116,7 +116,7 @@ export default function ProvidersList() {
 
         <View style={{ height: 16 }} />
         <Text style={{ paddingHorizontal: space.s7, fontFamily: fonts.sans.regular, fontSize: fontSizes.xs, color: colors.ink3, lineHeight: fontSizes.xs * 1.5 }}>
-          Cloud keys are stored encrypted on the daemon's <Text style={{ color: colors.ink2 }}>.env</Text>. Ollama URLs must be reachable from the daemon host, not from this phone.
+          Cloud keys are stored in the daemon's <Text style={{ color: colors.ink2 }}>.env</Text>. Ollama URLs must be reachable from the daemon host, not from this phone.
         </Text>
       </ScrollView>
     </SafeAreaView>

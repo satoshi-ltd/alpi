@@ -37,6 +37,8 @@ describe("onboarding copy", () => {
     expect(pairingFailureKind(new Error("Too many authentication attempts from this IP"))).toBe("rate-limited");
     expect(pairingFailureKind("websocket closed by daemon (1013 auth-rate-limited)")).toBe("rate-limited");
     expect(pairingFailureKind("alp -32011: pairing-invalid")).toBe("link-used");
+    expect(pairingFailureKind("alp -32011: connection-expired — connection has ended")).toBe("ended");
+    expect(pairingFailureKind(Object.assign(new Error("connection-expired"), { code: -32011 }))).toBe("ended");
     expect(pairingFailureKind(new Error("boom"))).toBe("unknown");
   });
 

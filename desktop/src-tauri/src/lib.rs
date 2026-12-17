@@ -15,7 +15,7 @@ use std::thread;
 
 use tauri::menu::{AboutMetadataBuilder, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::Manager;
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_dialog::DialogExt;
 
 fn active_chats() -> &'static Mutex<HashMap<String, String>> {
@@ -2354,7 +2354,7 @@ async fn mcp_add(
     args: String,
     env: Vec<String>,
     connection_id: Option<String>,
-) -> Result<(), String> {
+) -> Result<serde_json::Value, String> {
     let args_vec: Vec<String> = if args.trim().is_empty() {
         vec![]
     } else {
@@ -2369,18 +2369,19 @@ async fn mcp_add(
             env_map.insert(k.trim().to_string(), serde_json::Value::String(v.trim().to_string()));
         }
     }
-    alp_call_async_for(
-        connection_id,
-        "host.mcp.add",
-        serde_json::json!({
-            "profile": profile,
-            "name": name,
-            "command": command,
-            "args": args_vec,
-            "env": env_map,
-        }),
-    )
+    let params = serde_json::json!({
+        "profile": profile,
+        "name": name,
+        "command": command,
+        "args": args_vec,
+        "env": env_map,
+    });
+    tauri::async_runtime::spawn_blocking(move || match connection_id.as_deref() {
+        Some(cid) => host_client::call_for(cid, "host.mcp.add", params),
+        None => host_client::call("host.mcp.add", params),
+    })
     .await
+    .map_err(|e| format!("host.mcp.add: {e}"))?
 }
 
 #[tauri::command]
@@ -4416,7 +4417,7 @@ fn settings_menu_nav(visible: bool, focused: bool, minimized: bool) -> &'static 
 }
 
 pub fn run() {
-    let toggle_shortcut = Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::KeyA);
+    let toggle_shortcut = tray::toggle_shortcut();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {

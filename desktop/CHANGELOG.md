@@ -11,6 +11,13 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.42 — 2026-12-16 — an unchecked MCP server says so
+
+- Adding an MCP server now tells you when the daemon could not reach the malware lookup: the server is added, and the toast says it went in without the check instead of a plain "added".
+- On Windows the tray's Open Alpi item shows the shortcut that really opens the app (the Windows key with Shift+A). It used to show Ctrl+Shift+A, which did nothing.
+- Pairing with a code for a connection that is past its end says the connection has ended, not that the link was already used.
+- The unchecked-server message needs alpi v0.20.13 or newer; with an older daemon nothing changes.
+
 ## v0.10.41 — 2026-12-16 — shortcuts use your platform's key
 
 - On macOS only ⌘ triggers app shortcuts. Ctrl+K, Ctrl+N, Ctrl+F and the rest edit text in the composer again instead of opening the palette, a new session or the search.

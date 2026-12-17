@@ -6,6 +6,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { KeyboardPane } from '../../../../src/components/KeyboardPane';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { space } from '../../../../src/theme/tokens';
+import { mcpAddedToast } from '../../../../../common/mcpAdd.mjs';
 
 import { Button } from '../../../../src/components/Button';
 import { Field } from '../../../../src/components/Field';
@@ -65,14 +66,14 @@ export default function NewMcp() {
     if (!ready) return;
     setBusy(true);
     try {
-      await call('host.mcp.add', {
+      const added = await call('host.mcp.add', {
         profile: id,
         name: trimmedName,
         command: trimmedCmd,
         args: splitArgs(argsRaw),
         env: parseEnv(envRaw),
       });
-      toast({ title: 'MCP server added', hint: trimmedName, kind: 'success' });
+      toast(mcpAddedToast(trimmedName, added));
       askBack.leave();
     } catch (e) {
       toast(toastFailed('Couldn’t add the MCP server', e));
@@ -139,7 +140,7 @@ export default function NewMcp() {
             mono
             autoCapitalize="none"
             autoCorrect={false}
-            helper="env values are stored encrypted on the daemon and never read back"
+            helper="Values are kept in the profile’s .env on the daemon and never read back"
           />
         </ScrollView>
       </KeyboardPane>
