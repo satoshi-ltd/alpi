@@ -1,6 +1,6 @@
 # alpi roadmap
 
-Updated 2026-12-09. Current versions live in the changelogs. The Queue runs top to bottom; the creator
+Updated 2026-12-16. Current versions live in the changelogs. The Queue runs top to bottom; the creator
 approves the next tasks from Proposed.
 
 This is the task pool. [ARCHITECTURE.md](ARCHITECTURE.md) owns current state and
@@ -10,7 +10,7 @@ and [mobile/CHANGELOG.md](../mobile/CHANGELOG.md) record what each version shipp
 
 ## How this file works
 
-Every task is one entry that one commit per product it releases can finish, with fixed fields
+Every task is one entry that one commit can finish, with fixed fields
 (decisions only need their question):
 
 - **ID** — stable, never reused. Keep an existing ID when ARCHITECTURE, a
@@ -19,8 +19,7 @@ Every task is one entry that one commit per product it releases can finish, with
   [design/](../design/)), `verify` (evidence from a real device or environment),
   `deploy` (build, install or roll out outside the repository) or `decision`.
 - **product** — `alpi`, `desktop`, `mobile`, `common` or `design`, one or more. A
-  task that releases several products ships one commit per product, daemon first;
-  a `common/` change releases both clients.
+  task ships as one commit whatever it releases; a `common/` change releases both clients.
 - **owner** — `agent` (finished in the repository and proved with tests) or
   `creator` (@soyjavi: an EAS build, a device check, a fleet deploy, credentials
   or a product choice).
@@ -62,12 +61,11 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 - **The roadmap was cut on 2026-12-02.** Every entry was checked against the code; what stayed is work that moves
   the product or a fault a user or an operator meets. A task that shaves milliseconds, tidies code, hardens against
   someone who already owns the machine or polishes what nobody notices goes to Discarded, not to Proposed.
-- **Four lines, in this order.** The unattended agent (a profile wakes on an event, asks and waits, and keeps its
-  thread). Connectors without Node (a remote MCP server by address, the calendar first). ALP ready for real networks
-  (pairing by link, one port per daemon, the confinement faults closed first). Every model family works as well as
-  the one the fleet runs. Nothing is approved by being listed; the creator moves each task to Queue.
-- **Faults ride along.** The faults under Proposed are ordered inside their group. The ones that guard a line go
-  before it: the ALP confinement before pairing.
+- **Three lines, in this order.** The unattended agent (an action that leaves the machine passes a gate). Connectors
+  without Node (a remote MCP server by address). Every model family works as well as the one the fleet runs. ALP for
+  two owners left the roadmap on 2026-12-16 and returns when a second owner is about to pair. Nothing is approved by
+  being listed; the creator moves each task to Queue.
+- **Faults ride along.** A fault a user meets goes ahead of a feature.
 - **Chat platforms stay out of the core.** The decision of v0.10 stands. Code that talks to a profile from a chat
   service is a host-plane client with a member token ([INTEGRATIONS.md](INTEGRATIONS.md)), outside this repository.
 - **The clients keep their own versions.** Desktop and mobile release only when their shipped code changes. Any
@@ -77,7 +75,19 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-Empty. v0.20 merged to `main` on 2026-12-08 and shipped as alpi 0.20.8, desktop 0.10.36 and mobile 0.10.27.
+- **MCP.REMOTE** — A remote MCP server over HTTP, signed in with OAuth
+  `feature · alpi, desktop, mobile · agent · normal`
+  note: the client speaks stdio only (`mcp/client.py`); a remote endpoint goes through `mcp-remote` and Node. The
+  streamable-HTTP transport is `httpx`, already a dependency. Sign-in generalises the three flows of
+  `mail/gmail_auth.py` (loopback, pasted URL, loopback run by the client through `host.*`), today written for
+  Gmail only. Tokens live in the profile's `secrets/` and never reach a tool result. A remote server has no code to
+  scan, so its tool descriptions are pinned when the owner adds it and a change is reported before the tools are
+  offered again. It waits for `DECIDE.3`: more accounts in reach only behind the gate.
+  accept: a server added by URL lists and calls its tools with no Node on the machine; the three sign-in flows work
+  for it; a changed description withholds that server's tools until the owner accepts it; an older daemon answers
+  `-32601` and the apps hide the option.
+  scope (2026-12-02): First cut: the HTTP transport with a fixed token, no Node; OAuth is the second commit. It
+  does not wait for DECIDE.3: a stdio server behind `mcp-remote` already reaches the same accounts today.
 
 ## In progress
 
@@ -89,7 +99,9 @@ At most one agent task.
 
 - **MOB.CLIENT-VERIFY** — Streaming, reconnection and the app lock behave on a phone
   `verify · mobile · creator · normal`
-  depends: MOB.PERF-STREAM, MOB.PROBE-FLICKER, MOB.SEC-LOCK
+  note: dropped frames seen here reopen MOB.PERF-STREAM (discarded on 2026-12-16 for lack of a measurement).
+  note: also judge the chat header folding with the keyboard (mobile v0.10.32): only the header box animates, its
+  contents and the thread snap, and the hero remounts on each flip. A visible jump becomes a task.
   accept: on an iOS and an Android build: a long answer streams without dropped frames in the header and composer;
   with the daemon stopped the banner stays put and returns to online when it is back; a turn interrupted by a
   network drop comes back whole; a notification action asks for the lock, and the app locks after five minutes
@@ -115,99 +127,15 @@ At most one agent task.
   counts deletes in place and holds its window while fanned; VoiceOver and TalkBack read each new toast once and offer
   Dismiss; the cards lift and fade on the springs and reduce motion shows them at once.
 
-- **ALPI.PERF-MEMORY-VERIFY** — The deployed daemon's memory, measured
-  `verify · alpi · creator · normal`
-  note: a daemon serving nine profiles and about 7,400 sessions measured 838 MB resident with 53 threads.
-  `uv run python scripts/measure_daemon_memory.py` rebuilds that shape in a temporary home (nine profiles, 7,400
-  sessions, 98 MB on disk) and drives listing, summaries and session reads. On 2026-12-07 on macOS: 26 MB bare,
-  220 MB after importing the engine (about 194 MB, most of it litellm, once per process), 291 MB after the load,
-  of which Python traces 21 MB. The session row cache holds about 1.3 KB per session (about 10 MB for 7,400,
-  at most about 42 MB at its 32,768-row cap), the summary cache one entry per connection, device and profile, the
-  payload cache eight transcripts. So the gap to 838 MB is native: allocator arenas across threads, the embedding
-  model, the browser and whatever the fleet's own profiles load.
-  accept: resident memory of the fleet daemon before and after a restart with `MALLOC_ARENA_MAX=2`, and the sizes
-  of the largest session transcripts and of the hub transcripts, read on the daemon itself; DAEMON.PAYLOAD-BYTES
-  and DAEMON.HUB-CACHE are promoted or discarded on those figures.
-
 - **MOB.SDK-58-VERIFY** — The SDK 58 build behaves on iOS and Android
   `verify · mobile · creator · normal`
   depends: MOB.SDK-58
   accept: an EAS build of each platform installs over the SDK 55 build, keeps the pairing, and the chat, its marks'
   motion, notifications, the camera pairing and the fold layout behave as before.
 
-- **SCHED.TZ-APPS** — Decide how the apps show and set a job's time zone
-  `decision · desktop, mobile · creator · normal`
-  note: the daemon, the `schedule` tool and the console carry `tz` (`host.schedule.set_tz`, `alpi schedule tz`),
-  and `host.schedule.list` returns it. The job detail of both apps does not show or edit it yet; a control there
-  starts as a drawing on the Proposals page.
-  accept: the creator draws or approves the job-detail control; it then enters Queue as its own interface task,
-  set through `host.schedule.set_tz` and hidden on `-32601`.
-
-### Deployments and settings
-
-- **DEPLOY.V020-FLEET** — What 0.20 changes on the deployed daemons, checked before the upgrade
-  `deploy · alpi · creator · high`
-  note: read on 2026-12-06 from the run journals of 30 days on the fleet daemon (0.19.x) and on the workgroup
-  daemon, against every bullet the branch collected before the release (`07970097:CHANGELOG.md`). Nothing there fails on 0.20. One behaviour changes:
-  the `workflow` tool is removed. Of its 147 calls on the fleet daemon in the window, 126 succeeded; of the 21
-  failures, 18 were denied tools (mostly `terminal`) reached through it, 2 a malformed call and 1 a skill script
-  of its own, none a fault of `workflow`. One profile made 88 of the calls, all successful, as a way around its
-  direct `skill` runs failing (32 % since 2026-12-04 ~17:00 UTC on 0.19.66); on 0.20 `skill_run` serves those
-  runs directly, and one reply already carries several calls (read-only ones overlap; `skill` runs stay serial,
-  as they were inside `workflow`).
-  Checked and unaffected: no command or skill script writes `schedule/` or calls `alpi schedule` from a shell;
-  no reply ran more than 32 calls except one of 39; the same call repeated inside one reply appears 5 times
-  (read-only or idempotent); every workgroup member has a subscription, so the workgroup tools stay offered; no
-  job named the `workflow` tool. Every profile pays one uncached first turn.
-  Changes that landed later the same day and also reach the fleet: shell commands run under bash in the Docker
-  image (on the workgroup daemon 25 of 63 failed `terminal` calls of one profile were `Bad substitution`; a
-  command that relied on `sh`'s `echo` expanding `\n` now needs `printf`); a shell command that names a
-  credential file (`~/.kube/config`, `~/.docker/config.json`, a history file) is refused, and none of the
-  workgroup daemon's 1,830 shell commands of 30 days does, while the fleet daemon was not checked (its AWS session
-  had expired); stored sessions are redacted again on their next save; desktop builds from this branch reload
-  after an events gap, older ones reconnect as before. The OS sandbox changes do not apply: no deployed daemon
-  runs it.
-  observed (2026-12-09): the fleet daemon runs 0.20.8 since 2026-12-08 14:24 UTC. Its first 11.3 hours against the
-  same hours a day earlier on 0.19.66: 479 runs against 484, none failed on either side; tool calls failing 0.4 %
-  against 5.0 %, the curator's `skill` calls 2 of 1,858 against 264 of 2,064 (no argument refusal, no failed
-  booking script); the curator's pass 5 % cheaper and 8 % faster; no `credential path` refusal. The only tool
-  failing more often is Lobby's own 500-character limit on `lobby_ask_hotelier` reasons, which every pass resends
-  shorter; the skill now aims at 400. The atlas daemons run 0.20.8; casa's stay on 0.19 until the machine moves
-  (planned 2026-12-11/12).
-  accept: that profile's skill runs succeed through `skill_run` in its first hour on 0.20; after the upgrade
-  `alpi digest` shows no new failing tool on either daemon for a day (an old session that still names `workflow` gets
-  `unknown tool`, which is expected), and no `credential path` refusal appears
-  in the fleet daemon's journals.
-
-- **SEC.REPO-GOVERNANCE** — GitHub controls for the release chain
-  `chore · alpi · creator · high`
-  note: report SUPPLY-1, 2, 4, 5. The repository half (every action pinned to a full SHA) ships on the `v0.20`
-  branch; what is left here are GitHub settings. Turn on `sha_pinning_required` and
-  `allowed_actions: selected`, add a ruleset on `main` and on the four tag patterns, immutable
-  releases, an `environment: release` with a reviewer for the signing and publishing jobs, secret scanning and
-  push protection, and a root `SECURITY.md`.
-  accept: `gh api` shows each control on; a release still publishes end to end.
-  scope (2026-12-02): Only secret scanning with push protection and protected release tags; a ruleset with
-  reviewers on `main` would stop the autonomous loop.
-  observed (2026-12-06): a push to `v0.20` with a test string shaped like a provider key was refused with
-  `GH013 … GITHUB PUSH PROTECTION`, while the repository's own `security_and_analysis` reports secret scanning
-  and push protection disabled: the block comes from a rule above the repository (organization), which the
-  agent's token cannot list. Whether that covers every pattern and the release tags is not known.
-
-- **OPS-RETENTION** — Run journals and sessions have a retention window on every daemon
-  `deploy · alpi · creator · normal`
-  note: the daemons keep every run journal forever unless a profile sets `retention`; the busiest fleet holds
-  about 2 GB of them. From alpi 0.18.2 the apps and `alpi setup` store the window as a number; earlier
-  daemons need a hand edit of `config.yaml`.
-  accept: every deployed daemon has `retention.runs_days` and `retention.sessions_days` at the creator's chosen
-  values (root config, or per profile where they differ) and the next daily sweep removes the older journals.
-
 ## Proposed
 
-### 1. The unattended agent
-
-Since alpi 0.19.62 a script job can wake a turn (`then`), a job can keep its own thread (`thread`) and a
-scheduled run can ask the owner and wait for the answer. What is left, in the order it would be approved:
+Parked on 2026-12-16: worth doing, not now. Each says what it waits for.
 
 - **DECIDE.3** — An action that leaves the machine passes the gate
   `feature · alpi · agent · high`
@@ -221,176 +149,6 @@ scheduled run can ask the owner and wait for the answer. What is left, in the or
   the audit trail records who approved; a profile with no policy behaves as today; console parity.
   scope (2026-12-02): First cut: `email` send, reply and forward in unattended turns only. Browser and MCP actions
   follow only if that proves the gate.
-
-- **DECIDE.WG** — A workgroup turn can ask and wait
-  `feature · alpi · agent · normal`
-  note: a scheduled run parks `ask_user` and a command that needs approval ([parked.py](../alpi/parked.py)) and a
-  follow-up run carries the answer. A workgroup turn is the other unattended surface and still gets the fallback
-  string and the refusal: its follow-up has no job to belong to, so the answer has to wake the member the way a post
-  does.
-  accept: a workgroup member turn that asks or hits a caution-class command files one request and posts that it is
-  waiting; the owner's answer wakes that member with the question and the answer, and an approved command runs once;
-  an unanswered request leaves the phase as it is today; tests for both kinds and for the expiry.
-
-- **WG.REPEAT** — A pipeline repeats itself until a command reports the work finished
-  `feature · alpi · agent · normal`
-  note: repeated pipeline triggers currently need an operator or an external polling script.
-  `repeat: {until: {argv, cwd}, max_runs}` on a pipeline's first step is a candidate design,
-  not a supported recipe field. Keep the implementation inside the existing admission, gate
-  and workgroup lifecycle instead of adding a second scheduler.
-  accept: after a completed run the daemon evaluates the finish command (exit 0 finished,
-  1 repeat, anything else blocked), re-queues within normal admission and persists only the
-  progress needed to avoid handling the same run twice. A finite cap, a blocked run, pause/remove
-  and command timeout stop further automatic launches; restart between completion and re-queue
-  never duplicates a run. CLI/TUI expose progress, stop reason and manual controls through the
-  canonical host state; new fields are optional for existing desktop/mobile clients. Tests cover
-  finish, repeat, failure, cap, pause/remove, command timeout, cancellation and restart boundaries.
-  Document opt-in syntax, minimum daemon version and recovery in WORKGROUPS and its reference.
-
-- **MEM.PROMOTE-APPS** — Memory candidates can be reviewed where the owner is
-  `feature · alpi, desktop, mobile · agent · low`
-  note: compaction queues candidate facts and only `alpi memory promote` applies them, so on a daemon nobody opens a
-  console for, the queue fills and expires. A host verb lists, applies and discards candidates, with the same
-  checks as the console command, and the TUI gains the same.
-  accept: an applied candidate goes through the dedup and safety scan of `memory add`; a member connection cannot
-  call the verb; an older daemon answers `-32601` and the apps hide the list.
-
-### 2. Connectors without Node
-
-alpi reaches the outside through its own tools, on-demand email and stdio MCP servers. A remote MCP server needs
-`mcp-remote` and Node today, and there is no calendar at all.
-
-- **MCP.REMOTE** — A remote MCP server over HTTP, signed in with OAuth
-  `feature · alpi, desktop, mobile · agent · normal`
-  note: the client speaks stdio only (`mcp/client.py`); a remote endpoint goes through `mcp-remote` and Node. The
-  streamable-HTTP transport is `httpx`, already a dependency. Sign-in generalises the three flows of
-  `mail/gmail_auth.py` (loopback, pasted URL, loopback run by the client through `host.*`), today written for
-  Gmail only. Tokens live in the profile's `secrets/` and never reach a tool result. A remote server has no code to
-  scan, so its tool descriptions are pinned when the owner adds it and a change is reported before the tools are
-  offered again. It waits for `DECIDE.3`: more accounts in reach only behind the gate.
-  accept: a server added by URL lists and calls its tools with no Node on the machine; the three sign-in flows work
-  for it; a changed description withholds that server's tools until the owner accepts it; an older daemon answers
-  `-32601` and the apps hide the option.
-  scope (2026-12-02): First cut: the HTTP transport with a fixed token, no Node; OAuth is the second commit. It
-  does not wait for DECIDE.3: a stdio server behind `mcp-remote` already reaches the same accounts today.
-
-- **HOST.MCP-ADD-CHECKS** — An MCP server added from an app is checked like one added in the console
-  `bug · alpi · agent · normal`
-  note: read. `alpi mcp add` runs the malware lookup for an `npx` package; `host.mcp.add` stores whatever it is sent
-  and starts nothing (`host/config.py:507-531`). Its `env` may hold a literal secret in `config.yaml`.
-  accept: both paths run one function; the app is told what the check found before the server is saved; a literal
-  value in `env` is refused in favour of an `env:NAME` reference.
-
-- **CONN.CALENDAR** — A profile reads the owner's calendar
-  `feature · alpi · agent · normal`
-  depends: MCP.REMOTE
-  note: alpi has no calendar of any kind: no tool, no Google Calendar, no CalDAV, no ICS. The first connector to
-  prove the line is read access, so a briefing or a watch can name today's meetings. Two routes exist and the task
-  picks the smaller one that works: a remote calendar MCP server through MCP.REMOTE, or the Calendar read scope on
-  the Gmail sign-in the profile already has ([gmail_auth.py](../alpi/mail/gmail_auth.py) asks only for Gmail
-  scopes today).
-  accept: a profile lists the events of a day and of the next seven from a real account, in a chat turn and in a
-  scheduled one; the setup is reachable from `alpi setup` and from the apps; nothing writes to the calendar
-  (creating or changing an event waits for DECIDE.3); a test with a recorded reply covers an all-day event, a
-  recurring one and a second time zone.
-
-- **SECRET.REF** — The browser types a secret by name, on the site it belongs to
-  `feature · alpi · agent · normal`
-  note: `browser(action="type")` takes the literal text, so a password passes through the model's context, the
-  provider and the session. `type` accepts `secret: <name>`; the harness fills the field from the profile's
-  secrets, only when the page's origin is the one stored with that secret, and masks it in snapshots and traces.
-  accept: the secret's value appears in no tool argument, result, snapshot, trace or session; typing it on another
-  origin is refused and says why.
-
-### 3. ALP ready for real networks
-
-The protocol holds: identity, Noise transport, signed envelopes, per-peer tool policy, workgroups. What keeps two
-owners from using it is the friction of pairing and a few confinement faults, not missing verbs. No new protocol
-version: a peer that does not know a `v` drops it in silence, so additions are optional parameters.
-
-- **SEC.ALP-CONFINE** — ALP files, blobs and envelopes are confined before any peer is paired
-  `bug · alpi · agent · normal`
-  note: report ALP-1 to ALP-6; nothing on the fleet has peers or workgroups yet.
-  accept: `workgroup_file list` prints only names that pass the plain-name check the receiver applies to a fetched
-  file; a file fetched without `dest` cannot land in the workspace root under a name a tool loads by itself
-  (`conftest.py`, `.envrc`, `.npmrc`: a subfolder, or no leading dot); a file stored before 0.19.44 with a `\` in
-  its name is still listed and can be removed; blobs have a per-profile quota, a TTL sweep and an in-flight cap per
-  sender; `envelope.verify` raises
-  `EnvelopeError` for malformed fields; `_append_marker` takes the transcript lock; continuation requests need an
-  existing part; a Noise identity that does not match the envelope sender is cut before dispatch.
-  scope (2026-12-02): What is left: a quota and a lifetime for blobs, a `get` without `dest` landing under a
-  hub-given name in the workspace root, and `envelope.verify` raising on a malformed `ts` or `sig`. The Noise
-  identity check and the name validation are done.
-
-- **ALP.PAIR-LINK** — Two alpis pair with a link or a QR code
-  `feature · alpi, desktop, mobile · agent · normal`
-  depends: SEC.ALP-CONFINE
-  note: pinning a peer today means copying a base64 public key and a `host:port` by hand on both sides
-  ([cli.py](../alpi/cli.py) `peers add`; the pending invites of [ALP.md](ALP.md) are only a local file). Devices
-  already pair with a link and a QR. A peer link carries the same three things (id, public key, address) and both
-  owners still confirm: nothing is discovered and the wire does not change.
-  accept: `alpi peers invite` prints a link and a QR, `alpi peers accept <link>` pins the peer after showing its key
-  fingerprint, and the other side sees a pending invite it confirms; the apps offer both steps over `host.peers.*`;
-  an expired or altered link is refused; tests cover both directions, a link for an unreachable address and a
-  second use of the same link.
-
-- **ALP.ONE-PORT** — Every profile of a daemon is reachable on one port
-  `feature · alpi · agent · normal`
-  depends: SEC.ALP-CONFINE
-  note: only the default profile listens on TCP; a named profile needs its own port in its own config
-  ([ALP.md](ALP.md), [CONFIG.md](CONFIG.md)), so a machine with several profiles is several addresses to open and
-  to hand out. The local Unix socket already routes by `alp.to`.
-  accept: one listener per daemon accepts a Noise session for any of its profiles and routes it by the recipient
-  key; a profile with its own port keeps working; a peer pinned with the old address still connects; tests cover two
-  profiles behind one port, an unknown recipient and a profile that left.
-
-- **ALP.PEER-BUDGET** — A peer's budget is enforced or removed
-  `bug · alpi · agent · normal`
-  note: read. `Peer.budget` is stored and shown (`alp/peers.py:74`) and nothing reads it; only the callee's own
-  daily budget stops a peer's request.
-  accept: a peer over its budget is refused with a reason, or the field leaves the file, the wizard and the docs.
-  scope (2026-12-02): Smallest fix: remove the field from the file, the wizard and the docs, since nothing reads it.
-
-- **WG.ORIGIN-WIRE** — A post that arrives over the wire without a claim counts as admin's
-  `bug · alpi · agent · normal`
-  note: SCOPE.11 stamps the fence of every post a caller on this daemon makes and lets another daemon's profile
-  claim one, but a peer that posts to the hub directly (not through a turn here) carries no claim, and the hub
-  cannot verify what authority that profile's turn ran under. Its post wakes turns as admin. The same claim lets
-  any member of a workgroup degrade the turns its post wakes: a `peer` claim takes `terminal` away from a pipeline
-  owner, and an empty `allow` leaves only `workgroup_post`.
-  promote when: a hub takes posts from profiles on daemons the creator does not run, or the creator asks for it.
-  accept: the hub derives the origin of a wire post from the posting peer's record (`tools.allow` absent means
-  fenced) instead of trusting the claim alone, with a per-member way to trust a profile fully so local
-  multi-profile pipelines keep working; tests cover a local trusted member, an untrusted one and a forged claim.
-  scope (2026-12-02): Includes the self-declared cost and budget between owners (former WG.SELF-DECLARED) and read
-  access for untrusted participants (former ALP.READ). Waits for a workgroup shared between two owners.
-
-- **POL.2** — A member connection can carry the tool policy a peer carries
-  `feature · alpi · agent · low`
-  note: a member device runs and invokes the profile's skills since v0.17.1 and is otherwise fenced; an ALP peer
-  can already carry `tools.allow` (names, `*` patterns, `tool:action`) that replaces the fence with an exact list,
-  but a member connection cannot. A profile that untrusted members drive has no way to open one skill and close
-  another.
-  promote when: a profile is driven by members who are not trusted with every mode of its skills.
-  accept: a connection record takes the same `tools.allow` grammar as a peer and replaces the member fence with
-  exactly that list, nested execution included; a connection without it behaves as today; the setting is in the
-  takes-effect table of [CONFIG.md](CONFIG.md) and next to the member fence in [SECURITY.md](SECURITY.md); tests
-  drive a member through a granted and an ungranted tool.
-
-- **OUT.OWN** — A member rereads and edits its own earlier outputs
-  `feature · alpi · agent · low`
-  note: since SCOPE.12 a fenced turn (member device, peer without `tools.allow`) reaches `out/` only for files it
-  creates in that turn or its skill produces; the next turn cannot reread, edit or attach them, because `out/`
-  carries no owner and the only ownership records are the sessions' offered paths, which cost a session scan per
-  file check.
-  promote when: members ask the agent to revise or resend a document it made for them earlier.
-  accept: a fenced turn reads, edits and attaches the files its own connection produced in earlier turns (its
-  device too under `session_scope: device`) and still none another connection produced; no new persisted state
-  beyond what ownership needs, named in the change; tests cover two connections on one profile.
-
-### 4. Every model family
-
-The fleet runs one family; most users will run another.
 
 - **HARN.REASONING-FAMILIES** — The model's reasoning survives a tool call on Anthropic, Gemini and OpenAI
   `feature · alpi · agent · low`
@@ -409,81 +167,13 @@ The fleet runs one family; most users will run another.
   returned them; a moving cache marker on the last message and mid-history notes sent as `user` for those families;
   a fake-provider test for each shape; a live `pytest --llm` case on the family that promoted it.
 
-### Faults
-
-#### Unattended runs
-
-- **WG.POST-EINVAL** — Where a workgroup post's `[Errno 22]` comes from is not known
-  `bug · alpi · agent · low`
-  note: a deployed workgroup daemon showed 4 posts in 30 days failing with `[Errno 22] Invalid argument`, and its
-  service log shows the same error on `run settlement failed` lines, so it rises on the way to the hub, not in
-  the member's own files (the data volume is ext4). Nothing in [client.py](../alpi/alp/client.py) or
-  [workgroup_client.py](../alpi/alp/workgroup_client.py) obviously raises EINVAL and it was not reproduced. Since
-  0.20 both places log the traceback of an OS error, so the next occurrence names the call. The hub also stores a
-  post without deduping by turn, so a retry after a lost reply posts twice; the member is now told not to retry.
-  promote when: a traceback from a deployed daemon on 0.20 or later is at hand.
-  accept: the call that raises it is named and fixed; a test.
-
-#### The daemon at fleet scale
-
-- **DAEMON.PAYLOAD-BYTES** — The session payload cache is bounded by bytes, not only by count
-  `bug · alpi · agent · low`
-  note: `_payload_cache` ([sessions.py](../alpi/host/sessions.py)) keeps the last eight parsed transcripts whatever
-  their size, and a parsed transcript weighs about what its file does (an 11.1 MB transcript parsed by
-  `json.loads` and `normalize_payload` traced 11.3 MB on 2026-12-07), so eight long sessions read from an app pin
-  their whole size until they are pushed out.
-  promote when: ALPI.PERF-MEMORY-VERIFY finds transcripts of several megabytes on the fleet daemon.
-  accept: the cache skips a transcript above `_LARGE_SESSION_BYTES` or keeps a byte budget; a test reads nine large
-  transcripts and finds the cache under the budget.
-
-- **DAEMON.HUB-CACHE** — Hub transcripts leave the decrypt cache with their workgroup
-  `bug · alpi · agent · low`
-  note: `_HUB_DECRYPT_CACHE` ([service.py](../alpi/service.py)) keeps the decrypted posts of every hub transcript
-  the process has read, one entry per transcript path (hub profile and workgroup), and nothing removes the entry of
-  a deleted workgroup (24 MB for 12 workgroups of 600 posts in a reading of 2026-11; the memory script seeds no
-  workgroups, so it does not measure this cache).
-  promote when: a hub daemon deletes workgroups regularly, or ALPI.PERF-MEMORY-VERIFY finds the cache large.
-  accept: the prune loop drops entries whose workgroup is gone; a test deletes a workgroup and finds its entry gone.
-
-#### Clients
-
-- **CONN.ENDED-COPY** — A device whose connection ended is told to ask for a new end, not to have it enabled
-  `bug · desktop, mobile · agent · normal`
-  note: since alpi 0.20.10 an ended connection answers `auth-failed` with `{reason: "connection-disabled", ended: true}`
-  so older apps keep their token. Both apps read only the reason and show "Connection disabled · Ask an admin to
-  enable it" (`mobile/app/_layout.jsx`, `mobile/src/lib/probe.js`, `desktop/src-tauri/src/host_client.rs`), but the
-  connection is still enabled and the cure is a new end.
-  accept: with `ended: true` both apps say the access ended and that an admin can give the connection a new end; a
-  disabled connection keeps today's copy; tests on both clients.
-
-- **DESK.PLATFORM-KEYS** — Shortcuts use the platform's modifier
-  `bug · desktop · agent · normal`
-  note: `useWindowChrome.js:59` treats Ctrl as ⌘ on macOS in the capture phase, so Ctrl+K/N/F/O/1–9 in the
-  composer trigger app shortcuts instead of editing text (same in `useTranscriptSearch.js:44`,
-  `ManageSessionsModal.jsx:198`); `lib/shortcuts.js` shows ⌘ on Windows and Linux, which the release builds.
-  accept: macOS matches `metaKey` only, Windows/Linux `ctrlKey`; labels say Ctrl off macOS; tests per platform.
-
-- **MOB.PERF-STREAM** — A streamed token re-renders the last message only (M1, M2)
-  `bug · mobile · agent · normal`
-  note: deltas are merged per animation frame, but `setPendingTurn` lives in the chat screen
-  ([useChatSend.js](../mobile/src/hooks/useChatSend.js), [chat/[id].jsx](../mobile/app/chat/[id].jsx)), so each
-  frame re-renders the screen, the header and the composer (neither is memoised). The other messages are not
-  redrawn: `TurnBlock` is memoised and keeps its turn object. The last message is:
-  [RichText.jsx](../mobile/src/components/RichText.jsx)
-  segments the whole answer again and recreates every block, about 185 for an 8 KB reply, parses each chart's JSON
-  and redraws its SVG ([Chart.jsx](../mobile/src/components/Chart.jsx)) at up to 60 Hz. `held` in
-  [Fold.jsx](../mobile/src/components/Fold.jsx) is a new array per render. The followed turn
-  ([useTurnFollow.js](../mobile/src/hooks/useTurnFollow.js)) takes the same path.
-  The screen also reads the turn for the follow stub, the live turn, auto-read and the header mark, and
-  `visibleWindow` ([chatWindow.js](../mobile/src/lib/chatWindow.js)) builds a new item per cell on every frame, so
-  each mounted `EnterOnce` renders again too.
-  accept: the pending turn lives in a store read with `useSyncExternalStore`; the screen selects `isStreaming`,
-  `error`, `cancelled` and what those four readers need, and the list subscribes to the turn; a window item keeps
-  its object while its turn does; `RichText` reuses an equal block and renders
-  through a memoised `Block`, so an unchanged chart is neither parsed nor drawn again; `held` is memoised; a test
-  pushes 100 deltas with a fake `requestAnimationFrame` and finds the render counts of the header and composer
-  flat and only the last cell rendered again, and a second one does the same through the followed turn, which
-  publishes on a timer. Its device check is MOB.CLIENT-VERIFY.
+- **SECRET.REF** — The browser types a secret by name, on the site it belongs to
+  `feature · alpi · agent · normal`
+  note: `browser(action="type")` takes the literal text, so a password passes through the model's context, the
+  provider and the session. `type` accepts `secret: <name>`; the harness fills the field from the profile's
+  secrets, only when the page's origin is the one stored with that secret, and masks it in snapshots and traces.
+  accept: the secret's value appears in no tool argument, result, snapshot, trace or session; typing it on another
+  origin is refused and says why.
 
 - **MOB.SDK-58** — The phone moves from Expo SDK 55 to SDK 58
   `chore · mobile · agent · normal`
@@ -496,31 +186,17 @@ The fleet runs one family; most users will run another.
   passes,
   the mobile suite is green and `npx expo prebuild --clean --no-install` succeeds for iOS and Android.
 
-#### Documents and adoption
-
-- **DOCS.DRIFT** — The documents say what the project does today
-  `chore · alpi · agent · normal`
-  note: docs only, no product bump. `AUDIT.2` is cited six times, [SECURITY.md](SECURITY.md) `:658` among them, and
-  is not in this file. [AGENTS.md](../AGENTS.md) (`:18-21`) still gives Hermes as the reference codebase, which the
-  creator retired on 2026-10-13. AGENTS.md (`:71`), this file's header and
-  `alpi/knowledge/references/architecture.md` (`:197`) say one commit per product, while the creator's rule since
-  2026-11-15 is one commit per task whatever it releases. AGENTS.md says tests use isolated temporary homes but not
-  that `ALPI_HOME` alone does not isolate a script. [QUICKSTART.md](../QUICKSTART.md) is missing from the
-  documents table. From the code reading of 2026-11-20: [ARCHITECTURE.md](ARCHITECTURE.md) calls `notify` a
-  "native push" (`:151`, `:2060`) though the phone polls; its `send_message` paragraph and AGENTS.md (`:113`) name
-  a tool and gateways (telegram, matrix, webhook) that were retired in v0.10; `alp/tasks.py` says the hub "stays
-  zero-knowledge" while it decrypts the whole transcript on every post; `prompts/system_prompt.md` says memory is
-  frozen at session start, and in the apps it is read again on every message.
-  accept: every `AUDIT.2` citation names an existing entry or is removed; the Hermes paragraph and the three
-  commit-per-product sentences match the creator's current rules (ask before rewording them); the "Live
-  environment boundaries" section says a hand-run script sets `HOME` and `ALPI_HOME`; the table lists
-  `QUICKSTART.md`; the 2026-11-20 sentences say what the code does; `grep` finds none of the stale strings.
-  scope (2026-12-02): AGENTS.md still names Hermes as the reference codebase; the creator retired it on 2026-10-13.
-
 ## Discarded — don't relitigate
 
 | Decision | Reason |
 |---|---|
+| Work for deployments that do not exist (WG.REPEAT, WG.ORIGIN-WIRE, POL.2, OUT.OWN, DECIDE.WG, MEM.PROMOTE-APPS, SCHED.TZ-APPS) | Cut on 2026-12-16: nobody asked, the `promote when` of each never came true, and a scheduled job or the console already covers the need. Reopen with a real request. |
+| ALP for two owners (ALP.PAIR-LINK, ALP.ONE-PORT, SEC.ALP-CONFINE) | Cut on 2026-12-16: no two owners use ALP, so this is pairing polish and hardening for peers that do not exist. Reopen, confinement first, when a second owner is about to pair. |
+| A calendar connector of its own (CONN.CALENDAR) | Cut on 2026-12-16: a remote calendar MCP server through MCP.REMOTE gives the read access with no code of ours. |
+| Daemon caches and the memory reading (DAEMON.PAYLOAD-BYTES, DAEMON.HUB-CACHE, ALPI.PERF-MEMORY-VERIFY) | Cut on 2026-12-16: the reading of 2026-12-07 put the gap to 838 MB in native memory; these caches hold 10 to 40 MB. |
+| Streaming re-renders on the phone (MOB.PERF-STREAM) | Cut on 2026-12-16: a large rewrite with no dropped frame seen on a device. MOB.CLIENT-VERIFY reopens it with a measurement. |
+| A workgroup post's `[Errno 22]` (WG.POST-EINVAL) | Cut on 2026-12-16: 4 posts in 30 days and no traceback. Since 0.20 the daemon logs it; reopen with one. |
+| Closed or runbook items (DEPLOY.V020-FLEET, SEC.REPO-GOVERNANCE, OPS-RETENTION) | Closed on 2026-12-16: the fleet daemon ran 0.20.8 for a day with fewer failing tools than 0.19; push protection already acts from the organization; retention values are the creator's runbook, not a product task. |
 | Faults with no realistic exposure for this deployment (WRAP.NONCE, AUDIT.MARKUP, PROMPT.PEER-SCOPE, SKILL.DESC-TRIM, DESIGN.IDENTITY-OVER, SK.2) | Cut on 2026-12-07 by the creator: a look-alike marker never tried on a live model, a device name only a member could make hostile, a peer prompt no daemon serves, two cosmetic slips and an import nobody asked for. |
 | The ChatGPT plan half of the first battery run (EVAL.FIRST-RUN) and the measure of the "Working on code" section (PROMPT.CODE) | Closed on 2026-12-06 with data. `server-query` passes on the branch with both models (DeepSeek flash 9/9, `chatgpt-plan/gpt-6-luna` 3/3; `luna` replaced `sol` at the creator's request to spare the plan). On DeepSeek flash, eight coding tasks, 24 runs a variant: all pass; clean runs 19 with the section, 17 without, 18 with the verify guidance added for the `unknown` family. The section stays; the verify guidance is not added. Raw tables in `reports/battery-*-2026-12-06.json`. |
 | Replaying tool results between the messages of a chat (CONT.3) | Cut on 2026-12-06: measuring it needs battery tasks of several messages, which the battery does not have; the fleet's profiles are mostly one-turn jobs, and every replayed result is paid for again in each request. |
