@@ -15,12 +15,10 @@ this repository. Hard constraints, not suggestions.
 
 - **Name:** Alpi. Package `alpi`, binary `alpi`, home directory `~/.alpi`.
   Open-source, solo-maintained.
-- **Positioning:** "a lighter, better Hermes." Hermes
-  (`~/git/hermes-agent` on the maintainer's machine) is the canonical
-  reference codebase. Before designing a non-trivial feature, look there
-  first — but evaluate critically: Hermes is feature-rich for a broad
-  audience while Alpi is scoped tight. The bar is "the smallest design
-  that captures the value", not "port verbatim".
+- **Positioning:** a personal agent with its own design: its own harness,
+  its own host plane and its own peer protocol (ALP). It is scoped tight for
+  one owner and their fleet. The bar for every feature is "the smallest
+  design that captures the value".
 
 ## Documents
 
@@ -30,6 +28,7 @@ and nowhere else, and update it in the same change as the code.
 | File | Question | Never contains |
 | --- | --- | --- |
 | `README.md` | What is alpi, and how do I install and run it? (humans) | Status, history, tasks |
+| `QUICKSTART.md` | What do I do on day one to get a working alpi? (humans) | Status, history, tasks |
 | `AGENTS.md` | Which rules apply when working here? | Status, tasks, contracts, history |
 | `docs/ROADMAP.md` | What is left to do? The task pool; its header defines fields and lanes | Shipped work |
 | `docs/ARCHITECTURE.md` | How does alpi work today? Layout, systems and the contracts clients and consumers rely on | Dates, statuses, test counts, investigation logs |
@@ -68,9 +67,8 @@ Project wiring for those tools:
   worked on; only the creator approves a task into Queue.
 - **Products:** a task names the products it releases (`alpi`, `desktop`,
   `mobile`; `common/` releases both clients, `design/` releases none). A task
-  that releases several products ships one commit per product, daemon first,
-  each with its own bump and changelog; `design/` and `common/` ride with the
-  first client commit.
+  ships as one commit whatever it releases; each product in it gets its own
+  bump and changelog entry, and `design/` and `common/` ride in the same commit.
 - **Version:** `python3 scripts/bump.py <alpi|desktop|mobile> [patch|minor|major]`
   (patch by default) updates every version location, including the lock files
   and the mobile build counters; then write the changelog entry. Every commit
@@ -108,7 +106,7 @@ Rules of the loop:
 On top of the reviewer's generic checklist, and against every rule in the
 "Contracts clients and consumers rely on" section of `docs/ARCHITECTURE.md`
 (clients talk to the daemon over `host.*` only, never `~/.alpi` from Rust or a
-spawned `alpi`; `notify` for the owner vs `send_message` for third parties;
+spawned `alpi`; `notify` for the owner vs `email` for third parties;
 clients surface every `agent.message`; `schedule.*` fields instead of parsing
 `message`; `host.network.*`, `host.activity.list` and session ownership):
 
@@ -285,7 +283,9 @@ doing (half-merge in progress, etc.).
   config repositories take manual commits only, and a mounted copy of a remote
   daemon's data is stale and read-only, never evidence of live state.
 - `~/.alpi` on this machine is the creator's live daemon. Tests use isolated
-  temporary homes and never point at a real daemon.
+  temporary homes and never point at a real daemon. A hand-run script sets both
+  `HOME` and `ALPI_HOME` to a temporary directory: `ALPI_HOME` alone still lets
+  code that resolves `~` reach the live home.
 - EAS builds, installs and device checks are the creator's. A running
   `pnpm tauri dev` is the creator's too; never restart it.
 - Keep implemented, released and verified apart in reports: a green suite is

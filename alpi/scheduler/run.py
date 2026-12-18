@@ -825,7 +825,7 @@ def _run_agent_turn(
             "[SCHEDULED: running from cron; no user is watching live. This "
             "job is silent — `schedule.done` is activity history, not an "
             "interrupt. To alert the user, call `notify(text=…, title=…)` "
-            "explicitly (native push to their apps). To reach a third "
+            "explicitly (a notification in their apps). To reach a third "
             "party, use the `email` tool. If there is nothing to report, "
             f"finish with an empty reply.{time_line}]"
         )

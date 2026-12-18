@@ -90,7 +90,7 @@ Client-side diagnostics (SDK Python exceptions, no JSON-RPC code, never on wire)
 
 - `target-offline` → `alpi.alp.client.TargetOffline` (peer socket missing or TCP refused).
 - `link.ask timed out after <n>s without remote activity` → the caller received no signed frame for `alp.link_idle_timeout_s`; it requests cancellation instead of treating an active turn's total duration as failure. The default is 60s of silence, not a 60s turn cap.
-- `task-missing-slug` → `ValueError` raised before `#task` post encryption (hub stays zero-knowledge).
+- `task-missing-slug` → `ValueError` raised client-side, before the `#task` post is encrypted.
 
 ## Security posture
 

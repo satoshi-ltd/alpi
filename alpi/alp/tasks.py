@@ -12,8 +12,10 @@ Recognition rule: markers count only when they appear at the
 marker keyword. So ``"I'll create a #task tomorrow"`` does NOT
 open one — only a line beginning with ``#task `` does.
 
-The hub stays zero-knowledge. Task state is recomputed on every
-``pull`` by scanning the post stream in order. No separate state
+Posts travel and are stored encrypted, but the hub created the group and
+holds its key, so the hub's own profile reads the transcript like any member.
+Task state is recomputed by every reader on every ``pull`` by scanning the
+post stream in order. No separate state
 file; the transcript IS the source of truth.
 
 A post is identified by its ``seq`` (1-based monotonic). Each task

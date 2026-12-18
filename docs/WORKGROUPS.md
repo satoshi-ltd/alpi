@@ -8,7 +8,8 @@ and the places where a human steers.
 The wire protocol — identity, envelope, the `workgroup.*` methods, group-key
 sealing, hub state, budgets — is specified in [ALP.md](ALP.md). Everything on
 this page is parsed and enforced by the reference implementation on top of
-that wire; the hub stays zero-knowledge about post bodies throughout.
+that wire. Posts travel and are stored encrypted; the hub holds the group key
+(it created the group), so its own profile reads them like any member.
 
 ---
 
@@ -374,8 +375,8 @@ checks are raw commands, never engine turns.
 ## In-chat protocol
 
 The wire-level transport doesn't change. **All semantics below
-are parsed client-side on the decrypted transcript** — the hub
-remains zero-knowledge about plaintext. Each member's engine
+are parsed client-side on the decrypted transcript**; the hub
+does not validate them on the wire. Each member's engine
 re-derives the workgroup's task state on every `pull` by scanning
 the post stream in order.
 
@@ -421,9 +422,9 @@ is enforced at two layers:
    bypasses its own client, every reader ignores markers whose author
    is not the hub, so non-hub markers carry no protocol effect.
 
-The hub itself remains zero-knowledge against post bodies for
-ordinary content; the marker rule is enforced via the parser
-and the SDK, not via hub-side decryption.
+The marker rule is enforced by the parser and the SDK of every
+reader; the hub decrypts an incoming post only to find mentions of
+its own profile, never to validate markers.
 
 **Recognition rule.** State-change markers (`#task`, `#done`)
 count only when they appear at the **start of a line** in the
@@ -474,7 +475,7 @@ needs it.
 - `#task` without a `#<slug>` immediately after is **not** a task
   — the parser ignores it and the post reads as plain prose. The
   author's own alpi rejects such posts with `task-missing-slug`; the
-  hub stays zero-knowledge and does not re-validate on the wire.
+  hub does not re-validate on the wire.
 - `#done` with no active task is a silent no-op.
 - A post can mention multiple peers (`#task #unify-build @alice
   review papers, @bob run pipeline`) — every mentioned peer's engine

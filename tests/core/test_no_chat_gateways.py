@@ -73,3 +73,20 @@ def test_no_chat_platform_surface_hints() -> None:
     from alpi.prompt_cache import PLATFORM_HINTS
 
     assert set(PLATFORM_HINTS) == {"cron"}
+
+
+def test_the_documents_name_no_retired_tool_or_task() -> None:
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    texts = {
+        path: path.read_text(encoding="utf-8")
+        for path in [root / "AGENTS.md", root / "README.md", *(root / "docs").glob("*.md"), *(root / "alpi" / "knowledge" / "references").glob("*.md")]
+        if path.name != "ROADMAP.md"
+    }
+    for path, text in texts.items():
+        assert "send_message" not in text, path
+        assert "AUDIT.2" not in text, path
+        assert "telegram / imap / gmail / matrix / webhook" not in text, path
+        assert "never sees plaintext" not in text, path
+        assert "stays zero-knowledge" not in text, path

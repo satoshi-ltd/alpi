@@ -1,4 +1,4 @@
-"""notify tool — native push to the owner's apps via the alpi-emit helpers."""
+"""notify tool — a notification to the owner's apps via the alpi-emit helpers."""
 
 from __future__ import annotations
 

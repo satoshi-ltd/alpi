@@ -3,7 +3,8 @@
 Members post ciphertext under a shared group key; the hub fans out the same
 ciphertext on `pull`. The hub holds sealed copies of the group key (one per
 member, sealed under the member's X25519 pubkey derived from their Ed25519
-ALP identity) and never sees post plaintext on disk.
+ALP identity) and stores only ciphertext; it decrypts a post only to find
+mentions of its own profile.
 
 Group keys are versioned: every successful `leave` / hub-side `kick`
 generates a fresh key, re-sealed for each remaining member. Members detect

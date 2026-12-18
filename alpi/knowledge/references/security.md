@@ -435,9 +435,9 @@ rather than verified humans, and records are locally mutable
 (no WORM, signing or external sink); sessions/memory/logs are plaintext at rest (only `alpi
 backup` is encrypted); LLM egress is not logged and there's no
 approved/on-prem provider policy (Ollama is the on-prem option); access
-control stops at admin/member with no RBAC/SSO. Closing these is roadmap
-item **AUDIT.2** — deliberately not in the personal product until a real
-fleet pulls for it.
+control stops at admin/member with no RBAC/SSO. None of these is planned:
+they are deliberately not in the personal product until a real fleet pulls
+for them.
 
 ## Not fully solved
 
@@ -454,7 +454,7 @@ fleet pulls for it.
   `pip install alpi-agent` or `uv tool install` resolves dependency ranges fresh without it;
   most dependencies have only minimum versions, with upper bounds on selected packages.
 - Enterprise audit: human-bound, tamper-evident trail with an external sink
-  (remaining roadmap AUDIT.2 work).
+  (not planned).
 
 ## Related topics
 

@@ -1,9 +1,8 @@
 """ALP.3 PR 5 — in-chat task protocol parsing.
 
 Covers ``alpi.alp.tasks.parse_post`` / ``fold_tasks`` /
-``active_task`` / ``mentions_in``. The hub stays zero-knowledge —
-all of this runs against the decrypted transcript on each member's
-side, so the tests work on plain dicts without spinning up a
+``active_task`` / ``mentions_in``. All of this runs against the
+decrypted transcript on each reader's side, so the tests work on plain dicts without spinning up a
 server.
 """
 

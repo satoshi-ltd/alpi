@@ -17,8 +17,8 @@ def isolated_home(tmp_home_no_env: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
 
 
 def test_tool_description_carries_core_rules() -> None:
-    """The description is injected into every LLM turn. The wording has
-    been pruned Hermes-style, but the load-bearing invariants must
+    """The description is injected into every LLM turn. The wording is
+    kept short, but the load-bearing invariants must
     survive so even weaker models follow them:
 
     - All three targets named and discoverable by filename.

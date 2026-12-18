@@ -921,11 +921,10 @@ single user):
   as synthetic `Local host`; a local OS account is still the trust boundary.
   Remote actions identify the connection/device credential, not a verified
   human or SSO principal.
-- **Direct CLI/setup mutations are not yet in this trail.** The audit boundary
+- **Direct CLI/setup mutations are not in this trail.** The audit boundary
   is the host RPC dispatcher used by Desktop/Mobile. Commands that write
   configuration or connections directly remain visible only in their existing
-  operational/configuration evidence; AUDIT.2 stays partial until those local
-  mutation paths emit equivalent rows.
+  operational/configuration evidence.
 - **Records are local and mutable.** Sessions, ledgers, and logs can be
   edited or deleted by any process running as the daemon user. Nothing is
   append-only at the filesystem level, signed, or mirrored to an external
@@ -942,9 +941,8 @@ single user):
 - **Access control stops at admin/member.** No group RBAC, no SSO/IdP
   binding, no cryptographic device↔human mapping.
 
-Closing these is an explicit roadmap item — see **AUDIT.2** in
-[ROADMAP.md](ROADMAP.md). It is deliberately not built into the personal
-product until a real fleet deployment pulls for it.
+None of these is planned: they are deliberately not built into the personal
+product until a real fleet deployment pulls for them.
 
 ## Known gaps
 

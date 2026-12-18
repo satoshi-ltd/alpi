@@ -661,7 +661,7 @@ JSON-RPC `code` attached:
 | Symbol | SDK class | When |
 |---|---|---|
 | `target-offline` | `alpi.alp.client.TargetOffline` | The peer's Unix socket is missing or the TCP connect is refused. The offline target cannot answer, so this never crosses a wire. |
-| `task-missing-slug` | `ValueError` | A `#task` post lacks its required `#<slug>` identifier. Raised client-side before the post is encrypted — the hub stays zero-knowledge against post bodies and could not enforce it anyway. |
+| `task-missing-slug` | `ValueError` | A `#task` post lacks its required `#<slug>` identifier. Raised client-side before the post is encrypted — the hub does not validate markers or slugs on the wire; it decrypts a post only to find mentions of its own profile. |
 
 ---
 
@@ -769,7 +769,9 @@ methods callable by pinned peers in the workgroup roster.
   takes the same `origin` for the `#file` marker it appends
   The author encrypts the message client-side under the
   group key for `key_version` (ChaCha20-Poly1305, AAD =
-  `b"post"`); the hub never sees plaintext. `cost` is an optional
+  `b"post"`); the hub stores and fans out the ciphertext, and, holding
+  the group key, decrypts a post only to find mentions of its own
+  profile. `cost` is an optional
   `{usd, tokens}` declaration the author makes about the LLM
   spend that produced the post — the hub uses it to gate against
   the workgroup-level lifetime budget (see *Budget* below) and

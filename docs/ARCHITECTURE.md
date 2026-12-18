@@ -148,7 +148,7 @@ alpi/
 │   ├── search.py           content + filename search (rg + stdlib fallback)
 │   ├── research.py         read-only sub-agent (depth: fast/normal/deep)
 │   ├── terminal.py         run/background/wait/status/output/kill
-│   ├── notify.py           native push to the owner's apps
+│   ├── notify.py           notification to the owner's apps
 │   └── … (read_file, write_file, edit_file, delete_file, todo, web_*, schedule,
 │         memory, session_search, email, config)
 ├── tui/                    Textual app, widgets, screens, theme
@@ -964,8 +964,8 @@ identity whether it acted or was the target.
 
 This boundary covers calls through `host.sock` and authenticated WebSockets.
 Direct CLI/setup code paths still mutate their stores without crossing the
-dispatcher and are explicitly tracked as remaining AUDIT.2 coverage rather
-than being represented as synthetic host-RPC events.
+dispatcher and are not in this trail; they are not represented as synthetic
+host-RPC events either.
 
 Three trust tiers gate every WS call:
 
@@ -2280,15 +2280,15 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   it is named `alpi-<profile>-<fingerprint>-<day>`, an 8-hex FNV-1a hash of profile, server, timestamp and body —
   two untitled messages from the same profile in the same second with the same body still collide, but same-day
   collisions from the old `<profile>-<day>` name are otherwise gone. Only the desktop numbers its pages.
-- **Two messaging intents: `notify` (owner) vs `send_message` (third party).**
-  `notify(text, title?, summary?, type?)` pushes to the OWNER's own paired Alpi apps —
+- **Two messaging intents: `notify` (owner) vs `email` (third party).**
+  `notify(text, title?, summary?, type?)` reaches the OWNER's own paired Alpi apps —
   it files an inbox row in `~/.alpi/outputs/` and emits the `agent.message`
-  host event (the only native push). `type` is the single presentation axis:
-  `info` (default) | `warning` | `error`. `send_message(text, channel,
-  chat_id?, attachment?)` reaches a THIRD PARTY through a gateway
-  (telegram / imap / gmail / matrix / webhook) — `channel` is required, there
-  is no owner channel, and it carries no `type` (its inbox rows are always
-  `info`). The shared native-emit helpers live in `alpi/outputs.py`
+  host event, which the apps receive on their event stream (the phone also
+  polls from an OS background task when its stream is closed); there is no
+  remote push service. `type` is the single presentation axis:
+  `info` (default) | `warning` | `error`. A THIRD PARTY is reached with the
+  `email` tool (or a peer or workgroup post), never with `notify`; there are no
+  chat gateways in the daemon. The shared native-emit helpers live in `alpi/outputs.py`
   (`create_output_and_emit_message`, `_suppress_native_emit`). Clients must
   surface every `agent.message` — do not suppress it (e.g. for the active
   chat).

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.20.14 — 2026-12-18 — the documents say what alpi does today
+
+- The agent's system prompt says when its memory snapshot is read: on every message in the apps, at session start in the console. It used to say it was always frozen at session start.
+- The agent's own references no longer cite a retired roadmap item for the audit gaps, and describe what a workgroup's hub can read: posts travel and are stored encrypted, and the hub, which holds the group key, reads them like any member.
+- The architecture and security documents drop the retired `send_message` tool and chat gateways (a third party is reached with `email`), and describe `notify` as reaching the apps over their event stream, with no remote push service; the `notify` tool and scheduled jobs no longer call it a "native push".
+
 ## v0.20.13 — 2026-12-16 — an MCP server added from an app or `alpi mcp add` is checked
 
 - Adding an MCP server from the apps or with `alpi mcp add` now runs the same malware lookup as `alpi setup → MCPs`: a known-malicious `npx` package is refused with the advisory and nothing is saved. The lookup now also reads `pkg@version` and `--package=pkg`, which it used to skip in the wizard too.

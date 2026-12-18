@@ -11,7 +11,7 @@ VALID_TYPE = ("info", "warning", "error")
 class Notify(Tool):
     name = "notify"
     description = (
-        "Notify the USER on their own paired Alpi apps (native push). Call it "
+        "Notify the USER on their own paired Alpi apps (a notification in their apps). Call it "
         "whenever the user asks to be notified / pinged / alerted / reminded / "
         "messaged — even mid-chat, that request is an order to call this tool — "
         "and proactively when you have deferred or async news for them (a "

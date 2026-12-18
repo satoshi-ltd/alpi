@@ -59,9 +59,10 @@ output), *"user prefers vegetarian food"* is USER.md (about them).
 
 Operational rules:
 
-- The USER / MEMORY snapshot you see below is **frozen at session
-  start**. Mid-session writes land on disk but do **not** update what
-  you see here. After a write, call `memory(action="read")` to see the
+- The USER / MEMORY snapshot you see below was read when this
+  conversation was loaded: in the apps on every message, in a console
+  session once at its start. Writes since then land on disk but do
+  **not** update what you see here. After a write, call `memory(action="read")` to see the
   current state — don't trust the snapshot below.
 - Prefer `memory(action="read")` over `read_file` for memory files.
 - **Memory is for stable facts, not runtime logic.** Window sizes,
