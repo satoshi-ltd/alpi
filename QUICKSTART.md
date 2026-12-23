@@ -1,61 +1,45 @@
 # Quickstart
 
-First-day walkthrough. Takes about 10 minutes end-to-end and leaves
-you with a working alpi — model selected, workspace pinned, first
-session running, and `alpi doctor` green. Profiles, email, apps,
-and ALP come next.
-
-For concepts behind any step, see [ARCHITECTURE.md](docs/ARCHITECTURE.md).
-For the security posture, see [SECURITY.md](docs/SECURITY.md).
-Why alpi is built the way it is: see
-[README.md](README.md).
+About 10 minutes to a working alpi: a model, a workspace, a first
+conversation and a green `alpi doctor`. Email, profiles and links to other
+alpis are optional and come after.
 
 <!-- alpi-demo -->
 
 ## 1. Install
 
 ```bash
-uv tool install alpi-agent     # install
-alpi setup                     # use
-```
-
-PyPI package is `alpi-agent`; the binary is `alpi`. Alternatives
-and update path → [INSTALL.md](docs/INSTALL.md).
-
-Needs Python 3.11–3.13. The browser tool downloads the Chromium
-headless shell (~340 MB) the first time it runs — no separate install step.
-
-Check it works:
-
-```bash
+uv tool install alpi-agent
 alpi --version
 ```
 
+The package is `alpi-agent`; the command is `alpi`. It needs Python
+3.11–3.13. The browser tool downloads Chromium (~340 MB) the first time it
+runs. Other ways to install and update: [INSTALL.md](docs/INSTALL.md).
+
 ## 2. Pick a model
 
-The fresh profile ships **without** a default model — you choose
-your provider and your model. Open the setup wizard:
+A new profile has no default model. Open the setup wizard:
 
 ```bash
 alpi setup
 ```
 
-Pick **Model / Provider**, choose a provider, paste the API key
-when prompted, pick a model. For recommendations see
-[docs/MODELS.md](docs/MODELS.md) — if you want a single sensible
-choice, **Claude Sonnet 5.5** (`anthropic/claude-sonnet-5-5` with an Anthropic key,
-`openrouter/anthropic/claude-sonnet-5.5` through OpenRouter)
-is the pragmatic daily driver. If you want fully local (no cloud),
-install [Ollama](https://ollama.com/) first and pick **Ollama** in
-the wizard.
+Pick **Model / Provider**, choose a provider, paste its API key and pick a
+model. If you want one sensible choice, take **Claude Sonnet 5.5**
+(`anthropic/claude-sonnet-5-5` with an Anthropic key,
+`openrouter/anthropic/claude-sonnet-5.5` through OpenRouter). To stay fully
+local, install [Ollama](https://ollama.com/) first and pick **Ollama**. More
+options in [docs/MODELS.md](docs/MODELS.md).
 
 ## 3. Pin a workspace
 
-Same wizard, pick **Workspace**. Point it at the directory alpi is
-allowed to read and write — typically the project you're working
-on. Without a workspace, alpi falls back to the current working
-directory at launch with a warning; that's fine for trying things,
-not for real use.
+In the same wizard, pick **Workspace** and point it at the directory you want
+alpi to work in, usually your project. Without one, alpi uses the directory
+you launch it from and warns you.
+
+The workspace is where relative paths start, not a security wall. To confine a
+profile, turn on the sandbox: [docs/SECURITY.md](docs/SECURITY.md).
 
 ## 4. Send your first message
 
@@ -63,22 +47,18 @@ not for real use.
 alpi
 ```
 
-Type `hello` and press Enter. The TUI streams the model's reply.
-Useful first commands to try inside the TUI:
+Type `hello` and press Enter. Useful commands inside the TUI:
 
-- `/help` — list every slash command.
-- `/memory` — show what alpi remembers about you (`USER.md`,
-  `MEMORY.md`, `AGENT.md`).
-- `/skills` — list installed skills.
-- `/status` — session snapshot (turns, tokens, cost).
+- `/help` — every slash command.
+- `/memory` — what alpi remembers about you.
+- `/skills` — installed skills.
+- `/status` — turns, tokens and cost of this session.
 - `/new` — start a fresh session.
 
-And try asking alpi about itself — *"how do I configure the TUI
-theme?"*, *"how does the ALP protocol work?"*. The
-`alpi_knowledge` tool answers from the packaged docs without
-leaving the terminal.
+You can also ask alpi about itself, such as *"how do I configure the TUI
+theme?"*. It answers from its packaged docs.
 
-Leave it with Ctrl-C or `/exit`.
+Leave with Ctrl-C or `/exit`.
 
 ## 5. Resume where you left off
 
@@ -86,59 +66,44 @@ Leave it with Ctrl-C or `/exit`.
 alpi -c
 ```
 
-`-c` / `--continue` rehydrates the last session. To make this the
-default behaviour without typing `-c` every time, enable
-`tui.auto_resume` in `~/.alpi/config.yaml` (or set it via
-`alpi setup`).
+To resume the last session every time, set `tui.auto_resume: true` in
+`~/.alpi/config.yaml`.
 
-## 6. Optional: let your agent work over email
+## 6. Let your agent work over email (optional)
 
-If you want alpi to read, search, send, and reply to mail on your
-behalf — during a chat or a scheduled job — give it an email account:
+In `alpi setup`, pick **Emails** and add an IMAP account or connect Gmail.
+Then ask alpi to triage your inbox or draft a reply.
 
-```bash
-alpi setup → Email
-```
-
-Add an IMAP account (host, port, credentials) or connect Gmail via
-OAuth, then ask alpi to triage your inbox or draft a reply. Email is
-an on-demand tool the agent uses, not an inbound channel: the daemon
-never listens for incoming messages, and nothing answers automatically.
-
-You reach alpi itself through its first-party surfaces — the terminal,
-desktop app, and mobile app talking to the per-machine daemon. The
-single `alpi daemon` process supervises every profile and hosts the
-scheduler, ALP listeners, workgroups, and the host plane.
+Email is a tool the agent uses when you or a scheduled job ask for it. Nobody
+can talk to alpi by email, and nothing is answered automatically. You reach
+alpi from the terminal and from the desktop and mobile apps.
 
 ## 7. Add a second profile (optional)
 
-If you want a work profile that's completely isolated from your
-personal one (different API keys, different memory, different
-email account):
+A profile is fully separate: its own keys, memory, skills, email accounts and
+sessions. To keep work apart from personal:
 
 ```bash
 alpi profile create work
 alpi -p work setup
 ```
 
-Everything is per-profile: home directory, sessions, memory,
-skills, keys, peers. See [docs/PROFILES.md](docs/PROFILES.md) for
-the full model.
+See [docs/PROFILES.md](docs/PROFILES.md).
 
 ## 8. Link to other alpis (optional)
 
-If you plan to link profiles or machines with other alpis, the
-daemon already exposes the [Alpi Link Protocol](docs/ALP.md)
-listener when the profile's ALP subsystem is enabled. Then exchange
-pubkeys with peers:
+Profiles, on one machine or several, can talk over the
+[Alpi Link Protocol](docs/ALP.md). Check that the daemon is running, get your
+public key and exchange it with the other side:
 
 ```bash
 alpi daemon status
-alpi setup → ALP → Peers
+alpi peers key
+alpi peers add <id> <pubkey>
 ```
 
-See [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md) for topologies
-(laptop + home server, multi-device, team, enterprise).
+You can also do it from `alpi setup`, under **Peers**. See
+[docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md) for typical setups.
 
 ## 9. Check everything is healthy
 
@@ -146,17 +111,12 @@ See [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md) for topologies
 alpi doctor
 ```
 
-Runs live checks: model reachable, email accounts reachable, MCP servers
-handshaking, services alive, ALP socket listening, peers reachable.
-Green = you're done.
+It checks the model, email accounts, MCP servers, the daemon and your peers.
+All green means you are done.
 
 ## Next steps
 
-- [docs/SKILLS.md](docs/SKILLS.md) — teach alpi reusable recipes
-  (skills are live-by-default, scanner-gated, per-profile).
-- [docs/OPERATIONS.md](docs/OPERATIONS.md) — logs, services,
-  upgrades, backups.
-- [docs/SECURITY.md](docs/SECURITY.md) — approval gate, sandbox,
-  and how alpi protects you from the LLM.
-- [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md) — multi-alpi
-  topologies from personal to enterprise.
+- [docs/SKILLS.md](docs/SKILLS.md) — teach alpi reusable recipes.
+- [docs/OPERATIONS.md](docs/OPERATIONS.md) — logs, upgrades and backups.
+- [docs/SECURITY.md](docs/SECURITY.md) — approvals, sandbox and guardrails.
+- [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md) — from one laptop to a company.

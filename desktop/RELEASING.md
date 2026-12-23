@@ -114,16 +114,14 @@ That refreshes ``Cargo.lock`` to the new version.
 
 ### 3. Write the changelog entry
 
-Add a new section at the top of [`desktop/CHANGELOG.md`](CHANGELOG.md):
+Add a new section at the top of [`desktop/CHANGELOG.md`](CHANGELOG.md), in the
+format [AGENTS.md](../AGENTS.md#documents) defines:
 
 ```
-## vX.Y.Z — YYYY-MM-DD — short tagline
+## vX.Y.Z — YYYY-MM-DD — short title
 
-Requires alpi ``vA.B.C`` or newer.
-
-Short paragraph framing the release.
-
-- Bullet per concrete change with the file/path and the why.
+- What changes for the person using the app.
+- Needs alpi ≥ A.B.C.
 ```
 
 The minimum alpi version is part of the release contract — bump it

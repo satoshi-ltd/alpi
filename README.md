@@ -15,66 +15,44 @@ yours.
 
 ## Why alpi exists
 
-Most useful agents eventually become infrastructure: they hold memory,
-touch files, run commands, answer from a phone, wake up on schedules,
-and coordinate work across machines. alpi treats the **profile** as
-the unit of that infrastructure, not the chat.
+Useful agents become infrastructure: they hold memory, touch files, run
+commands, wake up on schedules and coordinate work across machines. alpi
+treats the **profile** as the unit of that infrastructure, not the chat.
 
-The design goal is sovereignty:
-
-- **Local-first by default.** State lives under `~/.alpi/` or a named
-  profile. Memory, sessions, skills, keys, logs, and peer lists are
-  files on your machine.
-- **User-owned models.** Fresh profiles ship with no default model.
-  You pick the provider, model, API key, or Ollama server per profile.
-- **Security as product shape.** Shell commands pass a three-tier
-  approval system. Dangerous commands are blocked with no override.
-  Web and email content is treated as hostile data. Skills and MCPs
-  are scanned before install.
-- **Operational UX.** One setup wizard, a live `doctor`, a single
-  per-machine `alpi daemon` supervisor for every profile (scheduler +
-  ALP + workgroups + host plane), merged logs, backup,
-  and cleanup.
-- **Private coordination.** ALP.1 links local profiles, ALP.2 links
-  machines over Noise_XK, and ALP.3 adds shared workgroups. Peers are
-  pinned by Ed25519 identity and governed by fail-closed capabilities.
-  No discovery service, no shared account, no central broker.
-- **Honest provider boundaries.** alpi does not reverse-engineer
-  ChatGPT Plus, Claude Pro, Claude Code, or other first-party
-  subscription clients. Where a vendor publishes an official third-party
-  flow, alpi uses it: a profile can run on your ChatGPT plan through
-  OpenAI's Sign in with ChatGPT. Everywhere else you pay per-token API
-  access through your own keys.
+- **Local-first.** Memory, sessions, skills, keys, logs and peer lists are
+  files on your machine, under `~/.alpi/`.
+- **Your models.** You pick the provider, model and key, or an Ollama server,
+  per profile. There is no default model.
+- **Security in the product.** Dangerous commands are blocked with no
+  override, risky ones ask first, and web and email content is treated as
+  hostile data.
+- **Private coordination.** Peers are pinned by key and get only the
+  capabilities you grant. No discovery service, shared account or broker.
+- **Official provider access only.** alpi does not reverse-engineer
+  subscription clients. A profile can run on your ChatGPT plan through
+  OpenAI's own sign-in; everywhere else you use your API keys.
 
 ## What ships today
 
-- **Chat surfaces.** A Textual TUI with streaming replies, slash commands,
-  live tool cards, interrupt and session resume; a desktop app and a mobile
-  app that pair with your own daemon over the host plane. The mobile app is
-  on the [App Store](https://apps.apple.com/us/app/alpi-agent/id6771675807) and
-  on [Google Play](https://play.google.com/store/apps/details?id=com.satoshilimited.alpi).
-- **Attachments and knowledge.** Attach images, PDFs and source files to a
-  turn. Ask alpi to learn a document and it synthesises durable Markdown
-  knowledge in your workspace instead of storing the raw file. Semantic
-  recall over past sessions and workgroup history is opt-in and forgettable.
-- **Memory.** Three plain-Markdown files — `USER.md`, `MEMORY.md`,
-  `AGENT.md` — updated inline during conversations.
-- **Skills.** Reusable recipes under the profile's own `skills/`,
-  scanner-gated and injected into the system prompt.
-- **Models.** Any provider through LiteLLM, first-class Ollama, per-profile
-  fast / deep tiers, and a daily USD cap enforced on every turn.
-- **Sub-agents.** Read-only `research` with three depth tiers, write-capable
-  `delegate`.
-- **Automation.** Cron and one-shot schedules hosted by the daemon; an
-  on-demand email tool (IMAP or Gmail) the agent reads and sends through — not
-  an inbound channel; a client for local MCP servers.
-- **ALP.** Same-machine links over Unix sockets, inter-machine links over
-  Noise_XK with per-peer rate limits and tool policy, and hub-anchored workgroups
-  for teams of agents — see [docs/ALP.md](docs/ALP.md) and
-  [docs/WORKGROUPS.md](docs/WORKGROUPS.md).
-- **Operations.** `alpi doctor`, `alpi audit`, merged logs, an administrative
-  audit trail, encrypted backups, one launchd / systemd unit per machine, and
-  an official Docker image (`satoshiltd/alpi`) for always-on hosts.
+- **Terminal, desktop and mobile.** A TUI with streaming replies, slash
+  commands and session resume, plus desktop and mobile apps that pair with
+  your own daemon. The mobile app is on the
+  [App Store](https://apps.apple.com/us/app/alpi-agent/id6771675807) and
+  [Google Play](https://play.google.com/store/apps/details?id=com.satoshilimited.alpi).
+- **Files and knowledge.** Attach images, PDFs and source files, or ask alpi
+  to learn a document and keep it as Markdown in your workspace. Semantic
+  recall over past sessions is opt-in.
+- **Memory and skills.** Memory is plain Markdown the agent updates as you
+  talk. Skills are reusable recipes, scanned before they are saved.
+- **Models.** Any provider through LiteLLM, local models through Ollama, fast
+  and deep tiers per profile, and a daily USD cap checked on every turn.
+- **Sub-agents.** Read-only `research` and write-capable `delegate`.
+- **Automation.** Cron and one-shot schedules, email the agent reads and sends
+  on demand (IMAP or Gmail), and local MCP servers.
+- **Links between agents.** Profiles talk on one machine or across several,
+  and team up in [workgroups](docs/WORKGROUPS.md).
+- **Operations.** One daemon per machine, health checks, a security audit,
+  merged logs, encrypted backups and a Docker image (`satoshiltd/alpi`).
 
 ## Quickstart
 
@@ -89,9 +67,8 @@ On macOS and Linux, Desktop can also install and start alpi from its welcome
 screen: choose **Install and start alpi**, then configure a model in Settings.
 It downloads uv and Python when needed; curl and internet access are required.
 
-During setup, pick a model, paste the relevant key, and pin a
-workspace. For local-only inference, install Ollama first and add it in
-`alpi setup -> Model`.
+During setup, pick a model, paste its key and pin a workspace. For local-only
+inference, install Ollama first and choose it under **Model / Provider**.
 
 The browser tool downloads the Chromium headless shell (~340 MB) on
 first use, cached under your platform's Playwright directory. No manual step.
@@ -100,117 +77,77 @@ Common commands:
 
 ```bash
 alpi                         # interactive TUI
-alpi -c                      # resume last session
-alpi -p work                 # use named profile
-alpi chat --once "status?"   # one-shot stdout turn
+alpi -c                      # resume the last session
+alpi -p work                 # use a named profile
+alpi chat --once "status?"   # one turn, printed to stdout
 
 alpi setup                   # model, email, MCPs, sandbox, daemon
 alpi doctor                  # live health checks
-alpi update                  # check PyPI and upgrade alpi-agent
+alpi update                  # upgrade alpi
 alpi logs                    # merged profile logs
-alpi audit-log               # administrative activity, never chat content
 
-alpi profile list
-alpi profile create work
-alpi profile remove work
-
-alpi daemon start|stop|restart|status    # unified per-machine supervisor
-alpi schedule run-once|fire <job-id>     # operational scheduler verbs
-
-alpi peers key
-alpi peers list
-alpi peers add <id> <pubkey>
-alpi peers ping <id>
-
-alpi workgroup list
-alpi workgroup create <name> --member <peer-id>
-alpi workgroup join <hub-id> <wg_id>
+alpi profile create work     # also: list, show, remove
+alpi daemon status           # also: start, stop, restart, install
+alpi schedule list           # also: fire, waiting, answer
+alpi peers list              # also: key, add, ping, remove
+alpi workgroup list          # also: create, join, launch, show
 ```
+
+`alpi <command> --help` lists the rest.
 
 For the first-day walkthrough, see [QUICKSTART.md](QUICKSTART.md).
 
 ## Core concepts
 
-**Profiles** are the isolation primitive. A profile is one directory,
-one identity, one model choice, one memory, one skill set, one schedule
-surface, and one ALP peer list. The
-default profile lives at `~/.alpi/`; named profiles live under
-`~/.alpi/profiles/<name>/`.
-
-**Memory** is plain Markdown. `USER.md` captures facts about the user,
-`MEMORY.md` captures environment quirks and durable operational facts,
-and `AGENT.md` shapes how alpi should respond. Memory is updated inline
-during conversations; there is no post-session reflection loop.
-
-**Skills** are reusable recipes with a strict directory contract. They
-can include instructions, scripts, references, assets, secrets, and
-state. Mutations go through validation and a security scanner; secrets
-live in either `.env` or a per-skill `secrets/` directory.
-
-**Workspace** is the default root for relative paths, not a fake
-security wall. File tools and terminal can use absolute paths except
-for a sensitive-path denylist. Real workspace-only isolation is the
-opt-in OS sandbox.
-
-**ALP** is the Alpi Link Protocol. Each profile owns an Ed25519 keypair.
-Peers pin pubkeys out of band and grant explicit capabilities such as
-`link.ping`, `link.ask`, and `workgroup.post`. ALP.1 handles same-machine
-profiles over Unix sockets. ALP.2 handles inter-machine links with
-Noise_XK over TCP plus per-peer rate limits. ALP.3 adds
-hub-anchored workgroups.
-
-**Host plane** is separate from ALP. It is the device-facing control
-surface used by paired desktop and mobile clients to talk to their own
-daemon (`host.*` over a local Unix socket or remote WebSocket). `Connections`
-groups one operational identity, its profile access, sessions and usage with
-one or more independently revocable device credentials. `Peer TCP listener`
-configures ALP peer traffic.
+- **Profile.** One directory with its own identity, model, memory, skills,
+  schedules and peers. The default lives at `~/.alpi/`, named ones under
+  `~/.alpi/profiles/<name>/`.
+- **Memory.** Three files: `USER.md` for facts about you, `MEMORY.md` for
+  lasting facts about the environment, and `AGENT.md` for how alpi responds.
+- **Skill.** A recipe with instructions and, if needed, scripts, references,
+  assets and secrets. Every change is validated and scanned.
+- **Workspace.** The default root for relative paths, not a security wall. To
+  confine a profile, turn on the OS sandbox.
+- **ALP.** The Alpi Link Protocol between agents: signed identities, Unix
+  sockets on one machine, encrypted Noise_XK links across machines, and
+  workgroups on top.
+- **Host plane.** How the desktop and mobile apps talk to your daemon. It is
+  separate from ALP: each device has its own credential, which you can revoke.
 
 ## Security posture
 
-alpi assumes the LLM is powerful, fallible, and sitting next to user
+alpi assumes the model is powerful, fallible and sitting next to your
 credentials. The guardrails are local and layered:
 
-- safe / caution / dangerous command classification;
-- dangerous commands blocked with no config escape hatch;
-- caution commands require interactive approval or configured allowlist;
-- sensitive-path denylist shared across file and terminal posture;
-- SSRF protection on web tools;
-- prompt-injection warnings on fetched web/email content;
-- OSV malware checks before skill or MCP install;
-- optional macOS/Linux OS sandbox per profile;
-- `approval.log` and `agent.log` for audit.
+- commands are classified as safe, caution or dangerous: caution needs your
+  approval or an allowlist, dangerous is always blocked;
+- credential files and other sensitive paths are denied to file tools and
+  shell commands;
+- web tools are protected against SSRF, and fetched web and email content is
+  checked for prompt injection;
+- skills and MCP servers are checked for known malware before install;
+- an OS sandbox is available per profile on macOS and Linux;
+- `approval.log` and `agent.log` keep a record.
 
 See [docs/SECURITY.md](docs/SECURITY.md) for the full model.
 
 ## Documentation
 
-- [QUICKSTART.md](QUICKSTART.md) — install, model, workspace, first chat,
-  email, profiles, ALP, doctor.
-- [docs/PROFILES.md](docs/PROFILES.md) — per-profile identity,
-  isolation, state, memory, skills, peers, services, versioning.
-- [docs/ALP.md](docs/ALP.md) — wire protocol, identity, signatures,
-  transports, methods, errors, workgroups.
-- [docs/WORKGROUPS.md](docs/WORKGROUPS.md) — workgroups in practice:
-  briefings, task markers, recipes, pipelines with gates, human steering.
-- [docs/SECURITY.md](docs/SECURITY.md) — threat model, approval gate,
-  sandbox, injection/SSRF/path guards, dependency posture.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — implementation
-  reference for contributors and agents reading the codebase.
-- [docs/CONFIG.md](docs/CONFIG.md) — every YAML key and when it takes
-  effect.
-- [docs/SKILLS.md](docs/SKILLS.md) — skill directory contract,
-  frontmatter, secrets, scanner, validation.
-- [docs/MODELS.md](docs/MODELS.md) — model recommendations for
-  tool-heavy agent use.
-- [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md) — laptop, home server,
-  Docker/WSS, multi-profile, multi-device, family/team, enterprise shapes.
-- [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) — talk to a profile or
-  workgroup from your own code (device token, host-plane WebSocket,
-  Node example).
-- [docs/OPERATIONS.md](docs/OPERATIONS.md) — services, logs, upgrades,
-  backup/restore, monitoring, disaster recovery.
+- [QUICKSTART.md](QUICKSTART.md) — your first day with alpi.
+- [docs/INSTALL.md](docs/INSTALL.md) — install, update, uninstall, platforms.
+- [docs/PROFILES.md](docs/PROFILES.md) — what a profile isolates.
+- [docs/SKILLS.md](docs/SKILLS.md) — write and manage skills.
+- [docs/MODELS.md](docs/MODELS.md) — which model to pick.
+- [docs/CONFIG.md](docs/CONFIG.md) — every config key.
+- [docs/ALP.md](docs/ALP.md) — the protocol between agents.
+- [docs/WORKGROUPS.md](docs/WORKGROUPS.md) — teams of agents in practice.
+- [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) — use alpi from your own code.
+- [docs/DEPLOYMENTS.md](docs/DEPLOYMENTS.md) — from one laptop to a company.
+- [docs/OPERATIONS.md](docs/OPERATIONS.md) — logs, upgrades, backup, recovery.
+- [docs/SECURITY.md](docs/SECURITY.md) — threat model and guardrails.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how alpi is built.
 - [docs/ROADMAP.md](docs/ROADMAP.md) — open work and rejected ideas.
+- [CHANGELOG.md](CHANGELOG.md) — what each version changes.
 
 ## Tests
 

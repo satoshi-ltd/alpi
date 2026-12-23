@@ -98,7 +98,7 @@ The blog index sits in the 760 px reading column, leads with the newest post, li
 post ends on Twin, Download for macOS and the shared copy pill, with "Free for individuals · Read the licence".
 
 Markdown docs live in the repo root (`README.md`, `QUICKSTART.md`,
-`CHANGELOG.md`, `LICENSE`) and in `docs/*.md`. They are rendered at
+`LICENSE`) and in `docs/*.md`; the site links to `CHANGELOG.md` on GitHub. They are rendered at
 build time into `dist/docs/<SLUG>.html`, so the site always matches the
 commit — no runtime fetch, no GitHub API dependency, no CORS.
 
@@ -152,7 +152,7 @@ Cloudflare-side build:
 ## Updating docs
 
 Edit the source markdown in `docs/` (or at repo root for README /
-QUICKSTART / CHANGELOG / LICENSE), rebuild, deploy. Never edit
+QUICKSTART / LICENSE), rebuild, deploy. Never edit
 `site/dist/` by hand — it is regenerated on every build.
 
 To add a new doc to the site: append an entry to the `DOCS` array in

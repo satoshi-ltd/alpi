@@ -14,7 +14,7 @@ this repository. Hard constraints, not suggestions.
 ## Project
 
 - **Name:** Alpi. Package `alpi`, binary `alpi`, home directory `~/.alpi`.
-  Open-source, solo-maintained.
+  Source-available (BSL 1.1), solo-maintained.
 - **Positioning:** a personal agent with its own design: its own harness,
   its own host plane and its own peer protocol (ALP). It is scoped tight for
   one owner and their fleet. The bar for every feature is "the smallest
@@ -33,17 +33,20 @@ and nowhere else, and update it in the same change as the code.
 | `docs/ROADMAP.md` | What is left to do? The task pool; its header defines fields and lanes | Shipped work |
 | `docs/ARCHITECTURE.md` | How does alpi work today? Layout, systems and the contracts clients and consumers rely on | Dates, statuses, test counts, investigation logs |
 | `docs/*.md` (CONFIG, PROFILES, WORKGROUPS, …) | How does one area work, in depth? | Tasks, history |
-| `CHANGELOG.md`, `desktop/CHANGELOG.md`, `mobile/CHANGELOG.md` | What did each version ship? | Implementation detail, test counts, review narrative, customers or infrastructure |
+| `CHANGELOG.md`, `desktop/CHANGELOG.md`, `mobile/CHANGELOG.md` | What did each version ship? | Implementation detail, test counts, review narrative, how a bug was found, customers or infrastructure |
 
 - Start from `README.md`, `docs/ROADMAP.md` and the `docs/ARCHITECTURE.md`
   section the task touches.
 - `docs/ARCHITECTURE.md` is present tense and edited in place: when behaviour
   changes, rewrite the section that owns it. History lives in git and the
   changelogs.
-- Changelog entries: `## vX.Y.Z — YYYY-MM-DD — short title`, at most five
-  bullets of what changed for someone using or running the product, then why
-  when it is not obvious. Client entries end with the minimum alpi version
-  they need.
+- Changelog entries: `## vX.Y.Z — YYYY-MM-DD — short title`, then at most three
+  bullets of about 25 words, each saying what changes for someone using or
+  running the product. Name a `host.*` verb, a config key or a file only when
+  the reader has to act on it. Breaking changes come first and are never cut to
+  fit. Client entries add a last bullet, `Needs alpi ≥ X.Y.Z`.
+- Each `CHANGELOG.md` holds the current minor. A minor bump moves the previous
+  one, unedited, to the top of the `CHANGELOG-archive.md` beside it.
 - `alpi/knowledge/references/` is what the alpi agent itself reads to know
   alpi: hand-tuned AI-facing documentation, not a copy of `docs/`. Any change
   to `docs/`, a contract or a user-visible behaviour updates the matching
@@ -73,8 +76,9 @@ Project wiring for those tools:
   (patch by default) updates every version location, including the lock files
   and the mobile build counters; then write the changelog entry. Every commit
   to `main` that changes a product bumps it; docs-only, design-only and
-  build-tooling commits that leave the shipped artefact unchanged do not. `python3 scripts/check_release.py` proves manifests, locks and
-  changelog headings agree.
+  build-tooling commits that leave the shipped artefact unchanged do not.
+  `python3 scripts/check_release.py` proves manifests, locks and changelog
+  headings agree.
 - **Validation:** `python3 scripts/validate.py` runs the release check, then
   every suite the working tree touches against `HEAD` (`--base REF` for another
   base, `--all` for everything, `--dry-run` for the plan), stopping at the first
@@ -185,58 +189,42 @@ clients surface every `agent.message`; `schedule.*` fields instead of parsing
 
 ## Releases & versioning
 
-Three products ship from this repo, on independent cadences with
-independent version schemes. Don't conflate them. `scripts/bump.py` owns
-every version location listed below; never edit them by hand.
+Three products ship from this repo, each with its own version and cadence.
+`scripts/bump.py` owns every version location; never edit them by hand.
 
-- **alpi (CLI / Python package).** Tags ``vX.Y.Z`` (no prefix).
-  Versioned in ``pyproject.toml`` + ``alpi/__init__.py``.
-  Changelog: [CHANGELOG.md](CHANGELOG.md). Pipeline:
-  [.github/workflows/publish.yml](.github/workflows/publish.yml)
-  (PyPI + GitHub release).
-- **Desktop app (Tauri).** Tags ``desktop-vX.Y.Z``. Versioned in
-  ``desktop/package.json`` + ``desktop/src-tauri/tauri.conf.json`` +
-  ``desktop/src-tauri/Cargo.toml`` + its ``Cargo.lock`` entry (all must agree,
-  or the release workflow aborts). Changelog:
-  [desktop/CHANGELOG.md](desktop/CHANGELOG.md). Pipeline:
-  [.github/workflows/publish-desktop.yml](.github/workflows/publish-desktop.yml)
-  (GitHub release only — no PyPI). The Tauri updater reads
-  ``releases/download/desktop-latest/latest.json``; the workflow
-  re-points the rolling ``desktop-latest`` tag on every release
-  so that URL stays stable.
+| Product | Tag | Version lives in | Ships through |
+| --- | --- | --- | --- |
+| alpi | `vX.Y.Z` | `pyproject.toml`, `alpi/__init__.py` | [publish.yml](.github/workflows/publish.yml): PyPI and GitHub release |
+| desktop | `desktop-vX.Y.Z` | `desktop/package.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock` in `desktop/src-tauri/` | [publish-desktop.yml](.github/workflows/publish-desktop.yml): GitHub release only |
+| mobile | `mobile-vX.Y.Z` | `mobile/package.json`, `mobile/package-lock.json` (twice), `mobile/app.json` | EAS, by the creator |
 
-- **Mobile app (Expo).** Tags ``mobile-vX.Y.Z``. Versioned in
-  ``mobile/package.json`` + ``mobile/app.json`` (``expo.version``), and both
-  build counters must advance: ``ios.buildNumber`` and ``android.versionCode``,
-  or the store upload is rejected. ``mobile/package-lock.json`` carries the
-  version twice; a dependency change regenerates the lock with ``npm install``
-  and ``npm ci --dry-run`` must pass. Changelog:
-  [mobile/CHANGELOG.md](mobile/CHANGELOG.md). Built by EAS; no GitHub workflow.
+- **Desktop:** the release aborts if its versions disagree. The updater reads
+  `releases/download/desktop-latest/latest.json`; the workflow re-points the
+  rolling `desktop-latest` tag on every release so that URL stays stable.
+- **Mobile:** both build counters must advance, `ios.buildNumber` and
+  `android.versionCode`, or the store rejects the upload. A dependency change
+  regenerates the lock with `npm install`, and `npm ci --dry-run` must pass.
+- **Clients need a daemon recent enough** to serve every `host.*` verb the UI
+  calls; the changelog entry pins that alpi version.
 
-- **Shared client source.** ``common/`` is a third source directory, not a
-  package: no ``package.json``, consumed by relative import from both trees.
-  Nothing above it declares a module type, so **logic is ``.mjs``** (bare Node
-  reparses ``.js`` there only by accident) and **shared components are
-  ``.jsx``** (JSX cannot live in ``.mjs``). Metro reaches it through
-  ``mobile/metro.config.js``'s explicit ``watchFolders``; Vite needs nothing.
-  ``common/`` carries no version — a change there releases both clients.
+**Shared client source.** `common/` is a source directory, not a package: no
+`package.json` and no version, so a change there releases both clients. Both
+import it by relative path; Metro reaches it through the explicit `watchFolders`
+in `mobile/metro.config.js`, Vite needs nothing. Nothing above it declares a
+module type, so **logic is `.mjs`** (bare Node reparses `.js` there only by
+accident) and **shared components are `.jsx`** (JSX cannot live in `.mjs`).
 
-A change to ``common/``, ``desktop/`` or ``mobile/`` runs both JS suites, locally
-via the hook and in ``clients.yml`` — which owns client testing on every PR *and*
-on pushes to main, because ``publish.yml`` path-filters on ``alpi/**`` and
-``publish-desktop.yml`` goes straight to build with no test gate.
+**Client tests.** A change to `common/`, `desktop/` or `mobile/` runs both JS
+suites, locally via the hook and in `clients.yml` on every PR and push to main.
+That workflow owns client testing: `publish.yml` filters on `alpi/**` and
+`publish-desktop.yml` builds with no test gate.
 
-Neither client reads the other's source. ``desktop/src/styles/tokens.css`` stays
-a separate file — CSS custom properties cannot be imported by React Native — so
-each side carries a parity test against ``common/tokens.mjs`` instead
-(``desktop/src/styles/tokenParity.test.js`` reads the CSS beside it). The four
-palette values that deliberately differ are declared in the mobile test
-independently of the override table that implements them, so the table cannot
-vouch for itself.
-
-A desktop release pins a minimum compatible alpi version in its
-changelog entry — clients require a daemon recent enough to serve
-every ``host.*`` verb the UI calls.
+**Token parity.** Neither client reads the other's source.
+`desktop/src/styles/tokens.css` stays a separate file, because React Native
+cannot import CSS custom properties, so each side has a parity test against
+`common/tokens.mjs`. The four palette values that deliberately differ are
+declared in the mobile test independently of the override table that implements
+them, so the table cannot vouch for itself.
 
 ## Testing
 
