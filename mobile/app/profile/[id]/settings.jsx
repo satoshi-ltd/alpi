@@ -8,6 +8,7 @@ import { space } from '../../../src/theme/tokens';
 import { pairName } from '../../../../common/accents.mjs';
 import { FALLBACK_ACCENT } from '../../../../common/shapes.mjs';
 import { toUsageDays } from '../../../../common/usage.mjs';
+import { settingsSection } from '../../../../common/settingsMap.mjs';
 import { attentionHelper, attentionLabel, flagCount } from '../../../../common/attention.mjs';
 import { AttentionValue } from '../../../src/components/AttentionPill';
 import { useAttention } from '../../../src/hooks/useAttention';
@@ -255,6 +256,7 @@ export default function ProfileSettings() {
   const mcpCount = profile.mcps?.length ?? 0;
   const skillCount = profile.counts?.skills ?? 0;
   const scheduleCount = scheduleSection?.jobs?.length ?? schedule.data?.jobs?.length ?? 0;
+  const jobsValue = `${scheduleCount} job${scheduleCount === 1 ? '' : 's'}`;
   const peerCount = profile.counts?.peers ?? profile.peers?.length ?? 0;
   const workgroups = workgroupsSection?.workgroups ?? [];
   const workgroupCount = workgroups.length || (profile.counts?.workgroups ?? 0);
@@ -393,7 +395,7 @@ export default function ProfileSettings() {
         refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
       >
         <AttentionSummary att={att} onJump={jump} />
-        <SectionHeader first {...anchor('overview')}>Overview</SectionHeader>
+        <SectionHeader section first {...anchor('overview')}>{settingsSection('overview').label}</SectionHeader>
         <RowGroup>
           <Row
             label="Paused"
@@ -514,11 +516,9 @@ export default function ProfileSettings() {
             chevron={!locked}
             onPress={locked ? undefined : () => setSheet('appearance')}
           />
-          <RowSeparator />
-          <Row label="Home" value={`~/.alpi/profiles/${profile.name}`} chevron={false} />
         </RowGroup>
 
-        <SectionHeader kicker="last 14 days" {...anchor('usage')}>Usage</SectionHeader>
+        <SectionHeader kicker="last 14 days">Usage</SectionHeader>
         <RowGroup>
           {usageBones ? (
             <SettingsBand><UsageSkeleton /></SettingsBand>
@@ -538,7 +538,7 @@ export default function ProfileSettings() {
           )}
         </RowGroup>
 
-        <SectionHeader kicker="how peers see this agent" {...anchor('identity')}>Identity</SectionHeader>
+        <SectionHeader kicker="how peers see this agent">Identity</SectionHeader>
         <RowGroup>
           {twoPane ? (
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s9, paddingVertical: space.s3, paddingHorizontal: space.s7 }}>
@@ -559,7 +559,163 @@ export default function ProfileSettings() {
           )}
         </RowGroup>
 
-        <SectionHeader kicker="daemon" {...anchor('service')}>Service</SectionHeader>
+        <SectionHeader section {...anchor('abilities')}>{settingsSection('abilities').label}</SectionHeader>
+        <RowGroup>
+          <Row
+            label="Skills"
+            helper={attentionHelper(att, 'skills') ?? 'instructions loaded on demand'}
+            helperDanger={flagCount(att, 'skills') > 0}
+            value={flagged('skills', String(skillCount))}
+            spokenValue={flagCount(att, 'skills') ? `${attentionLabel(att, 'skills')}, ${String(skillCount)}` : undefined}
+            onPress={() => router.push(`/profile/${id}/brain/skills`)}
+          />
+          <RowSeparator />
+          <Row
+            label="Memories"
+            helper={attentionHelper(att, 'memory') ?? 'User · memory · agent'}
+            helperDanger={flagCount(att, 'memory') > 0}
+            value={flagged('memory', '3 files')}
+            spokenValue={flagCount(att, 'memory') ? `${attentionLabel(att, 'memory')}, 3 files` : undefined}
+            onPress={() => router.push(`/profile/${id}/brain/memory`)}
+          />
+          <RowSeparator />
+          <Row
+            label="Tools"
+            helper="native callable functions"
+            value="view"
+            onPress={() => router.push(`/profile/${id}/brain/tools`)}
+          />
+          <RowSeparator />
+          <Row
+            label="Schedule"
+            helper={attentionHelper(att, 'schedule') ?? 'disable · fire · delete · add new'}
+            helperDanger={flagCount(att, 'schedule') > 0}
+            value={flagged('schedule', jobsValue)}
+            spokenValue={flagCount(att, 'schedule') ? `${attentionLabel(att, 'schedule')}, ${jobsValue}` : undefined}
+            onPress={() => router.push(`/profile/${id}/schedule`)}
+          />
+          <RowSeparator />
+          <Row
+            label="MCP servers"
+            helper="add, remove, inspect tools"
+            value={twoPane && mcpCount ? <ChipRow items={(profile.mcps ?? []).map((m) => m.name)} /> : String(mcpCount)}
+            onPress={() => router.push(`/profile/${id}/mcp`)}
+          />
+          <RowSeparator />
+          <Row
+            label="Email"
+            helper={emailList.length === 0 ? 'IMAP / Gmail accounts' : `${emailList.length} account${emailList.length === 1 ? '' : 's'}`}
+            value={
+              <View style={{ flexDirection: 'row', gap: space.s1, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: 200 }}>
+                {emailList.filter((a) => a.configured).length === 0 ? (
+                  <Pill off>{EMPTY.accounts.title}</Pill>
+                ) : (
+                  emailList
+                    .filter((a) => a.configured)
+                    .map((a) => (
+                      <Pill key={a.id ?? a.address} tone="on">
+                        {a.address ?? a.id}
+                      </Pill>
+                    ))
+                )}
+              </View>
+            }
+            onPress={() => router.push(`/profile/${id}/email`)}
+          />
+          <RowSeparator />
+          <Row
+            label="Voice"
+            value={voiceLabel(profile.voice_id) ?? 'not set'}
+            onPress={() => setSheet('voice')}
+          />
+          <RowSeparator />
+          <Row
+            label="Auto-read replies"
+            helper="reads each agent reply aloud as it arrives — never your messages"
+            value={<Toggle on={!!profile.voice_auto_read} label="Auto-read replies" color={accent} onChange={toggleAutoRead} />}
+            chevron={false}
+          />
+        </RowGroup>
+
+        <SectionHeader section {...anchor('safety')}>{settingsSection('safety').label}</SectionHeader>
+        <RowGroup>
+          <Row
+            label="Terminal sandbox"
+            helper="shell commands run isolated"
+            value={<Toggle on={!!profile.sandbox} label="Terminal sandbox" color={accent} onChange={toggleSandbox} />}
+            chevron={false}
+          />
+          <RowSeparator />
+          <Row
+            label="Sandbox network"
+            helper={profile.sandbox ? 'outbound http access' : 'enable terminal sandbox first'}
+            value={
+              <Toggle
+                on={!!profile.sandbox && !!profile.sandbox_allow_network}
+                disabled={!profile.sandbox}
+                label="Sandbox network"
+                color={accent}
+                onChange={toggleSandboxNetwork}
+              />
+            }
+            chevron={false}
+          />
+        </RowGroup>
+
+        <RunsWithoutAsking profile={id} />
+
+        <SectionHeader section {...anchor('peers')}>{settingsSection('peers').label}</SectionHeader>
+        <RowGroup>
+          <Row
+            label="Public key"
+            helper={profile.pubkey_b64 ? 'tap to copy' : 'No identity yet'}
+            value={shortPubkey(profile.pubkey_b64)}
+            onPress={profile.pubkey_b64 ? copyPubkey : undefined}
+            chevron={false}
+          />
+          <RowSeparator />
+          <Row
+            label="Port"
+            helper="ALP listener · set from alpi setup on the daemon's machine"
+            value={String(profile.tcp_port || DEFAULT_ALP_PORT)}
+            chevron={false}
+          />
+          <RowSeparator />
+          <Row
+            label="Concurrency"
+            helper={`${profile.queued_pipelines ? `${profile.queued_pipelines} queued · ` : ''}active workgroup pipelines at once`}
+            value={pipelineLimitLabel(profile.max_active_workgroups)}
+            onPress={() => setSheet('concurrency')}
+          />
+          <RowSeparator />
+          <Row
+            label="Peers"
+            helper={peerCount ? undefined : EMPTY.peers.hint}
+            value={peerCount ? String(peerCount) : EMPTY.peers.title}
+            onPress={() => router.push(`/profile/${id}/peers`)}
+          />
+          {workgroups.length === 0 ? (
+            <>
+              <RowSeparator />
+              <Row label="Workgroups" helper={workgroupCount ? undefined : EMPTY.workgroups.hint} value={String(workgroupCount)} chevron={false} />
+            </>
+          ) : (
+            workgroups.map((wg) => (
+              <View key={wg.id}>
+                <RowSeparator />
+                <Row
+                  label={`#${wg.name || wg.id}`}
+                  item
+                  helper={wg.is_hub ? 'hub · this profile runs it' : `hub @${wg.hub_id ? profileLabel(wg.hub_id) : '?'}`}
+                  value={wg.paused ? <Pill tone="warn">paused</Pill> : undefined}
+                  onPress={() => router.push(`/wg/${wg.id}`)}
+                />
+              </View>
+            ))
+          )}
+        </RowGroup>
+
+        <SectionHeader section {...anchor('machine')}>{settingsSection('machine').label}</SectionHeader>
         <RowGroup>
           {twoPane ? (
             <Row
@@ -630,173 +786,10 @@ export default function ProfileSettings() {
             </>
           )}
           <RowSeparator />
-          <Row
-            label="Email"
-            helper={emailList.length === 0 ? 'IMAP / Gmail accounts' : `${emailList.length} account${emailList.length === 1 ? '' : 's'}`}
-            value={
-              <View style={{ flexDirection: 'row', gap: space.s1, flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: 200 }}>
-                {emailList.filter((a) => a.configured).length === 0 ? (
-                  <Pill off>{EMPTY.accounts.title}</Pill>
-                ) : (
-                  emailList
-                    .filter((a) => a.configured)
-                    .map((a) => (
-                      <Pill key={a.id ?? a.address} tone="on">
-                        {a.address ?? a.id}
-                      </Pill>
-                    ))
-                )}
-              </View>
-            }
-            onPress={() => router.push(`/profile/${id}/email`)}
-          />
+          <Row label="Home" value={`~/.alpi/profiles/${profile.name}`} chevron={false} />
         </RowGroup>
 
-        <SectionHeader kicker="peers + workgroups" {...anchor('alp')}>ALP</SectionHeader>
-        <RowGroup>
-          <Row
-            label="Public key"
-            helper={profile.pubkey_b64 ? 'tap to copy' : 'No identity yet'}
-            value={shortPubkey(profile.pubkey_b64)}
-            onPress={profile.pubkey_b64 ? copyPubkey : undefined}
-            chevron={false}
-          />
-          <RowSeparator />
-          <Row
-            label="Port"
-            helper="ALP listener · set from alpi setup on the daemon's machine"
-            value={String(profile.tcp_port || DEFAULT_ALP_PORT)}
-            chevron={false}
-          />
-          <RowSeparator />
-          <Row
-            label="Concurrency"
-            helper={`${profile.queued_pipelines ? `${profile.queued_pipelines} queued · ` : ''}active workgroup pipelines at once`}
-            value={pipelineLimitLabel(profile.max_active_workgroups)}
-            onPress={() => setSheet('concurrency')}
-          />
-          <RowSeparator />
-          <Row
-            label="Peers"
-            helper={peerCount ? undefined : EMPTY.peers.hint}
-            value={peerCount ? String(peerCount) : EMPTY.peers.title}
-            onPress={() => router.push(`/profile/${id}/peers`)}
-          />
-          {workgroups.length === 0 ? (
-            <>
-              <RowSeparator />
-              <Row label="Workgroups" helper={workgroupCount ? undefined : EMPTY.workgroups.hint} value={String(workgroupCount)} chevron={false} />
-            </>
-          ) : (
-            workgroups.map((wg) => (
-              <View key={wg.id}>
-                <RowSeparator />
-                <Row
-                  label={`#${wg.name || wg.id}`}
-                  item
-                  helper={wg.is_hub ? 'hub · this profile runs it' : `hub @${wg.hub_id ? profileLabel(wg.hub_id) : '?'}`}
-                  value={wg.paused ? <Pill tone="warn">paused</Pill> : undefined}
-                  onPress={() => router.push(`/wg/${wg.id}`)}
-                />
-              </View>
-            ))
-          )}
-        </RowGroup>
-
-        <SectionHeader {...anchor('schedule')}>Schedule</SectionHeader>
-        <RowGroup>
-          <Row
-            label="Cron jobs"
-            helper={attentionHelper(att, 'schedule') ?? 'disable · fire · delete · add new'}
-            helperDanger={flagCount(att, 'schedule') > 0}
-            value={flagged('schedule', String(scheduleCount))}
-            spokenValue={flagCount(att, 'schedule') ? `${attentionLabel(att, 'schedule')}, ${String(scheduleCount)}` : undefined}
-            onPress={() => router.push(`/profile/${id}/schedule`)}
-          />
-        </RowGroup>
-
-        <SectionHeader {...anchor('sandbox')}>Sandbox</SectionHeader>
-        <RowGroup>
-          <Row
-            label="Terminal"
-            helper="wraps shell tools in sandbox-exec / bubblewrap"
-            value={<Toggle on={!!profile.sandbox} label="Terminal sandbox" color={accent} onChange={toggleSandbox} />}
-            chevron={false}
-          />
-          <RowSeparator />
-          <Row
-            label="Network"
-            helper={profile.sandbox ? 'outbound http access' : 'enable terminal sandbox first'}
-            value={
-              <Toggle
-                on={!!profile.sandbox && !!profile.sandbox_allow_network}
-                disabled={!profile.sandbox}
-                label="Sandbox network"
-                color={accent}
-                onChange={toggleSandboxNetwork}
-              />
-            }
-            chevron={false}
-          />
-        </RowGroup>
-
-        <RunsWithoutAsking profile={id} />
-
-        <SectionHeader {...anchor('voice')}>Voice</SectionHeader>
-        <RowGroup>
-          <Row
-            label="Voice"
-            value={voiceLabel(profile.voice_id) ?? 'not set'}
-            onPress={() => setSheet('voice')}
-          />
-          <RowSeparator />
-          <Row
-            label="Auto-read replies"
-            helper="reads each agent reply aloud as it arrives — never your messages"
-            value={<Toggle on={!!profile.voice_auto_read} label="Auto-read replies" color={accent} onChange={toggleAutoRead} />}
-            chevron={false}
-          />
-        </RowGroup>
-
-        <SectionHeader {...anchor('mcp')}>MCP Servers</SectionHeader>
-        <RowGroup>
-          <Row
-            label="Manage"
-            helper="add, remove, inspect tools"
-            value={twoPane && mcpCount ? <ChipRow items={(profile.mcps ?? []).map((m) => m.name)} /> : String(mcpCount)}
-            onPress={() => router.push(`/profile/${id}/mcp`)}
-          />
-        </RowGroup>
-
-        <SectionHeader kicker="skills, memories, tools" {...anchor('brain')}>Brain</SectionHeader>
-        <RowGroup>
-          <Row
-            label="Skills"
-            helper={attentionHelper(att, 'skills') ?? 'instructions loaded on demand'}
-            helperDanger={flagCount(att, 'skills') > 0}
-            value={flagged('skills', String(skillCount))}
-            spokenValue={flagCount(att, 'skills') ? `${attentionLabel(att, 'skills')}, ${String(skillCount)}` : undefined}
-            onPress={() => router.push(`/profile/${id}/brain/skills`)}
-          />
-          <RowSeparator />
-          <Row
-            label="Memories"
-            helper={attentionHelper(att, 'memory') ?? 'User · memory · agent'}
-            helperDanger={flagCount(att, 'memory') > 0}
-            value={flagged('memory', '3 files')}
-            spokenValue={flagCount(att, 'memory') ? `${attentionLabel(att, 'memory')}, 3 files` : undefined}
-            onPress={() => router.push(`/profile/${id}/brain/memory`)}
-          />
-          <RowSeparator />
-          <Row
-            label="Tools"
-            helper="native callable functions"
-            value="view"
-            onPress={() => router.push(`/profile/${id}/brain/tools`)}
-          />
-        </RowGroup>
-
-        <SectionHeader kicker="disk footprint" {...anchor('storage')}>Storage</SectionHeader>
+        <SectionHeader kicker="disk footprint">Storage</SectionHeader>
         <RowGroup>
           {storageRows.filter((it) => it.size_bytes > 0 || it.file_count > 0).length === 0 && (snap.loading || storage.loading) ? (
             <ListSkeleton flat rows={3} value label="Loading storage" />

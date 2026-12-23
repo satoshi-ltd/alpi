@@ -25,6 +25,7 @@ export default function Settings({
   onDeleteProfile,
   onOpenChat,
   onOpenConnections,
+  onOpenPanel = null,
   onCloseConnections,
 }) {
   const setTarget = onSelectTarget ?? (() => {});
@@ -75,6 +76,7 @@ export default function Settings({
           onDelete={onDeleteProfile}
           onNavigate={setTarget}
           onOpenChat={onOpenChat}
+          onOpenPanel={onOpenPanel}
           onOpenConnections={
             canOpenConnections(activeConnection, selectedProfile.name)
               ? onOpenConnections

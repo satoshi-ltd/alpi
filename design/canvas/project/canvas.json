@@ -108,13 +108,13 @@
    "x": 0,
    "y": 1280,
    "w": 1280,
-   "h": 3440,
+   "h": 3700,
    "title": "Desktop \u00b7 profile settings",
    "page": "desktop"
   },
   "Desktop-WorkgroupSettings.dc.html": {
    "x": 0,
-   "y": 4960,
+   "y": 5220,
    "w": 1280,
    "h": 2620,
    "title": "Desktop \u00b7 workgroup settings",
@@ -122,7 +122,7 @@
   },
   "Desktop-ProfilePanels.dc.html": {
    "x": 0,
-   "y": 7820,
+   "y": 8080,
    "w": 1280,
    "h": 5950,
    "title": "Desktop \u00b7 profile panels",
@@ -130,7 +130,7 @@
   },
   "Desktop-Workgroups.dc.html": {
    "x": 0,
-   "y": 14010,
+   "y": 14270,
    "w": 1280,
    "h": 740,
    "title": "Desktop \u00b7 workgroups",
@@ -138,7 +138,7 @@
   },
   "Desktop-WorkgroupsStale.dc.html": {
    "x": 0,
-   "y": 14990,
+   "y": 15250,
    "w": 1280,
    "h": 740,
    "title": "Desktop \u00b7 workgroups \u00b7 stale",
@@ -146,7 +146,7 @@
   },
   "Desktop-Connections.dc.html": {
    "x": 0,
-   "y": 15970,
+   "y": 16230,
    "w": 1280,
    "h": 900,
    "title": "Desktop \u00b7 connections",
@@ -154,7 +154,7 @@
   },
   "Desktop-AppSettings.dc.html": {
    "x": 0,
-   "y": 17110,
+   "y": 17370,
    "w": 1280,
    "h": 1250,
    "title": "Desktop \u00b7 app settings",
@@ -162,7 +162,7 @@
   },
   "Desktop-FirstRun.dc.html": {
    "x": 0,
-   "y": 18600,
+   "y": 18860,
    "w": 1280,
    "h": 5660,
    "title": "Desktop \u00b7 first run",
@@ -170,7 +170,7 @@
   },
   "Desktop-Overlays.dc.html": {
    "x": 0,
-   "y": 24500,
+   "y": 24760,
    "w": 1280,
    "h": 5200,
    "title": "Desktop \u00b7 overlays",
@@ -178,7 +178,7 @@
   },
   "Desktop-Tray.dc.html": {
    "x": 0,
-   "y": 29940,
+   "y": 30200,
    "w": 1280,
    "h": 4400,
    "title": "Desktop \u00b7 tray",
@@ -186,7 +186,7 @@
   },
   "Desktop-TrayIcon.dc.html": {
    "x": 0,
-   "y": 34580,
+   "y": 34840,
    "w": 1280,
    "h": 1590,
    "title": "Desktop \u00b7 tray icon",
@@ -412,7 +412,7 @@
    "x": 0,
    "y": 10236,
    "w": 852,
-   "h": 3960,
+   "h": 3780,
    "title": "Fold \u00b7 profile settings",
    "page": "mobile"
   },
@@ -420,13 +420,13 @@
    "x": 932,
    "y": 10236,
    "w": 390,
-   "h": 4192,
+   "h": 3960,
    "title": "Phone \u00b7 profile settings",
    "page": "mobile"
   },
   "Fold-WorkgroupSettings.dc.html": {
    "x": 0,
-   "y": 14668,
+   "y": 14436,
    "w": 852,
    "h": 3310,
    "title": "Fold \u00b7 workgroup settings",
@@ -434,7 +434,7 @@
   },
   "Phone-WorkgroupSettings.dc.html": {
    "x": 932,
-   "y": 14668,
+   "y": 14436,
    "w": 390,
    "h": 3788,
    "title": "Phone \u00b7 workgroup settings",
@@ -442,7 +442,7 @@
   },
   "Phone-ProfilePanels.dc.html": {
    "x": 0,
-   "y": 18696,
+   "y": 18464,
    "w": 1280,
    "h": 7100,
    "title": "Phone \u00b7 profile panels",
@@ -450,7 +450,7 @@
   },
   "Fold-ConnectionDetail.dc.html": {
    "x": 0,
-   "y": 26036,
+   "y": 25804,
    "w": 852,
    "h": 1300,
    "title": "Fold \u00b7 connection detail",
@@ -458,7 +458,7 @@
   },
   "Phone-Connections.dc.html": {
    "x": 932,
-   "y": 26036,
+   "y": 25804,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 connections",
@@ -466,7 +466,7 @@
   },
   "Phone-ConnectionDetail.dc.html": {
    "x": 1402,
-   "y": 26036,
+   "y": 25804,
    "w": 390,
    "h": 1300,
    "title": "Phone \u00b7 connection detail",
@@ -474,7 +474,7 @@
   },
   "Phone-Settings.dc.html": {
    "x": 932,
-   "y": 27576,
+   "y": 27344,
    "w": 390,
    "h": 1268,
    "title": "Phone \u00b7 app settings",
@@ -482,7 +482,7 @@
   },
   "Phone-Notifications.dc.html": {
    "x": 932,
-   "y": 29084,
+   "y": 28852,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 notifications, filters and swipe",
@@ -490,7 +490,7 @@
   },
   "Phone-NotificationPage.dc.html": {
    "x": 1402,
-   "y": 29084,
+   "y": 28852,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 notification page, actions at the thumb",
@@ -498,7 +498,7 @@
   },
   "Fold-Activity.dc.html": {
    "x": 0,
-   "y": 30168,
+   "y": 29936,
    "w": 852,
    "h": 984,
    "title": "Fold \u00b7 activity",
@@ -506,7 +506,7 @@
   },
   "Phone-Roster.dc.html": {
    "x": 932,
-   "y": 30168,
+   "y": 29936,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 roster",
@@ -514,7 +514,7 @@
   },
   "Phone-Activity.dc.html": {
    "x": 1402,
-   "y": 30168,
+   "y": 29936,
    "w": 390,
    "h": 1024,
    "title": "Phone \u00b7 activity",
@@ -522,7 +522,7 @@
   },
   "Phone-RosterWorkgroups.dc.html": {
    "x": 932,
-   "y": 31432,
+   "y": 31200,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 roster, workgroups that move, then recent ones up to five, then All workgroups",
@@ -530,7 +530,7 @@
   },
   "Phone-Workgroups.dc.html": {
    "x": 1402,
-   "y": 31432,
+   "y": 31200,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 all workgroups, the four filters with counts and the rows by state",
@@ -538,7 +538,7 @@
   },
   "Fold-Sheet.dc.html": {
    "x": 0,
-   "y": 32516,
+   "y": 32284,
    "w": 852,
    "h": 884,
    "title": "Fold \u00b7 sheet as a centred dialog",
@@ -546,7 +546,7 @@
   },
   "Phone-Sheet.dc.html": {
    "x": 932,
-   "y": 32516,
+   "y": 32284,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 sheet",
@@ -554,7 +554,7 @@
   },
   "Phone-ActionSheet.dc.html": {
    "x": 1402,
-   "y": 32516,
+   "y": 32284,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 action sheet",
@@ -562,7 +562,7 @@
   },
   "Phone-TypedConfirm.dc.html": {
    "x": 1872,
-   "y": 32516,
+   "y": 32284,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 typed confirm",
@@ -570,7 +570,7 @@
   },
   "Phone-ConnectionSheet.dc.html": {
    "x": 2342,
-   "y": 32516,
+   "y": 32284,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 connection sheet",
@@ -578,7 +578,7 @@
   },
   "Fold-ActionPopover.dc.html": {
    "x": 0,
-   "y": 33640,
+   "y": 33408,
    "w": 852,
    "h": 884,
    "title": "Fold \u00b7 action sheet as a popover under its trigger",
@@ -586,7 +586,7 @@
   },
   "Phone-RowMenu.dc.html": {
    "x": 932,
-   "y": 33640,
+   "y": 33408,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 a long-pressed row lifts with its menu",
@@ -594,7 +594,7 @@
   },
   "Phone-ToolSheet.dc.html": {
    "x": 932,
-   "y": 34764,
+   "y": 34532,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 tool step sheet",
@@ -602,7 +602,7 @@
   },
   "Phone-SelectText.dc.html": {
    "x": 1402,
-   "y": 34764,
+   "y": 34532,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 select text",
@@ -610,7 +610,7 @@
   },
   "Phone-MessageActions.dc.html": {
    "x": 1872,
-   "y": 34764,
+   "y": 34532,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 message actions",
@@ -618,7 +618,7 @@
   },
   "Phone-Approval.dc.html": {
    "x": 932,
-   "y": 35848,
+   "y": 35616,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 approval sheet; closing it denies",
@@ -626,7 +626,7 @@
   },
   "Phone-ApprovalPaused.dc.html": {
    "x": 1402,
-   "y": 35848,
+   "y": 35616,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 a scheduled job\u2019s request, opened from Review; closing it leaves it waiting",
@@ -634,7 +634,7 @@
   },
   "Fold-Schedule.dc.html": {
    "x": 0,
-   "y": 36932,
+   "y": 36700,
    "w": 1104,
    "h": 620,
    "title": "Fold \u00b7 schedule, list and job side by side",
@@ -642,7 +642,7 @@
   },
   "Fold-Notifications.dc.html": {
    "x": 1180,
-   "y": 36932,
+   "y": 36700,
    "w": 1104,
    "h": 620,
    "title": "Fold \u00b7 notifications, list and reader side by side",
@@ -650,7 +650,7 @@
   },
   "Phone-States.dc.html": {
    "x": 0,
-   "y": 37792,
+   "y": 37560,
    "w": 1280,
    "h": 1800,
    "title": "Phone \u00b7 empty, error and offline states",
@@ -887,7 +887,7 @@
   },
   "d-Workgroup settings": {
    "x": 0,
-   "y": 4737,
+   "y": 4997,
    "text": "Workgroup settings",
    "kind": "title1",
    "maxW": 2600,
@@ -895,7 +895,7 @@
   },
   "d-Profile panels": {
    "x": 0,
-   "y": 7597,
+   "y": 7857,
    "text": "Profile panels",
    "kind": "title1",
    "maxW": 2600,
@@ -903,7 +903,7 @@
   },
   "d-Workgroups": {
    "x": 0,
-   "y": 13787,
+   "y": 14047,
    "text": "Workgroups",
    "kind": "title1",
    "maxW": 2600,
@@ -911,7 +911,7 @@
   },
   "d-Workgroups \u00b7 stale": {
    "x": 0,
-   "y": 14767,
+   "y": 15027,
    "text": "Workgroups \u00b7 stale",
    "kind": "title1",
    "maxW": 2600,
@@ -919,7 +919,7 @@
   },
   "d-Connections": {
    "x": 0,
-   "y": 15747,
+   "y": 16007,
    "text": "Connections",
    "kind": "title1",
    "maxW": 2600,
@@ -927,7 +927,7 @@
   },
   "d-App settings": {
    "x": 0,
-   "y": 16887,
+   "y": 17147,
    "text": "App settings",
    "kind": "title1",
    "maxW": 2600,
@@ -935,7 +935,7 @@
   },
   "d-First run": {
    "x": 0,
-   "y": 18377,
+   "y": 18637,
    "text": "First run",
    "kind": "title1",
    "maxW": 2600,
@@ -943,7 +943,7 @@
   },
   "d-Overlays": {
    "x": 0,
-   "y": 24277,
+   "y": 24537,
    "text": "Overlays",
    "kind": "title1",
    "maxW": 2600,
@@ -951,7 +951,7 @@
   },
   "d-Tray": {
    "x": 0,
-   "y": 29717,
+   "y": 29977,
    "text": "Tray",
    "kind": "title1",
    "maxW": 2600,
@@ -959,7 +959,7 @@
   },
   "d-Tray icon": {
    "x": 0,
-   "y": 34357,
+   "y": 34617,
    "text": "Tray icon",
    "kind": "title1",
    "maxW": 2600,
@@ -1047,7 +1047,7 @@
   },
   "m-Workgroup settings": {
    "x": 0,
-   "y": 14445,
+   "y": 14213,
    "text": "Workgroup settings",
    "kind": "title1",
    "maxW": 2600,
@@ -1055,7 +1055,7 @@
   },
   "m-Profile panels": {
    "x": 0,
-   "y": 18473,
+   "y": 18241,
    "text": "Profile panels",
    "kind": "title1",
    "maxW": 2600,
@@ -1063,7 +1063,7 @@
   },
   "m-Connections": {
    "x": 0,
-   "y": 25813,
+   "y": 25581,
    "text": "Connections",
    "kind": "title1",
    "maxW": 2600,
@@ -1071,7 +1071,7 @@
   },
   "m-App settings": {
    "x": 0,
-   "y": 27353,
+   "y": 27121,
    "text": "App settings",
    "kind": "title1",
    "maxW": 2600,
@@ -1079,7 +1079,7 @@
   },
   "m-Notifications": {
    "x": 0,
-   "y": 28861,
+   "y": 28629,
    "text": "Notifications",
    "kind": "title1",
    "maxW": 2600,
@@ -1087,7 +1087,7 @@
   },
   "m-Activity": {
    "x": 0,
-   "y": 29945,
+   "y": 29713,
    "text": "Activity",
    "kind": "title1",
    "maxW": 2600,
@@ -1095,7 +1095,7 @@
   },
   "m-Workgroups": {
    "x": 0,
-   "y": 31209,
+   "y": 30977,
    "text": "Workgroups",
    "kind": "title1",
    "maxW": 2600,
@@ -1103,7 +1103,7 @@
   },
   "m-Overlays": {
    "x": 0,
-   "y": 32293,
+   "y": 32061,
    "text": "Overlays",
    "kind": "title1",
    "maxW": 2600,
@@ -1111,7 +1111,7 @@
   },
   "m-Fold overlays and the row menu": {
    "x": 0,
-   "y": 33417,
+   "y": 33185,
    "text": "Fold overlays and the row menu",
    "kind": "title1",
    "maxW": 2600,
@@ -1119,7 +1119,7 @@
   },
   "m-Sheets": {
    "x": 0,
-   "y": 34541,
+   "y": 34309,
    "text": "Sheets",
    "kind": "title1",
    "maxW": 2600,
@@ -1127,7 +1127,7 @@
   },
   "m-Approvals": {
    "x": 0,
-   "y": 35625,
+   "y": 35393,
    "text": "Approvals",
    "kind": "title1",
    "maxW": 2600,
@@ -1135,7 +1135,7 @@
   },
   "m-Schedule": {
    "x": 0,
-   "y": 36709,
+   "y": 36477,
    "text": "Schedule",
    "kind": "title1",
    "maxW": 2600,
@@ -1143,7 +1143,7 @@
   },
   "m-States": {
    "x": 0,
-   "y": 37569,
+   "y": 37337,
    "text": "States",
    "kind": "title1",
    "maxW": 2600,

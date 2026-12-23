@@ -25,6 +25,18 @@ export const Section = forwardRef(function Section({ label, children, kicker, id
   );
 });
 
+export const Group = forwardRef(function Group({ label, kicker, hidden = false, hit = false, children }, ref) {
+  return (
+    <div ref={ref} role="group" aria-label={label} hidden={hidden} data-settings-group-hit={hit ? "" : undefined} className={styles.group}>
+      <div className={`row ${styles.groupHead}`}>
+        <h4 className={styles.groupTitle}>{label}</h4>
+        {kicker && <span className={styles.sectionKicker}>{kicker}</span>}
+      </div>
+      <div className={`col ${styles.sectionBody}`}>{children}</div>
+    </div>
+  );
+});
+
 function floating(el) {
   const style = getComputedStyle(el);
   const position = el.style?.position || style.position;

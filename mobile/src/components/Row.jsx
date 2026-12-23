@@ -37,10 +37,11 @@ export function RowGroup({ children, style }) {
 
 export const GROUPED_LABEL_EDGE = space.s7 * 2;
 
-export function SectionHeader({ children, kicker, first = false, bare = false, onLayout }) {
+export function SectionHeader({ children, kicker, section = false, first = false, bare = false, onLayout }) {
+  const { colors } = useTheme();
   return (
     <View onLayout={onLayout} style={{ paddingHorizontal: bare ? space.s7 : GROUPED_LABEL_EDGE, paddingTop: first ? space.s2 : space.s9, paddingBottom: space.s3 }}>
-      <Eyebrow>{children}{kicker ? ` · ${kicker}` : ''}</Eyebrow>
+      <Eyebrow color={section ? colors.ink : undefined}>{children}{kicker ? ` · ${kicker}` : ''}</Eyebrow>
     </View>
   );
 }

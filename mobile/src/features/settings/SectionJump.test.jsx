@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, renderHook, screen, act } from '@testing-library/react';
@@ -34,8 +35,9 @@ vi.mock('../../theme/ThemeContext', async () => {
   };
 });
 
-import { AttentionSummary, JumpChips, chipScrollX } from './SectionJump';
-import { JUMP_SECTIONS, sectionAt, summaryRows } from './jumpSections';
+import { AttentionSummary, CHIP_GAP, CHIP_PAD, JumpChips, STRIP_PAD, chipScrollX } from './SectionJump';
+import { SETTINGS_SECTIONS } from '../../../../common/settingsMap.mjs';
+import { sectionAt, summaryRows } from './jumpSections';
 import { useSectionJump } from './useSectionJump';
 
 afterEach(cleanup);
@@ -49,8 +51,8 @@ const ATT = {
 describe('attention summary rows', () => {
   it('names each flagged area once and says where it lives', () => {
     expect(summaryRows(ATT)).toEqual([
-      { id: 'schedule', text: '1 job failed', section: 'schedule', label: 'Schedule' },
-      { id: 'memory', text: '2 memory files at or over their limit', section: 'brain', label: 'Brain' },
+      { id: 'schedule', text: '1 job failed', section: 'abilities', label: 'Schedule' },
+      { id: 'memory', text: '2 memory files at or over their limit', section: 'abilities', label: 'Memories' },
     ]);
     expect(summaryRows({ skills: [{ name: 'a' }, { name: 'b' }], schedules: [{}, {}], memory: [{}] }).map((r) => r.text)).toEqual(['2 jobs failed', '1 memory file at or over its limit', '2 skills to fix']);
   });
@@ -73,8 +75,8 @@ describe('attention summary card', () => {
     render(<AttentionSummary att={ATT} onJump={onJump} />);
     expect(screen.getByText('To fix · 2')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('1 job failed, Schedule'));
-    fireEvent.click(screen.getByLabelText('2 memory files at or over their limit, Brain'));
-    expect(onJump.mock.calls.map(([s]) => s)).toEqual(['schedule', 'brain']);
+    fireEvent.click(screen.getByLabelText('2 memory files at or over their limit, Memories'));
+    expect(onJump.mock.calls.map(([s]) => s)).toEqual(['abilities', 'abilities']);
     for (const b of screen.getAllByRole('button')) expect(Number(b.getAttribute('data-minheight'))).toBeGreaterThanOrEqual(44);
   });
 });
@@ -82,15 +84,50 @@ describe('attention summary card', () => {
 describe('section chips', () => {
   it('lists the sections in page order at the touch floor and marks the one in view', () => {
     const onJump = vi.fn();
-    render(<JumpChips current="usage" onJump={onJump} />);
+    render(<JumpChips current="abilities" onJump={onJump} />);
     const chips = screen.getAllByRole('button');
-    expect(chips.map((c) => c.getAttribute('aria-label'))).toEqual(JUMP_SECTIONS.map((s) => `Go to ${s.label}`));
-    expect(JUMP_SECTIONS.map((s) => s.id)).toEqual(['overview', 'usage', 'identity', 'service', 'alp', 'schedule', 'sandbox', 'voice', 'mcp', 'brain', 'storage']);
+    expect(chips.map((c) => c.getAttribute('aria-label'))).toEqual(SETTINGS_SECTIONS.map((s) => `Go to ${s.label}`));
+    expect(SETTINGS_SECTIONS.map((s) => s.id)).toEqual(['overview', 'abilities', 'safety', 'peers', 'machine']);
     for (const c of chips) expect(Number(c.getAttribute('data-minheight'))).toBeGreaterThanOrEqual(44);
-    expect(screen.getByLabelText('Go to Usage').getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByLabelText('Go to Brain').getAttribute('aria-selected')).toBe('false');
-    fireEvent.click(screen.getByLabelText('Go to Brain'));
-    expect(onJump).toHaveBeenCalledWith('brain');
+    expect(screen.getByLabelText('Go to Abilities').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByLabelText('Go to Peers').getAttribute('aria-selected')).toBe('false');
+    fireEvent.click(screen.getByLabelText('Go to Peers'));
+    expect(onJump).toHaveBeenCalledWith('peers');
+  });
+});
+
+describe('section chips width', () => {
+  const advances = (file) => {
+    const font = readFileSync(`node_modules/@expo-google-fonts/geist/${file}`);
+    const table = (tag) => { for (let i = 0, o = 12; i < font.readUInt16BE(4); i += 1, o += 16) if (font.toString('latin1', o, o + 4) === tag) return font.readUInt32BE(o + 8); };
+    const [head, hhea, hmtx, cmap] = ['head', 'hhea', 'hmtx', 'cmap'].map(table);
+    const long = font.readUInt16BE(hhea + 34);
+    let sub;
+    for (let i = 0; i < font.readUInt16BE(cmap + 2); i += 1) { const at = cmap + font.readUInt32BE(cmap + 8 + i * 8); if (font.readUInt16BE(at) === 4) sub = at; }
+    const segs = font.readUInt16BE(sub + 6);
+    const glyph = (code) => {
+      for (let i = 0; i < segs; i += 2) {
+        if (code > font.readUInt16BE(sub + 14 + i)) continue;
+        const start = sub + 16 + segs + i;
+        const range = font.readUInt16BE(start + segs * 2);
+        const delta = font.readUInt16BE(start + segs);
+        if (!range) return (code + delta) & 0xffff;
+        return (font.readUInt16BE(start + segs * 2 + range + (code - font.readUInt16BE(start)) * 2) + delta) & 0xffff;
+      }
+      return 0;
+    };
+    return (text, size) => [...text].reduce((w, c) => w + font.readUInt16BE(hmtx + Math.min(glyph(c.charCodeAt(0)), long - 1) * 4), 0) * size / font.readUInt16BE(head + 18);
+  };
+
+  it('fits the five tabs in 390 pt at the default text size, whichever one is marked', () => {
+    const regular = advances('400Regular/Geist_400Regular.ttf');
+    const semibold = advances('600SemiBold/Geist_600SemiBold.ttf');
+    for (const marked of SETTINGS_SECTIONS) {
+      const labels = SETTINGS_SECTIONS.reduce((w, s) => w + (s === marked ? semibold : regular)(s.label, 15) + CHIP_PAD * 2, 0);
+      const strip = labels + CHIP_GAP * (SETTINGS_SECTIONS.length - 1) + STRIP_PAD * 2;
+      expect(strip).toBeGreaterThan(340);
+      expect(strip).toBeLessThanOrEqual(390);
+    }
   });
 });
 
@@ -141,13 +178,13 @@ describe('section chips edge fades', () => {
 });
 
 describe('section position', () => {
-  const OFFSETS = { overview: 40, usage: 900, identity: 1300, brain: 2600 };
+  const OFFSETS = { overview: 40, abilities: 900, safety: 1300, peers: 2600 };
 
   it('follows the last section whose header has reached the top', () => {
     expect(sectionAt(OFFSETS, 0)).toBe('overview');
-    expect(sectionAt(OFFSETS, 890)).toBe('usage');
-    expect(sectionAt(OFFSETS, 1400)).toBe('identity');
-    expect(sectionAt(OFFSETS, 99999)).toBe('brain');
+    expect(sectionAt(OFFSETS, 890)).toBe('abilities');
+    expect(sectionAt(OFFSETS, 1400)).toBe('safety');
+    expect(sectionAt(OFFSETS, 99999)).toBe('peers');
     expect(sectionAt({}, 500)).toBe('overview');
   });
 
@@ -155,13 +192,13 @@ describe('section position', () => {
     const { result } = renderHook(() => useSectionJump());
     const scrollTo = vi.fn();
     result.current.scrollRef.current = { scrollTo };
-    result.current.anchor('brain').onLayout({ nativeEvent: { layout: { y: 2600 } } });
+    result.current.anchor('peers').onLayout({ nativeEvent: { layout: { y: 2600 } } });
     result.current.anchor('overview').onLayout({ nativeEvent: { layout: { y: 2 } } });
-    act(() => result.current.jump('brain'));
+    act(() => result.current.jump('peers'));
     expect(scrollTo).toHaveBeenCalledWith({ y: 2596, animated: true });
     act(() => result.current.jump('overview'));
     expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: true });
-    act(() => result.current.jump('storage'));
+    act(() => result.current.jump('machine'));
     expect(scrollTo).toHaveBeenCalledTimes(2);
   });
 
@@ -170,15 +207,15 @@ describe('section position', () => {
     try {
       const { result } = renderHook(() => useSectionJump());
       result.current.scrollRef.current = { scrollTo: vi.fn() };
-      result.current.anchor('mcp').onLayout({ nativeEvent: { layout: { y: 2200 } } });
-      result.current.anchor('brain').onLayout({ nativeEvent: { layout: { y: 2600 } } });
-      act(() => result.current.jump('brain'));
-      expect(result.current.section).toBe('brain');
+      result.current.anchor('safety').onLayout({ nativeEvent: { layout: { y: 2200 } } });
+      result.current.anchor('peers').onLayout({ nativeEvent: { layout: { y: 2600 } } });
+      act(() => result.current.jump('peers'));
+      expect(result.current.section).toBe('peers');
       act(() => result.current.onScroll({ nativeEvent: { contentOffset: { y: 2300 } } }));
-      expect(result.current.section).toBe('brain');
+      expect(result.current.section).toBe('peers');
       act(() => { vi.advanceTimersByTime(1000); });
       act(() => result.current.onScroll({ nativeEvent: { contentOffset: { y: 2300 } } }));
-      expect(result.current.section).toBe('mcp');
+      expect(result.current.section).toBe('safety');
     } finally {
       vi.useRealTimers();
     }
@@ -187,21 +224,21 @@ describe('section position', () => {
   it('follows the finger again as soon as the user drags during a jump', () => {
     const { result } = renderHook(() => useSectionJump());
     result.current.scrollRef.current = { scrollTo: vi.fn() };
-    result.current.anchor('mcp').onLayout({ nativeEvent: { layout: { y: 2200 } } });
-    result.current.anchor('brain').onLayout({ nativeEvent: { layout: { y: 2600 } } });
-    act(() => result.current.jump('brain'));
+    result.current.anchor('safety').onLayout({ nativeEvent: { layout: { y: 2200 } } });
+    result.current.anchor('peers').onLayout({ nativeEvent: { layout: { y: 2600 } } });
+    act(() => result.current.jump('peers'));
     act(() => result.current.onScrollBeginDrag());
     act(() => result.current.onScroll({ nativeEvent: { contentOffset: { y: 2300 } } }));
-    expect(result.current.section).toBe('mcp');
+    expect(result.current.section).toBe('safety');
   });
 
   it('marks the section in view as the page scrolls', () => {
     const { result } = renderHook(() => useSectionJump());
     result.current.anchor('overview').onLayout({ nativeEvent: { layout: { y: 40 } } });
-    result.current.anchor('usage').onLayout({ nativeEvent: { layout: { y: 900 } } });
+    result.current.anchor('abilities').onLayout({ nativeEvent: { layout: { y: 900 } } });
     expect(result.current.section).toBe('overview');
     act(() => result.current.onScroll({ nativeEvent: { contentOffset: { y: 950 } } }));
-    expect(result.current.section).toBe('usage');
+    expect(result.current.section).toBe('abilities');
   });
 });
 
@@ -217,8 +254,8 @@ describe('chip strip follows the marked chip', () => {
     h.scrolls.length = 0;
     const { rerender } = render(<JumpChips current="overview" onJump={() => {}} />);
     h.stripLayout({ nativeEvent: { layout: { width: 360 } } });
-    h.layouts['Go to Brain']({ nativeEvent: { layout: { x: 1100, width: 90 } } });
-    rerender(<JumpChips current="brain" onJump={() => {}} />);
+    h.layouts['Go to Peers']({ nativeEvent: { layout: { x: 1100, width: 90 } } });
+    rerender(<JumpChips current="peers" onJump={() => {}} />);
     expect(h.scrolls.at(-1)).toEqual({ x: 965, animated: true });
   });
 });

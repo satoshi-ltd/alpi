@@ -1054,7 +1054,7 @@ describe('ProfileSettings attention', () => {
     expect(screen.getByText('native callable functions')).toBeTruthy();
     expect(screen.getByText('view')).toBeTruthy();
     const spoken = [...document.querySelectorAll('[data-spoken]')].map((n) => n.getAttribute('data-spoken'));
-    expect(spoken).toEqual(expect.arrayContaining(['1 skill to fix, 5', '2 files to fix, 3 files', '1 job to fix, 4']));
+    expect(spoken).toEqual(expect.arrayContaining(['1 skill to fix, 5', '2 files to fix, 3 files', '1 job to fix, 4 jobs']));
   });
 
   it('keeps today\'s rows when the daemon does not know the verb', async () => {
@@ -1097,7 +1097,7 @@ describe('ProfileSettings section jump', () => {
     await waitFor(() => expect(screen.getByText(/14-day total \$0\.12/)).toBeTruthy());
     await waitFor(() => expect(screen.getByText('To fix · 1')).toBeTruthy());
     expect(document.querySelector('[accessibilitylabel="1 job failed, Schedule"]')).toBeTruthy();
-    expect([...document.querySelectorAll('[accessibilitylabel^="Go to "]')].map((n) => n.getAttribute('accessibilitylabel').slice(6))).toEqual(['Overview', 'Usage', 'Identity', 'Service', 'ALP', 'Schedule', 'Sandbox', 'Voice', 'MCP', 'Brain', 'Storage']);
+    expect([...document.querySelectorAll('[accessibilitylabel^="Go to "]')].map((n) => n.getAttribute('accessibilitylabel').slice(6))).toEqual(['Overview', 'Abilities', 'Safety', 'Peers', 'Machine']);
   });
 
   it('leaves the summary out while nothing is flagged', async () => {

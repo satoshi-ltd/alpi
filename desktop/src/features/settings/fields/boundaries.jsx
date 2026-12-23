@@ -1,7 +1,6 @@
-import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Button from "../../../primitives/Button.jsx";
-import Chip from "../../../primitives/Chip.jsx";
+import Switch from "../../../primitives/Switch.jsx";
 import { useNotify } from "../../../primitives/Notification.jsx";
 import { Row } from "../primitives.jsx";
 import Field from "../../../primitives/Field.jsx";
@@ -68,86 +67,30 @@ export function WorkspaceField({ value, onChange, isLocal = true }) {
 
 export function SandboxField({ profile, onSaved }) {
   const notify = useNotify();
-  const [busy, setBusy] = useState(null);
   const sandbox = !!profile.sandbox;
-  const network = !!profile.sandbox_allow_network;
 
-  async function setSandbox(state) {
-    setBusy("sandbox");
+  async function change(command, on, title) {
     try {
-      await invoke("sandbox_set", { profile: profile.name, state });
-      await onSaved?.();
+      await invoke(command, { profile: profile.name, state: on ? "on" : "off" });
     } catch (e) {
-      notify(toastFailed("Couldn’t change the sandbox", e));
-    } finally {
-      setBusy(null);
+      notify(toastFailed(title, e));
+      return false;
     }
-  }
-
-  async function setNetwork(state) {
-    setBusy("network");
-    try {
-      await invoke("sandbox_network", { profile: profile.name, state });
-      await onSaved?.();
-    } catch (e) {
-      notify(toastFailed("Couldn’t change the network access", e));
-    } finally {
-      setBusy(null);
-    }
+    await Promise.resolve(onSaved?.()).catch(() => {});
+    return true;
   }
 
   return (
     <>
-      <Row label="Terminal">
-        <span className={styles.inlineRow}>
-          <Chip
-            state={sandbox ? "on" : "off"}
-            tooltip={
-              <>
-                <div>Wraps shell commands in sandbox-exec / bubblewrap</div>
-                <div className={styles.tooltipStatus}>
-                  blocks writes outside workspace + ~/.alpi
-                </div>
-              </>
-            }
-          >
-            {sandbox ? "sandboxed" : "off"}
-          </Chip>
-          <Button
-            size="sm"
-            onClick={() => setSandbox(sandbox ? "off" : "on")}
-            disabled={!!busy}
-            loading={busy === "sandbox"}
-          >
-            {sandbox ? "Disable" : "Enable"}
-          </Button>
-        </span>
+      <Row label="Terminal sandbox" helper="Shell commands run isolated and write only in the workspace and ~/.alpi.">
+        <Switch on={sandbox} label="Terminal sandbox" onChange={(on) => change("sandbox_set", on, "Couldn’t change the sandbox")} />
       </Row>
-      <Row label="Network">
-        <span className={styles.inlineRow}>
-          <Chip
-            state={!sandbox ? "off" : network ? "on" : "error"}
-            tooltip={
-              !sandbox
-                ? "network rules apply only inside the sandbox"
-                : network
-                  ? "sub-processes can reach the internet (git push, pip install, …)"
-                  : "denied — sub-processes can't open sockets (safest)"
-            }
-          >
-            {!sandbox ? "needs the sandbox" : network ? "allowed" : "denied"}
-          </Chip>
-          {sandbox && (
-            <Button
-              size="sm"
-              onClick={() => setNetwork(network ? "off" : "on")}
-              disabled={!!busy}
-              loading={busy === "network"}
-            >
-              {network ? "Deny" : "Allow"}
-            </Button>
-          )}
-        </span>
+      <Row label="Sandbox network" helper="Lets isolated commands reach the internet, for git push or pip install.">
+        {sandbox ? (
+          <Switch on={!!profile.sandbox_allow_network} label="Sandbox network" onChange={(on) => change("sandbox_network", on, "Couldn’t change the network access")} />
+        ) : (
+          <span className={styles.muted}>needs the sandbox</span>
+        )}
       </Row>
     </>
   );

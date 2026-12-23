@@ -10,7 +10,12 @@ import { scrollEdges } from '../../lib/scrollEdges';
 import { dotShape } from '../../components/dotShape';
 import { useTheme } from '../../theme/ThemeContext';
 import { TO_FIX } from '../../../../common/attention.mjs';
-import { JUMP_SECTIONS, summaryRows } from './jumpSections';
+import { SETTINGS_SECTIONS } from '../../../../common/settingsMap.mjs';
+import { summaryRows } from './jumpSections';
+
+export const STRIP_PAD = space.s3;
+export const CHIP_PAD = 10;
+export const CHIP_GAP = 0;
 
 export function chipScrollX(box, viewWidth) {
   if (!box || !(viewWidth > 0)) return null;
@@ -43,9 +48,9 @@ export function JumpChips({ current, onJump }) {
         onScroll={(e) => { frame.current.x = e.nativeEvent.contentOffset.x; refresh(); }}
         onContentSizeChange={(w) => { frame.current.content = w; refresh(); }}
         onLayout={(e) => { viewWidth.current = e.nativeEvent.layout.width; refresh(); }}
-        contentContainerStyle={{ paddingHorizontal: space.s7, gap: space.s1 }}
+        contentContainerStyle={{ paddingHorizontal: STRIP_PAD, gap: CHIP_GAP }}
       >
-        {JUMP_SECTIONS.map((section) => {
+        {SETTINGS_SECTIONS.map((section) => {
           const on = section.id === current;
           return (
             <Pressable
@@ -55,7 +60,7 @@ export function JumpChips({ current, onJump }) {
               accessibilityRole="button"
               accessibilityLabel={`Go to ${section.label}`}
               accessibilityState={{ selected: on }}
-              style={{ minHeight: mobile.tap, paddingHorizontal: space.s5, justifyContent: 'center', borderRadius: radii.pill, backgroundColor: on ? colors.selected : 'transparent' }}
+              style={{ minHeight: mobile.tap, paddingHorizontal: CHIP_PAD, justifyContent: 'center', borderRadius: radii.pill, backgroundColor: on ? colors.selected : 'transparent' }}
             >
               <Text style={{ fontFamily: on ? fonts.sans.semibold : fonts.sans.regular, fontSize: fontSizes.md, color: on ? colors.ink : colors.ink2 }}>{section.label}</Text>
             </Pressable>

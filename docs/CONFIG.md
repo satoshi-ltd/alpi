@@ -729,8 +729,8 @@ account's refreshable token is stored per account at
 consent.
 
 Add and manage accounts with `alpi setup → Email` (CLI) or the
-**Email** settings section in the desktop / mobile apps — its own
-section, where you add and remove accounts like MCP servers. Operate on
+**Email** row in the profile's Abilities settings on desktop and
+mobile, where you add and remove accounts like MCP servers. Operate on
 a single account by id from the CLI with `alpi email probe <id>` and
 `alpi email remove <id>`.
 
@@ -789,7 +789,7 @@ network:
 ```
 
 The detected address is shown read-only in `alpi setup → Connections → Network`
-and Desktop (`Settings → profile → Service`). Set an explicit address in
+and Desktop (`Settings → profile → Machine`). Set an explicit address in
 `config.yaml`, or with `ALPI_NETWORK_HOST` in Docker. Ports stay per-plane
 (`host.tcp_port`, `alp.tcp_port`). A public IP also requires
 `host.allow_public_bind: true`; set both keys by hand.

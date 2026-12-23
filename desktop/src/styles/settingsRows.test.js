@@ -34,8 +34,8 @@ describe("settings rows", () => {
   });
 
   it("writes section titles in sentence case", () => {
-    expect(read("features/settings/ProfileDetail.jsx")).toMatch(/title="MCP servers"/);
-    expect(read("features/settings/ProfileDetail.jsx")).toMatch(/title="Danger zone"/);
+    expect(read("features/settings/fields/McpField.jsx")).toMatch(/label="MCP servers"/);
+    expect(read("features/settings/ProfileDetail.jsx")).toMatch(/label="Danger zone"/);
     expect(read("features/settings/ProfileDetail.jsx")).not.toMatch(/Danger Zone|MCP Servers/);
   });
 

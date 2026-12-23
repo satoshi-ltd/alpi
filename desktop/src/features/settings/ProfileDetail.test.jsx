@@ -1,13 +1,17 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nameTone } from "../../../../common/name.mjs";
 import { palettes } from "../../../../common/tokens.mjs";
+import { SETTINGS_SECTIONS } from "../../../../common/settingsMap.mjs";
 
-const { stableDetail, refreshProfileDetail } = vi.hoisted(() => ({
+const { stableDetail, refreshProfileDetail, invoke, notify } = vi.hoisted(() => ({
+  invoke: vi.fn(async () => null),
+  notify: vi.fn(),
   stableDetail: {},
   refreshProfileDetail: vi.fn(),
 }));
 
+vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("../../hooks/useProfileDetail.js", () => ({
   useProfileDetail: () => ({
     detail: stableDetail,
@@ -21,7 +25,7 @@ vi.mock("../../hooks/useUsage.js", () => ({
 }));
 
 vi.mock("../../primitives/Notification.jsx", () => ({
-  useNotify: () => vi.fn(),
+  useNotify: () => notify,
 }));
 
 vi.mock("./Usage.jsx", () => ({ default: () => null }));
@@ -80,6 +84,56 @@ import { _resetProfileEdits } from "../../lib/optimisticProfiles.js";
 
 beforeEach(() => _resetProfileEdits());
 
+describe("ProfileDetail sections", () => {
+  const profile = { name: "doc", sandbox: false, counts: { skills: 5 } };
+  const page = (props = {}) => render(<ProfileDetail profile={profile} profiles={[]} activeConnection={{ id: "local", kind: "local" }} {...props} />);
+  const rail = () => within(screen.getByRole("navigation", { name: "Settings sections" })).getAllByRole("button").map((b) => b.textContent);
+  const search = (value) => fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value } });
+
+  it("are the five of the shared map, in its order", () => {
+    page();
+    expect(rail()).toEqual(["Overview", "Abilities", "Safety", "Peers", "Machine"]);
+    expect(rail()).toEqual(SETTINGS_SECTIONS.map((s) => s.label));
+  });
+
+  it.each([["ALP", "Peers"], ["Brain", "Abilities"], ["memory", "Abilities"], ["Service", "Machine"], ["Storage", "Machine"], ["Danger", "Machine"]])("are still found by the old name %s", async (old, section) => {
+    page({ onOpenPanel: vi.fn() });
+    search(old);
+    await waitFor(() => expect(rail()).toEqual([section]));
+  });
+
+  it("open the profile window from Skills, Memories, Tools and Schedule", () => {
+    const onOpenPanel = vi.fn();
+    page({ onOpenPanel });
+    for (const label of ["Skills", "Memories", "Tools", "Schedule"]) fireEvent.click(screen.getByRole("button", { name: `Open ${label}` }));
+    expect(onOpenPanel.mock.calls.map(([id]) => id)).toEqual(["skills", "memory", "tools", "schedule"]);
+  });
+
+  it("pause the profile at once from Overview, and return when the daemon refuses", async () => {
+    const paused = () => screen.getByRole("switch", { name: "Paused" });
+    const saves = () => invoke.mock.calls.filter(([m]) => m === "set_config_field");
+    invoke.mockClear();
+    notify.mockClear();
+    page();
+    fireEvent.click(paused());
+    expect(paused()).toHaveAttribute("aria-checked", "true");
+    expect(saves()).toEqual([["set_config_field", { profile: "doc", key: "paused", value: "true", connectionId: "local" }]]);
+    await waitFor(() => expect(paused()).not.toHaveAttribute("aria-busy"));
+    expect(paused()).toHaveAttribute("aria-checked", "true");
+    invoke.mockImplementation(async (m) => { if (m === "set_config_field") throw new Error("no"); return null; });
+    fireEvent.click(paused());
+    expect(paused()).toHaveAttribute("aria-checked", "false");
+    await waitFor(() => expect(paused()).toHaveAttribute("aria-checked", "true"));
+    expect(notify).toHaveBeenCalledTimes(1);
+    invoke.mockReset().mockResolvedValue(null);
+  });
+
+  it("offer no window rows to someone who cannot open the window", () => {
+    page();
+    expect(screen.queryByRole("button", { name: "Open Skills" })).toBeNull();
+  });
+});
+
 describe("ProfileDetail", () => {
   it("opens the same details popover as the chat header: labelled Model, full id and Cost today", () => {
     const { container } = render(
@@ -134,7 +188,7 @@ describe("ProfileDetail", () => {
     expect(screen.queryByRole("group", { name: "Theme" })).toBeNull();
   });
 
-  it("keeps daemon and client access in one Service section", () => {
+  it("keeps the daemon and the addresses devices use in Machine", () => {
     const view = render(
       <ProfileDetail
         profile={{ name: "default" }}
@@ -143,9 +197,8 @@ describe("ProfileDetail", () => {
       />,
     );
 
-    expect(screen.getAllByRole("heading", { name: "Service" })).toHaveLength(1);
-    expect(screen.queryByText("Client access")).toBeNull();
-    expect(screen.getByText("client address")).toBeInTheDocument();
+    const machine = document.getElementById("settings-machine");
+    expect(within(machine).getByText("client address")).toBeInTheDocument();
     expect(screen.getByText("client name")).toBeInTheDocument();
     expect(screen.getByText("private route")).toBeInTheDocument();
     expect(screen.getByText("public route")).toBeInTheDocument();

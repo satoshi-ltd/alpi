@@ -109,6 +109,12 @@ def test_design_kit_draws_what_desktop_0_7_and_mobile_0_6_shipped(tmp_path):
     assert "Tooltip" not in overlays and "was: raw" not in overlays
     profile = read("Desktop-ProfileSettings.dc.html")
     assert 'aria-label="Settings sections"' in profile and "Search settings" in profile and "MCP servers" in profile
+    rail = profile.split('aria-label="Settings sections"', 1)[1].split("</nav>", 1)[0]
+    labels = re.findall(r'label: "(\w+)"', (REPO / "common" / "settingsMap.mjs").read_text())
+    assert len(labels) == 5 and re.findall(r">(\w+)</span>", rail) == labels
+    for name in ("Phone-ProfileSettings.dc.html", "Fold-ProfileSettings.dc.html"):
+        tabs = read(name).split('data-tabs="5"', 1)[1].split("</div>", 1)[0]
+        assert re.findall(r">(\w+)</span>", tabs) == labels, name
     tokens = read("System-Tokens.dc.html")
     shipped = (REPO / "desktop" / "src" / "styles" / "tokens.css").read_text()
     for role in ("--text-meta", "--text-small", "--text-ui", "--text-read", "--text-title", "--text-display", "--icon-sm", "--icon-md", "--icon-lg", "--r-xs", "--r-control", "--r-surface", "--r-sheet", "--ctl-32", "--ctl-40", "--ctl-48"):
@@ -664,7 +670,7 @@ def test_kit_phone_rows_use_the_attention_wording_and_groups_of_the_mobile_app()
         assert phrase in settings
         assert phrase in _html_text(studies.m_settings_rows(False))
     flagged = _html_text(studies.m_settings_rows(True))
-    for phrase in ("1 fails lint", "2 over their limit", "1 failed", "Cron jobs"):
+    for phrase in ("1 fails lint", "2 over their limit", "1 failed", "Schedule"):
         assert phrase in flagged
     for screen in (REPO / "mobile" / "src" / "features" / "brain" / "SkillsList.jsx", REPO / "mobile" / "src" / "features" / "brain" / "MemoryList.jsx"):
         assert "[TO_FIX, needs]" in screen.read_text()

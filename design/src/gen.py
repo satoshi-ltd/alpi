@@ -240,9 +240,12 @@ def m_screen_header(title, subtitle, accent=DOC_ACCENT, glyph=None, back=True, w
 </div>"""
 
 
-def m_section(title, kicker="", first=False):
+def m_section(title, kicker="", first=False, main=False):
     k = f' · {kicker}' if kicker else ""
-    return f'<div style="padding: {8 if first else 24}px 32px 8px">{m_eyebrow(title + k)}</div>'
+    label = m_eyebrow(title + k)
+    if main:
+        label = f'<div style="font-size: 14px; font-weight: 500; line-height: 20px; color: #141414">{title}</div>'
+    return f'<div style="padding: {8 if first else 24}px 32px 8px">{label}</div>'
 
 
 def m_row(label, helper="", value="", chevron=True, control="", danger=False, sep=True, helper_lines=2, helper_danger=False):
@@ -906,8 +909,8 @@ PHONE_ACTIVITY_H = 1024
 FOLD_ACTIVITY_H = 984
 
 
-PHONE_SETTINGS_H = 4192
-FOLD_SETTINGS_H = 3960
+PHONE_SETTINGS_H = 3960
+FOLD_SETTINGS_H = 3780
 
 
 def _ms():
@@ -921,7 +924,7 @@ def phone_profile_settings():
 {m_screen_header("doc", "Profile · settings", named=True)}
 {_ms().settings_head_chips("Overview")}
 {_ms().settings_summary()}
-{m_section("Overview", first=False)}
+{m_section("Overview", main=True)}
 {m_group(
     m_row("Paused", "paused profiles can't be chatted and sort last in new-chat", control=switch(False, DOC_ACCENT, "Paused"), chevron=False),
     m_row("Providers", "openrouter", "1"),
@@ -932,8 +935,7 @@ def phone_profile_settings():
     m_row("Vision model", "images and screenshots", "Profile model"),
     m_row("Budget", "daily spend cap", control=meter("$0.00", "/$1.00", 0)),
     m_row("Workspace", "", "/data/workspace/doc"),
-    m_row("Appearance", "", control='<span style="display: inline-flex; align-items: center; gap: 8px">' + identity_glyph("doc", DOC_ACCENT, 28) + '<span style="font-size: 14px; font-weight: 500; color: #454545">blue bell</span><span style="font-family: ' + MONO + '; font-size: 13px; font-weight: 500; color: #6b6b6b">#3899e2</span></span>'),
-    m_row("Home", "", "~/.alpi/profiles/doc", chevron=False, sep=False),
+    m_row("Appearance", "", control='<span style="display: inline-flex; align-items: center; gap: 8px">' + identity_glyph("doc", DOC_ACCENT, 28) + '<span style="font-size: 14px; font-weight: 500; color: #454545">blue bell</span><span style="font-family: ' + MONO + '; font-size: 13px; font-weight: 500; color: #6b6b6b">#3899e2</span></span>', sep=False),
 )}
 {m_section("Usage", "last 14 days")}
 {m_group(
@@ -943,18 +945,24 @@ def phone_profile_settings():
 {m_group(
     m_row("Ancestral, lab-savvy personal doctor; food-first, skeptical of mainstream dogma", sep=False),
 )}
-{m_section("Service", "daemon")}
+{m_section("Abilities", main=True)}
 {m_group(
-    m_row("Update alpi", "installs the newest alpi and restarts", control=m_button("Update"), chevron=False),
-    m_row("Restart daemon", "exits the daemon · supervisor relaunches · reconnects automatically", control=m_button("Restart"), chevron=False),
+    m_row("Skills", "instructions loaded on demand", "5"),
+    m_row("Memories", "User · memory · agent", "3 files"),
+    m_row("Tools", "native callable functions", "view"),
+    m_row("Schedule", "disable · fire · delete · add new", "4 jobs"),
+    m_row("MCP servers", "add, remove, inspect tools", "0"),
+    m_row("Email", "IMAP / Gmail accounts", control=pill("No accounts yet")),
+    m_row("Voice", "", "Alvaro · Spanish (ES) · male"),
+    m_row("Auto-read replies", "reads each agent reply aloud as it arrives — never your messages", control=switch(False, DOC_ACCENT, "Auto-read replies"), chevron=False, sep=False),
 )}
-{m_section("Service", "daemon that cannot update itself")}
+{m_section("Safety", main=True)}
 {m_group(
-    m_row("Update alpi", UPDATE_STEP, chevron=False, helper_lines=2),
-    m_row("Restart daemon", "exits the daemon · supervisor relaunches · reconnects automatically", control=m_button("Restart"), chevron=False),
-    m_row("Email", "IMAP / Gmail accounts", control=pill("No accounts yet"), sep=False),
+    m_row("Terminal sandbox", "shell commands run isolated", control=switch(False, DOC_ACCENT, "Terminal sandbox"), chevron=False),
+    m_row("Sandbox network", "enable terminal sandbox first", control=switch(False, DOC_ACCENT, "Sandbox network", disabled=True), chevron=False, sep=False),
 )}
-{m_section("ALP", "peers + workgroups")}
+{phone_saved()}
+{m_section("Peers", main=True)}
 {m_group(
     m_row("Public key", "tap to copy", "X+iAJ/6f…lNs=", chevron=False),
     m_row("Port", "ALP listener · set from alpi setup on the daemon's machine", "7423", chevron=False),
@@ -962,30 +970,11 @@ def phone_profile_settings():
     m_row("Peers", "", "0"),
     m_row("Workgroups", "", "0", chevron=False, sep=False),
 )}
-{m_section("Schedule")}
+{m_section("Machine", main=True)}
 {m_group(
-    m_row("Cron jobs", "disable · fire · delete · add new", "4", sep=False),
-)}
-{m_section("Sandbox")}
-{m_group(
-    m_row("Terminal", "wraps shell tools in sandbox-exec / bubblewrap", control=switch(False, DOC_ACCENT, "Terminal sandbox"), chevron=False),
-    m_row("Network", "enable terminal sandbox first", control=switch(False, DOC_ACCENT, "Sandbox network", disabled=True), chevron=False, sep=False),
-)}
-{phone_saved()}
-{m_section("Voice")}
-{m_group(
-    m_row("Voice", "", "Alvaro · Spanish (ES) · male"),
-    m_row("Auto-read replies", "reads each agent reply aloud as it arrives — never your messages", control=switch(False, DOC_ACCENT, "Auto-read replies"), chevron=False, sep=False),
-)}
-{m_section("MCP Servers")}
-{m_group(
-    m_row("Manage", "add, remove, inspect tools", "0", sep=False),
-)}
-{m_section("Brain", "skills, memories, tools")}
-{m_group(
-    m_row("Skills", "instructions loaded on demand", "5"),
-    m_row("Memories", "User · memory · agent", "3 files"),
-    m_row("Tools", "native callable functions", "view", sep=False),
+    m_row("Update alpi", "installs the newest alpi and restarts", control=m_button("Update"), chevron=False),
+    m_row("Restart daemon", "exits the daemon · supervisor relaunches · reconnects automatically", control=m_button("Restart"), chevron=False),
+    m_row("Home", "", "~/.alpi/profiles/doc", chevron=False, sep=False),
 )}
 {m_section("Storage", "disk footprint")}
 {m_group(
@@ -999,6 +988,11 @@ def phone_profile_settings():
 {m_group(
     m_row("Delete profile", "removes identity, memory, skills, schedule from disk. Cannot be undone.", danger=True, sep=False),
 )}
+{m_section("Machine", "a daemon that cannot update itself")}
+{m_group(
+    m_row("Update alpi", UPDATE_STEP, chevron=False, helper_lines=2),
+    m_row("Restart daemon", "exits the daemon · supervisor relaunches · reconnects automatically", control=m_button("Restart"), chevron=False, sep=False),
+)}
 </div>
 """
     return page("Phone · profile settings", 390, PHONE_SETTINGS_H, body)
@@ -1007,7 +1001,7 @@ def phone_profile_settings():
 def fold_profile_settings():
     from approval_parts import fold_saved
     inner = fold_column(f"""{_ms().settings_summary()}
-{m_wide_section("Overview", first=False)}
+{m_section("Overview", main=True)}
 {m_wide_row("Paused", "paused profiles can't be chatted and sort last in new-chat", control=switch(False, DOC_ACCENT, "Paused"), chevron=False)}
 {m_wide_row("Providers", "API keys + local Ollama", control='<span style="display: inline-flex; align-items: center; padding: 4px 10px; border-radius: ' + str(R_CHIP) + 'px; background: ' + FIELD + '; font-family: ' + MONO + '; font-size: 14px; color: #454545">openrouter</span>')}
 {m_wide_row("Model", "", "deepseek-v4.1-flash")}
@@ -1018,39 +1012,33 @@ def fold_profile_settings():
 {m_wide_row("Budget", "daily spend cap", control=meter("$0.00", "/$1.00", 0))}
 {m_wide_row("Workspace", "", "/data/workspace/doc")}
 {m_wide_row("Appearance", "", control='<span style="display: inline-flex; align-items: center; gap: 8px">' + identity_glyph("doc", DOC_ACCENT, 28) + '<span style="font-size: 14px; font-weight: 500; color: #454545">blue bell</span><span style="font-family: ' + MONO + '; font-size: 13px; font-weight: 500; color: #6b6b6b">#3899e2</span></span>')}
-{m_wide_row("Home", "", "~/.alpi/profiles/doc", chevron=False)}
 {m_wide_section("Usage", "last 14 days")}
 {m_group(m_band(usage_chart(ground="transparent", narrow=True)))}
 {m_wide_section("Identity", "how peers see this agent")}
 {m_group(m_row("Ancestral, lab-savvy personal doctor; food-first, skeptical of mainstream dogma", sep=False))}
-{m_wide_section("Service", "daemon")}
-{m_wide_row("Update alpi", "installs the newest alpi and restarts", control=m_button("Update"), chevron=False)}
-{m_wide_row("Restart daemon", "exits the daemon · supervisor relaunches · reconnects automatically", control=m_button("Restart"), chevron=False)}
-{m_wide_section("Service", "daemon that cannot update itself")}
-{m_wide_row("Update alpi", UPDATE_STEP, chevron=False)}
-{m_wide_row("Restart daemon", "exits the daemon · supervisor relaunches · reconnects automatically", control=m_button("Restart"), chevron=False)}
+{m_section("Abilities", main=True)}
+{m_wide_row("Skills", "instructions loaded on demand", "5")}
+{m_wide_row("Memories", "User · memory · agent", "3 files")}
+{m_wide_row("Tools", "native callable functions", "view")}
+{m_wide_row("Schedule", "disable · fire · delete · add new", "4 jobs")}
+{m_wide_row("MCP servers", "add, remove, inspect tools", "0")}
 {m_wide_row("Email", "IMAP / Gmail accounts", control=pill("No accounts yet"))}
-{m_wide_section("ALP", "peers + workgroups")}
+{m_wide_row("Voice", "", "Alvaro · Spanish (ES) · male")}
+{m_wide_row("Auto-read replies", "reads each agent reply aloud as it arrives — never your messages", control=switch(False, DOC_ACCENT, "Auto-read replies"), chevron=False)}
+{m_section("Safety", main=True)}
+{m_wide_row("Terminal sandbox", "shell commands run isolated", control=switch(False, DOC_ACCENT, "Terminal sandbox"), chevron=False)}
+{m_wide_row("Sandbox network", "enable terminal sandbox first", control=switch(False, DOC_ACCENT, "Sandbox network", disabled=True), chevron=False)}
+{fold_saved()}
+{m_section("Peers", main=True)}
 {m_wide_row("Public key", "tap to copy", "X+iAJ/6f…lNs=", chevron=False)}
 {m_wide_row("Port", "ALP listener · set from alpi setup on the daemon's machine", "7423", chevron=False)}
 {m_wide_row("Concurrency", "active workgroup pipelines at once", "unlimited")}
 {m_wide_row("Peers", "", "0")}
 {m_wide_row("Workgroups", "", "0", chevron=False)}
-{m_wide_section("Sandbox")}
-{m_wide_row("Terminal", "wraps shell tools in sandbox-exec / bubblewrap", control=switch(False, DOC_ACCENT, "Terminal sandbox"), chevron=False)}
-{m_wide_row("Network", "enable terminal sandbox first", control=switch(False, DOC_ACCENT, "Sandbox network", disabled=True), chevron=False)}
-{fold_saved()}
-{m_wide_section("Voice")}
-{m_wide_row("Voice", "", "Alvaro · Spanish (ES) · male")}
-{m_wide_row("Auto-read replies", "reads each agent reply aloud as it arrives — never your messages", control=switch(False, DOC_ACCENT, "Auto-read replies"), chevron=False)}
-{m_wide_section("Schedule")}
-{m_wide_row("Cron jobs", "disable · fire · delete · add new", "4")}
-{m_wide_section("MCP Servers")}
-{m_wide_row("Manage", "add, remove, inspect tools", "0")}
-{m_wide_section("Brain", "skills, memories, tools")}
-{m_wide_row("Skills", "instructions loaded on demand", "5")}
-{m_wide_row("Memories", "User · memory · agent", "3 files")}
-{m_wide_row("Tools", "native callable functions", "view")}
+{m_section("Machine", main=True)}
+{m_wide_row("Update alpi", "installs the newest alpi and restarts", control=m_button("Update"), chevron=False)}
+{m_wide_row("Restart daemon", "exits the daemon · supervisor relaunches · reconnects automatically", control=m_button("Restart"), chevron=False)}
+{m_wide_row("Home", "", "~/.alpi/profiles/doc", chevron=False)}
 {m_wide_section("Storage", "disk footprint")}
 {m_wide_row("sessions", "42 files", "3.1 MB", chevron=False)}
 {m_wide_row("skills", "18 files", "212 kb", chevron=False)}
@@ -1059,6 +1047,9 @@ def fold_profile_settings():
 {m_wide_row("Reclaim space", "caches, logs, old transcripts, index bloat")}
 {m_wide_section("Danger zone")}
 {m_wide_row("Delete profile", "removes identity, memory, skills, schedule from disk. Cannot be undone.", danger=True)}
+{m_wide_section("Machine", "a daemon that cannot update itself")}
+{m_wide_row("Update alpi", UPDATE_STEP, chevron=False)}
+{m_wide_row("Restart daemon", "exits the daemon · supervisor relaunches · reconnects automatically", control=m_button("Restart"), chevron=False)}
 """, top=0)
     body = f"""<div style="display: flex; height: 100%">
 {m_sidebar(FOLD_SETTINGS_H)}

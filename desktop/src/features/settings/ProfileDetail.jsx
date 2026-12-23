@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import Button from "../../primitives/Button.jsx";
 import ActionLink from "../../primitives/ActionLink.jsx";
 import Chip from "../../primitives/Chip.jsx";
+import Switch from "../../primitives/Switch.jsx";
 import Textarea from "../../primitives/Textarea.jsx";
 import { Reveal } from "../../primitives/Skeleton.jsx";
 import UsageSkeleton from "../../primitives/UsageSkeleton.jsx";
@@ -11,7 +12,7 @@ import { useNotify } from "../../primitives/Notification.jsx";
 import { useProfileDetail } from "../../hooks/useProfileDetail.js";
 import { useProfileSnapshot } from "../../hooks/useProfileSnapshot.js";
 import { useUsageDaily } from "../../hooks/useUsage.js";
-import { Section, Row, CopyButton } from "./primitives.jsx";
+import { Group, Section, Row } from "./primitives.jsx";
 import Usage from "./Usage.jsx";
 import SettingsNav from "./SettingsNav.jsx";
 import {
@@ -68,6 +69,9 @@ import {
 import styles from "./Settings.module.css";
 import { copyText } from "../../lib/clipboard.js";
 import { useSettingsDirty } from "../../lib/settingsDirty.js";
+import { settingsSection } from "../../../../common/settingsMap.mjs";
+import { attentionLabel, flagCount } from "../../../../common/attention.mjs";
+import { useAttention } from "../../lib/useAttention.js";
 import { emptyLine } from "../../../../common/emptyCopy.mjs";
 import { profileShape } from "../../../../common/shapes.mjs";
 import { applyEdits, saveOptimistic, useProfileEdits } from "../../lib/optimisticProfiles.js";
@@ -79,6 +83,13 @@ const VISION_HINT = "Images that tools read, and browser screenshots.";
 const TIERS = [
   { name: "fast", label: "Fast", helper: "Side tasks and delegation." },
   { name: "deep", label: "Deep", helper: "Escalation and deep research." },
+];
+
+const PANEL_ROWS = [
+  { id: "skills", label: "Skills", keywords: "brain skill", value: (profile) => profile.counts?.skills },
+  { id: "memory", label: "Memories", keywords: "brain memory", value: () => "3 files" },
+  { id: "tools", label: "Tools", keywords: "brain" },
+  { id: "schedule", label: "Schedule", keywords: "schedules cron jobs" },
 ];
 
 // storage stays out: its os.walk dominates snapshot latency, so StorageField fetches it independently.
@@ -113,6 +124,7 @@ export default function ProfileDetail({
   onNavigate,
   onOpenChat,
   onOpenConnections,
+  onOpenPanel = null,
   refreshTick = 0,
 }) {
   const connId = activeConnection?.id ?? null;
@@ -275,6 +287,21 @@ export default function ProfileDetail({
     }
   }
 
+  const attention = useAttention({ open: !!onOpenPanel, profile: profile.name, connectionId: connId });
+  const managesMachine = activeConnection?.kind === "local" || activeConnection?.role === "admin";
+
+  async function savePaused(paused) {
+    const { latest } = await saveOptimistic({
+      connectionId: connId,
+      name: profile.name,
+      patch: { paused },
+      run: () => invoke("set_config_field", { profile: profile.name, key: "paused", value: String(paused), connectionId: connId }),
+      onFailed: fail("paused"),
+      refresh: onSaved,
+    });
+    if (latest) await onSaved?.();
+  }
+
   const capUsd = profile.budget_daily_usd;
   const accent = profile.accent || "var(--accent)";
   const providers = providerPills(profile, ollamaErrors);
@@ -311,19 +338,9 @@ export default function ProfileDetail({
       </div>
       <div ref={bodyRef} className={styles.body}>
         <SettingsNav scrollRef={bodyRef}>
-        <Section title="Overview">
-          <Row label="Home">
-            <span className={styles.valueRow}>
-              <span className={styles.mono}>{profile.home}</span>
-              {activeConnection?.kind === "local" && (
-                <Button
-                  size="sm"
-                  onClick={() => invoke("reveal_in_finder", { path: profile.home })}
-                >
-                  Reveal
-                </Button>
-              )}
-            </span>
+        <Section title={settingsSection("overview").label}>
+          <Row label="Paused" helper="You can’t chat with a paused profile here, and its scheduled jobs don’t run.">
+            <Switch on={!!profile.paused} label="Paused" onChange={savePaused} />
           </Row>
           <Row label="Providers">
             <span className={styles.inlineRow}>
@@ -418,71 +435,6 @@ export default function ProfileDetail({
               />
             )}
           </Row>
-          {profile.name === "default" && (
-            <Row label="Theme" keywords="light dark system appearance mode">
-              <ThemeField />
-            </Row>
-          )}
-        </Section>
-
-        {(usage.loading || showUsageSkeleton || usage.days.length > 0) && (
-          <Section title="Usage" kicker="last 14 days">
-            {showUsageSkeleton ? (
-              <UsageSkeleton />
-            ) : usage.days.length > 0 ? (
-              <Reveal animate={usageRevealed}>
-                <Usage
-                  days={usage.days}
-                  accent={profile.accent || "var(--accent)"}
-                  capLine={capUsd}
-                  total30={usage.total30}
-                />
-              </Reveal>
-            ) : null}
-          </Section>
-        )}
-
-        {(activeConnection?.kind === "local" || activeConnection?.role === "admin") && (
-          <Section title="Service" tooltip="daemon + network">
-            <Row label="Daemon">
-              <DaemonField connectionId={activeConnection.id} selfUpdate={canSelfUpdate(activeConnection.self_update)} />
-            </Row>
-            {profile.name === "default" && activeConnection?.kind === "local" && (
-              <>
-                <LazyMount>
-                  <NetworkAddressField profile={profile} onSaved={onSaved} />
-                </LazyMount>
-                <PairingNameField />
-                <PrivateRouteField />
-                <PublicRouteField />
-              </>
-            )}
-          </Section>
-        )}
-
-        <Section title="ALP" tooltip="peers + workgroups">
-          {profile.pubkey_b64 && (
-            <Row label="Public key" keywords="pubkey public key ed25519">
-              <span className={styles.valueRow}>
-                <code className={`${styles.codeChip} ${styles.truncate}`}>
-                  {profile.pubkey_b64}
-                </code>
-                <ActionLink
-                  className={styles.copyBtn}
-                  onClick={async () => {
-                    if (await copyText(profile.pubkey_b64)) {
-                      notify({ title: "Public key copied", kind: "success" });
-                    } else {
-                      notify({ title: "Couldn’t copy", kind: "danger" });
-                    }
-                  }}
-                >
-                  <CopyIcon size="sm" />{" "}
-                  Copy
-                </ActionLink>
-              </span>
-            </Row>
-          )}
           <Row label="Identity" alignTop>
             <div className={`${styles.briefingWrap} ${styles.identityBlock}`}>
               <Textarea
@@ -523,6 +475,76 @@ export default function ProfileDetail({
               )}
             </div>
           </Row>
+          {(usage.loading || showUsageSkeleton || usage.days.length > 0) && (
+            <Group label="Usage" kicker="last 14 days">
+              {showUsageSkeleton ? (
+                <UsageSkeleton />
+              ) : usage.days.length > 0 ? (
+                <Reveal animate={usageRevealed}>
+                  <Usage
+                    days={usage.days}
+                    accent={profile.accent || "var(--accent)"}
+                    capLine={capUsd}
+                    total30={usage.total30}
+                  />
+                </Reveal>
+              ) : null}
+            </Group>
+          )}
+        </Section>
+
+        <Section title={settingsSection("abilities").label}>
+          {onOpenPanel && PANEL_ROWS.map(({ id, label, keywords, value }) => (
+            <Row key={id} label={label} keywords={keywords}>
+              <span className={styles.inlineRow}>
+                {flagCount(attention, id) > 0 && <Chip state="error">{attentionLabel(attention, id)}</Chip>}
+                {value?.(profile) != null && <span className={styles.muted}>{value(profile)}</span>}
+                <Button size="sm" aria-label={`Open ${label}`} onClick={() => onOpenPanel(id)}>Open</Button>
+              </span>
+            </Row>
+          ))}
+          <McpField profile={profile} connectionId={activeConnection?.id ?? null} onSaved={onSaved} />
+          <Row label="Email" keywords="accounts imap gmail">
+            <EmailCell
+              profile={profile}
+              connectionId={activeConnection?.id ?? null}
+              prefetched={emailPre}
+              defer={snapPending}
+              onSnapshotRefresh={snap.refresh}
+              onLoadingChange={setEmailLoading}
+            />
+          </Row>
+          <VoiceField profile={profile} onSaved={onSaved} />
+        </Section>
+
+        <Section title={settingsSection("safety").label}>
+          <SandboxField profile={profile} onSaved={onSaved} />
+          <RunsWithoutAsking profile={profile.name} connectionId={connId} refreshTick={refreshTick} />
+        </Section>
+
+        <Section title={settingsSection("peers").label} keywords={settingsSection("peers").keywords}>
+          {profile.pubkey_b64 && (
+            <Row label="Public key" keywords="pubkey public key ed25519">
+              <span className={styles.valueRow}>
+                <code className={`${styles.codeChip} ${styles.truncate}`}>
+                  {profile.pubkey_b64}
+                </code>
+                <ActionLink
+                  className={styles.copyBtn}
+                  onClick={async () => {
+                    if (await copyText(profile.pubkey_b64)) {
+                      notify({ title: "Public key copied", kind: "success" });
+                    } else {
+                      notify({ title: "Couldn’t copy", kind: "danger" });
+                    }
+                  }}
+                >
+                  <CopyIcon size="sm" />{" "}
+                  Copy
+                </ActionLink>
+              </span>
+            </Row>
+          )}
           <Row label="Port">
             <span className={styles.inlineRow}>
               <Chip
@@ -572,60 +594,63 @@ export default function ProfileDetail({
           )}
         </Section>
 
-        <Section
-          title="Sandbox"
-          tooltip="isolate shell commands"
-        >
-          <SandboxField profile={profile} onSaved={onSaved} />
-        </Section>
-
-        <RunsWithoutAsking profile={profile.name} connectionId={connId} refreshTick={refreshTick} />
-
-        <Section title="Voice" tooltip="text-to-speech voice">
-          <VoiceField profile={profile} onSaved={onSaved} />
-        </Section>
-
-        <Section title="MCP servers" tooltip="external tool servers">
-          <McpField profile={profile} connectionId={activeConnection?.id ?? null} onSaved={onSaved} />
-        </Section>
-
-        <Section title="Email" tooltip="IMAP + Gmail accounts">
-          <Row label="Accounts">
-            <EmailCell
-              profile={profile}
-              connectionId={activeConnection?.id ?? null}
-              prefetched={emailPre}
-              defer={snapPending}
-              onSnapshotRefresh={snap.refresh}
-              onLoadingChange={setEmailLoading}
-            />
-          </Row>
-        </Section>
-
-        <Section title="Storage" tooltip="disk + data usage">
-          <LazyMount>
-            <StorageField
-              profile={profile}
-              activeConnection={activeConnection}
-              prefetched={storagePre}
-              onCleaned={() => { _clearStorageCacheSafe(); onSaved?.(); }}
-            />
-          </LazyMount>
-        </Section>
-
-        {profile.name !== "default"
-          && (activeConnection?.kind === "local" || activeConnection?.role === "admin") && (
-          <Section title="Danger zone">
-            <Row label="Delete" helper={`Moves ~/.alpi/profiles/${profile.name}/ to ~/.alpi/.trash/. The daemon picks up the change on its next restart.`}>
-              <DeleteProfileAction
-                profile={profile}
-                onDelete={onDelete}
-                autoConfirm={intent === "delete"}
-                onConsumed={() => onNavigate?.({ kind: "profile", id: profile.name })}
-              />
+        <Section title={settingsSection("machine").label}>
+          {managesMachine && (
+            <Row label="Daemon" keywords="service">
+              <DaemonField connectionId={activeConnection.id} selfUpdate={canSelfUpdate(activeConnection.self_update)} />
             </Row>
-          </Section>
-        )}
+          )}
+          <Row label="Home">
+            <span className={styles.valueRow}>
+              <span className={styles.mono}>{profile.home}</span>
+              {activeConnection?.kind === "local" && (
+                <Button
+                  size="sm"
+                  onClick={() => invoke("reveal_in_finder", { path: profile.home })}
+                >
+                  Reveal
+                </Button>
+              )}
+            </span>
+          </Row>
+          {managesMachine && profile.name === "default" && activeConnection?.kind === "local" && (
+            <>
+              <LazyMount>
+                <NetworkAddressField profile={profile} onSaved={onSaved} />
+              </LazyMount>
+              <PairingNameField />
+              <PrivateRouteField />
+              <PublicRouteField />
+            </>
+          )}
+          {profile.name === "default" && (
+            <Row label="Theme" keywords="light dark system appearance mode">
+              <ThemeField />
+            </Row>
+          )}
+          <Group label="Storage" keywords="disk data usage">
+            <LazyMount>
+              <StorageField
+                profile={profile}
+                activeConnection={activeConnection}
+                prefetched={storagePre}
+                onCleaned={() => { _clearStorageCacheSafe(); onSaved?.(); }}
+              />
+            </LazyMount>
+          </Group>
+          {profile.name !== "default" && managesMachine && (
+            <Group label="Danger zone">
+              <Row label="Delete profile" helper={`Moves ~/.alpi/profiles/${profile.name}/ to ~/.alpi/.trash/. The daemon picks up the change on its next restart.`}>
+                <DeleteProfileAction
+                  profile={profile}
+                  onDelete={onDelete}
+                  autoConfirm={intent === "delete"}
+                  onConsumed={() => onNavigate?.({ kind: "profile", id: profile.name })}
+                />
+              </Row>
+            </Group>
+          )}
+        </Section>
         </SettingsNav>
       </div>
     </main>

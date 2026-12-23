@@ -4,7 +4,7 @@ import re
 from gen import app_version, FOCUS_OUT, R_CHIP, R_CONTROL, R_SURFACE, R_SHEET, R_XS, NEST, DANGER, DOC_ACCENT, FLOAT_EDGE, SHEET_EDGE, di, ic, m_row_below, m_segmented, mi, m_banner, m_button, m_conn_header, m_confirm_dialog, m_bell_dot, m_count_badge, m_empty_state, m_group, m_roster_row, m_row, m_row_state, m_shell_footer, m_toast, meter, page, pill, switch, toast_pile
 from panel_kit import alert_banner
 from desktop_boards import (ELEV, SM_FLOAT, banner_bar, mono12, row as settings_row, HOVER, INK, INK2, INK3, INK4, LINE, LINE2, MONO, PANE, SIDE, alink, badged, button, chip, code_chip, field_input, iconbtn, kbd, key_hint,
-                            meterchip, phase_count, seg, selectish, settings_rail, sidebar_footer, state_chip, textarea, wg_mark)
+                            meterchip, phase_count, seg, selectish, settings_rail, PROFILE_SECTIONS, desktop_switch, sidebar_footer, state_chip, textarea, wg_mark)
 from desktop_overlays import checkbox, radio, dialog_footer, dropdown_row, dropdown_trigger, ds_field, menu_item, menu_sep, modal, toast_box
 from mobile_overlays import action_item, picker_row, separator, sheet_header
 from quiet_views import quiet_mark
@@ -273,9 +273,9 @@ def desktop_components_board():
     keys = "".join(f'<span style="display: inline-flex; align-items: center; gap: 8px"><span style="font-size: 12px; color: {INK3}">{h}</span>{key_hint(h)}</span>' for h in ("⌘K", "⌘/", "⇧⌘N", "⌘1–9", "Esc")) + f'<span style="display: inline-flex; align-items: center; gap: 8px"><span style="font-size: 12px; color: {INK3}">text hint</span>{key_hint("light · dark · system")}</span>'
     states = (state_chip("needs-you") + state_chip("failed") + state_chip("working", "#3899e2") + phase_count(2, 4)
               + badged("role:notifications", "Notifications · 1 unread", 1) + badged("role:activity", "Activity · 2 need you", 2, dot="#e08a3c"))
-    rail = f'<div style="display: flex; gap: 32px">{settings_rail(("Overview", "Usage", "Service", "ALP", "Sandbox"), 0)}{settings_rail(("Voice",), 0, "voice")}<span style="font-size: 12px; color: {INK3}; max-width: 280px; line-height: 1.5">Rail 168 wide, search 28 high; rows follow the section in view and jump on click. A query hides every section and row that does not match; Enter jumps to the first hit.</span></div>'
+    rail = f'<div style="display: flex; gap: 32px">{settings_rail(PROFILE_SECTIONS, 0)}{settings_rail(("Abilities",), 0, "voice")}<span style="font-size: 12px; color: {INK3}; max-width: 280px; line-height: 1.5">Rail 208 wide, search and rows 40 high; a profile has the five sections of common/settingsMap.mjs. Rows follow the section in view and jump on click. A query hides every section and row that does not match; Enter jumps to the first hit.</span></div>'
     chips = chip("plain") + chip("on", "on") + chip("off", "off") + chip("warn", "warn") + chip("clickable", clickable=True) + code_chip("deepseek-v4.1-flash") + kbd("⌘") + kbd("K")
-    fields = field_input("phone") + textarea("Identity as the agent sees itself", rows=2, w=300) + ds_field("phone", 160) + selectish("nova") + dropdown_trigger("medium") + seg(("All", "Working", "Paused"), "All") + checkbox(True) + checkbox(False) + radio(True) + radio(False)
+    fields = field_input("phone") + textarea("Identity as the agent sees itself", rows=2, w=300) + ds_field("phone", 160) + selectish("nova") + dropdown_trigger("medium") + seg(("All", "Working", "Paused"), "All") + checkbox(True) + checkbox(False) + radio(True) + radio(False) + desktop_switch(True, "On") + desktop_switch(False, "Off") + desktop_switch(False, "Disabled", disabled=True)
     ladder = "".join(f'<span style="display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px">{html}<span style="font-family: {MONO}; font-size: 10px; color: {INK3}">{name}</span></span>' for name, html in state_specimens())
     def invalid_field(value, note, note_id=""):
         ident = f' id="{note_id}"' if note_id else ""
@@ -308,7 +308,7 @@ def desktop_components_board():
 {specimen("Chart · a ```chart block in a reply, a notification or a workgroup post: line, bar (lying down when labels are long) and stacked bar, the first series in the profile’s accent, a comparison in ink", desktop_charts())}
 {specimen("SettingsNav · section rail with search", rail)}
 {specimen("Settings rows · a 15 px label with a 14 px sans description below and the control right, parted by space with no rule; add buttons carry a plus icon and a verb", rows_spec, 620)}
-{specimen("Fields · 40 px on the fill at radius 12 with no edge, a 1.5 px inset ink3 line on focus · Textarea · Selectish and Dropdown field as pills · ds-seg (a pill track, inset 4, the chosen cell raised) · Checkbox at xs 6 and Radio: checked is one ink fill with its mark cut out, unchecked the edge outline that means off", fields)}
+{specimen("Fields · 40 px on the fill at radius 12 with no edge, a 1.5 px inset ink3 line on focus · Textarea · Selectish and Dropdown field as pills · ds-seg (a pill track, inset 4, the chosen cell raised) · Checkbox at xs 6 and Radio: checked is one ink fill with its mark cut out, unchecked the edge outline that means off · Switch 40 by 24: ink on, edge off, it moves at once and returns if the daemon refuses", fields)}
 {specimen("States · one ladder: hover 4 % fades in on fast and out on exit, colour only; pressed 12 % instant; the primary steps 86 / 78 % toward the pane; focus is the 2 px ink ring at 60 % offset 2 on keyboard focus only; disabled 0.45; a well focuses with a 1.5 px inset ink3 line", ladder)}
 {specimen("Field · invalid: the well keeps its fill and takes an inset 1.5 px danger line, kept while focused, and the message below is linked by aria-describedby", invalid)}
 {specimen("Meters and status dots · every desktop dot is 8 px (--dot-md), on whole pixels", meters)}

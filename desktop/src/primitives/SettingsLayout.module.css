@@ -24,6 +24,25 @@
   color: var(--ink-3);
 }
 
+.group {
+  margin-top: var(--sp-24);
+}
+
+.groupHead {
+  align-items: baseline;
+  gap: var(--sp-8);
+  margin-bottom: var(--sp-4);
+}
+
+.groupTitle {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-small);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-small);
+  color: var(--ink-3);
+}
+
 .sectionBody {
   gap: 0;
 }

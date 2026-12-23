@@ -14,6 +14,12 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.37 — 2026-12-23 — five settings sections instead of eleven
+
+- A profile's settings are Overview, Abilities, Safety, Peers and Machine, in the same order as on the desktop, and the five tabs fit on screen.
+- Email moves from Service to Abilities, beside skills, schedule, MCP servers and voice; Home, storage and Delete profile are in Machine.
+- Needs alpi ≥ 0.20.16.
+
 ## v0.10.36 — 2026-12-23 — needs you means one thing
 
 - Needs you, in orange, now always means someone waits for your answer: an approval, a question or a blocked workgroup.

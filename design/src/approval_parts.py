@@ -1,4 +1,4 @@
-from desktop_boards import CARD, ELEV, FILL, FLOAT, INK, INK2, INK3, MONO, SELECTED, button, row, section
+from desktop_boards import CARD, ELEV, FILL, FLOAT, INK, INK2, INK3, MONO, SELECTED, button, group, row, section
 from gen import DOC_ACCENT, R_SHEET, R_SURFACE, identity_glyph, m_button, m_group, m_row, m_section, m_wide_row, m_wide_section
 
 ABBY = "#df4b9d"
@@ -83,7 +83,7 @@ def inline_approval(who="abby", colour=ABBY, command=COMMAND, cwd=CWD, kind=KIND
 
 
 def desktop_saved():
-    return section("Runs without asking", "commands you stopped approving", "".join(row(f"<span>{entry}</span>", button("Ask again", "ghost", "sm"), desc=note) for entry, note in SAVED))
+    return group("Runs without asking", "commands you stopped approving", "".join(row(f"<span>{entry}</span>", button("Ask again", "ghost", "sm"), desc=note) for entry, note in SAVED))
 
 
 def phone_saved():

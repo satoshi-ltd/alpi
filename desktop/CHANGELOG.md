@@ -11,6 +11,13 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.45 — 2026-12-23 — the same five settings sections as the phone
+
+- A profile's settings are Overview, Abilities, Safety, Peers and Machine, in the same order on the phone. Search still finds ALP, MCP, Brain and Service.
+- Skills, Memories, Tools and Schedule are rows in Abilities that open the profile window; Paused is now in Overview.
+- The sandbox, its network and auto-read are switches that move at once and return if the daemon refuses.
+- Needs alpi ≥ 0.20.16.
+
 ## v0.10.44 — 2026-12-23 — needs you means one thing
 
 - Needs you, in orange, now always means someone waits for your answer: an approval, a question or a blocked workgroup.

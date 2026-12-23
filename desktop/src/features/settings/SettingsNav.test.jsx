@@ -1,8 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import SettingsNav, { activeSectionFor, settingsMatch } from "./SettingsNav.jsx";
-import { Row, Section } from "./primitives.jsx";
+import { Group, Row, Section } from "./primitives.jsx";
+import { McpField } from "./fields/McpField.jsx";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
+vi.mock("../../primitives/Notification.jsx", () => ({ useNotify: () => () => {} }));
 
 function Page() {
   const ref = useRef(null);
@@ -86,5 +90,42 @@ describe("settingsMatch", () => {
     expect(settingsMatch("Vision model", "MODEL")).toBe(true);
     expect(settingsMatch("home", "")).toBe(true);
     expect(settingsMatch("home", "x")).toBe(false);
+  });
+});
+
+describe("settings search inside a section", () => {
+  let arrive;
+  function Late() {
+    const [here, setHere] = useState(false);
+    arrive = () => setHere(true);
+    return here ? <Group label="Runs without asking"><Row label="sudo">x</Row></Group> : null;
+  }
+  function Nested() {
+    const ref = useRef(null);
+    return (
+      <div ref={ref}>
+        <SettingsNav scrollRef={ref}>
+          <Section title="Abilities"><McpField profile={{ name: "doc", mcps: [] }} connectionId="local" /></Section>
+          <Section title="Safety"><Row label="Terminal sandbox">x</Row><Late /></Section>
+        </SettingsNav>
+      </div>
+    );
+  }
+  const type = (value) => fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value } });
+
+  it("finds MCP on its row", async () => {
+    render(<Nested />);
+    type("MCP");
+    await waitFor(() => expect(railItems()).toEqual(["Abilities"]));
+  });
+
+  it("shows a group that arrives after the query, whole", async () => {
+    render(<Nested />);
+    type("runs without");
+    await waitFor(() => expect(screen.getByText(/No settings match/)).toBeInTheDocument());
+    act(() => arrive());
+    await waitFor(() => expect(railItems()).toEqual(["Safety"]));
+    expect(screen.getByText("sudo").closest("[data-settings-row]").hidden).toBe(false);
+    expect(screen.getByText("Terminal sandbox").closest("[data-settings-row]").hidden).toBe(true);
   });
 });

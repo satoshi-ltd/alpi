@@ -6,7 +6,7 @@ import { useNotify } from "../../../primitives/Notification.jsx";
 import { subscribeDaemonEvent } from "../../../lib/daemon-bus.js";
 import { runsRows } from "../../../../../common/approval.mjs";
 import { toastFailed } from "../../../../../common/toastSpec.mjs";
-import { Row, Section } from "../primitives.jsx";
+import { Group, Row } from "../primitives.jsx";
 
 const RELOAD_COALESCE_MS = 300;
 
@@ -57,7 +57,7 @@ export default function RunsWithoutAsking({ profile, connectionId = null, refres
 
   if (!rows.length) return null;
   return (
-    <Section title="Runs without asking" tooltip="commands you stopped approving">
+    <Group label="Runs without asking" kicker="commands you stopped approving">
       {rows.map((row) => (
         <Row key={row.entry} label={row.entry} keywords="approval allowlist permission command" helper={row.note || undefined}>
           <Button variant="ghost" size="sm" onClick={() => askAgain(row.entry)} disabled={!!busy} loading={busy === row.entry} aria-label={`Ask again before ${row.entry}`}>
@@ -65,6 +65,6 @@ export default function RunsWithoutAsking({ profile, connectionId = null, refres
           </Button>
         </Row>
       ))}
-    </Section>
+    </Group>
   );
 }

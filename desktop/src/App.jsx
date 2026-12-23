@@ -350,6 +350,7 @@ export default function App() {
   const [scheduleJob, setScheduleJob] = useState(null);
   const onCloseBrowse = useCallback(() => { setBrowse(null); setScheduleJob(null); }, []);
   const panelsMayLeave = useCallback(() => !panelGuardRef.current || panelGuardRef.current(), []);
+  const onBrowsePanel = useCallback((id) => { if (panelsMayLeave()) { setScheduleJob(null); setBrowse(id); } }, [panelsMayLeave]);
   const onBrowseTools = useCallback(() => { if (panelsMayLeave()) setBrowse("tools"); }, [panelsMayLeave]);
   const onBrowseSkills = useCallback(() => { if (panelsMayLeave()) setBrowse("skills"); }, [panelsMayLeave]);
   const onBrowseMemory = useCallback(() => { if (panelsMayLeave()) setBrowse("memory"); }, [panelsMayLeave]);
@@ -1628,6 +1629,7 @@ export default function App() {
               onDeleteProfile={adminOnDeleteProfile}
               onOpenChat={closeSettings}
               onOpenConnections={openConnections}
+              onOpenPanel={canManageProfileSurfaces ? onBrowsePanel : null}
               onCloseConnections={closeConnections}
               onSetHostConnection={switchConnection}
               onRefreshHostConnectionStatus={onRefreshHostConnectionStatus}

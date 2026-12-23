@@ -240,20 +240,19 @@ def chat_menu_row(icon, label, detail="", dot_color=None):
 
 
 def settings_head_chips(selected):
-    names = ("Overview", "Usage", "Identity", "Service", "ALP", "Schedule", "Sandbox", "Voice", "MCP", "Brain", "Storage")
+    from desktop_boards import PROFILE_SECTIONS
     chips = "".join(
-        f'<span style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 15px; white-space: nowrap; '
+        f'<span style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 12px; font-size: 15px; white-space: nowrap; '
         f'background: {"rgba(20,20,20,0.08)" if n == selected else "transparent"}; color: {INK if n == selected else INK2}; font-weight: {600 if n == selected else 400}">{n}</span>'
-        for n in names)
-    fade = '<div style="position: absolute; right: 0; top: 0; bottom: 0; width: 28px; pointer-events: none; background: linear-gradient(to right, rgba(255,255,255,0), #ffffff)"></div>'
-    return f'<div style="position: relative; flex-shrink: 0; background: #ffffff"><div style="display: flex; gap: 2px; padding: 0 16px; overflow: hidden">{chips}</div>{fade}</div>'
+        for n in PROFILE_SECTIONS)
+    return f'<div data-tabs="{len(PROFILE_SECTIONS)}" style="flex-shrink: 0; background: #ffffff; display: flex; padding: 0 8px; overflow: hidden">{chips}</div>'
 
 
 def settings_summary():
     return (f'<div style="margin: 12px 16px 0; padding: 12px 16px; border-radius: 20px; background: rgba(20,20,20,0.04); display: flex; flex-direction: column; gap: 8px">'
             f'<span style="font-size: 14px; color: {DANGER}">To fix · 2</span>'
             f'<div style="display: flex; align-items: center; gap: 10px; min-height: 44px"><span style="width: 6px; height: 6px; border-radius: 999px; background: {DANGER}"></span><span style="flex: 1; font-size: 15px; color: {INK}">1 job failed</span><span style="font-family: {MONO}; font-size: 12px; color: {INK3}">Schedule</span>{ic("chev-r", 14, INK4)}</div>'
-            f'<div style="display: flex; align-items: center; gap: 10px; min-height: 44px"><span style="width: 6px; height: 6px; border-radius: 999px; background: {DANGER}"></span><span style="flex: 1; font-size: 15px; color: {INK}">2 memory files over their limit</span><span style="font-family: {MONO}; font-size: 12px; color: {INK3}">Brain</span>{ic("chev-r", 14, INK4)}</div></div>')
+            f'<div style="display: flex; align-items: center; gap: 10px; min-height: 44px"><span style="width: 6px; height: 6px; border-radius: 999px; background: {DANGER}"></span><span style="flex: 1; font-size: 15px; color: {INK}">2 memory files over their limit</span><span style="font-family: {MONO}; font-size: 12px; color: {INK3}">Memories</span>{ic("chev-r", 14, INK4)}</div></div>')
 
 
 def list_row(job, running=False, selected=False):

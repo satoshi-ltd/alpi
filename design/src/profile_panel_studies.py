@@ -256,11 +256,11 @@ def m_settings_rows(flagged):
         return m_row(label, helper, "" if count else value, True, attention_value(count, value) if count else "", helper_danger=danger)
     if flagged:
         brain = [settings_row("Skills", "1 fails lint", "5", 1, True), settings_row("Memories", "2 over their limit", "3 files", 2, True), settings_row("Tools", "native callable functions", "view")]
-        sched = [settings_row("Cron jobs", "1 failed", "4", 1, True)]
+        sched = [settings_row("Schedule", "1 failed", "4 jobs", 1, True)]
     else:
         brain = [settings_row("Skills", "instructions loaded on demand", "5"), settings_row("Memories", "User · memory · agent", "3 files"), settings_row("Tools", "native callable functions", "view")]
-        sched = [settings_row("Cron jobs", "disable · fire · delete · add new", "4")]
-    return phone(phone_head("Profile") + phone_list(phone_group("Brain", brain), phone_group("Schedule", sched)), 468)
+        sched = [settings_row("Schedule", "disable · fire · delete · add new", "4 jobs")]
+    return phone(phone_head("Profile") + phone_list(phone_group("Abilities", brain + sched)), 420)
 
 
 def phones(*items):
@@ -298,7 +298,7 @@ def mobile_panels_view():
         labelled("Schedules · flagged: To fix group, the failure banner on the page", phones(m_schedule_list(True), m_schedule_page(True))),
         labelled("Schedules · running again: the banner stays, Run now becomes Running · m:ss, and More holds the last output, the id and a typed delete", phones(_ms().job_running(), _ms().job_more())),
         labelled("Tools · list and page: each tool’s first sentence under its name, the id in mono with copy on the page", phones(m_tools_list(), m_tool_page())),
-        labelled("Profile settings · the Brain and Schedule rows, healthy and flagged", phones(m_settings_rows(False), m_settings_rows(True))),
+        labelled("Profile settings · the Abilities rows, healthy and flagged", phones(m_settings_rows(False), m_settings_rows(True))),
         gap=22,
     )
 

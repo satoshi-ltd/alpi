@@ -284,6 +284,17 @@ def h1(text, glyph, name_accent=None):
     return f'{glyph}{app_name(text, 20, accent, PANE)}'
 
 
+def group(title, kicker="", body=""):
+    k = f'<span style="font-size: 14px; color: {INK3}">{kicker}</span>' if kicker else ""
+    return (f'<div style="margin-top: 24px; display: flex; flex-direction: column"><div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px">'
+            f'<span style="font-size: 14px; font-weight: 500; line-height: 1.45; color: {INK3}">{title}</span>{k}</div>{body}</div>')
+
+
+def desktop_switch(on, label, disabled=False):
+    return (f'<button role="switch" aria-checked="{"true" if on else "false"}" aria-label="{label}" style="position: relative; width: 40px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: {"#14110c" if on else "#8c8c8c"}; opacity: {0.45 if disabled else 1}; flex-shrink: 0">'
+            f'<span style="position: absolute; top: 3px; left: {19 if on else 3}px; width: 18px; height: 18px; border-radius: 999px; background: #ffffff"></span></button>')
+
+
 def section(title, kicker="", body="", first=False):
     k = f'<span style="font-size: 14px; color: {INK3}">{kicker}</span>' if kicker else ""
     return f"""<div style="margin-top: {0 if first else 32}px; display: flex; flex-direction: column">
@@ -383,10 +394,10 @@ COST_DAYS = [("W", 0.16, 0.02), ("T", 0.22, 0.02), ("F", 0.08, 0.01), ("S", 0.18
 
 
 WG_SECTIONS = ("Overview", "Budget", "Usage", "Briefing", "Pipelines", "Members", "Invitations", "Danger zone")
-PROFILE_SECTIONS = ("Overview", "Usage", "Service", "ALP", "Sandbox", "Runs without asking", "Voice", "MCP servers", "Email", "Storage", "Danger zone")
+PROFILE_SECTIONS = ("Overview", "Abilities", "Safety", "Peers", "Machine")
 
 
-PROFILE_SETTINGS_H = 3440
+PROFILE_SETTINGS_H = 3700
 
 
 def desktop_profile_settings():
@@ -395,22 +406,24 @@ def desktop_profile_settings():
     hero = d_hero(h1("doc", identity_glyph("doc", DOC_ACCENT, 28), DOC_ACCENT) + '<span style="font-size: 20px; font-weight: 400; color: #6b6b6b; margin-left: 2px">Settings</span>', "", button("Connections", "ghost", "sm", "globe") + iconbtn("arrow-left", "Back to chat"), DOC_ACCENT)
     clean = lambda: button("Clean", "ghost", "sm")
     delete = lambda text: button(text, "danger-ghost", "sm")
-    def group(name, size, files, *actions):
+    def stored(name, size, files, *actions):
         facts = chip(size, "plain", "sm") + chip(files, "plain", "sm") + "".join(a for a in actions if "Delete" not in a)
         deletes = "".join(a for a in actions if "Delete" in a)
         return row(name, facts, lines=(facts, deletes)) if deletes else row(name, facts)
     storage_rows = (
-        group("Conversations", "6.5 MB", "56 files", delete("Delete sessions"), delete("Delete workgroup transcripts"), delete("Delete @-mention threads"))
-        + group("Skills", "133 KB", "22 files") + group("Memories", "15 KB", "5 files")
-        + group("Files", "34 KB", "1 file", clean(), delete("Delete generated files"))
-        + group("Knowledge", "4.5 MB", "1 file", clean())
-        + group("Caches", "181 KB", "1 file", clean())
-        + group("Logs", "23 MB", "146 files", clean(), delete("Delete run journals"))
+        stored("Conversations", "6.5 MB", "56 files", delete("Delete sessions"), delete("Delete workgroup transcripts"), delete("Delete @-mention threads"))
+        + stored("Skills", "133 KB", "22 files") + stored("Memories", "15 KB", "5 files")
+        + stored("Files", "34 KB", "1 file", clean(), delete("Delete generated files"))
+        + stored("Knowledge", "4.5 MB", "1 file", clean())
+        + stored("Caches", "181 KB", "1 file", clean())
+        + stored("Logs", "23 MB", "146 files", clean(), delete("Delete run journals"))
         + row("everything", button("Clean everything safe · 1.3 MB · 14 items", "ghost", "sm"))
     )
+    opens = lambda label, value: row(label, (muted(value) if value else "") + button("Open", "ghost", "sm"))
+    daemon = lambda *actions: row("daemon", "".join(button(a, "ghost", "sm") for a in actions))
     inner = (
         section("Overview", "", ''.join([
-            row("home", mono12("~/.alpi/profiles/doc") + button("Reveal", "ghost", "sm")),
+            row("paused", desktop_switch(False, "Paused"), desc="You can’t chat with a paused profile here, and its scheduled jobs don’t run."),
             row("providers", chip("openrouter", "on") + button("Providers", "ghost", "sm")),
             row("model", selectish("deepseek-v4.1-flash")),
             row("reasoning", effort_block("Default", w=280, pad="0")),
@@ -420,24 +433,27 @@ def desktop_profile_settings():
             row("budget", selectish("$1.00/day")),
             row("workspace", field_input("/data/workspace/doc") + button("Browse…", "ghost", "sm")),
             row("appearance", selectish(f'<span style="display: inline-flex; align-items: center; gap: 8px">{identity_glyph("doc", DOC_ACCENT, 16)}blue bell</span>')),
-        ]), first=True)
-        + section("Usage", "last 14 days", usage_chart(days=COST_DAYS, footer="bars by cost · 30-day total $1.61 · 17.2M in / 277K out"))
-        + section("Service", "daemon + network", row("daemon", button("Update alpi", "ghost", "sm") + button("Restart daemon", "ghost", "sm")))
-        + section("Service", "daemon that cannot update itself", row("daemon", button("Restart daemon", "ghost", "sm")))
-        + section("ALP", "peers + workgroups", ''.join([
-            row("pubkey", code_chip("X+iAJ/6fQm3v…lNs=") + alink("Copy", "copy")),
             row("identity", f'<div style="flex: 1; display: flex; flex-direction: column; gap: 8px">{textarea("Ancestral, lab-savvy personal doctor; food-first, skeptical of mainstream dogma")}<div style="display: flex; align-items: center; gap: 10px; max-width: 520px"><span style="flex: 1"></span>{button("Draft", "ghost", "sm")}</div></div>', align_top=True),
+        ]) + group("Usage", "last 14 days", usage_chart(days=COST_DAYS, footer="bars by cost · 30-day total $1.61 · 17.2M in / 277K out")), first=True)
+        + section("Abilities", "", "".join([
+            opens("Skills", "5"), opens("Memories", "3 files"), opens("Tools", ""), opens("Schedule", ""),
+            row("MCP servers", muted("No MCP servers yet") + button("Add MCP", "ghost", "sm", "plus")),
+            row("email", button("Add account", "ghost", "sm", "plus")),
+            row("voice", selectish("Alvaro · Spanish (ES) · male") + button("Test", "ghost", "sm")),
+            row("auto-read replies", desktop_switch(False, "Auto-read replies"), desc="Reads each reply aloud as it arrives, never your messages."),
+        ]))
+        + section("Safety", "", row("terminal sandbox", desktop_switch(False, "Terminal sandbox"), desc="Shell commands run isolated and write only in the workspace and ~/.alpi.")
+                  + row("sandbox network", muted("needs the sandbox"), desc="Lets isolated commands reach the internet, for git push or pip install.") + desktop_saved())
+        + section("Peers", "", "".join([
+            row("public key", code_chip("X+iAJ/6fQm3v…lNs=") + alink("Copy", "copy")),
             row("port", chip("unix", "on") + chip("100.99.29.84:7423", "plain", clickable=True)),
             row("peers", selectish("0 peers · 0 online", mono=False) + button("Add peer", "ghost", "sm", "plus")),
             row("concurrency", chip("unlimited", "plain")),
         ]))
-        + section("Sandbox", "isolate shell commands", row("terminal", chip("off", "off") + button("Enable", "ghost", "sm")) + row("network", chip("needs the sandbox", "off")))
-        + desktop_saved()
-        + section("Voice", "text-to-speech voice", row("voice", selectish("Alvaro · Spanish (ES) · male") + button("Test", "ghost", "sm")) + row("auto-read", chip("off", "off") + button("Enable", "ghost", "sm")))
-        + section("MCP servers", "external tool servers", row("servers", muted("No MCP servers yet") + button("Add MCP", "ghost", "sm", "plus")))
-        + section("Email", "IMAP + Gmail accounts", row("accounts", button("Add account", "ghost", "sm", "plus")))
-        + section("Storage", "disk + data usage", storage_rows)
-        + section("Danger zone", "", row("Delete", button("Delete profile", "danger-ghost", "sm"), desc="Moves ~/.alpi/profiles/doc/ to ~/.alpi/.trash/. The daemon picks up the change on its next restart."))
+        + section("Machine", "", daemon("Update alpi", "Restart daemon") + row("home", mono12("~/.alpi/profiles/doc") + button("Reveal", "ghost", "sm"))
+                  + group("Storage", "", storage_rows)
+                  + group("Danger zone", "", row("delete profile", button("Delete profile", "danger-ghost", "sm"), desc="Moves ~/.alpi/profiles/doc/ to ~/.alpi/.trash/. The daemon picks up the change on its next restart.")))
+        + section("Machine", "a daemon that cannot update itself", daemon("Restart daemon"))
     )
     body = f"""<div style="display: flex; height: 100%">
 {d_sidebar(PROFILE_SETTINGS_H, settings_mode=True)}

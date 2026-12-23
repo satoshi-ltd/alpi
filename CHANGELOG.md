@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.20.17 — 2026-12-23 — alpi knows the new settings map
+
+- Asked where a setting is, alpi answers with the five sections desktop and phone now share: Overview, Abilities, Safety, Peers and Machine.
+
 ## v0.20.16 — 2026-12-23 — what waits for you is apart from what broke
 
 - `alpi activity` and the console list failed jobs under To fix, apart from Needs you, until each one runs well or is paused.
