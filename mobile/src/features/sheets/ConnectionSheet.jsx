@@ -14,6 +14,7 @@ import { useToast } from '../../components/Toast';
 import { Bold, Code, ConfirmDialog } from '../../components/ConfirmDialog';
 import { canUpdateConnection } from '../../lib/connectionUpdate';
 import { updateHint } from '../../../../common/updateHint.mjs';
+import { RATE_LIMITED_STATUS } from '../../lib/rateLimit';
 import { useEndpoint } from '../../lib/EndpointContext';
 import { sortConnectionsByRecency } from '../../lib/store';
 import { call as rpc } from '../../lib/rpc';
@@ -23,8 +24,8 @@ import { toastFailed } from '../../../../common/toastSpec.mjs';
 function statusColor(status, colors) {
   if (status === 'online' || status === 'connected') return colors.success;
   if (status === 'offline' || status === 'auth-failed') return colors.danger;
-  if (status === 'disabled' || status === 'ended') return colors.ink3;
-  return colors.warning;
+  if (status === RATE_LIMITED_STATUS) return colors.warning;
+  return colors.ink3;
 }
 
 export function ConnectionSheet({ open, onClose }) {

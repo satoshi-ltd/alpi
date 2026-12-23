@@ -72,8 +72,8 @@ describe("ActivityPanel sections", () => {
   it("orders needs you, failing, running, upcoming", () => {
     mount();
     const labels = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
-    expect(labels).toEqual(["Needs you", "Failing", "Running", "Upcoming"]);
-    expect(screen.getByText("Failing · 4")).toBeInTheDocument();
+    expect(labels).toEqual(["Needs you", "To fix", "Running", "Upcoming"]);
+    expect(screen.getByText("To fix · 4")).toBeInTheDocument();
     expect(screen.getByText("Upcoming · 1")).toBeInTheDocument();
   });
 
@@ -162,9 +162,9 @@ describe("ActivityPanel filters", () => {
     mount();
     const group = screen.getByRole("radiogroup", { name: "Filter activity" });
     const chips = within(group).getAllByRole("radio");
-    expect(chips.map((c) => c.textContent)).toEqual(["All8", "Needs you1", "Failing4", "Running2", "Upcoming1"]);
+    expect(chips.map((c) => c.textContent)).toEqual(["All8", "Needs you1", "To fix4", "Running2", "Upcoming1"]);
     expect(radio("All")).toHaveAttribute("aria-checked", "true");
-    expect(radio("Failing").querySelector("[data-tone='danger']")).not.toBeNull();
+    expect(radio("To fix").querySelector("[data-tone='danger']")).not.toBeNull();
   });
 
   it("narrows the list to one section", () => {
@@ -198,11 +198,11 @@ describe("ActivityPanel filters", () => {
 
   it("says what is empty under a filter once the chosen kind has emptied", () => {
     const view = mount().view;
-    fireEvent.click(radio("Failing"));
+    fireEvent.click(radio("To fix"));
     const props = { open: true, onClose: vi.fn(), canRetry: false, onReview: vi.fn(), onOpenSession: vi.fn(), onOpenWorkgroup: vi.fn(), onOpenProfile: vi.fn(), onOpenJob: vi.fn() };
     view.rerender(<ActivityPanel {...props} activity={{ needs_you: [], running: [ACTIVITY.running[0]], scheduled: [ACTIVITY.scheduled[0]] }} />);
-    expect(screen.getByText("No failing jobs")).toBeInTheDocument();
-    expect(radio("Failing")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText("Nothing to fix")).toBeInTheDocument();
+    expect(radio("To fix")).toHaveAttribute("aria-checked", "true");
     expect(radio("All")).toBeInTheDocument();
     fireEvent.click(radio("All"));
     expect(screen.getAllByRole("radio").map((c) => c.textContent)).toEqual(["All2", "Running1", "Upcoming1"]);
@@ -280,7 +280,7 @@ describe("ActivityPanel empty states", () => {
 describe("ActivityPanel failing groups", () => {
   it("groups per profile, newest first, with count and latest time", () => {
     mount();
-    const failing = screen.getByRole("region", { name: "Failing" });
+    const failing = screen.getByRole("region", { name: "To fix" });
     const names = within(failing).getAllByRole("button", { name: /job/ }).map((b) => b.textContent);
     expect(names[0]).toMatch(/^sentinel2 jobs10m ago$/);
     expect(names[1]).toMatch(/^agora1 job6h ago$/);
@@ -289,7 +289,7 @@ describe("ActivityPanel failing groups", () => {
 
   it("expands the first group only and drops the profile from the job titles", () => {
     mount();
-    const failing = screen.getByRole("region", { name: "Failing" });
+    const failing = screen.getByRole("region", { name: "To fix" });
     const [first, second] = within(failing).getAllByRole("button", { name: /job/ });
     expect(first).toHaveAttribute("aria-expanded", "true");
     expect(second).toHaveAttribute("aria-expanded", "false");
@@ -300,7 +300,7 @@ describe("ActivityPanel failing groups", () => {
 
   it("toggles a group as a button with aria-expanded", () => {
     mount();
-    const failing = screen.getByRole("region", { name: "Failing" });
+    const failing = screen.getByRole("region", { name: "To fix" });
     const second = () => within(failing).getAllByRole("button", { name: /job/ })[1];
     fireEvent.click(second());
     expect(second()).toHaveAttribute("aria-expanded", "true");
@@ -326,12 +326,12 @@ describe("ActivityPanel failing groups", () => {
   it("puts the long list behind collapsed groups", () => {
     const many = Array.from({ length: 40 }, (_, i) => fail(`p${i % 8}`, `j${i}`, `Job number ${i} with a very long title that has to be cut with an ellipsis and a tooltip`, 100 + i));
     mount({ activity: { needs_you: [], running: [], scheduled: many } });
-    const failing = screen.getByRole("region", { name: "Failing" });
+    const failing = screen.getByRole("region", { name: "To fix" });
     expect(within(failing).getAllByRole("button", { name: /jobs?/ })).toHaveLength(8);
     expect(within(failing).getAllByRole("listitem").filter((li) => li.dataset.nested !== undefined)).toHaveLength(5);
     const title = screen.getAllByText(/very long title/)[0];
     expect(title).toHaveAttribute("title", expect.stringContaining("very long title"));
-    expect(screen.getByText("Failing · 40")).toBeInTheDocument();
+    expect(screen.getByText("To fix · 40")).toBeInTheDocument();
   });
 });
 

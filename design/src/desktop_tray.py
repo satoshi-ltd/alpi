@@ -132,7 +132,7 @@ def busy_row(text):
             f'<span style="flex: 1; font-size: 15px; line-height: 16px; color: {INK2}">{text}</span></div>')
 
 
-def failing_banner(title="3 jobs failed in 24 h", detail="sentinel and clonara"):
+def failing_banner(title="3 jobs failed", detail="sentinel and clonara"):
     return (f'<div role="button" style="display: flex; align-items: center; gap: 12px; margin: 4px 8px 8px; padding: 8px 12px; min-height: 52px; box-sizing: border-box; '
             f'border-radius: {R_CONTROL}px; background: {banner_surface("danger")}">'
             f'<span style="width: 24px; display: inline-flex; justify-content: center; flex-shrink: 0">{di("alert", 20, DANGER_TEXT)}</span>'
@@ -218,7 +218,7 @@ def s_many():
 
 
 def s_failing():
-    return pop(head("3 jobs failing", "Nothing needs you · next in 2h", "failing"), failing_banner(), group("Later today", LATER), group("Tomorrow", *TOMORROW), foot())
+    return pop(head("3 jobs to fix", "Nothing needs you · next in 2h", "failing"), failing_banner(), group("Later today", LATER), group("Tomorrow", *TOMORROW), foot())
 
 
 def s_running_one():
@@ -346,11 +346,11 @@ def tray_board():
         cell(s_member(), "All quiet, member", "No scheduled jobs and no bell: a member never sees them, and the summary never claims nothing is scheduled.", "member"),
         cell(s_online(), "Online, no activity verb", "An older daemon without host.activity.list: the heading says only that it is online.", "online"),
         cell(s_update(), "Update ready", "A success tint above the footer with Restart, in every state.", "update")))
-    attention = section("Needs you, failing and running", grid3(
-        cell(s_needs(), "Needs you", "Twin wears needs. Each row leads with the profile’s 24 px mark and its name in its tone, then the kind and age; Review opens the request. Failing jobs follow as a danger tint.", "needs"),
-        cell(s_other(), "Other connections", "Needs you, failing and running read every connected daemon: with more than one, the connection follows the name and Review switches to it.", "other"),
+    attention = section("Needs you, to fix and running", grid3(
+        cell(s_needs(), "Needs you", "Twin wears needs. Each row leads with the profile’s 24 px mark and its name in its tone, then the kind and age; Review opens the request. Failed jobs follow as a danger tint.", "needs"),
+        cell(s_other(), "Other connections", "Needs you, failed jobs and running read every connected daemon: with more than one, the connection follows the name and Review switches to it.", "other"),
         cell(s_many(), "Many items", "Four rows, then N more opens alpi; the summary counts the kinds.", "many"),
-        cell(s_failing(), "Failing jobs", "Twin wears failed. One danger tint over the last 24 h names the profiles and opens alpi; the schedule fills the rest, three rows at most.", "failing"),
+        cell(s_failing(), "Jobs to fix", "Twin wears failed. One danger tint names the profiles, until every job runs well or is paused, and opens alpi; the schedule fills the rest, three rows at most.", "failing"),
         cell(s_running_one(), "One agent working", "Twin wears working; the title names the agent. Only live rows move: running and needs-you marks animate, scheduled ones hold still.", "running_one"),
         cell(s_running(), "Several running", "The title counts; the elapsed time sits on the name line in tabular figures; two scheduled rows beside running.", "running"),
         cell(s_needs_running(), "Needs you with a running turn", "Needs you first, then running, then what is left of the five-row budget, grouped by day.", "needs_running"),
@@ -366,7 +366,7 @@ def tray_board():
         note("Esc and losing focus hide it. Open alpi and Review show, unminimize and focus the main window; Review carries the deeplink of an approval or a question. The footer bell is hidden for members."),
         per_platform(), gap=10))
     body = (f'{EXTRA_FONTS}<div style="padding: 28px 32px; display: flex; flex-direction: column; gap: 28px; box-sizing: border-box">'
-            f'{intro("Tray popover", "A left click on the menu bar icon opens a small popover that triages. Twin at 40 px wears the state and a one-line summary says what the rows do not: then what needs you with Review, failing jobs as a tinted banner, running turns, and the next scheduled jobs grouped by day, within a five-row budget, over every connected daemon (each row names its connection when there are several), an update ready, and Open alpi, notifications, Settings and Quit in the footer. A right click keeps the native menu.")}'
+            f'{intro("Tray popover", "A left click on the menu bar icon opens a small popover that triages. Twin at 40 px wears the state and a one-line summary says what the rows do not: then what needs you with Review, failed jobs as a tinted banner, running turns, and the next scheduled jobs grouped by day, within a five-row budget, over every connected daemon (each row names its connection when there are several), an update ready, and Open alpi, notifications, Settings and Quit in the footer. A right click keeps the native menu.")}'
             f'{hero}{states}{attention}{link}{rules}</div>')
     return page("Desktop · tray", 1280, TRAY_H, body)
 
@@ -416,7 +416,7 @@ SIZE_USE = {16: "Windows, scale 1.0", 20: "Windows, scale 1.25", 22: "Linux", 24
 
 def tooltip_table():
     rows = (
-        ("All quiet", "alpi · all quiet"), ("Needs you", "alpi · 2 need you"), ("Failing jobs", "alpi · 3 jobs failing"), ("Running", "alpi · 2 running"),
+        ("All quiet", "alpi · all quiet"), ("Needs you", "alpi · 2 need you"), ("Jobs to fix", "alpi · 3 jobs to fix"), ("Running", "alpi · 2 running"),
         ("Update ready", "alpi · 0.10.1 is ready"), ("Daemon stopped", "alpi · not running"), ("Starting", "alpi · starting…"), ("Connecting", "alpi · connecting…"), ("Online", "alpi · online"))
     return fact_table(("State", "Tooltip"), [(a, mono(b, 12, INK)) for a, b in rows], ("140px", "1fr"))
 

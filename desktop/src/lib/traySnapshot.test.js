@@ -204,9 +204,9 @@ describe("buildTraySnapshot", () => {
   it("counts what Activity counts and names the heading state", () => {
     const s = buildTraySnapshot({ ...base, unread: 3 });
     expect(s.state).toBe("needs");
-    expect(s.counts).toEqual({ needs: 2, failing: 2, running: 2 });
+    expect(s.counts).toEqual({ needs: 2, failing: 3, running: 2 });
     expect(s.needs).toMatchObject({ total: 2, approvals: 1, questions: 1 });
-    expect(s.failing).toEqual({ jobs: 2, profileCount: 2, profiles: ["sentinel", "clonara"] });
+    expect(s.failing).toEqual({ jobs: 3, profileCount: 2, profiles: ["sentinel", "clonara"] });
     expect(s.running.count).toBe(2);
     expect(s.running.rows.map((r) => [r.label, r.title, r.deeplink])).toEqual([
       ["alpi", "Summarize deploys", { kind: "profile", profile: "default", id: "default", connection_id: "local" }],
@@ -303,7 +303,7 @@ describe("buildTraySnapshot", () => {
 
   it("drops a job that is running again from the failing count", () => {
     const s = buildTraySnapshot({ ...base, activity: { running: [{ profile: "sentinel", job_id: "j1" }], scheduled: activity.scheduled } });
-    expect(s.failing.jobs).toBe(1);
+    expect(s.failing.jobs).toBe(2);
   });
 
   it("ignores activity while the daemon is not online", () => {

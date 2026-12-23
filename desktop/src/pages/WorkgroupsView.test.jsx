@@ -47,7 +47,7 @@ describe("WorkgroupsView", () => {
     expect(screen.queryByRole("group", { name: "Working" })).toBeNull();
   });
 
-  it("files the rows of All under their state with a count, needs you and attention first", () => {
+  it("files the rows of All under their state with a count, needs you and to fix first", () => {
     render(
       <WorkgroupsView
         workgroups={[
@@ -62,8 +62,10 @@ describe("WorkgroupsView", () => {
       />,
     );
     const groups = screen.getAllByRole("group");
-    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["Needs you", "Working", "Queued", "Idle", "Paused"]);
-    expect(groups[0].textContent).toMatch(/^Needs you2/);
+    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["Needs you", "To fix", "Working", "Queued", "Idle", "Paused"]);
+    expect(groups[0].textContent).toMatch(/^Needs you1/);
+    expect(groups[1].textContent).toMatch(/^To fix1/);
+    expect(groups[1].firstElementChild.className).toMatch(/groupFix/);
     expect(groups[0].firstElementChild.className).toMatch(/groupNeeds/);
     fireEvent.click(screen.getByRole("button", { name: "Queued, 1" }));
     expect(screen.queryAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual([null]);
@@ -341,11 +343,12 @@ describe("WorkgroupsView", () => {
     const needs = screen.getByText("Needs you · approval · @yuri").parentElement;
     expect(needs.className).toMatch(/status_needs/);
     expect(needs.className).not.toMatch(/status_error/);
-    expect(screen.getByText("Needs attention").parentElement.className).toMatch(/status_error/);
+    expect(screen.getByText("Failed").parentElement.className).toMatch(/status_error/);
     expect(screen.getByRole("button", { name: "Active, 2" })).toBeInTheDocument();
     const css = readFileSync(join(import.meta.dirname, "WorkgroupsView.module.css"), "utf8");
     expect(css).toContain(".status_needs { color: var(--c-warning-text); }");
     expect(css).toContain(".status_needs > .dot { background: var(--c-warning); }");
+    expect(css).not.toMatch(/status_queued[^}]*--c-warning/);
     expect(css).toContain(".status_error > .dot { background: var(--c-danger); }");
   });
 

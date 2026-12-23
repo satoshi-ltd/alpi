@@ -11,13 +11,13 @@ import { Expand } from '../../components/Expand';
 import { Fold } from '../../components/Fold';
 import { Icon } from '../../components/Icon';
 import { useProfileSummaries } from '../../hooks/useDaemonData';
-import { recentlyFailed, toEpochSeconds } from '../../hooks/useActivity';
+import { toEpochSeconds } from '../../hooks/useActivity';
 import { profileLabel } from '../../lib/profileName';
 import { clockOf, dayLabel } from '../../lib/scheduleFormat';
 import { mobile, lineHeights, radii, space } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
 import { EMPTY } from '../../../../common/emptyCopy.mjs';
-import { applyFilter, capDays, failingJobs, nextRun, stripProfilePrefix, visibleFilters } from '../../../../common/activityGroups.mjs';
+import { applyFilter, capDays, retryAllJobs, nextRun, stripProfilePrefix, visibleFilters } from '../../../../common/activityGroups.mjs';
 import { pluralize } from '../../../../common/pluralize.mjs';
 import { needsTitle, needsWait } from '../../../../common/approval.mjs';
 import {
@@ -56,7 +56,7 @@ export function until(at, nowSec) {
   return sec <= nowSec ? 'due now' : `in ${span(sec - nowSec)}`;
 }
 
-function needsYouRow(item, nowSec) {
+export function needsYouRow(item, nowSec) {
   const question = item.kind === 'clarification';
   const job = item.parked && item.job_title;
   return {
@@ -81,7 +81,7 @@ function jobTarget(profile, jobId) {
   return { type: 'path', path: `/profile/${profile}/schedule${tail}` };
 }
 
-function runningRow(run, nowSec) {
+export function runningRow(run, nowSec) {
   if (run.kind === 'workgroup') {
     const total = Number(run.phases_total);
     const phase = Number.isFinite(total) && total > 0 ? `phase ${Number(run.phases_done) || 0} of ${total}` : 'running';
@@ -110,14 +110,14 @@ function runningRow(run, nowSec) {
   };
 }
 
-function failedJobRow(job, nowSec) {
+export function failedJobRow(job, nowSec) {
   return {
     key: `fail:${job.profile}:${job.job_id}`,
     tone: 'danger',
     profile: job.profile,
     icon: 'x',
     title: [profileLabel(job.profile), job.title || job.job_id].filter(Boolean).join(' · '),
-    sub: `failed ${ago(job.last_run_at, nowSec)}`.trim(),
+    sub: `failed ${ago(job.failedAt, nowSec)}`.trim(),
     action: 'Run again',
     run: { profile: job.profile, jobId: job.job_id },
     target: jobTarget(job.profile, job.job_id),
@@ -139,7 +139,7 @@ function nextRow(job, nowSec) {
   };
 }
 
-function nextGroups(scheduled, nowSec) {
+export function nextGroups(scheduled, nowSec) {
   const rows = scheduled.map((job) => nextRow(job, nowSec));
   const dated = rows.filter((row) => row.at !== null).sort((a, b) => a.at - b.at);
   const groups = [];
@@ -152,29 +152,6 @@ function nextGroups(scheduled, nowSec) {
   const undated = rows.filter((row) => row.at === null);
   if (undated.length) groups.push({ label: NO_FIXED_TIME, rows: undated });
   return groups;
-}
-
-export function activitySections(activity, nowSec = Date.now() / 1000) {
-  const sections = [];
-  const rerunning = new Set(activity.running.filter((run) => run.job_id).map((run) => `${run.profile}/${run.job_id}`));
-  const needs = [
-    ...activity.needsYou.map((item) => needsYouRow(item, nowSec)),
-    ...activity.scheduled
-      .filter((job) => recentlyFailed(job, nowSec) && !rerunning.has(`${job.profile}/${job.job_id}`))
-      .map((job) => failedJobRow(job, nowSec)),
-  ];
-  if (needs.length) {
-    sections.push({ key: 'needs', label: `Needs you · ${needs.length}`, rows: needs });
-  }
-  if (activity.running.length) {
-    sections.push({ key: 'running', label: `Running · ${activity.running.length}`, rows: activity.running.map((r) => runningRow(r, nowSec)) });
-  }
-  if (activity.scheduled.length) {
-    const groups = nextGroups(activity.scheduled, nowSec);
-    const count = activity.scheduled.length;
-    sections.push({ key: 'next', label: count >= NEXT_UP_CAP ? `Next up · ${count} shown` : `Next up · ${count}`, groups });
-  }
-  return sections;
 }
 
 export function rowOwner(row, byName) {
@@ -342,7 +319,7 @@ function FailGroupHead({ group, expanded, who, now, onToggle }) {
       <Fold shape={who?.shape} color={who?.accent ?? undefined} />
       <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontFamily: fonts.sans.medium, fontSize: fontSizes.lg, color: colors.ink }}>{name}</Text>
       <Text numberOfLines={1} style={{ flexShrink: 0, fontFamily: fonts.sans.regular, fontSize: fontSizes.xs, color: colors.ink3 }}>
-        {`${group.count} ${pluralize(group.count, 'job')} · `}
+        {`${group.count} ${pluralize(group.count, 'job')}${latest ? ' · ' : ''}`}
         <Text style={{ color: colors.dangerText ?? colors.danger }}>{latest}</Text>
       </Text>
     </Pressable>
@@ -352,7 +329,7 @@ function FailGroupHead({ group, expanded, who, now, onToggle }) {
 function FailJobRow({ job, name, now, retryable, busy, onOpen, onRetry }) {
   const { colors, fonts, fontSizes, chromeScale } = useTheme();
   const title = stripProfilePrefix(job.title || job.job_id, name, job.profile);
-  const failed = `failed ${ago(job.failedAt, now)}`;
+  const failed = `failed ${ago(job.failedAt, now)}`.trim();
   const lastOk = job.lastOkAt ? `last ok ${ago(job.lastOkAt, now)}` : null;
   const danger = colors.dangerText ?? colors.danger;
   return (
@@ -516,26 +493,26 @@ export function ActivityList({
       );
     }
     if (shown.needs.length) {
-      add(<SectionHeader key="h-needs" label={`Needs you · ${shown.needs.length}`} tone="warning" />, true);
+      add(<SectionHeader key="h-needs" label={`${FILTER_LABEL.needs} · ${shown.needs.length}`} tone="warning" />, true);
       shown.needs.forEach((item) => {
         const row = needsYouRow(item, now);
         add(<ActivityRow key={row.key} row={row} onPress={onOpen} who={rowOwner(row, byName)} />);
       });
     }
     if (shown.failing.length) {
-      const jobs = failingJobs(shown);
-      const all = retryable ? (
+      const jobs = retryAllJobs(shown);
+      const all = retryable && jobs.length ? (
         <Pressable
           onPress={() => retryAll(jobs)}
           disabled={jobs.some((job) => busy.has(key(job)))}
           accessibilityRole="button"
-          accessibilityLabel={`Retry all ${failingTotal} failing ${pluralize(failingTotal, 'job')}`}
+          accessibilityLabel={`Retry all ${jobs.length} failed ${pluralize(jobs.length, 'job')}`}
           hitSlop={{ top: (mobile.tap - SECTION_H) / 2, bottom: (mobile.tap - SECTION_H) / 2, left: space.s3, right: space.s3 }}
         >
           <Text style={{ fontFamily: fonts.sans.medium, fontSize: fontSizes.sm, color: colors.ink2 }}>Retry all</Text>
         </Pressable>
       ) : null;
-      add(<SectionHeader key="h-failing" label={`Failing · ${failingTotal}`} tone="danger" right={all} />, true);
+      add(<SectionHeader key="h-failing" label={`${FILTER_LABEL.failing} · ${failingTotal}`} tone="danger" right={all} />, true);
       shown.failing.forEach((group, index) => {
         const expanded = toggled[group.profile] ?? index === 0;
         const name = profileLabel(group.profile);

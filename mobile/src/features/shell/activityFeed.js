@@ -1,15 +1,7 @@
-import { ACTIVITY_FILTERS, groupActivity } from '../../../../common/activityGroups.mjs';
+import { ACTIVITY_FILTERS, FILTER_EMPTY, FILTER_LABEL, groupActivity } from '../../../../common/activityGroups.mjs';
 import { controlRole, mobile, space } from '../../theme/tokens';
 
-export { ACTIVITY_FILTERS };
-
-export const FILTER_LABEL = { all: 'All', needs: 'Needs you', failing: 'Failing', running: 'Running', upcoming: 'Upcoming' };
-export const FILTER_EMPTY = {
-  needs: 'Nothing needs you',
-  failing: 'No failing jobs',
-  running: 'Nothing running',
-  upcoming: 'Nothing upcoming',
-};
+export { ACTIVITY_FILTERS, FILTER_EMPTY, FILTER_LABEL };
 
 export const CHIP_H = controlRole.compact;
 export const CHIP_ROW_H = mobile.tap;
@@ -32,7 +24,7 @@ export function chipLabel(id, count) {
 
 export function groupLabel(name, count, agoText, expanded) {
   const jobs = count === 1 ? 'job' : 'jobs';
-  return `${name}, ${count} failing ${jobs}${agoText ? `, latest ${agoText}` : ''}, ${expanded ? 'expanded' : 'collapsed'}`;
+  return `${name}, ${count} ${jobs} to fix${agoText ? `, latest ${agoText}` : ''}, ${expanded ? 'expanded' : 'collapsed'}`;
 }
 
 export function retryAllBody(count) {

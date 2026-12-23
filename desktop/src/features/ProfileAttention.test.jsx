@@ -52,8 +52,8 @@ describe("window tabs", () => {
   it("shows a red count on every flagged tab, open or not, and none on a healthy one", async () => {
     mount("memory");
     const memory = await screen.findByRole("tab", { name: /Memories/ });
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Memories, 1 file needs you" })).toBeTruthy());
-    expect(screen.getByRole("tab", { name: "Skills, 1 skill needs you" })).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Memories, 1 file to fix" })).toBeTruthy());
+    expect(screen.getByRole("tab", { name: "Skills, 1 skill to fix" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Tools" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Schedules" })).toBeTruthy();
     expect(memory.getAttribute("aria-selected")).toBe("true");
@@ -64,16 +64,16 @@ describe("window tabs", () => {
     mount("memory");
     await screen.findByRole("tab", { name: /Memories/ });
     await waitFor(() => expect(h.invoke).toHaveBeenCalledWith("profile_attention", { profile: "scout", connectionId: null }));
-    expect(screen.queryByRole("tab", { name: /needs you/ })).toBeNull();
+    expect(screen.queryByRole("tab", { name: /to fix/ })).toBeNull();
     expect(screen.queryByRole("group")).toBeNull();
   });
 
   it("refetches on attention.changed", async () => {
     mount("memory");
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Memories, 1 file needs you" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Memories, 1 file to fix" })).toBeTruthy());
     attention = { ...ATT, memory: [], counts: { memory: 0, skills: 1, schedules: 0 }, total: 1 };
     await act(async () => { h.listeners.forEach((fn) => fn({ payload: { frame: { event: "attention.changed", data: { profile: "scout" } } } })); });
-    await waitFor(() => expect(screen.queryByRole("tab", { name: "Memories, 1 file needs you" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("tab", { name: "Memories, 1 file to fix" })).toBeNull());
   });
 });
 
@@ -97,9 +97,9 @@ describe("memory panel", () => {
 });
 
 describe("skills panel", () => {
-  it("lifts a flagged skill under Needs you with its word and opens on the banner", async () => {
+  it("lifts a flagged skill under To fix with its word and opens on the banner", async () => {
     mount("skills");
-    expect(await screen.findByText("Needs you · 1")).toBeTruthy();
+    expect(await screen.findByText("To fix · 1")).toBeTruthy();
     const rows = screen.getAllByRole("option");
     expect(rows[0].textContent).toMatch(/review-digest.*lint/);
     expect(rows[1].textContent).toMatch(/hotel-intake/);
@@ -110,7 +110,7 @@ describe("skills panel", () => {
     attention = { ...ATT, skills: [] };
     mount("skills");
     await screen.findAllByRole("option");
-    expect(screen.queryByText(/Needs you/)).toBeNull();
+    expect(screen.queryByText(/To fix/)).toBeNull();
     expect(screen.queryByText("lint", { selector: "span" })).toBeNull();
   });
 });
@@ -123,7 +123,7 @@ describe("attention lifecycle", () => {
   it("never shows another profile's or connection's badges and banner", async () => {
     let release;
     const { rerender } = render(view("scout"));
-    await screen.findByRole("tab", { name: "Memories, 1 file needs you" });
+    await screen.findByRole("tab", { name: "Memories, 1 file to fix" });
     attention = { memory: [], skills: [], schedules: [], counts: {}, total: 0 };
     h.invoke.mockImplementation(async (cmd) => {
       if (cmd === "profile_attention") return new Promise((r) => { release = () => r(attention); });
@@ -132,16 +132,16 @@ describe("attention lifecycle", () => {
       return [];
     });
     rerender(view("other"));
-    expect(screen.queryByRole("tab", { name: /needs you/ })).toBeNull();
+    expect(screen.queryByRole("tab", { name: /to fix/ })).toBeNull();
     expect(screen.queryByRole("group")).toBeNull();
     await act(async () => { release(); });
     rerender(view("other", "c2"));
-    expect(screen.queryByRole("tab", { name: /needs you/ })).toBeNull();
+    expect(screen.queryByRole("tab", { name: /to fix/ })).toBeNull();
   });
 
   it("keeps the last value through a transient error and hides on method-not-found", async () => {
     render(view("scout"));
-    await screen.findByRole("tab", { name: "Memories, 1 file needs you" });
+    await screen.findByRole("tab", { name: "Memories, 1 file to fix" });
     attention = "absent";
     const fail = (msg) => h.invoke.mockImplementation(async (cmd) => {
       if (cmd === "profile_attention") throw new Error(msg);
@@ -152,21 +152,21 @@ describe("attention lifecycle", () => {
     fail("socket closed");
     await act(async () => { h.listeners.forEach((fn) => fn({ payload: { frame: { event: "memory_changed", data: { profile: "scout" } } } })); vi.advanceTimersByTime(400); });
     vi.useRealTimers();
-    expect(screen.getByRole("tab", { name: "Memories, 1 file needs you" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Memories, 1 file to fix" })).toBeTruthy();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     fail("rpc -32601 method not found");
     await act(async () => { h.listeners.forEach((fn) => fn({ payload: { frame: { event: "memory_changed", data: { profile: "scout" } } } })); vi.advanceTimersByTime(400); });
     vi.useRealTimers();
-    await waitFor(() => expect(screen.queryByRole("tab", { name: /needs you/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("tab", { name: /to fix/ })).toBeNull());
   });
 
   it("coalesces a burst of events into one call and ignores tab switches", async () => {
     const { rerender } = render(view("scout"));
-    await screen.findByRole("tab", { name: "Memories, 1 file needs you" });
+    await screen.findByRole("tab", { name: "Memories, 1 file to fix" });
     const calls = () => h.invoke.mock.calls.filter(([c]) => c === "profile_attention").length;
     expect(calls()).toBe(1);
     rerender(view("scout", null, "skills"));
-    await screen.findByRole("tab", { name: "Skills, 1 skill needs you" });
+    await screen.findByRole("tab", { name: "Skills, 1 skill to fix" });
     expect(calls()).toBe(1);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await act(async () => {
@@ -191,12 +191,12 @@ describe("attention lifecycle", () => {
   });
   it("treats an empty connection id and null as the same connection", async () => {
     const { rerender } = render(view("scout", ""));
-    await screen.findByRole("tab", { name: "Memories, 1 file needs you" });
+    await screen.findByRole("tab", { name: "Memories, 1 file to fix" });
     const calls = () => h.invoke.mock.calls.filter(([c]) => c === "profile_attention").length;
     expect(calls()).toBe(1);
     rerender(view("scout", null));
     await new Promise((r) => setTimeout(r, 20));
     expect(calls()).toBe(1);
-    expect(screen.getByRole("tab", { name: "Memories, 1 file needs you" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Memories, 1 file to fix" })).toBeTruthy();
   });
 });

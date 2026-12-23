@@ -64,7 +64,7 @@ export function JobList({ profile, selectedId = null, onOpen, embedded = false }
     (activity?.running ?? []).filter((run) => run.profile === profile && run.job_id != null).map((run) => [String(run.job_id), run]),
   ), [activity, profile]);
   const shown = jobs.filter((job) => jobMatches(job, query, describeWhen(job)));
-  const groups = jobGroups(shown);
+  const groups = jobGroups(shown, (id) => runningRows.has(String(id)));
 
   const pending = schedule.loading && jobs.length === 0 && !loadError;
   const bones = useSkeleton(pending);

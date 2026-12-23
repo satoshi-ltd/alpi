@@ -800,7 +800,7 @@ function ActivityButton({ needsYou = 0, onClick }) {
       <IconBtn size="sm" className={styles.footerIcon} aria-label={tip} onClick={onClick}>
         <span className={styles.bellWrap}>
           <Icon name={ICON_ROLES.activity} size="sm" />
-          {needsYou > 0 ? <span className={styles.bellDot} aria-hidden /> : null}
+          {needsYou > 0 ? <span className={styles.bellDot} data-tone="needs" aria-hidden /> : null}
         </span>
       </IconBtn>
     </Tip>

@@ -126,14 +126,14 @@ def a_row(p, r, active=False, pad_left=10):
 
 
 def a_filters(p, compact=False):
-    tags = line_up(fbutton("All", p, True, count="5"), fbutton("Needs you", p, count="1"), fbutton("Unread", p, count="2"), gap=2, wrap=False)
+    tags = line_up(fbutton("All", p, True, count="5"), fbutton("To fix", p, count="1"), fbutton("Unread", p, count="2"), gap=2, wrap=False)
     return f'<div style="padding: 8px 10px 6px; display: flex; flex-direction: column; gap: 6px">{field("Search", p, PAPER, 206)}{tags}</div>'
 
 
 def a_list(p, w=290):
     needs = [r for r in ROWS if r["type"] == "error" and r["unread"]]
     rest = [r for r in ROWS if r not in needs]
-    rows = [eyebrow("Needs you · 1", p, "8px 10px 2px")] + [a_row(p, r) for r in needs]
+    rows = [eyebrow("To fix · 1", p, "8px 10px 2px")] + [a_row(p, r) for r in needs]
     last = None
     for r in rest:
         if r["group"] != last:
@@ -206,8 +206,8 @@ def phone_row(p, r, swiped=False):
 
 
 def phone_triage(p):
-    filters = phone_segmented(p, [("All", ""), ("Needs you", "1"), ("Unread", "2")])
-    groups = [eyebrow("Needs you · 1", p, "14px 16px 6px"), phone_row(p, ROWS[1]), eyebrow("Today", p, "14px 16px 6px"), phone_row(p, ROWS[0]),
+    filters = phone_segmented(p, [("All", ""), ("To fix", "1"), ("Unread", "2")])
+    groups = [eyebrow("To fix · 1", p, "14px 16px 6px"), phone_row(p, ROWS[1]), eyebrow("Today", p, "14px 16px 6px"), phone_row(p, ROWS[0]),
               phone_row(p, ROWS[2], swiped=True), phone_row(p, ROWS[3]), eyebrow("Yesterday", p, "14px 16px 6px"), phone_row(p, ROWS[4])]
     head = f'<div style="display: flex; flex-direction: column; gap: 8px; padding: 8px 0 6px">{filters}</div>'
     return f'<div style="flex: 1; min-height: 0; overflow: hidden; background: {p["pane"]}">{head}{"".join(groups)}</div>'

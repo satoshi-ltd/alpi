@@ -13,7 +13,6 @@ vi.mock("../lib/daemon-bus.js", () => ({
 import {
   ACTIVITY_DEBOUNCE_MS,
   isMissingVerb,
-  recentlyFailed,
   rosterStates,
   useActivity,
 } from "./useActivity.js";
@@ -49,7 +48,6 @@ describe("rosterStates", () => {
         running: [...SAMPLE.running, { kind: "turn", profile: "builder" }],
         scheduled: [...SAMPLE.scheduled, { profile: "builder", last_run_status: "error", last_run_at: 1000 }],
       },
-      { nowS: now },
     );
     expect(profiles).toEqual({ builder: "needs-you", alpi: "working", doc: "failed" });
     expect(workgroups["alpi/wg1"]).toEqual({ state: "working", phasesDone: 2, phasesTotal: 4, phase: "analyze" });
@@ -59,20 +57,20 @@ describe("rosterStates", () => {
     const now = 1000 + 3600;
     const failed = (job_id) => ({ profile: "smith", job_id, last_run_status: "error", last_run_at: 1000 });
     const rerun = { kind: "turn", source: "schedule", profile: "smith", job_id: "audit", started_at: 1100 };
-    expect(rosterStates({ needs_you: [], running: [rerun], scheduled: [failed("audit")] }, { nowS: now }).profiles).toEqual({ smith: "working" });
-    expect(rosterStates({ needs_you: [], running: [rerun], scheduled: [failed("audit"), failed("digest")] }, { nowS: now }).profiles).toEqual({ smith: "failed" });
-    expect(rosterStates({ needs_you: [{ kind: "approval", profile: "smith" }], running: [rerun], scheduled: [failed("audit")] }, { nowS: now }).profiles).toEqual({ smith: "needs-you" });
-    expect(rosterStates({ needs_you: [], running: [{ ...rerun, profile: "doc" }], scheduled: [failed("audit")] }, { nowS: now }).profiles).toEqual({ smith: "failed", doc: "working" });
+    expect(rosterStates({ needs_you: [], running: [rerun], scheduled: [failed("audit")] }).profiles).toEqual({ smith: "working" });
+    expect(rosterStates({ needs_you: [], running: [rerun], scheduled: [failed("audit"), failed("digest")] }).profiles).toEqual({ smith: "failed" });
+    expect(rosterStates({ needs_you: [{ kind: "approval", profile: "smith" }], running: [rerun], scheduled: [failed("audit")] }).profiles).toEqual({ smith: "needs-you" });
+    expect(rosterStates({ needs_you: [], running: [{ ...rerun, profile: "doc" }], scheduled: [failed("audit")] }).profiles).toEqual({ smith: "failed", doc: "working" });
     const { job_id: _, ...older } = rerun;
-    expect(rosterStates({ needs_you: [], running: [older], scheduled: [failed("audit")] }, { nowS: now }).profiles).toEqual({ smith: "failed" });
+    expect(rosterStates({ needs_you: [], running: [older], scheduled: [failed("audit")] }).profiles).toEqual({ smith: "failed" });
   });
 
-  it("only counts a scheduled error from the last 24 hours as failed", () => {
-    const job = { last_run_status: "error", last_run_at: "2026-09-29T10:00:00Z" };
-    const at = Date.parse(job.last_run_at) / 1000;
-    expect(recentlyFailed(job, at + 3600)).toBe(true);
-    expect(recentlyFailed(job, at + 25 * 3600)).toBe(false);
-    expect(recentlyFailed({ ...job, last_run_status: "ok" }, at)).toBe(false);
+  it("keeps a failed job on its row until it runs well or is paused, however old", () => {
+    const row = (over) => rosterStates({ needs_you: [], running: [], scheduled: [{ profile: "doc", job_id: "j", last_run_status: "error", last_run_at: 1000, ...over }] }).profiles;
+    expect(row()).toEqual({ doc: "failed" });
+    expect(row({ last_run_at: null })).toEqual({ doc: "failed" });
+    expect(row({ last_run_status: "ok" })).toEqual({});
+    expect(row({ paused: true })).toEqual({});
   });
 
   it("marks locally streaming profiles as working even with no daemon activity", () => {

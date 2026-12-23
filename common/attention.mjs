@@ -1,9 +1,13 @@
 const KEY = { memory: "memory", skills: "skills", schedule: "schedules" };
-const NOUN = {
-  memory: ["file needs you", "files need you"],
-  skills: ["skill needs you", "skills need you"],
-  schedule: ["job needs you", "jobs need you"],
-};
+const NOUN = { memory: ["file", "files"], skills: ["skill", "skills"], schedule: ["job", "jobs"] };
+
+// Needs you: someone waits for the owner's answer. To fix: something broke and nobody waits. No surface mixes the two.
+export const NEEDS_YOU = "Needs you";
+export const TO_FIX = "To fix";
+
+export function jobFailed(job) {
+  return !!job && !job.paused && job.last_run_status === "error";
+}
 
 export function attentionItems(att, panelId) {
   const key = KEY[panelId];
@@ -83,15 +87,15 @@ export function attentionHelper(att, panelId) {
 export function attentionLabel(att, panelId) {
   const n = flagCount(att, panelId);
   if (n === 0) return "";
-  const [one, many] = NOUN[panelId] ?? ["item needs you", "items need you"];
-  return `${n} ${n === 1 ? one : many}`;
+  const [one, many] = NOUN[panelId] ?? ["item", "items"];
+  return `${n} ${n === 1 ? one : many} to fix`;
 }
 
 const UNITS = [[86400, "d"], [3600, "h"], [60, "m"]];
 
 export function nextRunWord(job, now = Date.now()) {
   if (job.paused) return "paused";
-  if (job.last_run_status === "error") return "failed";
+  if (jobFailed(job)) return "failed";
   return nextRunCountdown(job, now);
 }
 
@@ -105,17 +109,17 @@ export function nextRunCountdown(job, now = Date.now()) {
   return "now";
 }
 
-export function jobGroups(jobs, now = Date.now()) {
-  const needs = [];
+export function jobGroups(jobs, isRunning = () => false) {
+  const fix = [];
   const active = [];
   const paused = [];
   for (const job of jobs ?? []) {
     if (job.paused) paused.push(job);
-    else if (job.last_run_status === "error") needs.push(job);
+    else if (jobFailed(job) && !isRunning(job.id)) fix.push(job);
     else active.push(job);
   }
   return [
-    { id: "needs", label: "Needs you", jobs: needs },
+    { id: "fix", label: TO_FIX, jobs: fix },
     { id: "active", label: "Active", jobs: active },
     { id: "paused", label: "Paused", jobs: paused },
   ].filter((g) => g.jobs.length > 0);

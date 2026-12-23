@@ -1,5 +1,13 @@
+import { NEEDS_YOU, TO_FIX, jobFailed } from "./attention.mjs";
+
 export const ACTIVITY_FILTERS = ["all", "needs", "failing", "running", "upcoming"];
-export const FAILED_WINDOW_S = 24 * 60 * 60;
+export const FILTER_LABEL = { all: "All", needs: NEEDS_YOU, failing: TO_FIX, running: "Running", upcoming: "Upcoming" };
+export const FILTER_EMPTY = {
+  needs: "Nothing needs you",
+  failing: "Nothing to fix",
+  running: "Nothing running",
+  upcoming: "Nothing upcoming",
+};
 
 export function toEpochSeconds(value) {
   if (value == null || value === "") return null;
@@ -22,31 +30,37 @@ export function stripProfilePrefix(title, ...names) {
   return text;
 }
 
+function idleJobs(activity) {
+  const running = new Set(list(activity?.running).filter((r) => r.job_id).map((r) => `${r.profile}/${r.job_id}`));
+  return list(activity?.scheduled).filter((job) => !running.has(`${job.profile}/${job.job_id}`));
+}
+
+export function failedJobs(activity) {
+  return idleJobs(activity)
+    .filter(jobFailed)
+    .map((job) => ({ ...job, failedAt: toEpochSeconds(job.last_run_at), lastOkAt: toEpochSeconds(job.last_ok_at) }))
+    .sort((a, b) => (b.failedAt ?? 0) - (a.failedAt ?? 0));
+}
+
 export function groupActivity(activity, { nowMs = Date.now() } = {}) {
   const nowS = nowMs / 1000;
   const needs = list(activity?.needs_you);
   const running = list(activity?.running);
-  const rerunning = new Set(running.filter((r) => r.job_id).map((r) => `${r.profile}/${r.job_id}`));
   const byProfile = new Map();
+  for (const job of failedJobs(activity)) {
+    const group = byProfile.get(job.profile) ?? { profile: job.profile, jobs: [], latestAt: job.failedAt };
+    group.jobs.push(job);
+    byProfile.set(job.profile, group);
+  }
   const upcoming = [];
-  for (const job of list(activity?.scheduled)) {
-    const failedAt = job.last_run_status === "error" ? toEpochSeconds(job.last_run_at) : null;
-    if (rerunning.has(`${job.profile}/${job.job_id}`)) continue;
-    const failing = failedAt != null && nowS - failedAt <= FAILED_WINDOW_S;
-    if (failing) {
-      const row = { ...job, failedAt, lastOkAt: toEpochSeconds(job.last_ok_at) };
-      const group = byProfile.get(job.profile) ?? { profile: job.profile, jobs: [], latestAt: 0 };
-      group.jobs.push(row);
-      group.latestAt = Math.max(group.latestAt, failedAt);
-      byProfile.set(job.profile, group);
-      continue;
-    }
+  for (const job of idleJobs(activity)) {
+    if (jobFailed(job)) continue;
     const nextAt = toEpochSeconds(job.next_fire);
     if (nextAt != null && nextAt > nowS) upcoming.push({ ...job, nextAt });
   }
   const failing = [...byProfile.values()]
-    .map((g) => ({ ...g, count: g.jobs.length, jobs: g.jobs.sort((a, b) => b.failedAt - a.failedAt) }))
-    .sort((a, b) => b.latestAt - a.latestAt || String(a.profile).localeCompare(String(b.profile)));
+    .map((g) => ({ ...g, count: g.jobs.length }))
+    .sort((a, b) => (b.latestAt ?? 0) - (a.latestAt ?? 0) || String(a.profile).localeCompare(String(b.profile)));
   upcoming.sort((a, b) => a.nextAt - b.nextAt);
   const failingCount = failing.reduce((n, g) => n + g.count, 0);
   const counts = { needs: needs.length, failing: failingCount, running: running.length, upcoming: upcoming.length };
@@ -66,6 +80,11 @@ export function applyFilter(groups, filter = "all") {
 
 export function failingJobs(groups) {
   return groups.failing.flatMap((g) => g.jobs);
+}
+
+// A spent one-shot (status failed) may be a months-old send, so Retry all skips it; its own Retry still runs it.
+export function retryAllJobs(groups) {
+  return failingJobs(groups).filter((job) => job.status !== "failed");
 }
 
 export const UPCOMING_CAP = 10;

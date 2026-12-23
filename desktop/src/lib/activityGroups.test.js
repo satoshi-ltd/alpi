@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVITY_FILTERS, UPCOMING_CAP, applyFilter, capDays, failingJobs, groupActivity, groupByDay, nextRun, stripProfilePrefix, visibleFilters } from "../../../common/activityGroups.mjs";
+import { ACTIVITY_FILTERS, UPCOMING_CAP, applyFilter, capDays, failingJobs, retryAllJobs, groupActivity, groupByDay, nextRun, stripProfilePrefix, visibleFilters } from "../../../common/activityGroups.mjs";
 
 const NOW = Date.parse("2026-10-26T12:00:00Z");
 const S = NOW / 1000;
@@ -25,7 +25,7 @@ describe("groupActivity", () => {
   const g = groupActivity(ACTIVITY, { nowMs: NOW });
 
   it("groups failures per profile, newest group first, newest job first", () => {
-    expect(g.failing.map((x) => [x.profile, x.count])).toEqual([["sentinel", 2], ["pulse", 1]]);
+    expect(g.failing.map((x) => [x.profile, x.count])).toEqual([["sentinel", 2], ["pulse", 1], ["agora", 1]]);
     expect(g.failing[0].jobs.map((j) => j.job_id)).toEqual(["new", "old"]);
     expect(g.failing[0].latestAt).toBe(S - 60);
   });
@@ -36,20 +36,36 @@ describe("groupActivity", () => {
     expect(newest.lastOkAt).toBeNull();
   });
 
-  it("leaves a failure that is running again to Running, and one older than a day out of Failing", () => {
-    expect(failingJobs(g).map((j) => j.job_id)).toEqual(["new", "old", "lobby"]);
+  it("leaves a failure that is running again to Running, and keeps an old one to fix", () => {
+    expect(failingJobs(g).map((j) => j.job_id)).toEqual(["new", "old", "lobby", "stale"]);
   });
 
   it("lists upcoming as future runs only", () => {
-    expect(g.upcoming.map((j) => j.job_id)).toEqual(["stale", "nightly"]);
+    expect(g.upcoming.map((j) => j.job_id)).toEqual(["nightly"]);
   });
 
-  it("keeps an old failure with a future run in upcoming", () => {
-    expect(groupActivity({ scheduled: [failed("agora", "stale", 3 * 86400)] }, { nowMs: NOW }).upcoming.map((j) => j.job_id)).toEqual(["stale"]);
+  it("leaves a running job out of upcoming, whether its last run went well or not", () => {
+    const job = (last_run_status) => ({ profile: "doc", job_id: "j", next_fire: new Date(NOW + 3600e3).toISOString(), last_run_status, last_run_at: S - 60 });
+    const counts = (status) => groupActivity({ running: [{ profile: "doc", job_id: "j" }], scheduled: [job(status)] }, { nowMs: NOW }).counts;
+    for (const status of ["ok", "error"]) expect(counts(status)).toEqual({ all: 1, needs: 0, failing: 0, running: 1, upcoming: 0 });
+  });
+
+  it("keeps a spent one-shot out of Retry all, and only out of that", () => {
+    const g = groupActivity({ scheduled: [failed("doc", "daily", 60), failed("doc", "spent", 90 * 86400, { status: "failed" })] }, { nowMs: NOW });
+    expect(failingJobs(g).map((j) => j.job_id)).toEqual(["daily", "spent"]);
+    expect(retryAllJobs(g).map((j) => j.job_id)).toEqual(["daily"]);
+  });
+
+  it("drops a failure once it is paused or ran well, and keeps one with no time", () => {
+    const jobs = (over) => failingJobs(groupActivity({ scheduled: [failed("agora", "stale", 3 * 86400, over)] }, { nowMs: NOW })).map((j) => j.failedAt);
+    expect(jobs()).toEqual([S - 3 * 86400]);
+    expect(jobs({ last_run_at: null })).toEqual([null]);
+    expect(jobs({ paused: true })).toEqual([]);
+    expect(jobs({ last_run_status: "ok" })).toEqual([]);
   });
 
   it("counts every section and the total", () => {
-    expect(g.counts).toEqual({ all: 7, needs: 1, failing: 3, running: 1, upcoming: 2 });
+    expect(g.counts).toEqual({ all: 7, needs: 1, failing: 4, running: 1, upcoming: 1 });
   });
 
   it("tolerates a missing or malformed payload", () => {
@@ -68,7 +84,7 @@ describe("applyFilter", () => {
   it("keeps everything for all and one section otherwise", () => {
     expect(applyFilter(g, "all")).toBe(g);
     const failing = applyFilter(g, "failing");
-    expect(failing.failing).toHaveLength(2);
+    expect(failing.failing).toHaveLength(3);
     expect([failing.needs, failing.running, failing.upcoming].every((x) => x.length === 0)).toBe(true);
     expect(applyFilter(g, "needs").needs).toHaveLength(1);
     expect(applyFilter(g, "bogus")).toBe(g);
@@ -128,7 +144,7 @@ describe("day grouping", () => {
   it("names the next run as the first upcoming one", () => {
     const g = groupActivity(ACTIVITY, { nowMs: NOW });
     expect(nextRun(g)).toBe(g.upcoming[0]);
-    expect(nextRun(g).job_id).toBe("stale");
+    expect(nextRun(g).job_id).toBe("nightly");
     expect(nextRun({ upcoming: [] })).toBeNull();
   });
 });

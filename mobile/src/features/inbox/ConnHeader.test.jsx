@@ -222,7 +222,7 @@ describe('ConnHeader status', () => {
     rerender(<ConnHeader name="casa" host="h" status="offline" onConnPress={() => {}} />);
     expect(styleOf(dotOf(container)).backgroundColor).toBe('#f00');
     rerender(<ConnHeader name="casa" host="h" status="unknown" onConnPress={() => {}} />);
-    expect(styleOf(dotOf(container)).backgroundColor).toBe('#ff0');
+    expect(styleOf(dotOf(container)).backgroundColor).toBe('#666');
   });
 
   it('keeps the title button at the 44 pt touch floor and lets a long name or word truncate', () => {
@@ -249,5 +249,16 @@ describe('ConnHeader right edge', () => {
     const hide = screen.getByLabelText('Hide sidebar');
     expect(styleOf(hide.parentElement).paddingRight).toBe(CONN_EDGE_NUDGE);
     expect(Number(hide.getAttribute('data-hitslop'))).toBe(tapSlop(CHROME_BTN));
+  });
+});
+
+describe('ConnHeader status colour', () => {
+  it('keeps orange for a rate limit and greys a connection that is only connecting', () => {
+    const dot = (status) => {
+      const html = render(<ConnHeader name="casa" host="h" status={status} onConnPress={() => {}} />).container.innerHTML;
+      cleanup();
+      return html.includes('#ff0&quot;') || html.includes('#ff0"') ? 'orange' : 'grey';
+    };
+    expect(['probing', 'unknown', 'rate-limited'].map(dot)).toEqual(['grey', 'grey', 'orange']);
   });
 });

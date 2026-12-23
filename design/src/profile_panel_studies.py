@@ -71,7 +71,7 @@ def dir_box(tree, viewer):
 def skills_window(flagged, side_w=SIDE_W):
     rows = []
     if flagged:
-        rows.append(group_header("Needs you · 1", True))
+        rows.append(group_header("To fix · 1", True))
         rows.append(skill_row("review-digest", "active", "3.1kb", SKILLS[3][4], True, "lint"))
     for i, cat in enumerate(("research", "writing")):
         rows.append(group_header(cat.capitalize(), i == 0 and not flagged))
@@ -126,7 +126,7 @@ def job_row(job, on=False):
 
 
 def job_groups(jobs):
-    return [(label, [j for j in jobs if (j["state"] == "paused" and key == "paused") or (j["state"] == "failed" and key == "needs") or (j["state"] == "active" and key == "active")])
+    return [(label, [j for j in jobs if (j["state"] == "paused" and key == "paused") or (j["state"] == "failed" and key == "fix") or (j["state"] == "active" and key == "active")])
             for key, label in JOB_GROUPS]
 
 
@@ -162,7 +162,7 @@ def m_skill_row(name, state, size, blurb, flag=""):
 def m_skill_list(flagged):
     groups = []
     if flagged:
-        groups.append(("Needs you · 1", [m_skill_row("review-digest", "active", "3.1kb", SKILLS[3][4], "lint")]))
+        groups.append(("To fix · 1", [m_skill_row("review-digest", "active", "3.1kb", SKILLS[3][4], "lint")]))
     for cat in ("research", "writing"):
         items = [m_skill_row(n, st, z, b) for c, n, st, z, b in SKILLS if c == cat and not (flagged and n == "review-digest")]
         groups.append((cat.capitalize(), items))
@@ -202,7 +202,7 @@ def m_memory_list(flagged):
     rows = {name: m_memory_row(label, name, caption, *use[name], flagged) for label, name, caption in MEMORY_FILES}
     needs = [n for _, n, _ in MEMORY_FILES if flagged and use[n][0] >= use[n][1] * 0.9]
     rest = [n for _, n, _ in MEMORY_FILES if n not in needs]
-    groups = ([(f"Needs you · {len(needs)}", [rows[n] for n in needs])] if needs else []) + [("", [rows[n] for n in rest])]
+    groups = ([(f"To fix · {len(needs)}", [rows[n] for n in needs])] if needs else []) + [("", [rows[n] for n in rest])]
     inner = phone_head("Memories · 3") + phone_list(*[phone_group(label, r) for label, r in groups])
     return phone(inner, 372 if flagged else 320)
 
@@ -272,10 +272,10 @@ def desktop_panels_view():
         labelled("Memories · the files read on every turn: share and meter on the row, usage, entries and update among the facts", memory_window(False)),
         labelled("Memories · flagged: a red count on the tab, the word in the row’s meta, one banner above the file", memory_window(True)),
         labelled("Skills · one row per skill with its size, a hovered row, the id in mono with copy and the version among the facts", skills_window(False)),
-        labelled("Skills · flagged: Needs you group, the lint banner", skills_window(True)),
+        labelled("Skills · flagged: To fix group, the lint banner", skills_window(True)),
         labelled("Tools · native functions by category with their first sentence, About and Category, parameters as a table", tools_window()),
         labelled("Schedules · grouped by state, Run now, Pause and Delete in the header, when in words with the cron in mono", schedules_window(False)),
-        labelled("Schedules · flagged: Needs you group, the failure banner with Run now", schedules_window(True)),
+        labelled("Schedules · flagged: To fix group, the failure banner with Run now", schedules_window(True)),
         labelled("Schedules · running: the job row and detail agree, the clock advances, and Run now, Pause and Delete are disabled", schedules_window(False, running=True)),
         labelled("Empty · Skills and Tools: nothing to list and no search typed, one empty state centred in the window, no search, no list and no reader, and no mark: a settings list stays quiet", empty_window("Skills", "No skills installed", "Ask the agent to build one.", 320)),
         labelled("Empty · Schedules and Notifications: the same window with the mark that says why it is quiet above the line, the profile's own mark idle for its schedule and Twin done for inbox zero", empty_window("Schedules", "No scheduled jobs", "Ask the agent to set one up.", 360, quiet_mark("schedule", SCOUT))),
@@ -291,11 +291,11 @@ def _ms():
 def mobile_panels_view():
     return stack(
         labelled("Skills · list and page, healthy", phones(m_skill_list(False), m_skill_page(False))),
-        labelled("Skills · flagged: Needs you group, the lint banner on the page", phones(m_skill_list(True), m_skill_page(True))),
+        labelled("Skills · flagged: To fix group, the lint banner on the page", phones(m_skill_list(True), m_skill_page(True))),
         labelled("Memories · list and page, healthy", phones(m_memory_list(False), m_memory_page(False))),
-        labelled("Memories · flagged: Needs you group, the banner above the file", phones(m_memory_list(True), m_memory_page(True))),
+        labelled("Memories · flagged: To fix group, the banner above the file", phones(m_memory_list(True), m_memory_page(True))),
         labelled("Schedules · list and page, healthy", phones(m_schedule_list(False), m_schedule_page(False))),
-        labelled("Schedules · flagged: Needs you group, the failure banner on the page", phones(m_schedule_list(True), m_schedule_page(True))),
+        labelled("Schedules · flagged: To fix group, the failure banner on the page", phones(m_schedule_list(True), m_schedule_page(True))),
         labelled("Schedules · running again: the banner stays, Run now becomes Running · m:ss, and More holds the last output, the id and a typed delete", phones(_ms().job_running(), _ms().job_more())),
         labelled("Tools · list and page: each tool’s first sentence under its name, the id in mono with copy on the page", phones(m_tools_list(), m_tool_page())),
         labelled("Profile settings · the Brain and Schedule rows, healthy and flagged", phones(m_settings_rows(False), m_settings_rows(True))),
@@ -315,10 +315,10 @@ def panels_board(title, lede, inner, h):
 
 
 def desktop_panels_board():
-    return panels_board("Profile panels · desktop", "Memories, Skills, Tools and Schedules open as one window: the profile’s mark and name, the four panels as tabs (the count on the open one, a red count on any that needs you), a search row, a list and a reader. Every tab draws one row (a 15 px title, a 14 px second line, one 12 px meta a state word replaces) and one header (a 20 px title, the state as a word, the id in mono with copy), then one facts table. Mono only for ids and code.",
+    return panels_board("Profile panels · desktop", "Memories, Skills, Tools and Schedules open as one window: the profile’s mark and name, the four panels as tabs (the count on the open one, a red count on any with something to fix), a search row, a list and a reader. Every tab draws one row (a 15 px title, a 14 px second line, one 12 px meta a state word replaces) and one header (a 20 px title, the state as a word, the id in mono with copy), then one facts table. Mono only for ids and code.",
                         desktop_panels_view(), PANELS_DESKTOP_H)
 
 
 def mobile_panels_board():
-    return panels_board("Profile panels · phone", "Each panel is a list that opens a page, headed by the profile’s mark, its name and the section. The rows, the page header and the facts are the desktop’s, in the phone’s tiles. A flagged item rises to Needs you, and its page opens on one banner. Every target is 44 px.",
+    return panels_board("Profile panels · phone", "Each panel is a list that opens a page, headed by the profile’s mark, its name and the section. The rows, the page header and the facts are the desktop’s, in the phone’s tiles. A flagged item rises to To fix, and its page opens on one banner. Every target is 44 px.",
                         mobile_panels_view(), PANELS_MOBILE_H)

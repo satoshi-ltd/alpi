@@ -616,16 +616,16 @@ describe("NotificationsModal triage", () => {
     return render(<NotificationsModal open onClose={() => {}} connections={[{ id: "c1", name: "casa" }]} activeConnectionId="c1" onSelect={() => {}} onOpenChat={() => {}} {...props} />);
   };
 
-  it("pins unread errors and warnings in a Needs you group above the days", () => {
+  it("pins unread errors and warnings in a To fix group above the days", () => {
     renderTriage();
-    expect(screen.getByText("Needs you · 1")).toBeTruthy();
+    expect(screen.getByText("To fix · 1")).toBeTruthy();
     expect(titles()[0]).toBe("Backup failed");
   });
 
-  it("filters to All, Needs you or Unread with counts, by click or by 1–3 from the list", () => {
+  it("filters to All, To fix or Unread with counts, by click or by 1–3 from the list", () => {
     renderTriage();
     expect(screen.getByRole("button", { name: "All4" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Needs you1" }));
+    fireEvent.click(screen.getByRole("button", { name: "To fix1" }));
     expect(titles()).toEqual(["Backup failed"]);
     fireEvent.keyDown(screen.getByRole("listbox"), { key: "3" });
     expect(titles()).toEqual(["Backup failed", "Digest"]);
@@ -695,7 +695,7 @@ describe("NotificationsModal triage", () => {
     expect(h.markRead).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(row);
     expect(row.isConnected).toBe(true);
-    expect(screen.getByText("Needs you · 1")).toBeTruthy();
+    expect(screen.getByText("To fix · 1")).toBeTruthy();
     fireEvent.keyDown(row, { key: "r" });
     expect(document.activeElement).toBe(row);
   });

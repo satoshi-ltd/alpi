@@ -11,6 +11,13 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.44 — 2026-12-23 — needs you means one thing
+
+- Needs you, in orange, now always means someone waits for your answer: an approval, a question or a blocked workgroup.
+- What broke and nobody waits for is under To fix, in red: failed jobs and workgroups, skills that do not load, full memory and error notifications.
+- A failed job stays in Activity, the sidebar and the tray until it runs well or is paused, instead of leaving after a day.
+- Needs alpi ≥ 0.20.16 to list every failed job beside the next runs.
+
 ## v0.10.43 — 2026-12-23 — an approval says what it allows, and a job's request waits
 
 - An approval shows the command's folder and why alpi asks, and keeps Allow once apart from no longer asking for that kind of command in that profile.

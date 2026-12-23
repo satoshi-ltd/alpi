@@ -32,6 +32,13 @@ describe("ConnPill", () => {
     expect(container.querySelector(".pulse-dot")).not.toBeNull();
   });
 
+  it("keeps orange for a wait the owner can end: connecting is grey, a rate limit is not", () => {
+    const dot = (status) => render(<ConnPill kind="remote" name="office" host="h" status={status} />).container.innerHTML;
+    expect(dot("probing")).toContain("var(--ink-3)");
+    expect(dot("probing")).not.toContain("--c-warning");
+    expect(dot("rate-limited")).toContain("var(--c-warning)");
+  });
+
   it("swaps the caption for connecting… while probing", () => {
     render(
       <ConnPill kind="remote" name="office" host="1.2.3.4:7423" status="probing" />,

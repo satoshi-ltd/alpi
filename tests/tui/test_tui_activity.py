@@ -161,7 +161,7 @@ async def test_activity_lists_sections_and_answers_an_approval(tui_home, monkeyp
     app = AlpiApp(home_dir=tui_home)
     async with app.run_test(size=(120, 50)) as pilot:
         panel = await _open_activity(app, pilot)
-        assert panel.message == "2 need you · 2 running · 1 scheduled"
+        assert panel.message == "2 need you · 1 to fix · 2 running · 0 scheduled"
         rendered = " ".join(str(w.render()) for w in panel.query(".list-row"))
         assert "Deploy notes" in rendered and "build (2/5)" in rendered and "Morning brief" in rendered
         await pilot.press("enter")
@@ -358,9 +358,9 @@ async def test_activity_does_not_count_a_failed_one_shot_as_scheduled(tui_home, 
     app = AlpiApp(home_dir=tui_home)
     async with app.run_test(size=(120, 50)) as pilot:
         panel = await _open_activity(app, pilot)
-        assert panel.message == "2 need you · 2 running · 1 scheduled · 1 failed one-shot"
+        assert panel.message == "2 need you · 2 to fix · 2 running · 0 scheduled"
         rendered = " ".join(str(w.render()) for w in panel.query(".list-row"))
-        assert "Call the bank · one-shot failed" in rendered
+        assert "casa · Call the bank · failed" in rendered and "casa · Morning brief · failed" in rendered
 
 
 def _parked(kind: str = "approval", **fields) -> dict:
@@ -388,3 +388,10 @@ async def test_reviewing_a_parked_command_offers_only_what_it_honours(tui_home) 
         assert panel.hint_text().startswith("esc back · waits until tomorrow")
         unreadable = await activity.open_review(app, _parked(grants=[]))
         assert [key for key, _, _ in unreadable.answers()] == ["once", "deny"]
+
+
+def test_a_failed_job_says_when_it_runs_next_and_a_spent_one_does_not() -> None:
+    from alpi.tui.activity import failed_line
+
+    assert "failed · next " in failed_line({"profile": "doc", "title": "Digest", "next_fire": "2099-01-01T08:00:00+00:00"})
+    assert failed_line({"profile": "doc", "title": "Call", "next_fire": None}) == "doc · Call · failed"

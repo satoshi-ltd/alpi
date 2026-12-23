@@ -77,7 +77,7 @@ describe("TrayApp states", () => {
     expect(screen.getByRole("heading", { name: "2 need you" })).toBeInTheDocument();
     expect(screen.getByText("2 running")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /^Review:/ })).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "3 jobs failed in 24 h, a and b. Open alpi" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "3 jobs failed, a and b. Open alpi" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Running, 2/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Notifications · 2 unread" })).toBeInTheDocument();
   });
@@ -95,8 +95,8 @@ describe("TrayApp states", () => {
     expect(screen.getByRole("button", { name: /Deploys, alpi · running, 2m/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Running, 1/ })).toBeNull();
     await push(snap({ state: "failing", failing: { jobs: 3, profileCount: 2, profiles: ["sentinel", "clonara"] } }));
-    expect(screen.getByRole("heading", { name: "3 jobs failing" })).toBeInTheDocument();
-    expect(screen.getByText("3 jobs failed in 24 h")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "3 jobs to fix" })).toBeInTheDocument();
+    expect(screen.getByText("3 jobs failed")).toBeInTheDocument();
     expect(screen.getByText("sentinel and clonara")).toBeInTheDocument();
     await push(snap({ update: { version: "0.9.3", busy: false } }));
     expect(screen.getByText("alpi 0.9.3 is ready")).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe("TrayApp states", () => {
   it("hides the bell for a member and draws no scheduled counts", async () => {
     await mount(snap({ member: true }));
     expect(screen.queryByRole("button", { name: /Notifications/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /failed in 24 h/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /jobs? failed/ })).toBeNull();
     expect(screen.queryByText("Tomorrow")).toBeNull();
   });
 
@@ -159,7 +159,7 @@ describe("TrayApp actions", () => {
   it("Open alpi, the counts and N more bring the window forward with no deeplink", async () => {
     await mount(needing());
     fireEvent.click(screen.getByRole("button", { name: "Open alpi" }));
-    fireEvent.click(screen.getByRole("button", { name: /failed in 24 h/ }));
+    fireEvent.click(screen.getByRole("button", { name: /jobs? failed/ }));
     fireEvent.click(screen.getByRole("button", { name: /Running, 1/ }));
     expect(calls("show_main").map((c) => c[1])).toEqual([{ deeplink: null }, { deeplink: null }, { deeplink: null }]);
   });
@@ -426,7 +426,7 @@ describe("TrayApp marks and names", () => {
 
   it("draws the failing jobs and the update as tinted banners", async () => {
     await mount(snap({ state: "failing", failing: { jobs: 3, profileCount: 2, profiles: ["sentinel", "clonara"] }, update: { version: "0.18.11", busy: false } }));
-    const failing = screen.getByRole("button", { name: /failed in 24 h/ });
+    const failing = screen.getByRole("button", { name: /jobs? failed/ });
     expect(failing).toHaveAttribute("data-tone", "danger");
     const update = screen.getByText("alpi 0.18.11 is ready").closest("[data-tone]");
     expect(update).toHaveAttribute("data-tone", "success");

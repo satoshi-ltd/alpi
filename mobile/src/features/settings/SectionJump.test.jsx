@@ -71,7 +71,7 @@ describe('attention summary card', () => {
   it('counts the flagged areas and jumps to the section of the one tapped', () => {
     const onJump = vi.fn();
     render(<AttentionSummary att={ATT} onJump={onJump} />);
-    expect(screen.getByText('Needs you · 2')).toBeTruthy();
+    expect(screen.getByText('To fix · 2')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('1 job failed, Schedule'));
     fireEvent.click(screen.getByLabelText('2 memory files at or over their limit, Brain'));
     expect(onJump.mock.calls.map(([s]) => s)).toEqual(['schedule', 'brain']);

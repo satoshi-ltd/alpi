@@ -14,6 +14,7 @@ from alpi.host import server as host_server
 
 DEBOUNCE_S = 1.0
 SCHEDULED_MAX = 20
+FAILED_MAX = 100
 TITLE_MAX = 80
 _ACTIVE_PIPELINE = frozenset({"running", "between"})
 _DONE_PHASE = frozenset({"completed", "skipped"})
@@ -431,12 +432,8 @@ def _scheduled(profiles: list[tuple[str, Path]]) -> list[dict[str, Any]]:
             })
     rows.sort(key=lambda r: r["_at"])
     failed = [r for r in rows if r["last_run_status"] == "error"]
-    keep = failed[:SCHEDULED_MAX]
-    for row in rows:
-        if len(keep) >= SCHEDULED_MAX:
-            break
-        if row["last_run_status"] != "error":
-            keep.append(row)
+    others = [r for r in rows if r["last_run_status"] != "error"]
+    keep = failed[:FAILED_MAX] + others[:SCHEDULED_MAX]
     keep.sort(key=lambda r: r["_at"])
     return [{k: v for k, v in r.items() if k != "_at"} for r in keep]
 

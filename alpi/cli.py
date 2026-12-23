@@ -907,6 +907,13 @@ def _activity_lines(data: dict[str, Any], now: float) -> list[str]:
             from alpi import parked
             when = f"{row.get('job_title') or 'a scheduled job'} waits until {parked.waits_until(age + float(row['timeout_s']), now)}"
         lines.append(f"  {row.get('kind', '?'):<13} {row.get('profile') or '-':<12} {row.get('title') or ''}  ({when})")
+    from alpi import attention
+
+    failed = attention.failed_jobs(data)
+    lines.append(f"To fix · {len(failed)}")
+    for row in failed:
+        at, nxt = _epoch(row.get("last_run_at")), _epoch(row.get("next_fire"))
+        lines.append(f"  {row.get('profile') or '-':<12} {row.get('title') or row.get('job_id')}  failed" + (f" {_ago(now - at)} ago" if at else "") + (f"  next in {_ago(nxt - now)}" if nxt and nxt > now else ""))
     lines.append(f"Running · {len(running)}")
     for row in running:
         if row.get("kind") == "workgroup":
@@ -921,13 +928,7 @@ def _activity_lines(data: dict[str, Any], now: float) -> list[str]:
             f"  {row.get('source') or 'turn':<13} {row.get('profile') or '-':<12} "
             f"{row.get('title') or row.get('session_id') or '-'}  ({_ago(now - started) if started else '-'})"
         )
-    ended = [row for row in scheduled if row.get("status") in ("failed", "done")]
-    failed = [row for row in ended if row.get("status") == "failed"]
-    if failed:
-        lines.append(f"Failed one-shot · {len(failed)}")
-        for row in failed:
-            lines.append(f"  {row.get('profile') or '-':<12} {row.get('title') or row.get('job_id')}  failed")
-    scheduled = [row for row in scheduled if row not in ended]
+    scheduled = [row for row in scheduled if row not in failed and row.get("status") not in ("failed", "done")]
     lines.append(f"Scheduled · {len(scheduled)}")
     for row in scheduled:
         nxt = _epoch(row.get("next_fire"))
@@ -943,7 +944,7 @@ def _activity_lines(data: dict[str, Any], now: float) -> list[str]:
 @main.command("activity")
 @click.option("--json", "as_json", is_flag=True, help="Emit machine-readable JSON.")
 def activity_cmd(as_json: bool) -> None:
-    """Show what needs you, what is running and what is scheduled, across profiles."""
+    """Show what needs you, what to fix, what is running and what is scheduled, across profiles."""
     import json as json_mod
 
     try:
@@ -4505,10 +4506,10 @@ def profile_show(ctx: click.Context, name: str | None) -> None:
     lines = [Text(name, style=f"bold {fold_art.name_colour(accent, cfg.tui)}")]
     lines += [Text.assemble((f"{label:<7}", "dim"), value) for label, value in details]
     try:
-        needs = attention.lines(attention.collect(h))
+        fixes = attention.lines(attention.collect(h))
     except Exception:  # noqa: BLE001
-        needs = []
-    lines += [Text.assemble((f"{'needs':<7}", "dim"), ("you: ", "bold"), line) for line in needs]
+        fixes = []
+    lines += [Text.assemble((f"{'to fix':<7}", "dim"), line) for line in fixes]
     if fold_art.supports_fold_art(stream=ui._console.file):
         picture = fold_art.art(shape, fold_art.body_colour(accent, cfg.tui), eye=palette.eye_ink(cfg.tui))
         ui._console.print(fold_art.beside(picture, lines))

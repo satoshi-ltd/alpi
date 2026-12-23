@@ -9,6 +9,7 @@ import { Icon } from '../../components/Icon';
 import { scrollEdges } from '../../lib/scrollEdges';
 import { dotShape } from '../../components/dotShape';
 import { useTheme } from '../../theme/ThemeContext';
+import { TO_FIX } from '../../../../common/attention.mjs';
 import { JUMP_SECTIONS, summaryRows } from './jumpSections';
 
 export function chipScrollX(box, viewWidth) {
@@ -73,7 +74,7 @@ export function AttentionSummary({ att, onJump }) {
   if (!rows.length) return null;
   return (
     <View accessibilityRole="summary" style={{ marginHorizontal: space.s7, marginTop: space.s6, paddingTop: space.s5, paddingHorizontal: space.s7, borderRadius: radii.surface, backgroundColor: colors.hover }}>
-      <Eyebrow color={colors.warningText ?? colors.warning}>{`Needs you · ${rows.length}`}</Eyebrow>
+      <Eyebrow color={colors.dangerText ?? colors.danger}>{`${TO_FIX} · ${rows.length}`}</Eyebrow>
       {rows.map((row) => (
         <Pressable
           key={row.id}

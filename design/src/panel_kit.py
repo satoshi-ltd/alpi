@@ -6,7 +6,7 @@ from wg_settings_studies import P, accent, name_text, glyph, mono, obj, section_
 SANS = "Geist, ui-sans-serif, system-ui, sans-serif"
 TABS = ("Memories", "Skills", "Tools", "Schedules")
 SIDE_W = 340
-JOB_GROUPS = (("needs", "Needs you"), ("active", "Active"), ("paused", "Paused"))
+JOB_GROUPS = (("fix", "To fix"), ("active", "Active"), ("paused", "Paused"))
 OWNER = "scout"
 DANGER_FILL = "#c14545"
 ON_DANGER = "#fffffe"

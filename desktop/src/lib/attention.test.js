@@ -56,8 +56,8 @@ describe("attention", () => {
     expect(attentionHelper(ATT, "skills")).toBe("1 fails lint · 1 missing what it requires");
     expect(attentionHelper(ATT, "schedule")).toBe("1 failed");
     expect(attentionHelper({ memory: [], skills: [], schedules: [] }, "skills")).toBeNull();
-    expect(attentionLabel(ATT, "schedule")).toBe("1 job needs you");
-    expect(attentionLabel(ATT, "memory")).toBe("2 files need you");
+    expect(attentionLabel(ATT, "schedule")).toBe("1 job to fix");
+    expect(attentionLabel(ATT, "memory")).toBe("2 files to fix");
     expect(attentionLabel(ATT, "tools")).toBe("");
   });
 
@@ -79,11 +79,12 @@ describe("attention", () => {
     expect(nextRunCountdown({ next_fire: null }, now)).toBe("");
   });
 
-  it("groups jobs under Needs you, Active and Paused and drops the empty ones", () => {
+  it("groups jobs under To fix, Active and Paused and drops the empty ones", () => {
     const jobs = [{ id: "a" }, { id: "b", last_run_status: "error" }, { id: "c", paused: true, last_run_status: "error" }, { id: "d" }];
     const groups = jobGroups(jobs);
-    expect(groups.map((g) => [g.label, g.jobs.map((j) => j.id)])).toEqual([["Needs you", ["b"]], ["Active", ["a", "d"]], ["Paused", ["c"]]]);
+    expect(groups.map((g) => [g.label, g.jobs.map((j) => j.id)])).toEqual([["To fix", ["b"]], ["Active", ["a", "d"]], ["Paused", ["c"]]]);
     expect(jobGroups([{ id: "a" }]).map((g) => g.id)).toEqual(["active"]);
     expect(jobGroups(null)).toEqual([]);
+    expect(jobGroups([{ id: "b", last_run_status: "error" }], (id) => id === "b").map((g) => g.id)).toEqual(["active"]);
   });
 });

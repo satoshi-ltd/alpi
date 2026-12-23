@@ -1,3 +1,4 @@
+import { NEEDS_YOU } from "../../../common/attention.mjs";
 import { pluralize } from "../../../common/pluralize.mjs";
 import { daysAhead, formatDay, formatSoon, relativeTime } from "../lib/time.js";
 
@@ -59,7 +60,7 @@ function summary(snapshot, nowMs) {
     return [lead, when].filter(Boolean).join(" · ") || "Open alpi to review";
   }
   if (when) return `Nothing needs you · ${when}`;
-  if (snapshot.member || snapshot.next === undefined) return "Nothing needs you";
+  if (snapshot.member || snapshot.next === undefined || count(snapshot.failing?.jobs)) return "Nothing needs you";
   return "Nothing needs you, nothing scheduled";
 }
 
@@ -103,7 +104,7 @@ function heading(snapshot, nowMs) {
   if (state === "needs") return { title: needsTitle(snapshot), sub };
   if (state === "failing") {
     const n = count(snapshot.failing.jobs);
-    return { title: `${n} ${n === 1 ? "job" : "jobs"} failing`, sub };
+    return { title: `${n} ${n === 1 ? "job" : "jobs"} to fix`, sub };
   }
   if (state === "running") return { title: runningTitle(snapshot), sub };
   return { title: "All quiet", sub };
@@ -202,13 +203,13 @@ export function trayModel(snapshot, nowMs = Date.now()) {
   const failingJobs = count(view.failing.jobs);
   const runningCount = count(view.running.count);
   const failing = online && failingJobs > 0
-    ? { title: `${failingJobs} ${failingJobs === 1 ? "job" : "jobs"} failed in 24 h`, detail: failingWho(view.failing) }
+    ? { title: `${failingJobs} ${failingJobs === 1 ? "job" : "jobs"} failed`, detail: failingWho(view.failing) }
     : null;
   const needsTotal = count(needs.total);
   const needsRows = online ? needs.rows ?? [] : [];
   const rows = needsRows.slice(0, fit(Math.max(needsTotal, needsRows.length), MAX_NEEDS_ROWS, ROW_BUDGET - (failing ? 1 : 0))).map((r) => row(r, nowMs));
   const more = rows.length > 0 ? Math.max(0, needsTotal - rows.length) : 0;
-  if (online && needsTotal > 0 && rows.length === 0) counts.push({ key: "needs", icon: "clock", label: "Needs you", value: String(needsTotal), danger: false });
+  if (online && needsTotal > 0 && rows.length === 0) counts.push({ key: "needs", icon: "clock", label: NEEDS_YOU, value: String(needsTotal), danger: false });
   const needsFull = rows.length >= NEEDS_FULL;
   let budget = ROW_BUDGET - rows.length - (more > 0 ? 1 : 0) - (failing ? 1 : 0);
   const runRows = online && !needsFull ? view.running.rows ?? [] : [];

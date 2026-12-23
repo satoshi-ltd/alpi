@@ -72,7 +72,7 @@ The apps draw any `error` row as a card: the labelled lines it opens with as
 facts, the rest in order, and the code blocks it ends with folded under Details,
 with Run again and Open job when the daemon filed it; a brace-delimited run of
 lines in any body (a pasted JSON payload) renders as a code block. Both apps pin
-unread `error` and `warning` rows in a Needs you group, so set `type` only when
+unread `error` and `warning` rows in a To fix group, so set `type` only when
 the owner has to act. Reply starts a new chat with you about the notification: the
 desktop attaches it as a Markdown file, the phone quotes its title and body (`> `
 lines, clipped) at the top of the message. A digest is

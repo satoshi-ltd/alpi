@@ -346,10 +346,10 @@ describe("ScheduleModal grouped list and reader", () => {
   beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); });
   afterEach(() => { vi.useRealTimers(); });
 
-  it("groups the sidebar under Needs you, Active and Paused with the next-run word and no cron", async () => {
+  it("groups the sidebar under To fix, Active and Paused with the next-run word and no cron", async () => {
     invokeMock.mockResolvedValue(MIX);
     open();
-    await waitFor(() => expect(screen.getByText("Needs you · 1")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("To fix · 1")).toBeTruthy());
     expect(screen.getByText("Active · 2")).toBeTruthy();
     expect(screen.getByText("Paused · 1")).toBeTruthy();
     const rows = screen.getAllByRole("option");

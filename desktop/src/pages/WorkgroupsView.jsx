@@ -167,7 +167,7 @@ export default function WorkgroupsView({
             {groups.map((group) => (
               <div key={group.id} role="group" aria-label={group.label ?? undefined}>
                 {group.label && (
-                  <div data-flip={`head:${group.id}`} className={`${styles.groupHead} ${group.id === "needs" ? styles.groupNeeds : ""}`}>
+                  <div data-flip={`head:${group.id}`} className={`${styles.groupHead} ${group.id === "needs" ? styles.groupNeeds : group.id === "fix" ? styles.groupFix : ""}`}>
                     {group.label}
                     <span className={styles.groupCount}>{group.rows.length}</span>
                   </div>

@@ -168,10 +168,10 @@ describe('workgroupSections', () => {
   const items = [wg('idle-old', 'idle', 1), wg('idle-new', 'idle', 5), wg('q2', 'queued', 9, { queue_position: 2 }), wg('q1', 'queued', 3, { queue_position: 1 }),
     wg('broken', 'error', 2), wg('run', 'active', 4), wg('rest', 'paused', 8), { kind: 'profile', id: 'doc', label: 'doc' }];
 
-  it('groups All under Needs you, Working, Queued, Idle and Paused in the order the desktop table sorts', () => {
+  it('groups All under Needs you, To fix, Working, Queued, Idle and Paused in the order the desktop table sorts', () => {
     const sections = workgroupSections(items, 'all', '');
     expect(sections.map((s) => [s.label, s.data.map((i) => i.id)])).toEqual([
-      ['Needs you', ['broken']], ['Working', ['run']], ['Queued', ['q1', 'q2']], ['Idle', ['idle-new', 'idle-old']], ['Paused', ['rest']],
+      ['To fix', ['broken']], ['Working', ['run']], ['Queued', ['q1', 'q2']], ['Idle', ['idle-new', 'idle-old']], ['Paused', ['rest']],
     ]);
   });
 

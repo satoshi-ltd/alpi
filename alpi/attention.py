@@ -195,7 +195,7 @@ def reconcile(home: Path) -> dict[str, Any]:
                 fresh.append((key, *warning))
         if len(fresh) > FLOOD_LIMIT:
             body = "Details are in the profile's Memories, Skills and Schedules panels, or `alpi profile show`.\n" + "\n".join(f"- {title}" for _, title, _ in fresh)
-            fresh = [(",".join(key for key, _, _ in fresh), f"{len(fresh)} items need you", body)]
+            fresh = [(",".join(key for key, _, _ in fresh), f"{len(fresh)} items to fix", body)]
         failed: set[str] = set()
         for key, title, body in fresh:
             try:
@@ -209,6 +209,15 @@ def reconcile(home: Path) -> dict[str, Any]:
         if current != previous:
             host_events.emit("attention.changed", {"profile": profile, "counts": data["counts"], "total": data["total"]})
         return data
+
+
+def failed_jobs(activity: dict[str, Any]) -> list[dict[str, Any]]:
+    running = {(r.get("profile"), r.get("job_id")) for r in activity.get("running") or [] if isinstance(r, dict) and r.get("job_id")}
+    return [
+        job for job in activity.get("scheduled") or []
+        if isinstance(job, dict) and job.get("last_run_status") == "error" and not job.get("paused")
+        and (job.get("profile"), job.get("job_id")) not in running
+    ]
 
 
 def lines(data: dict[str, Any]) -> list[str]:

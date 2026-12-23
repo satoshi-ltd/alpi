@@ -2,7 +2,7 @@ import { modLabel } from "../lib/platform.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { WORKGROUP_SHAPE } from "../../../common/shapes.mjs";
 import { workgroupPhase } from "../../../common/workgroupMarkState.mjs";
-import { ACTIVITY_FILTERS, applyFilter, capDays, failingJobs, groupActivity, groupByDay, nextRun, stripProfilePrefix, visibleFilters } from "../../../common/activityGroups.mjs";
+import { FILTER_EMPTY, FILTER_LABEL, applyFilter, capDays, groupActivity, groupByDay, nextRun, retryAllJobs, stripProfilePrefix, visibleFilters } from "../../../common/activityGroups.mjs";
 import { Scrim, PanelShell } from "../primitives/Panels.jsx";
 import { Button, Fold, Icon, IconBtn, Kbd } from "../primitives/index.js";
 import QuietMark from "../primitives/QuietMark.jsx";
@@ -18,14 +18,6 @@ import { EMPTY } from "../../../common/emptyCopy.mjs";
 import { pluralize } from "../../../common/pluralize.mjs";
 import { toastFailed } from "../../../common/toastSpec.mjs";
 import { needsTitle, needsWait } from "../../../common/approval.mjs";
-
-const FILTER_LABEL = { all: "All", needs: "Needs you", failing: "Failing", running: "Running", upcoming: "Upcoming" };
-const FILTER_EMPTY = {
-  needs: "Nothing needs you",
-  failing: "No failing jobs",
-  running: "Nothing running",
-  upcoming: "Nothing upcoming",
-};
 
 function ago(seconds, now) {
   if (!seconds) return "";
@@ -202,7 +194,7 @@ export default function ActivityPanel({
 
   async function retryAll() {
     setConfirmAll(false);
-    const jobs = failingJobs(shown);
+    const jobs = retryAllJobs(shown);
     const keys = jobs.map(jobKey);
     setBusy((prev) => new Set([...prev, ...keys]));
     let done = 0;
@@ -219,10 +211,11 @@ export default function ActivityPanel({
   }
 
   const failingTotal = shown.failing.reduce((n, g) => n + g.count, 0);
-  const retryAllControl = retryable && failingTotal > 0 ? (
+  const retryTotal = retryAllJobs(shown).length;
+  const retryAllControl = retryable && retryTotal > 0 ? (
     confirmAll ? (
       <span className={styles.confirm}>
-        <span className={styles.confirmText}>Retry {failingTotal} {pluralize(failingTotal, "job")}?</span>
+        <span className={styles.confirmText}>Retry {retryTotal} {pluralize(retryTotal, "job")}?</span>
         <Button size="sm" variant="primary" onClick={retryAll}>Retry</Button>
         <Button size="sm" onClick={() => setConfirmAll(false)}>Cancel</Button>
       </span>
@@ -264,7 +257,7 @@ export default function ActivityPanel({
           ) : null}
           {filter === "all" && total > 0 && nothingNeeds ? <p className={styles.calm}>{next ? `Nothing needs you · next ${next.title || next.job_id}, ${formatNextFire(new Date(next.nextAt * 1000).toISOString(), now)}` : "Nothing needs you now"}</p> : null}
           {shown.needs.length > 0 && (
-            <Section label="Needs you" count={shown.needs.length}>
+            <Section label={FILTER_LABEL.needs} count={shown.needs.length}>
               {shown.needs.map((item) => (
                 <Row
                   key={item.request_id}
@@ -282,7 +275,7 @@ export default function ActivityPanel({
             </Section>
           )}
           {shown.failing.length > 0 && (
-            <Section label="Failing" count={failingTotal} right={retryAllControl}>
+            <Section label={FILTER_LABEL.failing} count={failingTotal} right={retryAllControl}>
               {shown.failing.map((group, index) => {
                 const expanded = toggled[group.profile] ?? index === 0;
                 const panelId = `activity-group-${group.profile}`;
@@ -312,7 +305,7 @@ export default function ActivityPanel({
                             nested
                             reveal
                             title={stripProfilePrefix(job.title || job.job_id, name, group.profile)}
-                            lead={`failed ${ago(job.failedAt, now)}`}
+                            lead={`failed ${ago(job.failedAt, now)}`.trim()}
                             leadTone="danger"
                             sub={job.lastOkAt ? `last ok ${ago(job.lastOkAt, now)}` : null}
                             onClick={close(() => openJob(job.profile, job.job_id))}

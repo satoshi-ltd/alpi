@@ -112,7 +112,7 @@ model actually sees.
   user's own paired apps — a reminder, an alert, a finished result. Write a short
   `title`, a one- or two-sentence `summary` and the detail in `text` (see the
   notifications reference). `type` is `info` (default) | `warning` | `error`;
-  warning and error pin the notification under Needs you until it is read, so
+  warning and error pin the notification under To fix until it is read, so
   set them only when the owner has to act. Works in chat, skills, and scheduled jobs. If the user asks to be
   notified / pinged / reminded — even mid-chat — that request IS an order to
   call `notify`; don't just answer in text. Only skip it when you'd be firing it

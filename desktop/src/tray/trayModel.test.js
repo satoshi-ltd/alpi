@@ -65,7 +65,7 @@ describe("trayModel states", () => {
     expect(m.rows).toHaveLength(2);
     expect(m.rows[0]).toMatchObject({ key: "r0", kind: "approval", title: "wants to run a command", name: "p0", connection: null, meta: "approval · 2m" });
     expect(m.rows[0]).not.toHaveProperty("sub");
-    expect(m.failing).toEqual({ title: "3 jobs failed in 24 h", detail: "sentinel and clonara" });
+    expect(m.failing).toEqual({ title: "3 jobs failed", detail: "sentinel and clonara" });
     expect(m.counts.map((c) => [c.key, c.label, c.value, c.danger])).toEqual([["running", "Running", "2", false]]);
     expect(m).not.toHaveProperty("labels");
     expect(m.unread).toBe(1);
@@ -106,9 +106,9 @@ describe("trayModel states", () => {
 
   it("draws Failing jobs with the profiles and the Activity window", () => {
     const m = trayModel(snap({ state: "failing", failing: { jobs: 3, profileCount: 2, profiles: ["sentinel", "clonara"] } }), NOW);
-    expect(m.title).toBe("3 jobs failing");
+    expect(m.title).toBe("3 jobs to fix");
     expect(m.sub).toBe("Nothing needs you");
-    expect(m.failing).toEqual({ title: "3 jobs failed in 24 h", detail: "sentinel and clonara" });
+    expect(m.failing).toEqual({ title: "3 jobs failed", detail: "sentinel and clonara" });
     expect(m.counts).toEqual([]);
   });
 
@@ -154,7 +154,7 @@ describe("trayModel copy and plurals", () => {
   it("uses the singular for one thing", () => {
     expect(trayModel(needsSnap(1), NOW)).toMatchObject({ title: "P0 needs you", sub: "1 approval" });
     const one = trayModel(snap({ state: "failing", failing: { jobs: 1, profileCount: 1, profiles: ["sentinel"] } }), NOW);
-    expect(one).toMatchObject({ title: "1 job failing", failing: { title: "1 job failed in 24 h", detail: "sentinel" } });
+    expect(one).toMatchObject({ title: "1 job to fix", failing: { title: "1 job failed", detail: "sentinel" } });
     expect(trayModel(snap({ state: "running", running: { count: 1, rows: [] } }), NOW).title).toBe("1 working");
   });
 
@@ -216,7 +216,7 @@ describe("trayModel copy and plurals", () => {
   });
 
   it("falls back when the failing profiles are unknown", () => {
-    expect(trayModel(snap({ state: "failing", failing: { jobs: 2, profileCount: 0, profiles: [] } }), NOW).failing).toEqual({ title: "2 jobs failed in 24 h", detail: "" });
+    expect(trayModel(snap({ state: "failing", failing: { jobs: 2, profileCount: 0, profiles: [] } }), NOW).failing).toEqual({ title: "2 jobs failed", detail: "" });
   });
 
   it("falls back to the profile when a running turn has no title", () => {
@@ -262,7 +262,7 @@ describe("trayModel limits and ordering", () => {
 
   it("draws failing as a banner and running without rows as the one count line", () => {
     const m = trayModel(snap({ state: "needs", needs: { total: 1, approvals: 1, questions: 0, rows: [need(0)] }, running: { count: 2, rows: [] }, failing: { jobs: 1, profileCount: 1, profiles: ["x"] } }), NOW);
-    expect(m.failing).toEqual({ title: "1 job failed in 24 h", detail: "x" });
+    expect(m.failing).toEqual({ title: "1 job failed", detail: "x" });
     expect(m.counts.map((c) => c.key)).toEqual(["running"]);
   });
 
@@ -275,7 +275,7 @@ describe("trayModel limits and ordering", () => {
     const m = trayModel(snap({ state: "failing", failing: { jobs: "x", profileCount: -4, profiles: [] }, running: { count: NaN, first: null } }), NOW);
     expect(m.counts).toEqual([]);
     expect(m.failing).toBeNull();
-    expect(m.title).toBe("0 jobs failing");
+    expect(m.title).toBe("0 jobs to fix");
   });
 });
 
@@ -330,13 +330,13 @@ describe("trayModel without a verdict on activity", () => {
     expect(trayModel({ v: 1, state: "needs", counts: { needs: 2, failing: 1, running: 2 } }, NOW)).toMatchObject({
       title: "2 need you",
       sub: "2 running",
-      failing: { title: "1 job failed in 24 h", detail: "" },
+      failing: { title: "1 job failed", detail: "" },
       runs: [],
     });
     expect(trayModel({ v: 1, state: "needs", counts: { needs: 2, failing: 1, running: 2 } }, NOW).counts.map((c) => c.key)).toEqual(["needs", "running"]);
     expect(trayModel({ v: 1, state: "quiet" }, NOW)).toMatchObject({ title: "All quiet", sub: "Nothing needs you", counts: [], failing: null });
     expect(trayModel({ v: 1, state: "offline" }, NOW)).toMatchObject({ title: "Can’t reach alpi", counts: [] });
-    expect(trayModel({ v: 1, state: "failing", counts: { failing: 2 } }, NOW)).toMatchObject({ title: "2 jobs failing", failing: { title: "2 jobs failed in 24 h", detail: "" } });
+    expect(trayModel({ v: 1, state: "failing", counts: { failing: 2 } }, NOW)).toMatchObject({ title: "2 jobs to fix", failing: { title: "2 jobs failed", detail: "" } });
     expect(trayModel({ v: 1, state: "running", counts: { running: 1 } }, NOW).title).toBe("1 working");
   });
 });
@@ -397,6 +397,10 @@ describe("trayModel schedule by day", () => {
     const m = trayModel(quiet({ next: null }), BASE);
     expect(m.sub).toBe("Nothing needs you, nothing scheduled");
     expect(m.nextGroups).toEqual([]);
+  });
+
+  it("never claims nothing scheduled while a failed job may run again", () => {
+    expect(trayModel(snap({ state: "failing", next: null, failing: { jobs: 1, profileCount: 1, profiles: ["doc"] } }), NOW).sub).toBe("Nothing needs you");
   });
 
   it("never claims nothing scheduled to a member and lists the jobs another connection brought", () => {

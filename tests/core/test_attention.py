@@ -241,14 +241,14 @@ def test_the_verb_and_the_event_are_closed_to_members() -> None:
     assert host_server._is_member_blocked_event("attention.changed")
 
 
-def test_the_status_rows_carry_what_needs_you(tmp_home_no_env: Path) -> None:
+def test_the_status_rows_carry_what_to_fix(tmp_home_no_env: Path) -> None:
     from alpi.status import status_rows
 
     _memory(tmp_home_no_env, "MEMORY.md", mem_mod.MEMORY_CHAR_LIMIT + 100)
 
     rows = status_rows(session_id="s", model="m", turns=0, elapsed_seconds=None, input_tokens=0, output_tokens=0, cost_usd=0.0, home=tmp_home_no_env)
 
-    assert any(label == "needs you" and "MEMORY.md" in value for label, value in rows)
+    assert any(label == "to fix" and "MEMORY.md" in value for label, value in rows)
 
 
 def test_a_job_takes_a_description_that_updates_and_clears(tmp_home_no_env: Path) -> None:
@@ -367,7 +367,7 @@ def test_many_new_items_collapse_into_one_warning(tmp_home_no_env: Path, emitted
 
     warnings = [r for r in outputs.list_outputs(tmp_home_no_env) if r.get("type") == "warning"]
     assert len(warnings) == 1
-    assert f"{attention.FLOOD_LIMIT + 2} items need you" in warnings[0]["title"]
+    assert f"{attention.FLOOD_LIMIT + 2} items to fix" in warnings[0]["title"]
     assert "alpi profile show" in warnings[0]["body"]
 
 
@@ -456,7 +456,7 @@ def test_a_collapsed_warning_that_failed_to_file_retries_every_item_it_covered(t
     attention.reconcile(tmp_home_no_env)
 
     warnings = [r for r in outputs.list_outputs(tmp_home_no_env) if r.get("type") == "warning"]
-    assert [w["title"] for w in warnings] == [f"{attention.FLOOD_LIMIT + 2} items need you"]
+    assert [w["title"] for w in warnings] == [f"{attention.FLOOD_LIMIT + 2} items to fix"]
 
 
 def test_a_skill_the_daemon_may_not_read_is_flagged_and_does_not_hide_the_rest(tmp_home_no_env: Path, monkeypatch) -> None:

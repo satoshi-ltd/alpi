@@ -27,6 +27,12 @@ vi.mock('../../theme/ThemeContext', async () => {
   };
 });
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { failingJobs } from '../../../../common/activityGroups.mjs';
+import { jobGroups } from '../../../../common/attention.mjs';
+import { normalizeActivity } from '../../hooks/useActivity';
+import { toGroups } from '../shell/activityFeed';
 import { BAND_MAX, NeedsYouBand, bandMax, bandOf } from './NeedsYouBand';
 
 afterEach(() => {
@@ -57,7 +63,7 @@ describe('needs-you band', () => {
     const onOpen = vi.fn();
     const onRun = vi.fn();
     mount({ ...empty, needsYou: [approval(1)], scheduled: [failedJob] }, { onOpen, onRun });
-    expect(screen.getByText('Needs you · 2')).toBeTruthy();
+    expect(screen.getAllByRole('heading').map((el) => el.textContent)).toEqual(['Needs you · 1', 'To fix · 1']);
     fireEvent.click(screen.getByLabelText(/^abby · command 1, approval/));
     expect(onOpen).toHaveBeenCalledWith({ type: 'request', domain: 'approval', requestId: 'r1' });
     fireEvent.click(screen.getByLabelText('Run again clonara · weekly labs'));
@@ -81,9 +87,10 @@ describe('needs-you band', () => {
     const onOpenActivity = vi.fn();
     mount({ ...empty, needsYou: [1, 2, 3, 4].map(approval), scheduled: [failedJob] }, { onOpenActivity });
     expect(BAND_MAX).toBe(3);
-    expect(screen.getByText('Needs you · 5')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /command|weekly/ }).length).toBe(3);
-    fireEvent.click(screen.getByLabelText('Activity, 5 waiting'));
+    expect(screen.getAllByRole('heading').map((el) => el.textContent)).toEqual(['Needs you · 4', 'To fix · 1']);
+    expect(screen.getByLabelText('Run again clonara · weekly labs')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^(abby · command|clonara · weekly)/ }).length).toBe(3);
+    fireEvent.click(screen.getByLabelText('Activity, 4 waiting, 1 to fix'));
     expect(onOpenActivity).toHaveBeenCalled();
   });
 
@@ -91,6 +98,16 @@ describe('needs-you band', () => {
     mount({ ...empty, needsYou: [approval(1), { kind: 'clarification', request_id: 'q1', profile: 'doc', title: 'Which?', ts: NOW - 5 }] });
     expect(screen.getByText('Needs you · 2')).toBeTruthy();
     expect(screen.queryByLabelText(/Run again/)).toBeNull();
+  });
+
+  it('keeps an old failure, newest first, and gives the room requests leave to it', () => {
+    const old = (n) => ({ ...failedJob, job_id: `o${n}`, title: `old ${n}`, last_run_at: NOW - n * 86400 });
+    mount({ ...empty, needsYou: [approval(1)], scheduled: [old(9), old(3), old(5)] });
+    expect(screen.getByText('To fix · 3')).toBeTruthy();
+    expect(screen.getAllByText(/old \d/).map((el) => el.textContent)).toEqual(['clonara · old 3', 'clonara · old 5']);
+    cleanup();
+    mount({ ...empty, scheduled: [old(9)] });
+    expect(screen.getAllByRole('heading').map((el) => el.textContent)).toEqual(['To fix · 1']);
   });
 
   it('leaves out the Activity link when Activity is unavailable', () => {
@@ -106,5 +123,25 @@ describe('needs-you band', () => {
     mount({ ...empty, needsYou: [approval(1), approval(2), approval(3), approval(4)] });
     expect(screen.getByText('Needs you · 4')).toBeTruthy();
     expect(screen.queryAllByText(/command \d/)).toHaveLength(1);
+    cleanup();
+    mount({ ...empty, needsYou: [approval(1), approval(2)], scheduled: [failedJob] });
+    expect(screen.getAllByRole('heading').map((el) => el.textContent)).toEqual(['Needs you · 2', 'To fix · 1']);
+    expect(screen.queryByText(/weekly labs/)).toBeNull();
+  });
+});
+
+describe('one snapshot, every phone surface', () => {
+  const SNAP = JSON.parse(readFileSync(join(process.cwd(), '../tests/fixtures/attention_snapshot.json'), 'utf8'));
+  const activity = normalizeActivity(SNAP.activity);
+
+  it('agrees on Needs you and To fix in the band, Activity and the Schedule list', () => {
+    const [needs, fix] = bandOf(activity, SNAP.now, 10);
+    const groups = toGroups(activity, SNAP.now);
+    expect([needs.total, groups.counts.needs, activity.needsYou.length]).toEqual(Array(3).fill(SNAP.needs_you));
+    expect(fix.rows.map((row) => row.run.jobId)).toEqual(SNAP.to_fix);
+    expect(failingJobs(groups).map((job) => job.job_id)).toEqual(SNAP.to_fix);
+    const running = new Set(SNAP.activity.running.map((run) => run.job_id));
+    const jobs = SNAP.activity.scheduled.map((job) => ({ ...job, id: job.job_id }));
+    expect(jobGroups(jobs, (id) => running.has(id)).find((g) => g.id === 'fix').jobs).toHaveLength(fix.total);
   });
 });

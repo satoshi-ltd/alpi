@@ -118,7 +118,7 @@ export function ConnectionPanel({
                 ? "var(--c-success)"
                 : r.status === "offline"
                   ? "var(--c-danger)"
-                  : r.status === "disabled"
+                  : !r.status || ["disabled", "probing", "unknown"].includes(r.status)
                     ? "var(--ink-3)"
                   : "var(--c-warning)";
             const isLocal = r.kind === "local" || r.isLocal;

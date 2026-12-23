@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { subscribeDaemonEvent } from "../lib/daemon-bus.js";
 import { classifyDaemonPayload } from "../lib/daemon-frame.js";
+import { failedJobs } from "../../../common/activityGroups.mjs";
 
 export const ACTIVITY_DEBOUNCE_MS = 300;
-const FAILED_WINDOW_S = 24 * 60 * 60;
 const EMPTY = { needs_you: [], running: [], scheduled: [] };
 
 export function isMissingVerb(err) {
@@ -29,15 +29,9 @@ export function toEpochSeconds(value) {
   return Number.isNaN(ms) ? null : ms / 1000;
 }
 
-export function recentlyFailed(job, nowS = Date.now() / 1000) {
-  if (job?.last_run_status !== "error") return false;
-  const at = toEpochSeconds(job.last_run_at);
-  return at != null && nowS - at <= FAILED_WINDOW_S;
-}
-
 export const workgroupKey = (profile, id) => `${profile}/${id}`;
 
-export function rosterStates(activity, { pendingProfiles = null, nowS = Date.now() / 1000 } = {}) {
+export function rosterStates(activity, { pendingProfiles = null } = {}) {
   const profiles = {};
   const workgroups = {};
   const rank = { "needs-you": 3, failed: 2, working: 1 };
@@ -46,11 +40,8 @@ export function rosterStates(activity, { pendingProfiles = null, nowS = Date.now
     if ((rank[state] ?? 0) > (rank[profiles[name]] ?? 0)) profiles[name] = state;
   };
   const a = activity ?? EMPTY;
-  const rerunning = new Set(a.running.filter((run) => run.job_id).map((run) => `${run.profile}/${run.job_id}`));
   for (const item of a.needs_you) bump(item.profile, "needs-you");
-  for (const job of a.scheduled) {
-    if (recentlyFailed(job, nowS) && !rerunning.has(`${job.profile}/${job.job_id}`)) bump(job.profile, "failed");
-  }
+  for (const job of failedJobs(a)) bump(job.profile, "failed");
   for (const run of a.running) {
     if (run.kind === "workgroup") {
       if (!run.profile || !run.workgroup_id) continue;

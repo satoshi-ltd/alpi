@@ -253,6 +253,7 @@ describe("Sidebar footer badges", () => {
     expect(activityDot.children).toHaveLength(0);
     expect(activityDot.getAttribute("aria-hidden")).toBe("true");
     expect(activityDot.className).toBe(dot.className);
+    expect([dot.dataset.tone, activityDot.dataset.tone]).toEqual([undefined, "needs"]);
   });
 
   it("shows no dot at zero unread or zero needs-you", () => {

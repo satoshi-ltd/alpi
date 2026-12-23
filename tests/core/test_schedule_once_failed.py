@@ -54,7 +54,7 @@ def test_a_failed_one_shot_is_shown_failed_and_not_pending_everywhere(tmp_home_n
 
     rows = activity._scheduled([("default", home)])
     lines = cli._activity_lines({"scheduled": rows}, datetime.now().timestamp())
-    assert "Failed one-shot · 1" in lines and "Scheduled · 0" in lines
+    assert "To fix · 1" in lines and "Scheduled · 0" in lines
 
     jobs_line = next(c for c in doctor._check_services(home, "default") if c.name == "Jobs")
     assert jobs_line.detail == "0 scheduled, 1 failed one-shot"

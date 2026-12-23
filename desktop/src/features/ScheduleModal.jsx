@@ -166,7 +166,7 @@ export function SchedulePanel({ open = true, profile, connectionId, openJob = nu
 
   useEffect(() => {
     if (!jobs.length) { if (selectedId) setSelectedId(null); return; }
-    if (!jobs.some((j) => j.id === selectedId)) setSelectedId(jobGroups(jobs)[0].jobs[0].id);
+    if (!jobs.some((j) => j.id === selectedId)) setSelectedId(jobGroups(jobs, isRunning)[0].jobs[0].id);
   }, [jobs, selectedId]);
 
   const pendingJobRef = useRef(null);
@@ -183,7 +183,7 @@ export function SchedulePanel({ open = true, profile, connectionId, openJob = nu
   }, [jobs, openJob]);
 
   const filtered = useMemo(() => jobs.filter((j) => matchesJob(j, query)), [jobs, query]);
-  const groups = useMemo(() => jobGroups(filtered), [filtered]);
+  const groups = useMemo(() => jobGroups(filtered, isRunning), [filtered, runningRows, requested]);
   const active = jobs.find((j) => j.id === selectedId) || null;
   const failed = !!active && jobState(active) === "failed";
   const flagged = active ? jobItem(attention, active.id) : null;

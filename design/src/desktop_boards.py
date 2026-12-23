@@ -84,12 +84,12 @@ def phase_count(done, total, accent=None):
     return f'<span aria-label="phase {done} of {total}" style="flex-shrink: 0; font-family: Geist, sans-serif; font-weight: 500; font-size: 12px; color: {colour}">{done}/{total}</span>'
 
 
-def bell_dot():
-    return '<span style="position: absolute; top: 0; right: 0; width: 8px; height: 8px; border-radius: 999px; background: #c14545; transform: translate(25%, -25%); pointer-events: none"></span>'
+def bell_dot(color="#c14545"):
+    return f'<span style="position: absolute; top: 0; right: 0; width: 8px; height: 8px; border-radius: 999px; background: {color}; transform: translate(25%, -25%); pointer-events: none"></span>'
 
 
-def badged(icon, label, n, width=None):
-    mark = bell_dot() if n else ""
+def badged(icon, label, n, width=None, dot="#c14545"):
+    mark = bell_dot(dot) if n else ""
     glyph = f'<span style="position: relative; display: inline-flex">{ic(icon, 16, INK2)}{mark}</span>'
     return (f'<button aria-label="{label}" style="width: {width or 32}px; height: {width or 32}px; border: 0; border-radius: 999px; background: transparent; '
             f'display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer">{glyph}</button>')
@@ -103,7 +103,7 @@ def footer_icons(theme="system"):
     icon = {"system": "sun-moon", "light": "sun", "dark": "moon"}[theme]
     label = {"system": "System", "light": "Light", "dark": "Dark"}
     return (badged("role:notifications", "Notifications · 1 unread · ⌘O", 1)
-            + badged("role:activity", "Activity · 2 need you · ⌘J", 2) + footer_button("Search · ⌘K", "search") + footer_button(f"Theme: {label[theme]}", icon))
+            + badged("role:activity", "Activity · 2 need you · ⌘J", 2, dot="#e08a3c") + footer_button("Search · ⌘K", "search") + footer_button(f"Theme: {label[theme]}", icon))
 
 
 def sidebar_footer(version, update=False, width=None):
@@ -588,7 +588,7 @@ def desktop_workgroups(stale=False):
              + group("Working", 1)
              + wrow("alpha", LINGO_ACCENT, "#3fb37a", "Working · media · @lingo", 3, "$0.40", "2m", "setup done", dict(state="running", phase=(2, 4)))
              + group("Queued", 1)
-             + wrow("launch-crew", AMBER, "#e08a3c", "Queued · #2", 4, "$1.12", "9m", "setup done · media next", dict(state="queued"))
+             + wrow("launch-crew", AMBER, INK4, "Queued · #2", 4, "$1.12", "9m", "setup done · media next", dict(state="queued"))
              + group("Idle", 2)
              + wrow("digest", "#9b5ad9", INK4, "", 2, "$0.08", "1d", "last run done")
              + wrow("weekly-report", "#3899e2", INK4, "", 3, "$0.52", "3d"))
@@ -648,11 +648,11 @@ def desktop_app_settings():
     body = f"""<div style="padding: 40px; display: flex; flex-direction: column; gap: 28px; box-sizing: border-box">
 <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 20px; font-weight: 600; letter-spacing: -0.018em; line-height: 1.3">Desktop has no settings page</span><span style="font-size: 15px; color: {INK3}; max-width: 720px; line-height: 1.5">Updates, notifications, Activity and the theme button live in the one sidebar footer; the default profile’s settings carry the same System / Light / Dark control, and text size is a command in the palette (window zoom). Mobile groups the equivalents plus pairing and biometrics under one Settings screen.</span></div>
 <div style="display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap">
-{card("Sidebar footer · Settings (icon, ⌘,), Notifications (⌘O, a danger dot when unread), Activity (⌘J, a danger dot when something needs you), Theme (cycles System / Light / Dark), version, in every view · version turns green when an update exists", footer, 248)}
+{card("Sidebar footer · Settings (icon, ⌘,), Notifications (⌘O, a danger dot when unread), Activity (⌘J, an orange dot when an approval or a question waits), Theme (cycles System / Light / Dark), version, in every view · version turns green when an update exists", footer, 248)}
 {card("Default profile · appearance is read-only: always Twin in the brand ink", locked_row, 360)}
 {card("Version popover · from the footer version, Twin and the solid ink wordmark · a small float", popover, 220, False)}
 </div>
-{card("Notifications · from the bell or ⌘O: a Needs you group, All / Needs you / Unread carrying the counts, unread rows in semibold (title, handle and time) with no dot, and the level Chip; rows read @handle · connection · time over the title and a two-line summary; the reader’s meta bar holds Reply, Mark unread and ••• above the title, the summary and the body; ↑↓ ⏎ R ⌫ ? on one line, ? opens the rest", panel, 1200)}
+{card("Notifications · from the bell or ⌘O: a To fix group (unread errors and warnings), All / To fix / Unread carrying the counts, unread rows in semibold (title, handle and time) with no dot, and the level Chip; rows read @handle · connection · time over the title and a two-line summary; the reader’s meta bar holds Reply, Mark unread and ••• above the title, the summary and the body; ↑↓ ⏎ R ⌫ ? on one line, ? opens the rest", panel, 1200)}
 <div style="display: flex; flex-direction: column; gap: 12px"><span style="font-size: 14px; color: {INK3}">Command palette · the View group carries zoom, Preferences carries Switch theme (the footer theme button cycles the same three)</span>{zoom}</div>
 </div>"""
     return page("Desktop · app-level settings", 1280, 1250, body, bg=PANE)

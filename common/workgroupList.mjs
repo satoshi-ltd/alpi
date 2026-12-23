@@ -1,3 +1,4 @@
+import { NEEDS_YOU, TO_FIX } from "./attention.mjs";
 import { workgroupMark, workgroupStatusLine } from "./workgroupMarkState.mjs";
 
 export const WORKGROUP_FILTERS = [
@@ -8,7 +9,8 @@ export const WORKGROUP_FILTERS = [
 ];
 
 export const WORKGROUP_GROUPS = [
-  { id: "needs", label: "Needs you", states: ["needs", "error"] },
+  { id: "needs", label: NEEDS_YOU, states: ["needs"] },
+  { id: "fix", label: TO_FIX, states: ["error"] },
   { id: "active", label: "Working", states: ["active"] },
   { id: "queued", label: "Queued", states: ["queued"] },
   { id: "idle", label: "Idle", states: ["idle"] },
@@ -25,14 +27,14 @@ export function workgroupState(workgroup, task, busy, mark) {
     return { id: "queued", label: position ? `Queued · #${position}` : "Queued" };
   }
   if (workgroup.pipeline_status === "blocked") {
-    return { id: "needs", label: workgroupStatusLine(mark) ?? "Needs you" };
+    return { id: "needs", label: workgroupStatusLine(mark) ?? NEEDS_YOU };
   }
   if (["running", "between"].includes(workgroup.pipeline_status)) {
     if (mark.step) return { id: "active", label: workgroupStatusLine(mark) };
     return { id: "active", label: task?.state === "open" && task.slug ? `Working · ${task.slug}` : "Working" };
   }
   if (workgroup.pipeline_status === "completed") return { id: "idle", label: "Idle" };
-  if (task?.state === "error") return { id: "error", label: "Needs attention" };
+  if (task?.state === "error") return { id: "error", label: "Failed" };
   if (mark.state === "running") return { id: "active", label: workgroupStatusLine(mark) ?? "Working" };
   return { id: "idle", label: "Idle" };
 }
@@ -57,13 +59,15 @@ export function filterCounts(stateIds) {
   return Object.fromEntries(WORKGROUP_FILTERS.map(({ id }) => [id, ids.filter((stateId) => inFilter(stateId, id)).length]));
 }
 
-// The Active filter holds what is working and what waits for the owner; a line that says "working" counts only the first.
+// The Active filter holds what works, what waits for the owner and what failed; a line that says "working" counts only the first.
 export function workgroupSummaryLine(stateIds) {
   const ids = [...stateIds];
   const working = ids.filter((stateId) => stateId === "active").length;
-  const waiting = ids.filter((stateId) => stateId === "needs" || stateId === "error").length;
+  const waiting = ids.filter((stateId) => stateId === "needs").length;
+  const broken = ids.filter((stateId) => stateId === "error").length;
   const parts = [String(ids.length), `${working} working`];
   if (waiting) parts.push(`${waiting} ${waiting === 1 ? "needs" : "need"} you`);
+  if (broken) parts.push(`${broken} to fix`);
   return parts.join(" · ");
 }
 

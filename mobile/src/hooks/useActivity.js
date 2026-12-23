@@ -3,12 +3,12 @@ import * as ReactNative from 'react-native';
 
 import { useEndpoint } from '../lib/EndpointContext';
 import { STREAM_CONNECTED } from '../lib/streamEvents';
+import { failedJobs } from '../../../common/activityGroups.mjs';
 import { useDebouncedCallback } from './useDebouncedCallback';
 import { useEventEffect } from './useEvents';
 
 export const ACTIVITY_METHOD = 'host.activity.list';
 export const ACTIVITY_DEBOUNCE_MS = 300;
-export const FAILED_WINDOW_S = 24 * 3600;
 
 export const EMPTY_ACTIVITY = Object.freeze({ needsYou: [], running: [], scheduled: [] });
 
@@ -41,12 +41,6 @@ export function toEpochSeconds(value) {
   return null;
 }
 
-export function recentlyFailed(job, nowSec) {
-  if (job?.last_run_status !== 'error') return false;
-  const at = toEpochSeconds(job.last_run_at);
-  return at === null || nowSec - at <= FAILED_WINDOW_S;
-}
-
 export const profileKey = (name) => `profile:${name}`;
 export const workgroupKey = (id) => `workgroup:${id}`;
 
@@ -58,16 +52,13 @@ function raise(map, key, next) {
   else if (next.phases && !prev.phases) map.set(key, { ...prev, phases: next.phases, phase: next.phase });
 }
 
-export function rowStates(activity, nowSec = Date.now() / 1000) {
+export function rowStates(activity) {
   const map = new Map();
-  const rerunning = new Set((activity?.running ?? []).filter((run) => run.job_id).map((run) => `${run.profile}/${run.job_id}`));
   for (const item of activity?.needsYou ?? []) {
     if (item.profile) raise(map, profileKey(item.profile), { state: 'needs-you' });
   }
-  for (const job of activity?.scheduled ?? []) {
-    if (job.profile && recentlyFailed(job, nowSec) && !rerunning.has(`${job.profile}/${job.job_id}`)) {
-      raise(map, profileKey(job.profile), { state: 'failed' });
-    }
+  for (const job of failedJobs(activity)) {
+    if (job.profile) raise(map, profileKey(job.profile), { state: 'failed' });
   }
   for (const run of activity?.running ?? []) {
     if (run.kind === 'workgroup' && run.workgroup_id) {

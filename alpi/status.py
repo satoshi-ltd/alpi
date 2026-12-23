@@ -48,7 +48,7 @@ def status_rows(
             from alpi import attention
 
             for line in attention.lines(attention.collect(home)):
-                rows.append(("needs you", line))
+                rows.append(("to fix", line))
         except Exception:  # noqa: BLE001
             pass
     return rows

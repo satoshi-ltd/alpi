@@ -116,7 +116,7 @@ export function ShellFooter({ unread = 0, onNotificationsPress, onSettingsPress,
         >
           <View style={{ position: 'relative' }}>
             <Icon name={ICON_ROLES.activity} size="md" color={colors.ink2} />
-            <DotAnchor show={needsYou > 0} color={colors.danger} />
+            <DotAnchor show={needsYou > 0} color={colors.warning} />
           </View>
           {showLabels ? (
             <Text maxFontSizeMultiplier={chromeScale} numberOfLines={1} style={entryLabel}>

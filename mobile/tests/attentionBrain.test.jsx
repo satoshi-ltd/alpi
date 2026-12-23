@@ -95,11 +95,11 @@ beforeEach(() => {
 describe('skills list', () => {
   const lint = { name: 'review-digest', category: 'research', problem: 'lint', message: 'bad' };
 
-  it('lifts a flagged skill into a Needs you group with its word, no leading dot', () => {
+  it('lifts a flagged skill into a To fix group with its word, no leading dot', () => {
     h.att = { skills: [lint] };
     const { container } = render(<SkillsList />);
     const headings = [...container.querySelectorAll('h2')].map((n) => n.textContent);
-    expect(headings).toEqual(['Needs you · 1', 'Research', 'Uncategorized']);
+    expect(headings).toEqual(['To fix · 1', 'Research', 'Uncategorized']);
     expect(screen.getAllByText('review-digest').length).toBe(1);
     expect(screen.getByText('lint')).toBeTruthy();
     expect(container.querySelector('[data-dot]')).toBeNull();
@@ -168,10 +168,10 @@ describe('skill page', () => {
 });
 
 describe('memory list', () => {
-  it('lifts an over-limit file into Needs you with the word over, no leading dot', () => {
+  it('lifts an over-limit file into To fix with the word over, no leading dot', () => {
     h.att = { memory: [{ file: 'MEMORY.md', used: 2400, limit: 2000, pct: 120, over: true }] };
     const { container } = render(<MemoryList />);
-    expect([...container.querySelectorAll('h2')].map((n) => n.textContent)).toEqual(['Needs you · 1']);
+    expect([...container.querySelectorAll('h2')].map((n) => n.textContent)).toEqual(['To fix · 1']);
     expect(screen.getByText('over')).toBeTruthy();
     expect(container.querySelector('[data-dot]')).toBeNull();
     expect(screen.getByLabelText('Learned, MEMORY.md, over')).toBeTruthy();

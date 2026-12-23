@@ -6,6 +6,7 @@ import { lineHeights, mobile, radii, space } from '../../theme/tokens';
 import { dotShape } from '../../components/dotShape';
 import { Icon } from '../../components/Icon';
 import { CHROME_BTN, CONN_EDGE_NUDGE, tapSlop } from '../../lib/panes';
+import { RATE_LIMITED_STATUS } from '../../lib/rateLimit';
 import { usePane } from '../../nav/PaneContext';
 import { useTheme } from '../../theme/ThemeContext';
 
@@ -38,9 +39,9 @@ export function ConnHeader({
       ? [colors.success, colors.successText ?? colors.ink2]
       : status === 'offline' || status === 'auth-failed'
         ? [colors.danger, colors.dangerText ?? colors.ink2]
-        : status === 'disabled' || status === 'ended'
-          ? [colors.ink3, colors.ink3]
-          : [colors.warning, colors.warningText ?? colors.ink2];
+        : status === RATE_LIMITED_STATUS
+          ? [colors.warning, colors.warningText ?? colors.ink2]
+          : [colors.ink3, colors.ink3];
   const titleSize = twoPane ? fontSizes.lg : fontSizes.xl;
 
   const chrome = (icon, label, onPress, on = false) => (

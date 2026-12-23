@@ -25,7 +25,7 @@ vi.mock('expo-router', () => ({
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => React.createElement('div', {}, children) }));
 vi.mock('../../theme/ThemeContext', () => ({
   useTheme: () => ({
-    colors: { bg: '#fff', ink: '#000', ink3: '#666', warningText: '#b3470e' },
+    colors: { bg: '#fff', ink: '#000', ink3: '#666', warningText: '#b3470e', dangerText: '#b73737' },
     fonts: { sans: { regular: 'r' } },
     fontSizes: { md: 15 },
     mobile: { inputH: 48 },
@@ -68,6 +68,13 @@ describe('Workgroups page', () => {
     expect([...document.querySelectorAll('[data-row]')].map((el) => el.getAttribute('data-full'))).toEqual(['true', 'true', 'true']);
     fireEvent.click(screen.getByText('build: Working · build'));
     expect(h.push).toHaveBeenCalledWith('/wg/build');
+  });
+
+  it('keeps a failed run apart from what waits for an answer', () => {
+    h.items = [wg('ship', 'needs', 'Needs you', 1), wg('broke', 'error', 'Failed', 2)];
+    render(<WorkgroupsScreen />);
+    expect(screen.getByText('Workgroups | 2 · 0 working · 1 needs you · 1 to fix')).toBeTruthy();
+    expect([...document.querySelectorAll('h3')].map((el) => [el.textContent, el.getAttribute('data-color')])).toEqual([['Needs you · 1', '#b3470e'], ['To fix · 1', '#b73737']]);
   });
 
   it('filters to one unlabelled list and answers an empty search with one line', () => {

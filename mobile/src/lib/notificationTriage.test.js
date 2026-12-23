@@ -4,7 +4,7 @@ import {
   dateBucket,
   filterNotifications,
   groupNotifications,
-  isNeedsYou,
+  isToFix,
   notificationKey,
   triageCounts,
 } from '../../../common/notificationTriage.mjs';
@@ -23,19 +23,19 @@ const ROWS = [
 ];
 
 describe('notification triage', () => {
-  it('needs you only for an unread error or warning', () => {
-    expect(isNeedsYou(ROWS[0], true)).toBe(true);
-    expect(isNeedsYou(ROWS[1], false)).toBe(false);
-    expect(isNeedsYou(ROWS[2], true)).toBe(false);
+  it('to fix only for an unread error or warning', () => {
+    expect(isToFix(ROWS[0], true)).toBe(true);
+    expect(isToFix(ROWS[1], false)).toBe(false);
+    expect(isToFix(ROWS[2], true)).toBe(false);
   });
 
-  it('counts all, needs you and unread', () => {
-    expect(triageCounts(ROWS, unread)).toEqual({ all: 4, needs: 1, unread: 2 });
+  it('counts all, to fix and unread', () => {
+    expect(triageCounts(ROWS, unread)).toEqual({ all: 4, fix: 1, unread: 2 });
   });
 
-  it('pins Needs you above the day groups, except under Unread', () => {
+  it('pins To fix above the day groups, except under Unread', () => {
     const groups = groupNotifications(ROWS, { filter: 'all', isUnread: unread, nowMs: NOW });
-    expect(groups.map((g) => g.label)).toEqual(['Needs you · 1', 'Today', 'Yesterday']);
+    expect(groups.map((g) => g.label)).toEqual(['To fix · 1', 'Today', 'Yesterday']);
     expect(groups[1].rows.map((x) => x.id)).toEqual(['warn', 'info']);
     const plain = groupNotifications(filterNotifications(ROWS, 'unread', { isUnread: unread }), { filter: 'unread', isUnread: unread, nowMs: NOW });
     expect(plain.map((g) => g.label)).toEqual(['Today']);
@@ -45,8 +45,8 @@ describe('notification triage', () => {
     const read = ROWS.map((x) => ({ ...x, status: 'read' }));
     const frozen = { key: notificationKey(ROWS[0]), pinned: true, unread: true };
     expect(filterNotifications(read, 'unread', { isUnread: unread, frozen }).map((x) => x.id)).toEqual(['err']);
-    expect(filterNotifications(read, 'needs', { isUnread: unread, frozen }).map((x) => x.id)).toEqual(['err']);
-    expect(groupNotifications(read, { filter: 'all', isUnread: unread, frozen, nowMs: NOW })[0].label).toBe('Needs you · 1');
+    expect(filterNotifications(read, 'fix', { isUnread: unread, frozen }).map((x) => x.id)).toEqual(['err']);
+    expect(groupNotifications(read, { filter: 'all', isUnread: unread, frozen, nowMs: NOW })[0].label).toBe('To fix · 1');
   });
 
 

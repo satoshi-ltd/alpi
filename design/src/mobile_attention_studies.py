@@ -56,7 +56,7 @@ def chip(label, count, on=False, danger=False):
 
 
 def chips_row(counts, current="all"):
-    items = (("all", "All"), ("needs", "Needs you"), ("failing", "Failing"), ("running", "Running"), ("upcoming", "Upcoming"))
+    items = (("all", "All"), ("needs", "Needs you"), ("failing", "To fix"), ("running", "Running"), ("upcoming", "Upcoming"))
     inner = "".join(chip(label, counts[k], k == current, k == "failing" and counts[k] > 0) for k, label in items)
     return (f'<div role="radiogroup" aria-label="Filter activity" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; box-sizing: border-box; overflow: hidden; '
             f'background: #ffffff; ">{inner}</div>')
@@ -94,7 +94,7 @@ def activity_list():
              + m_activity_row(identity_glyph("abby", ABBY, 28), "abby · wants to run a command", "approval · 2m ago", "warning", "Review")
              + m_activity_row(identity_glyph("abby", ABBY, 28), JOB_WAITS, f"waits until {UNTIL}", "warning", "Review")
              + m_activity_row(identity_glyph("doc", DOC_ACCENT, 28), "doc · Which lab should I book?", "question · 12s ago", "warning", "Review"))
-    failing = (section_head("Failing · 3", DANGER, f'<span role="button" style="font-weight: 500; font-size: 14px; color: {INK2}">Retry all</span>')
+    failing = (section_head("To fix · 3", DANGER, f'<span role="button" style="font-weight: 500; font-size: 14px; color: {INK2}">Retry all</span>')
                + fail_head("clonara", CLONARA, 2, "3h ago", True)
                + fail_job("weekly labs", "3h ago", "2d ago")
                + fail_job("lab results digest", "9h ago", "1d ago")
@@ -223,12 +223,13 @@ def obj_scout():
 
 
 def needs_band():
-    rows = (m_activity_row(identity_glyph("abby", ABBY, 28), "abby · wants to run a command", "approval · 2m ago", "warning", "Review")
-            + m_activity_row(identity_glyph("clonara", CLONARA, 28), "clonara · weekly labs", "failed 3h ago", "danger", "Run again", separate=True))
+    asks = m_activity_row(identity_glyph("abby", ABBY, 28), "abby · wants to run a command", "approval · 2m ago", "warning", "Review")
+    fix = m_activity_row(identity_glyph("clonara", CLONARA, 28), "clonara · weekly labs", "failed 3h ago", "danger", "Run again", separate=True)
+    fix = f'<div style="padding: 8px 16px 0">{m_eyebrow("To fix · 1", DANGER, 500, 0, 14)}</div>{fix}'
     link = (f'<span role="button" style="display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 16px; margin-top: -8px; box-sizing: border-box">'
             f'<span style="font-size: 12px; color: {INK3}">Activity</span>{ic("chev-r", 16, INK4)}</span>')
-    head = f'<div style="display: flex; align-items: center; padding: 8px 0 0 16px">{m_eyebrow("Needs you · 2", WARNING_TEXT, 500, 0, 14, "flex: 1")}{link}</div>'
-    return f'<div role="list" style="background: {HOVER_FILL}">{head}{rows}</div>'
+    head = f'<div style="display: flex; align-items: center; padding: 8px 0 0 16px">{m_eyebrow("Needs you · 1", WARNING_TEXT, 500, 0, 14, "flex: 1")}{link}</div>'
+    return f'<div role="list" style="background: {HOVER_FILL}">{head}{asks}{fix}</div>'
 
 
 def chat_menu_row(icon, label, detail="", dot_color=None):
@@ -250,7 +251,7 @@ def settings_head_chips(selected):
 
 def settings_summary():
     return (f'<div style="margin: 12px 16px 0; padding: 12px 16px; border-radius: 20px; background: rgba(20,20,20,0.04); display: flex; flex-direction: column; gap: 8px">'
-            f'<span style="font-size: 14px; color: {WARNING_TEXT}">Needs you · 2</span>'
+            f'<span style="font-size: 14px; color: {DANGER}">To fix · 2</span>'
             f'<div style="display: flex; align-items: center; gap: 10px; min-height: 44px"><span style="width: 6px; height: 6px; border-radius: 999px; background: {DANGER}"></span><span style="flex: 1; font-size: 15px; color: {INK}">1 job failed</span><span style="font-family: {MONO}; font-size: 12px; color: {INK3}">Schedule</span>{ic("chev-r", 14, INK4)}</div>'
             f'<div style="display: flex; align-items: center; gap: 10px; min-height: 44px"><span style="width: 6px; height: 6px; border-radius: 999px; background: {DANGER}"></span><span style="flex: 1; font-size: 15px; color: {INK}">2 memory files over their limit</span><span style="font-family: {MONO}; font-size: 12px; color: {INK3}">Brain</span>{ic("chev-r", 14, INK4)}</div></div>')
 
@@ -287,8 +288,8 @@ def notifications_fold(total_w, with_sidebar, master_detail, h):
     mark_all = f'<span style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; font-weight: 500; font-size: 15px; color: {INK2}">Mark all read</span>'
     head = m_screen_header("Notifications", "2 unread", glyph="", wide=True, back=not with_sidebar, sidebar_toggle=not with_sidebar, right=mark_all)
     v = ns.VIEW
-    filters = ns.phone_segmented(v, [("All", ""), ("Needs you", "1"), ("Unread", "2")])
-    groups = [ns.eyebrow("Needs you · 1", v, "14px 16px 6px"), ns.phone_row(v, ns.ROWS[1]), ns.eyebrow("Today", v, "14px 16px 6px"), ns.phone_row(v, ns.ROWS[0]),
+    filters = ns.phone_segmented(v, [("All", ""), ("To fix", "1"), ("Unread", "2")])
+    groups = [ns.eyebrow("To fix · 1", v, "14px 16px 6px"), ns.phone_row(v, ns.ROWS[1]), ns.eyebrow("Today", v, "14px 16px 6px"), ns.phone_row(v, ns.ROWS[0]),
               ns.phone_row(v, ns.ROWS[2]), ns.phone_row(v, ns.ROWS[3]), ns.eyebrow("Yesterday", v, "14px 16px 6px"), ns.phone_row(v, ns.ROWS[4])]
     triage = f'<div style="flex: 1; min-height: 0; overflow: hidden; background: {v["pane"]}"><div style="padding: 8px 0 6px">{filters}</div>{"".join(groups)}</div>'
     list_col = f'<div style="width: {300 if master_detail else pane_w}px; flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden; background: {v["pane"]}">{triage}</div>'

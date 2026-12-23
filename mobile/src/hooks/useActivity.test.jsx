@@ -84,18 +84,19 @@ describe('row states', () => {
       ...LIST,
       running: [...LIST.running, { kind: 'turn', profile: 'builder', session_id: 's2' }],
       scheduled: [...LIST.scheduled, { profile: 'builder', job_id: 'j3', last_run_status: 'error', last_run_at: NOW }],
-    }), NOW);
+    }));
     expect(rowStateFor(states, { kind: 'profile', id: 'builder' })).toEqual({ state: 'needs-you' });
     expect(rowStateFor(states, { kind: 'profile', id: 'doc' })).toEqual({ state: 'failed' });
     expect(rowStateFor(states, { kind: 'profile', id: 'alpi' })).toEqual({ state: 'working' });
     expect(rowStateFor(states, { kind: 'workgroup', id: 'launch-crew' })).toEqual({ state: 'working', phases: '2/4', phase: 'analyze' });
-    expect(rowStateFor(states, { kind: 'profile', id: 'abby' })).toBeNull();
+    expect(rowStateFor(states, { kind: 'profile', id: 'abby' })).toEqual({ state: 'failed' });
+    expect(rowStateFor(states, { kind: 'profile', id: 'nobody' })).toBeNull();
   });
 
   it('reads a failed job that is running again as working, but not another failed job of the profile', () => {
     const failed = (job_id) => ({ profile: 'smith', job_id, last_run_status: 'error', last_run_at: NOW - 600 });
     const rerun = { kind: 'turn', source: 'schedule', profile: 'smith', job_id: 'audit', started_at: NOW - 60 };
-    const state = (raw) => rowStateFor(rowStates(normalizeActivity(raw), NOW), { kind: 'profile', id: 'smith' });
+    const state = (raw) => rowStateFor(rowStates(normalizeActivity(raw)), { kind: 'profile', id: 'smith' });
     expect(state({ running: [rerun], scheduled: [failed('audit')] })).toEqual({ state: 'working' });
     expect(state({ running: [rerun], scheduled: [failed('audit'), failed('digest')] })).toEqual({ state: 'failed' });
     expect(state({ needs_you: [{ kind: 'approval', profile: 'smith' }], running: [rerun], scheduled: [failed('audit')] })).toEqual({ state: 'needs-you' });
@@ -104,9 +105,11 @@ describe('row states', () => {
     expect(state({ running: [older], scheduled: [failed('audit')] })).toEqual({ state: 'failed' });
   });
 
-  it('keeps a failure older than a day off the row', () => {
-    const states = rowStates(normalizeActivity(LIST), NOW);
-    expect(states.has('profile:abby')).toBe(false);
+  it('keeps a failure on the row until it runs well or is paused', () => {
+    const state = (over) => rowStates(normalizeActivity({ scheduled: [{ ...LIST.scheduled[1], ...over }] })).get('profile:abby');
+    expect(state()).toEqual({ state: 'failed' });
+    expect(state({ last_run_status: 'ok' })).toBeUndefined();
+    expect(state({ paused: true })).toBeUndefined();
   });
 
   it('reads epoch seconds, epoch milliseconds and ISO stamps alike', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../hooks/useDaemonData', () => ({ useProfileSummaries: () => ({ data: null }) }));
-vi.mock('../shell/ActivityList', () => ({ ActivityRow: () => null, activitySections: () => [], rowOwner: () => null }));
+vi.mock('../shell/ActivityList', () => ({ ActivityRow: () => null, failedJobRow: () => null, needsYouRow: () => null, rowOwner: () => null }));
 
 const { growOpen, collapse } = await import('./NeedsYouBand');
 const { SURFACE_SPRING } = await import('../../lib/springs');

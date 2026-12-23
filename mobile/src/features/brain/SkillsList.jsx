@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { space } from '../../theme/tokens';
 
 import { useAttention } from '../../hooks/useAttention';
-import { skillItem, skillWord } from '../../../../common/attention.mjs';
+import { TO_FIX, skillItem, skillWord } from '../../../../common/attention.mjs';
 import { Row, RowGroup, RowSeparator, SectionHeader } from '../../components/Row';
 import { PanelRow } from '../../components/PanelRow';
 import { skillMeta } from '../../../../common/panelRow.mjs';
@@ -76,9 +76,9 @@ export function SkillsList({ profile: id, selectedKey = null, onOpen }) {
             <Row label={EMPTY.skills.title} helper={EMPTY.skills.hint} chevron={false} />
           </RowGroup>
         ) : (
-          [...(needs.length ? [['Needs you', needs]] : []), ...categoryOrder.map((cat) => [cat, groups.get(cat)])].map(([cat, list]) => (
+          [...(needs.length ? [[TO_FIX, needs]] : []), ...categoryOrder.map((cat) => [cat, groups.get(cat)])].map(([cat, list]) => (
             <View key={cat}>
-              <SectionHeader>{cat === 'Needs you' ? `Needs you · ${list.length}` : cat}</SectionHeader>
+              <SectionHeader>{cat === TO_FIX ? `${TO_FIX} · ${list.length}` : cat}</SectionHeader>
               <RowGroup>
                 {list.map((s, i) => (
                   <View key={s.path ?? `${s.category}/${s.name}/${i}`}>

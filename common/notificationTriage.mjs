@@ -1,9 +1,11 @@
+import { TO_FIX } from "./attention.mjs";
+
 const DATE_BUCKETS = ["Today", "Yesterday", "This week", "This month", "Earlier"];
 const DAY_MS = 86400000;
 
 export const NOTIFICATION_FILTERS = [
   { id: "all", label: "All" },
-  { id: "needs", label: "Needs you" },
+  { id: "fix", label: TO_FIX },
   { id: "unread", label: "Unread" },
 ];
 
@@ -30,7 +32,7 @@ export function groupByDate(rows, getTs, nowMs = Date.now()) {
 
 export const notificationKey = (row) => `${row?.connectionId}:${row?.profile}:${row?.id}`;
 
-export function isNeedsYou(row, unread) {
+export function isToFix(row, unread) {
   return !!unread && (row?.type === "error" || row?.type === "warning");
 }
 
@@ -38,7 +40,7 @@ export function triageCounts(rows, isUnread) {
   const list = rows || [];
   return {
     all: list.length,
-    needs: list.filter((r) => isNeedsYou(r, isUnread(r))).length,
+    fix: list.filter((r) => isToFix(r, isUnread(r))).length,
     unread: list.filter(isUnread).length,
   };
 }
@@ -46,17 +48,17 @@ export function triageCounts(rows, isUnread) {
 export function filterNotifications(rows, filter, { isUnread, frozen = null } = {}) {
   const list = rows || [];
   const kept = (r, flag) => frozen?.key === notificationKey(r) && !!frozen[flag];
-  if (filter === "needs") return list.filter((r) => isNeedsYou(r, isUnread(r)) || kept(r, "pinned"));
+  if (filter === "fix") return list.filter((r) => isToFix(r, isUnread(r)) || kept(r, "pinned"));
   if (filter === "unread") return list.filter((r) => isUnread(r) || kept(r, "unread"));
   return list;
 }
 
 export function groupNotifications(rows, { filter, isUnread, frozen = null, nowMs = Date.now() } = {}) {
   const list = rows || [];
-  const pinnedOf = (r) => (frozen?.key === notificationKey(r) ? !!frozen.pinned : isNeedsYou(r, isUnread(r)));
+  const pinnedOf = (r) => (frozen?.key === notificationKey(r) ? !!frozen.pinned : isToFix(r, isUnread(r)));
   const pinned = filter === "unread" ? [] : list.filter(pinnedOf);
   const pinnedKeys = new Set(pinned.map(notificationKey));
   const rest = groupByDate(list.filter((r) => !pinnedKeys.has(notificationKey(r))), (r) => r.created_at, nowMs)
     .map((g) => ({ id: `day:${g.label}`, ...g }));
-  return pinned.length ? [{ id: "needs", label: `Needs you · ${pinned.length}`, rows: pinned }, ...rest] : rest;
+  return pinned.length ? [{ id: "fix", label: `${TO_FIX} · ${pinned.length}`, rows: pinned }, ...rest] : rest;
 }

@@ -129,7 +129,7 @@ describe('notifications list, triage', () => {
   it('pins unread errors and warnings above the day groups', () => {
     render(<OutputsScreen />);
     const text = document.body.textContent;
-    expect(text.indexOf('Needs you · 1')).toBeLessThan(text.indexOf('Today'));
+    expect(text.indexOf('To fix · 1')).toBeLessThan(text.indexOf('Today'));
     expect(text.indexOf('Today')).toBeLessThan(text.indexOf('Yesterday'));
     expect(rowTitles()[0]).toContain('Mail digest failed');
     expect(rowTitles()[0]).toMatch(/^Unread, error, @abby on casa/);
@@ -138,11 +138,11 @@ describe('notifications list, triage', () => {
   it('counts each filter and narrows to it', () => {
     render(<OutputsScreen />);
     expect(screen.getByLabelText('All, 4')).toBeTruthy();
-    expect(screen.getByLabelText('Needs you, 1')).toBeTruthy();
+    expect(screen.getByLabelText('To fix, 1')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Unread, 2'));
     expect(rowTitles()).toHaveLength(2);
-    expect(document.body.textContent).not.toContain('Needs you · 1');
-    fireEvent.click(screen.getByLabelText('Needs you, 1'));
+    expect(document.body.textContent).not.toContain('To fix · 1');
+    fireEvent.click(screen.getByLabelText('To fix, 1'));
     expect(rowTitles()).toEqual([expect.stringContaining('Mail digest failed')]);
   });
 
@@ -191,7 +191,7 @@ describe('notifications list, row actions', () => {
     await act(async () => { fireEvent.click(a11yAction('PR waiting', 'Mark unread')); });
     expect(h.rpc).toHaveBeenCalledWith(expect.objectContaining({ id: 'mirai' }), 'host.outputs.mark_unread', { profile: 'sentinel', id: 'w1' });
     expect(rowTitles().find((t) => t.includes('PR waiting'))).toMatch(/^Unread, warning/);
-    expect(document.body.textContent).toContain('Needs you · 2');
+    expect(document.body.textContent).toContain('To fix · 2');
   });
 
   it('marks an unread row read from the list', async () => {

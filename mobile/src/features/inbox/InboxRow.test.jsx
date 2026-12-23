@@ -803,8 +803,8 @@ describe('InboxRow workgroup status line', () => {
     const { container, unmount } = renderRow({ item: { ...WORKGROUP, preview: 'Needs you', previewTone: 'warning' } });
     expect(lineOf(container, 'Needs you').color).toBe('#b3470e');
     unmount();
-    const failed = renderRow({ item: { ...WORKGROUP, preview: 'Needs attention', previewTone: 'danger' } });
-    expect(lineOf(failed.container, 'Needs attention').color).toBe('#b73737');
+    const failed = renderRow({ item: { ...WORKGROUP, preview: 'Failed', previewTone: 'danger' } });
+    expect(lineOf(failed.container, 'Failed').color).toBe('#b73737');
     failed.unmount();
     const plain = renderRow({ item: { ...WORKGROUP, preview: 'Queued · #2' } });
     expect(lineOf(plain.container, 'Queued · #2').color).toBe('#333');

@@ -11,7 +11,7 @@ const STATUS_COLORS = {
   disabled: "var(--ink-3)",
   "auth-failed": "var(--c-warning)",
   [RATE_LIMITED]: "var(--c-warning)",
-  probing: "var(--c-warning)",
+  probing: "var(--ink-3)",
   unknown: "var(--ink-3)",
 };
 

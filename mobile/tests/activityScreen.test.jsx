@@ -82,7 +82,7 @@ vi.mock('../src/theme/ThemeContext', async () => {
 
 import ActivityScreen from '../app/activity';
 import { ACTIVITY_FILTERS } from '../src/features/shell/activityFeed';
-import { activitySections, ago, until } from '../src/features/shell/ActivityList';
+import { ago, failedJobRow, needsYouRow, nextGroups, runningRow, until } from '../src/features/shell/ActivityList';
 
 const NOW = (() => {
   const noon = new Date();
@@ -149,25 +149,25 @@ const style = (node) => JSON.parse(node.getAttribute('data-style'));
 describe('activity screen', () => {
   it('leads with what needs the user, then failures, what runs and what is upcoming', () => {
     render(<ActivityScreen />);
-    expect(heads()).toEqual(['Needs you · 2', 'Failing · 1', 'Running · 2', 'Upcoming · 1', 'Today']);
+    expect(heads()).toEqual(['Needs you · 2', 'To fix · 1', 'Running · 2', 'Upcoming · 1', 'Today']);
   });
 
   it('shows the shared grouping: failures leave Needs you and past runs leave Upcoming', () => {
     h.activity = state(FLEET);
     render(<ActivityScreen />);
-    expect(heads()).toEqual(['Needs you · 2', 'Failing · 3', 'Running · 2', 'Upcoming · 2', 'Today']);
+    expect(heads()).toEqual(['Needs you · 2', 'To fix · 4', 'Running · 2', 'Upcoming · 2', 'Today']);
     expect(screen.queryByLabelText(/overdue/)).toBeNull();
-    expect(screen.queryByLabelText(/old failure/)).toBeNull();
+    expect(screen.getByLabelText('old failure, failed 3d ago')).toBeTruthy();
     expect(screen.queryByLabelText(/Run again/)).toBeNull();
   });
 
-  it('puts a count on every filter that has entries, speaks it, and paints Failing in danger', () => {
+  it('puts a count on every filter that has entries, speaks it, and paints To fix in danger', () => {
     h.activity = state(FLEET);
     render(<ActivityScreen />);
-    expect(chips().map((n) => n.getAttribute('aria-label'))).toEqual(['All, 9', 'Needs you, 2', 'Failing, 3', 'Running, 2', 'Upcoming, 2']);
+    expect(chips().map((n) => n.getAttribute('aria-label'))).toEqual(['All, 10', 'Needs you, 2', 'To fix, 4', 'Running, 2', 'Upcoming, 2']);
     expect(ACTIVITY_FILTERS).toHaveLength(5);
     const count = (name) => [...chip(name).querySelectorAll('span')].at(-1);
-    expect(style(count('Failing')).color).toBe('#b73737');
+    expect(style(count('To fix')).color).toBe('#b73737');
     expect(style(count('Running')).color).toBe('#666');
     expect(chip('All').getAttribute('aria-selected')).toBe('true');
   });
@@ -205,7 +205,7 @@ describe('activity screen', () => {
     const kids = [...scroller.children];
     const pinned = JSON.parse(scroller.getAttribute('data-sticky'));
     expect(pinned).toHaveLength(4);
-    expect(pinned.map((i) => kids[i].textContent.split(' · ')[0])).toEqual(['Needs you', 'Failing', 'Running', 'Upcoming']);
+    expect(pinned.map((i) => kids[i].textContent.split(' · ')[0])).toEqual(['Needs you', 'To fix', 'Running', 'Upcoming']);
     expect(kids[pinned[0]].getAttribute('role')).toBe('header');
   });
 
@@ -252,23 +252,23 @@ describe('activity screen', () => {
     render(<ActivityScreen />);
     const groups = [...document.querySelectorAll('button[aria-expanded]')];
     expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
-      'builder, 1 failing job, latest 2m ago, expanded',
-      'doc, 2 failing jobs, latest 10m ago, collapsed',
+      'builder, 2 jobs to fix, latest 2m ago, expanded',
+      'doc, 2 jobs to fix, latest 10m ago, collapsed',
     ]);
     expect(screen.queryByLabelText(/^nightly sync, failed/)).not.toBeNull();
     expect(screen.queryByLabelText(/^digest, failed/)).toBeNull();
     fireEvent.click(groups[1]);
-    expect(screen.getByLabelText('doc, 2 failing jobs, latest 10m ago, expanded').getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByLabelText('doc, 2 jobs to fix, latest 10m ago, expanded').getAttribute('aria-expanded')).toBe('true');
     expect(screen.queryByLabelText(/^digest, failed/)).not.toBeNull();
     expect(screen.queryByLabelText(/^weekly labs, failed/)).not.toBeNull();
-    fireEvent.click(screen.getByLabelText(/^builder, 1 failing job/));
+    fireEvent.click(screen.getByLabelText(/^builder, 2 jobs to fix/));
     expect(screen.queryByLabelText(/^nightly sync, failed/)).toBeNull();
   });
 
   it('drops the profile prefix from a job title, puts failed in red alone and last ok only when sent', () => {
     h.activity = state(FLEET);
     render(<ActivityScreen />);
-    fireEvent.click(screen.getByLabelText(/^doc, 2 failing jobs/));
+    fireEvent.click(screen.getByLabelText(/^doc, 2 jobs to fix/));
     const digest = screen.getByLabelText('digest, failed 10m ago, last ok 2h ago');
     const meta = digest.querySelectorAll('span')[1];
     expect(meta.textContent).toBe('failed 10m ago · last ok 2h ago');
@@ -369,7 +369,7 @@ describe('retrying failed jobs', () => {
     render(<ActivityScreen />);
     const retry = screen.getByLabelText('Retry nightly sync');
     expect(style(retry)).toMatchObject({ minHeight: 44, minWidth: 44 });
-    expect(screen.getByLabelText('Retry all 3 failing jobs')).toBeTruthy();
+    expect(screen.getByLabelText('Retry all 4 failed jobs')).toBeTruthy();
     cleanup();
     h.role = 'member';
     render(<ActivityScreen />);
@@ -435,9 +435,9 @@ describe('retrying failed jobs', () => {
     h.activity = state(FLEET);
     h.confirm = vi.fn(async () => false);
     render(<ActivityScreen />);
-    fireEvent.click(screen.getByLabelText('Retry all 3 failing jobs'));
+    fireEvent.click(screen.getByLabelText('Retry all 4 failed jobs'));
     await waitFor(() => expect(h.confirm).toHaveBeenCalled());
-    expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Retry 3 jobs?', confirmLabel: 'Retry all', typed: false });
+    expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Retry 4 jobs?', confirmLabel: 'Retry all', typed: false });
     expect(h.confirm.mock.calls[0][0].body).toMatch(/one agent run per job.*costs money/);
     expect(h.call).not.toHaveBeenCalled();
   });
@@ -446,10 +446,23 @@ describe('retrying failed jobs', () => {
     h.activity = state(FLEET);
     h.confirm = vi.fn(async () => true);
     render(<ActivityScreen />);
-    fireEvent.click(screen.getByLabelText('Retry all 3 failing jobs'));
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Retrying 3 jobs', kind: 'success' }));
-    expect(h.call.mock.calls.map(([, p]) => `${p.profile}/${p.id}`)).toEqual(['builder/b1', 'doc/j3', 'doc/j2']);
+    fireEvent.click(screen.getByLabelText('Retry all 4 failed jobs'));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Retrying 4 jobs', kind: 'success' }));
+    expect(h.call.mock.calls.map(([, p]) => `${p.profile}/${p.id}`)).toEqual(['builder/b1', 'builder/b2', 'doc/j3', 'doc/j2']);
     expect(h.refresh).toHaveBeenCalled();
+  });
+
+  it('leaves a spent one-shot out of Retry all, and offers none when nothing else failed', () => {
+    const spent = { ...FLEET.scheduled[4], status: 'failed' };
+    h.activity = state({ ...FLEET, scheduled: FLEET.scheduled.map((job) => (job.job_id === 'b2' ? spent : job)) });
+    const { unmount } = render(<ActivityScreen />);
+    expect(screen.getByLabelText('Retry all 3 failed jobs')).toBeTruthy();
+    expect(heads()).toContain('To fix · 4');
+    unmount();
+    h.activity = state({ needsYou: [], running: [], scheduled: [spent] });
+    render(<ActivityScreen />);
+    expect(screen.queryByLabelText(/^Retry all/)).toBeNull();
+    expect(screen.getByLabelText(/^Retry old failure/)).toBeTruthy();
   });
 
   it('stops Retry all at the first forbidden and hides Retry', async () => {
@@ -457,7 +470,7 @@ describe('retrying failed jobs', () => {
     h.confirm = vi.fn(async () => true);
     h.call = vi.fn(async () => { throw forbidden(); });
     render(<ActivityScreen />);
-    fireEvent.click(screen.getByLabelText('Retry all 3 failing jobs'));
+    fireEvent.click(screen.getByLabelText('Retry all 4 failed jobs'));
     await waitFor(() => expect(screen.queryByLabelText(/^Retry all/)).toBeNull());
     expect(h.call).toHaveBeenCalledTimes(1);
     expect(h.toast).not.toHaveBeenCalled();
@@ -465,51 +478,48 @@ describe('retrying failed jobs', () => {
 });
 
 describe('activity rows', () => {
-  it('puts a recent failure in Needs you and times the next runs under their day', () => {
-    const [needs, , next] = activitySections(FULL, NOW);
-    expect(needs.rows.map((r) => [r.icon, r.sub, r.action])).toEqual([['triangle-alert', 'approval · 12s ago', 'Review'], ['triangle-alert', 'question · 2m ago', 'Review'], ['x', 'failed 1h ago', 'Run again']]);
-    expect(next.groups.map((g) => [g.label, g.rows.map((r) => [r.icon, r.sub])])).toEqual([
-      ['Today', [['clock', 'in 2h']]],
-      ['No fixed time', [['clock', 'not scheduled']]],
-    ]);
+  it('gives a request and a failure their own sign, line and action', () => {
+    const rows = [...FULL.needsYou.map((item) => needsYouRow(item, NOW)), failedJobRow({ ...FULL.scheduled[1], failedAt: NOW - 3600 }, NOW)];
+    expect(rows.map((r) => [r.icon, r.sub, r.action])).toEqual([['triangle-alert', 'approval · 12s ago', 'Review'], ['triangle-alert', 'question · 2m ago', 'Review'], ['x', 'failed 1h ago', 'Run again']]);
+    expect(failedJobRow({ ...FULL.scheduled[1], failedAt: null }, NOW).sub).toBe('failed');
   });
 
   it('names the default profile alpi on every kind of row, as the chat does', () => {
-    const base = { title: 'digest', job_id: 'j9', next_fire: new Date((NOW + 7200) * 1000).toISOString(), last_run_at: NOW - 3600, last_run_status: 'error' };
-    const sections = activitySections({
-      needsYou: [{ kind: 'approval', request_id: 'r9', profile: 'default', title: 'a command', ts: NOW - 5 }],
-      running: [{ kind: 'turn', profile: 'default', title: 'summary', started_at: NOW - 5, source: 'chat' }],
-      scheduled: [{ ...base, profile: 'default' }],
-    }, NOW);
-    const titles = sections.flatMap((sec) => (sec.rows ?? sec.groups.flatMap((g) => g.rows)).map((r) => r.title));
-    expect(titles.length).toBeGreaterThan(3);
-    expect(titles.every((t) => t.startsWith('alpi · '))).toBe(true);
+    const job = { profile: 'default', title: 'digest', job_id: 'j9', next_fire: new Date((NOW + 7200) * 1000).toISOString(), failedAt: NOW - 3600 };
+    const rows = [
+      needsYouRow({ kind: 'approval', request_id: 'r9', profile: 'default', title: 'a command', ts: NOW - 5 }, NOW),
+      runningRow({ kind: 'turn', profile: 'default', title: 'summary', started_at: NOW - 5, source: 'chat' }, NOW),
+      failedJobRow(job, NOW),
+      ...nextGroups([job], NOW).flatMap((g) => g.rows),
+    ];
+    expect(rows).toHaveLength(4);
+    expect(rows.every((r) => r.title.startsWith('alpi · '))).toBe(true);
   });
 
   it('groups what comes next by day with the time on the right, soonest first', () => {
     const day = 86400;
     const at = (s) => new Date((NOW + s) * 1000).toISOString();
-    const [next] = activitySections({
-      needsYou: [], running: [],
-      scheduled: [
-        { profile: 'a', job_id: 'x3', title: 'later', next_fire: at(3 * day), last_run_status: 'ok' },
-        { profile: 'a', job_id: 'x1', title: 'soon', next_fire: at(600), last_run_status: 'ok' },
-        { profile: 'a', job_id: 'x2', title: 'tomorrow', next_fire: at(day + 600), last_run_status: 'ok' },
-      ],
-    }, NOW);
-    expect(next.label).toBe('Next up · 3');
-    expect(next.groups.map((g) => [g.label, g.rows.map((r) => r.title)])).toEqual([
+    const groups = nextGroups([
+      { profile: 'a', job_id: 'x3', title: 'later', next_fire: at(3 * day), last_run_status: 'ok' },
+      { profile: 'a', job_id: 'x1', title: 'soon', next_fire: at(600), last_run_status: 'ok' },
+      { profile: 'a', job_id: 'x2', title: 'tomorrow', next_fire: at(day + 600), last_run_status: 'ok' },
+      { profile: 'a', job_id: 'x4', title: 'whenever', next_fire: null },
+    ], NOW);
+    expect(groups.map((g) => [g.label, g.rows.map((r) => r.title)])).toEqual([
       ['Today', ['a · soon']],
       ['Tomorrow', ['a · tomorrow']],
-      [next.groups[2].label, ['a · later']],
+      [groups[2].label, ['a · later']],
+      ['No fixed time', ['a · whenever']],
     ]);
-    expect(next.groups[2].label).toMatch(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
-    expect(next.groups[0].rows[0].when).toMatch(/^\d{2}:\d{2}$/);
+    expect(groups[2].label).toMatch(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
+    expect(groups[0].rows[0].when).toMatch(/^\d{2}:\d{2}$/);
   });
 
   it('says how many rows are shown when the daemon capped the list', () => {
     const scheduled = Array.from({ length: 20 }, (_, i) => ({ profile: 'a', job_id: `j${i}`, title: `job ${i}`, next_fire: new Date((NOW + 60 * (i + 1)) * 1000).toISOString(), last_run_status: 'ok' }));
-    expect(activitySections({ needsYou: [], running: [], scheduled }, NOW)[0].label).toBe('Next up · 20 shown');
+    h.activity = state({ needsYou: [], running: [], scheduled });
+    render(<ActivityScreen />);
+    expect(heads()[0]).toBe('Upcoming · 20 shown');
   });
 
   it('opens a running scheduled job on its page, never on the chat of its profile', () => {
@@ -521,8 +531,9 @@ describe('activity rows', () => {
 
   it('does not list a failed job as waiting while it runs again', () => {
     const rerun = { kind: 'turn', profile: 'doc', title: 'weekly labs', started_at: NOW - 5, source: 'schedule', job_id: 'j2' };
-    const [needs] = activitySections({ ...FULL, needsYou: [], running: [rerun] }, NOW);
-    expect(needs.key).toBe('running');
+    h.activity = state({ ...FULL, needsYou: [], running: [rerun] });
+    render(<ActivityScreen />);
+    expect(heads()).toEqual(['Running · 1', 'Upcoming · 1', 'Today']);
   });
 
   it('formats elapsed and remaining time on one scale', () => {

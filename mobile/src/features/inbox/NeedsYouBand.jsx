@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 import Animated, { withSpring } from 'react-native-reanimated';
 import { Pressable } from '../../components/Pressable';
@@ -9,7 +10,9 @@ import { useProfileSummaries } from '../../hooks/useDaemonData';
 import { useTheme } from '../../theme/ThemeContext';
 import { SURFACE_SPRING } from '../../lib/springs';
 import { useReduceMotion } from '../../lib/reduceMotion';
-import { ActivityRow, activitySections, rowOwner } from '../shell/ActivityList';
+import { ActivityRow, failedJobRow, needsYouRow, rowOwner } from '../shell/ActivityList';
+import { failedJobs } from '../../../../common/activityGroups.mjs';
+import { NEEDS_YOU, TO_FIX } from '../../../../common/attention.mjs';
 
 export const BAND_MAX = 3;
 
@@ -37,8 +40,14 @@ export function collapse(values) {
 }
 
 export function bandOf(activity, nowSec = Date.now() / 1000, max = BAND_MAX) {
-  const needs = activitySections(activity, nowSec).find((section) => section.key === 'needs');
-  return needs ? { total: needs.rows.length, rows: needs.rows.slice(0, max) } : null;
+  const needs = activity.needsYou.map((item) => needsYouRow(item, nowSec));
+  const fix = failedJobs(activity).map((job) => failedJobRow(job, nowSec));
+  const asked = needs.slice(0, fix.length && max > 1 ? max - 1 : max);
+  const groups = [
+    { id: 'needs', label: NEEDS_YOU, total: needs.length, rows: asked },
+    { id: 'fix', label: TO_FIX, total: fix.length, rows: fix.slice(0, max - asked.length) },
+  ].filter((group) => group.total > 0);
+  return groups.length ? groups : null;
 }
 
 export function NeedsYouBand({ activity, onOpen, onRun, onOpenActivity, nowSec }) {
@@ -57,21 +66,25 @@ export function NeedsYouBand({ activity, onOpen, onRun, onOpenActivity, nowSec }
       accessibilityRole="list"
       style={{ backgroundColor: colors.hover, overflow: 'hidden' }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: space.s7, paddingTop: space.s3 }}>
-        <Eyebrow color={colors.warningText ?? colors.warning} style={{ flex: 1 }}>{`Needs you · ${band.total}`}</Eyebrow>
-        {onOpenActivity ? (
-          <Pressable
-            onPress={onOpenActivity}
-            accessibilityRole="button"
-            accessibilityLabel={`Activity, ${band.total} waiting`}
-            style={{ minHeight: mobile.tap, flexDirection: 'row', alignItems: 'center', gap: space.s1, paddingHorizontal: space.s7, marginTop: -space.s3 }}
-          >
-            <Text style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.xs, color: colors.ink3 }}>Activity</Text>
-            <Icon name="chevron-right" size="xs" color={colors.ink4} />
-          </Pressable>
-        ) : null}
-      </View>
-      {band.rows.map((row) => <ActivityRow key={row.key} row={row} onPress={onOpen} onRun={onRun} who={rowOwner(row, byName)} />)}
+      {band.map((group, index) => (
+        <Fragment key={group.id}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: space.s7, paddingTop: space.s3, paddingBottom: group.rows.length ? 0 : space.s3 }}>
+            <Eyebrow color={group.id === 'needs' ? colors.warningText ?? colors.warning : colors.dangerText ?? colors.danger} style={{ flex: 1 }}>{`${group.label} · ${group.total}`}</Eyebrow>
+            {onOpenActivity && index === 0 ? (
+              <Pressable
+                onPress={onOpenActivity}
+                accessibilityRole="button"
+                accessibilityLabel={['Activity', ...band.map((g) => `${g.total} ${g.id === 'needs' ? 'waiting' : 'to fix'}`)].join(', ')}
+                style={{ minHeight: mobile.tap, flexDirection: 'row', alignItems: 'center', gap: space.s1, paddingHorizontal: space.s7, marginTop: -space.s3 }}
+              >
+                <Text style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.xs, color: colors.ink3 }}>Activity</Text>
+                <Icon name="chevron-right" size="xs" color={colors.ink4} />
+              </Pressable>
+            ) : null}
+          </View>
+          {group.rows.map((row) => <ActivityRow key={row.key} row={row} onPress={onOpen} onRun={onRun} who={rowOwner(row, byName)} />)}
+        </Fragment>
+      ))}
     </Animated.View>
   );
 }

@@ -1,3 +1,4 @@
+import { NEEDS_YOU } from "./attention.mjs";
 import { phaseOwner, runProgress } from "./pipelinePhases.mjs";
 import { WG_GAP, WG_GAP_PX, WG_ORDER } from "./workgroupMark.mjs";
 
@@ -58,7 +59,7 @@ export function workgroupMarkAccent(mark, hubAccent, accentOf) {
 }
 
 export function workgroupStatusLine(mark) {
-  const word = mark?.state === "running" ? "Working" : mark?.state === "needs" ? "Needs you" : null;
+  const word = mark?.state === "running" ? "Working" : mark?.state === "needs" ? NEEDS_YOU : null;
   if (!word) return null;
   return withOwner(mark.step ? `${word} · ${mark.step}` : word, mark.owner);
 }

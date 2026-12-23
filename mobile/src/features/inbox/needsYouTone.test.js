@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { palettes } from '../../theme/tokens';
-import { activitySections, activityTint } from '../shell/ActivityList';
+import { activityTint, needsYouRow, runningRow } from '../shell/ActivityList';
 import { stateColor } from './RowState';
 import { mixHex } from '../../../../common/color.mjs';
 vi.mock('../../components/EmptyState', async () => {
@@ -26,13 +26,8 @@ describe.each(['light', 'dark'])('needs you vs working in %s', (mode) => {
   });
 
   it('paints the activity rows apart', () => {
-    const [needs, running] = activitySections({
-      needsYou: [{ request_id: 'r1', kind: 'approval', profile: 'doc', ts: 0 }],
-      running: [{ profile: 'doc', session_id: 's1' }],
-      scheduled: [],
-    }, 0);
-    const needsTint = activityTint(needs.rows[0].tone, colors);
-    const workingTint = activityTint(running.rows[0].tone, colors);
+    const needsTint = activityTint(needsYouRow({ request_id: 'r1', kind: 'approval', profile: 'doc', ts: 0 }, 0).tone, colors);
+    const workingTint = activityTint(runningRow({ profile: 'doc', session_id: 's1' }, 0).tone, colors);
     expect(needsTint).toBe(colors.warningText);
     expect(workingTint).toBe(colors.accent);
     expect(norm(needsTint)).not.toBe(norm(workingTint));

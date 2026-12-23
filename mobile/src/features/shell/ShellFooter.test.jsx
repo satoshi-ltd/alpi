@@ -117,6 +117,13 @@ describe('ShellFooter entries', () => {
     expect(at.elevation).toBeUndefined();
   });
 
+  it('draws the Activity dot in orange, because someone waits', () => {
+    render(<ShellFooter unread={3} onNotificationsPress={() => {}} onSettingsPress={() => {}} onActivityPress={() => {}} needsYou={2} />);
+    const color = (label) => JSON.parse(screen.getByLabelText(label).querySelector('[testID="dot-anchor"]').getAttribute('data-style')).backgroundColor;
+    expect(color('Activity · 2 need you')).toBe('#e08a3c');
+    expect(color('Notifications · 3 unread')).toBe('#c00');
+  });
+
   it('draws no dot at zero unread', () => {
     render(<ShellFooter unread={0} onNotificationsPress={() => {}} onSettingsPress={() => {}} />);
     expect(bell().querySelector('[testID="dot-anchor"]')).toBeNull();
@@ -149,7 +156,7 @@ describe('ShellFooter activity entry', () => {
     expect(dot.getAttribute('pointer-events')).toBe('none');
     expect(activity(2).querySelector('[testID="badge-anchor"]')).toBeNull();
     const at = JSON.parse(dot.getAttribute('data-style'));
-    expect(at).toMatchObject({ position: 'absolute', top: -4, right: -4, backgroundColor: '#c00', width: dotScale.md, height: dotScale.md });
+    expect(at).toMatchObject({ position: 'absolute', top: -4, right: -4, backgroundColor: '#e08a3c', width: dotScale.md, height: dotScale.md });
     expect(dot.parentElement.querySelector('[data-icon]')).toBeTruthy();
     expect(activity(2).getAttribute('aria-label')).toBe('Activity · 2 need you');
     expect(activity(2).querySelector('[data-icon]').getAttribute('data-color')).toBe('#333');

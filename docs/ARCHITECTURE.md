@@ -1107,7 +1107,7 @@ Verb namespaces in current shape:
   row's state (see Mark states below): paused draws the dashed neutral outline with no fill and a profile without a provider reads
   needs; on the phone the whole roster reads offline (the flat still mark at 30 % opacity) while the active
   connection is offline, disabled, auth-failed or rate-limited; the desktop leaves the marks alone for an outage, because its
-  banner owns the offline state. Such rows stay openable, a paused name in a header reads in grey, and a stale working state is dropped. From `host.activity.list` a row reads needs you over failed (a job whose last run failed in the last day) over working, and a failed job whose `job_id` has a running turn again reads working. The daemon lists the default profile first, and both clients keep it there: `common/rosterOrder.mjs` splits it
+  banner owns the offline state. Such rows stay openable, a paused name in a header reads in grey, and a stale working state is dropped. From `host.activity.list` a row reads needs you over failed (a job whose last run failed, however long ago) over working, and a failed job whose `job_id` has a running turn again reads working. The daemon lists the default profile first, and both clients keep it there: `common/rosterOrder.mjs` splits it
   (`is_default` or the name `default`) out of the list, and the desktop sidebar, the phone roster and the Fold draw it as the
   unlabelled first row above Pinned, dimmed when paused or without a provider, never pinnable (a stored `default` pin is
   ignored), never behind *Show N more*, kept under a filter only when it matches like any other row (the desktop checks its
@@ -1526,7 +1526,7 @@ enforced limit and is never listed: `file`, `used`, `limit`, `pct`, `over`), `sk
 lint, or is inactive because what it requires is missing: `name`, `category`,
 `problem` = `lint|missing`, `message`), `schedules` (a job whose last run
 failed and is not paused: `id`, `title`, `message`, `at`, `last_ok_at`), plus
-`counts` and `total`. `alpi/attention.py` computes it; the scheduler's tick and
+`counts` and `total`. Clients and the console call every item of it To fix. `alpi/attention.py` computes it; the scheduler's tick and
 `host.profile.memory_write` reconcile it against `<home>/attention.json`, emit
 `attention.changed` when the set changes and file one `warning` output for each
 memory or skill item the first time it is flagged, and again only after it
@@ -1887,7 +1887,7 @@ hand, `design/drift.py` fails when they drift). Both clients, the site and the i
   (desktop chat header meta, workgroups page status, the sidebar tip; the Status row of the details the phone's workgroup header opens). The workgroup list
   (`host.workgroups.list` with `include_pipeline_status`) sends `pipeline_phase` for `running`, `between` and `blocked`, so the
   workgroups page reads "Needs you · <phase> · @owner" on a blocked row, with its own warning dot; a failed task keeps the
-  danger dot and "Needs attention".
+  danger dot and reads "Failed", under To fix.
 - **Names**: a profile name is solid Bricolage Grotesque 800 at -0.04em in `nameTone(accent, ground)` from `common/name.mjs`: the
   accent one OKLCH step darker on a light ground and lighter on a dark one, nudged until it reads at 4.5:1 (desktop `.ds-name`
   with `lib/nameVars.js`, mobile `theme/name.js`). A workgroup's name in a title (the chat header and the settings hero on
@@ -2076,10 +2076,10 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
     main window's own activity, each other one read with `host.activity.list` and
     profile summaries (on its `activity.changed` events after a short wait, and
     every five minutes as a backstop; a member connection counts for needs you
-    and running, never for schedules or failing). The snapshot holds state, counts
+    and running, never for schedules or failed jobs). The snapshot holds state, counts
     summed over the connections, the first four needs-you rows (profile, shape,
     accent, a deeplink for an approval or a clarification on its own connection),
-    failing jobs, the first four running turns (profile, shape, accent, title,
+    failed jobs, the first four running turns (profile, shape, accent, title,
     start time and a deeplink: `chat` to the session, `workgroup` to a pipeline,
     `profile` for a scheduled run), the next three scheduled jobs merged by time
     (each with a `settings/schedules` deeplink), unread, update and
@@ -2091,19 +2091,19 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   - *States.* Heading and rows come from `trayModel.js`. The state, the icon
     and the counts follow the sum over every connection read, while the active
     connection's own link (offline, starting, connecting) still wins. The header is
-    Twin at 40 px wearing the state (needs you → needs, running → working, failing →
+    Twin at 40 px wearing the state (needs you → needs, running → working, jobs to fix →
     failed, offline → offline, starting and connecting → busy, else idle), a 20 px
     title (`Abby needs you` or `N need you`, `Reviewer is working` or `N working`,
-    `N jobs failing`, `All quiet`) and a 14 px summary of what the title does not
+    `N jobs to fix`, `All quiet`) and a 14 px summary of what the title does not
     say: the running count or the kinds of request when something needs you, else
     `Nothing needs you`, then `next in 2h` (under six hours, `next due now` when it is
     under a minute away or overdue), `next at <clock>`, `next tomorrow` or
     `next <weekday>` from the first scheduled job; an admin with
     nothing scheduled reads `Nothing needs you, nothing scheduled`, a member never
     gets that claim. Sections come in a fixed order, each always labelled, within a
-    budget of five lines (rows, the failing banner and every `N more` line count):
-    `Needs you` (up to four rows with Review), the failing jobs
-    as a danger-tinted banner (`N jobs failed in 24 h` over the profiles, opening
+    budget of five lines (rows, the failed-jobs banner and every `N more` line count):
+    `Needs you` (up to four rows with Review), the failed jobs
+    as a danger-tinted banner (`N jobs failed` over the profiles, opening
     alpi), `Running` (a row per turn opening the session, workgroup or profile), then
     the next scheduled jobs grouped by day (`Later today`, `Tomorrow`, the short
     weekday), up to three, two beside running, each opening its schedule. A row is
@@ -2364,6 +2364,15 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   but the daemon won't be listening on it — clients should compare
   `host_in_use` against `candidates` to detect this and warn.
 
+- **Needs you means someone waits for the owner's answer; To fix means something broke and nobody waits.** The words and
+  the rule live once, in `common/attention.mjs` (`NEEDS_YOU`, `TO_FIX`, `jobFailed`), and the console follows them. Needs you,
+  in orange, counts approvals and questions, and in the workgroup list the workgroups blocked on the owner. To fix, in red,
+  counts failed jobs and workgroup runs, skills that do not load, memory near or over its limit and unread error or warning
+  notifications. A wait that only the machine can end (queued, connecting) is grey; a
+  connection that is rate-limited or refused keeps its warning dot. A job that runs again leaves To fix in
+  Activity, the band, the roster, the tray and the Schedule list; the profile's attention counts keep it until it runs well. The phone's band over the roster shows
+  both groups, three rows in all, with at least one row for To fix when there is something to fix (one row and both counts on a short
+  screen or at large text). Blocked workgroups are not in `host.activity.list`, so Activity does not count them.
 - **`host.activity.list` is the one "what needs me / what is running" read.**
   Schedule list/detail views identify a running job by `(profile, job_id)`, show `running`
   and the elapsed time, and disable another Run now while it runs. Desktop holds a just-accepted
@@ -2371,15 +2380,15 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   pending state. Reopening a job reads current activity, and a job row in Activity opens its
   schedule detail rather than an empty chat. Older daemons without Activity retain schedule controls.
   Both clients draw Activity with `common/activityGroups.mjs`, the one grouping: counts and filters
-  (All, Needs you, Failing, Running, Upcoming), where a chip shows only while its count is above zero
+  (All, Needs you, To fix, Running, Upcoming), where a chip shows only while its count is above zero
   or it is the current filter and the whole row is absent when at most one kind has entries; when
-  nothing needs you or fails, one quiet line says so and names the next run; failing jobs (an error
-  in the last 24 hours, not re-running) grouped per profile with the first group open; Upcoming lists
+  nothing needs you or is to fix, one quiet line says so and names the next run; To fix (`failedJobs`: an enabled job
+  whose last run failed, until it runs well or is paused, and out of the list while it runs again) grouped per profile with the first group open; Upcoming lists
   only future runs, grouped under the viewer's local day (`groupByDay`), the first ten showing and
   the rest behind Show more (`capDays`), and on desktop each run is one 32 px line with the clock
   first and the profile as a trailing tag;
   section eyebrows stay sticky; red marks only the failed time and `last ok` shows when the daemon
-  sends `last_ok_at`. Retry and Retry all (confirmed) fire `host.schedule.fire`, are admin-only and
+  sends `last_ok_at`. Retry and Retry all (confirmed; it leaves out spent one-shots, which only their own Retry runs) fire `host.schedule.fire`, are admin-only and
   hide for members, `forbidden` and `-32601`. Desktop shows it as a 520 px float (Open and Retry
   on row hover and focus); the phone as a full page and the fold as the detail pane (Retry per job).
   The phone's Home band keeps its own list of recent failures with Run again.
@@ -2388,7 +2397,7 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   `alpi/host/activity.py` — engine turns, workgroup dispatch in
   `service._dispatch_workgroup_turn`, scheduler fires via `scheduled_run` — plus
   `workgroup` pipeline rows from the cached fold, each with `hub_id`, while the pipeline is running or between phases; a blocked
-  pipeline is not a running row) and `scheduled` (admin-only; each row carries `status`, `next_fire`, `last_run_at`, `last_run_status` and `last_ok_at`).
+  pipeline is not a running row) and `scheduled` (admin-only; every failed job up to 100, then the next 20 of the rest; each row carries `status`, `next_fire`, `last_run_at`, `last_run_status` and `last_ok_at`).
   A workgroup seen from both its hub and a member profile is one row, the hub's, chosen among the
   profiles the caller's `ConnectionContext.profile_scope` allows, so a caller limited to the
   member profile keeps the member's row. It reads memory and stat-keyed caches only, because
@@ -2551,7 +2560,7 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   never following the pointer), the default profile the first tile; then 40 px
   rows with 24 px marks and 15 px names under 14 px sentence-case section labels; the footer holds Settings, notifications,
   Activity, Search (it opens the palette, ⌘K in its tooltip), the theme button and the version, all 32 px round icon
-  buttons, the bell and Activity showing a plain 8 px danger dot. App shortcuts answer ⌘ alone on macOS and Ctrl alone on
+  buttons, the bell showing a plain 8 px danger dot and Activity an orange one. App shortcuts answer ⌘ alone on macOS and Ctrl alone on
   Windows and Linux, where labels read `Ctrl+K` or `Ctrl+Shift+N` (`lib/platform.js`); send on Enter and zoom answer
   either key everywhere. The chat header is
   56 px under the 38 px titlebar band (`--titlebar-h`), level with the connection switcher, its items centred on one line
@@ -2566,8 +2575,8 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   details (the audit log keeps its one-line note behind the chevron): the bar runs the whole pane on `--pane-pad-x` like
   every page, and the search and the table sit in one centred column the width of the table (`--stream-max` + 200 px; the
   settings forms keep the left edge beside their rail). The workgroups list counts the whole set on its filter
-  (`common/workgroupList.mjs`: All, Working with needs-you and needs-attention in it, Queued, Paused), a zero segment
-  disabled unless it is on; in All the rows fall under Needs you, Working, Queued, Idle and Paused with their counts, a
+  (`common/workgroupList.mjs`: All, Working with needs-you and failed in it, Queued, Paused), a zero segment
+  disabled unless it is on; in All the rows fall under Needs you, To fix, Working, Queued, Idle and Paused with their counts, a
   status keeps its whole label (an ellipsis and a title past the column) while the note gives way first, and an idle row
   shows only its note. Connections names each column once (Last seen, Sessions, 14-day spend), its rows are 60 px, the
   toolbar reads paired and connected (N of M while a search narrows it) and the table ends in a total row of sessions and
@@ -2590,13 +2599,13 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   and no eyebrow, icon or rule. The roster leads with the default profile and pinned profiles
   as 48 px tiles with names under them (three equal columns, as on desktop), then 64 px rows with 40 px marks, a 15 px name and a 14 px preview; a
   workgroup's preview is its status line from `common/workgroupList.mjs` ("Working · build · @pixel", "Queued · #2", "Needs you"
-  in the warning ink, "Needs attention" in the danger ink), an idle one's its pipeline note, else its last post or briefing; a
+  in the warning ink, "Failed" in the danger ink), an idle one's its pipeline note, else its last post or briefing; a
   workgroup the pipeline calls idle but the activity feed sees working counts as Working, named by the feed's phase and its
   owner (`withActivity` in `lib/roster.js`). With more than five workgroups and no search, the Workgroups section of the roster (phone and
   fold sidebar) lists every workgroup that needs the user, works or is queued (by queue position), fills up to five rows with the
   most recent of the rest and ends in an All workgroups row with the full count; with five or fewer, or a search, it lists them all
   in roster order. All workgroups opens `/workgroups`, a page the fold's detail pane holds like Activity: search, the four desktop filters as a
-  `Segmented` with the whole set's count on each (a zero segment disabled unless on), and in All the rows under Needs you, Working,
+  `Segmented` with the whole set's count on each (a zero segment disabled unless on), and in All the rows under Needs you, To fix, Working,
   Queued, Idle and Paused with their counts, two-line rows even on the fold; the chat header of a ready profile
   is one 56 pt row: Back at the left, the profile chip centred between two 88 pt side columns (the mark at 28, the name at 20
   and a chevron, 44 pt high, pill radius), Sessions and More at the right (a read-aloud wave sits beside the chip), and no model line; a tap on the chip opens a popover

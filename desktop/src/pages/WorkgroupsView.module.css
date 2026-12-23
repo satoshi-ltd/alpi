@@ -17,6 +17,7 @@
 .groupHead { min-height: var(--ctl-32); margin-top: var(--sp-16); padding: 0 var(--sp-12); display: flex; align-items: center; gap: var(--sp-8); color: var(--ink-3); font-family: var(--font-sans); font-size: var(--eyebrow-size); font-weight: var(--fw-medium); letter-spacing: var(--eyebrow-tracking); }
 .rows > :first-child .groupHead { margin-top: var(--sp-4); }
 .groupNeeds { color: var(--c-warning-text); }
+.groupFix { color: var(--c-danger-text); }
 .groupCount { color: var(--ink-3); font-weight: var(--fw-regular); }
 .row { min-height: var(--ctl-40); border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .row:hover { background: var(--hover); }
@@ -29,7 +30,6 @@
 .statusNote { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-family: var(--font-sans); font-size: var(--text-meta); }
 .dot { width: var(--dot-md); height: var(--dot-md); border-radius: 50%; background: var(--ink-4); flex-shrink: 0; }
 .status_active > .dot { background: var(--c-success); }
-.status_queued > .dot { background: var(--c-warning); }
 .status_error > .dot { background: var(--c-danger); }
 .status_needs { color: var(--c-warning-text); }
 .status_needs > .dot { background: var(--c-warning); }

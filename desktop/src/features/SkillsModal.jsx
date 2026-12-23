@@ -13,7 +13,7 @@ import { useSettled } from "../hooks/useSettled.js";
 import { PROFILE_PANELS } from "../lib/profilePanels.js";
 import { SkeletonReader, SkeletonRows } from "../primitives/Skeleton.jsx";
 import styles from "./SkillsModal.module.css";
-import { skillBanner, skillItem, skillWord } from "../../../common/attention.mjs";
+import { TO_FIX, skillBanner, skillItem, skillWord } from "../../../common/attention.mjs";
 import { EMPTY } from "../../../common/emptyCopy.mjs";
 import { skillFileIcon } from "../../../common/fileKind.mjs";
 import { factLabel, sizeLabel, skillMeta } from "../../../common/panelRow.mjs";
@@ -252,7 +252,7 @@ export function SkillsPanel({ open = true, profile, connectionId, owner = null, 
         <>
         {needs.length ? (
           <>
-            <Eyebrow as="li" className={shell.groupHeader} role="presentation">{`Needs you · ${needs.length}`}</Eyebrow>
+            <Eyebrow as="li" className={shell.groupHeader} role="presentation">{`${TO_FIX} · ${needs.length}`}</Eyebrow>
             {needs.map((s) => (
               <SkillRow
                 key={`${s.category || ""}/${s.name}`}

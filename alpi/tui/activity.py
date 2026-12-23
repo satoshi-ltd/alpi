@@ -9,7 +9,7 @@ from textual.app import ComposeResult
 from textual.containers import VerticalScroll
 from textual.widgets import OptionList, Static
 
-from alpi import parked
+from alpi import attention, parked
 from alpi.tui import host_client
 from alpi.tui.screens import _LIST_PANEL_CSS, ApprovalPanel, ClarificationPanel, FloatingPanel, fmt_remaining
 
@@ -92,6 +92,11 @@ def running_line(item: dict) -> str:
     return f"{profile} · {title} · {source}" + (f" · {ago}" if ago else "")
 
 
+def failed_line(item: dict) -> str:
+    ago = _ago(item.get("last_run_at"))
+    return f"{item.get('profile') or ''} · {item.get('title') or item.get('job_id') or 'job'} · failed" + (f" {ago} ago" if ago else "") + (f" · next {_when(item['next_fire'])}" if item.get("next_fire") else "")
+
+
 def scheduled_line(item: dict) -> str:
     if item.get("status") in ("failed", "done"):
         return f"{item.get('profile') or ''} · {item.get('title') or item.get('job_id') or 'job'} · one-shot {item['status']}"
@@ -146,12 +151,13 @@ class ActivityPanel(FloatingPanel):
         needs = [n for n in data.get("needs_you") or [] if isinstance(n, dict)]
         running = [r for r in data.get("running") or [] if isinstance(r, dict)]
         rows = [s for s in data.get("scheduled") or [] if isinstance(s, dict)]
+        failed = attention.failed_jobs(data)
+        rows = [s for s in rows if s not in failed]
         scheduled = [s for s in rows if s.get("status") not in ("failed", "done")]
-        ended = [s for s in rows if s.get("status") in ("failed", "done")]
-        failed = sum(1 for s in ended if s.get("status") == "failed")
+        ended = [s for s in rows if s.get("status") == "done"]
         self._show_message(
-            f"{len(needs)} need you · {len(running)} running · {len(scheduled)} scheduled"
-            + (f" · {failed} failed one-shot" if failed else "")
+            f"{len(needs)} need you · " + (f"{len(failed)} to fix · " if failed else "")
+            + f"{len(running)} running · {len(scheduled)} scheduled"
         )
         body = self.query_one("#activity-body", VerticalScroll)
         await body.remove_children()
@@ -168,6 +174,9 @@ class ActivityPanel(FloatingPanel):
                                       id="activity-needs", compact=True))
         else:
             widgets.append(Static("nothing waits on you", classes="entry-desc"))
+        if failed:
+            widgets.append(Static("to fix", classes="help-section"))
+            widgets.extend(Static(failed_line(j), classes="list-row") for j in failed)
         widgets.append(Static("running", classes="help-section"))
         widgets.extend(Static(running_line(r), classes="list-row") for r in running)
         if not running:

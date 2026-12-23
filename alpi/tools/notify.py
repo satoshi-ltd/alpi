@@ -44,7 +44,7 @@ class Notify(Tool):
                 "type": "string",
                 "description": (
                     "info | warning | error (default: info). warning and error pin "
-                    "the notification under Needs you until it is read: set them "
+                    "the notification under To fix until it is read: set them "
                     "only when the owner has to act."
                 ),
                 "default": "info",

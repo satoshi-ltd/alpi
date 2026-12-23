@@ -89,7 +89,7 @@ export default function OutputsScreen() {
   const items = useMemo(
     () => groups.flatMap((g) => [
       { kind: 'header', key: `h:${g.id}`, label: g.label },
-      ...g.rows.map((row) => ({ kind: 'row', key: notificationKey(row), row, pinned: g.id === 'needs' })),
+      ...g.rows.map((row) => ({ kind: 'row', key: notificationKey(row), row, pinned: g.id === 'fix' })),
     ]),
     [groups],
   );

@@ -553,8 +553,8 @@ def m_count_badge(n, tone="danger", ring=None):
             f'color: {fg}; font-family: {BADGE_FONT}; font-weight: {BADGE["weight"]}; font-size: 12px; line-height: {size}px; text-align: center; box-sizing: border-box; white-space: nowrap">{n}</span>')
 
 
-def m_bell_dot():
-    return '<span style="position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 999px; background: #c14545"></span>'
+def m_bell_dot(color="#c14545"):
+    return f'<span style="position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 999px; background: {color}"></span>'
 
 
 def m_glyph(kind, color, name="", unfolded=False, outlined=False, working=False, phases=None, px=24):
@@ -633,7 +633,7 @@ def m_roster(selected="doc", compact=True, wg_selected=False, offline=False, til
     return f'{m_tiles(compact) if tiles else ""}{m_roster_label("Profiles", True, gutter)}{rows}{m_roster_label("Workgroups", True, gutter)}{wgs}'
 
 
-CONN_STATUS = {"online": ("online", "#3fb37a", "#217a45"), "offline": ("offline · retrying…", "#c14545", "#b73737"), "connecting": ("connecting…", "#e08a3c", "#b3470e"),
+CONN_STATUS = {"online": ("online", "#3fb37a", "#217a45"), "offline": ("offline · retrying…", "#c14545", "#b73737"), "connecting": ("connecting…", "#6b6b6b", "#6b6b6b"),
                "auth-failed": ("sign-in failed", "#c14545", "#b73737"), "disabled": ("disabled", "#6b6b6b", "#6b6b6b"), "ended": ("ended", "#6b6b6b", "#6b6b6b")}
 
 
@@ -657,7 +657,7 @@ def m_shell_footer(ring="#f6f6f6", border=False, icons_only=False):
     entry = lambda icon, label, aria: (f'<span role="button" aria-label="{aria}" style="{"width: 40px" if icons_only else "flex: 1"}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0; border-radius: 999px">'
                                        f'{icon}{caption(label)}</span>')
     bell = wrap + mi("role:notifications", 24 if not icons_only else 20, "#454545") + m_bell_dot() + "</span>"
-    activity = wrap + mi("role:activity", 24 if not icons_only else 20, "#454545") + m_bell_dot() + "</span>"
+    activity = wrap + mi("role:activity", 24 if not icons_only else 20, "#454545") + m_bell_dot("#e08a3c") + "</span>"
     pane_extra = (entry(mi("search", 20, "#454545"), "", "Filter profiles and workgroups") + entry(mi("sun-moon", 20, "#454545"), "", "Theme: System")) if icons_only else ""
     version = f'<span style="flex: 1; min-width: 0; display: flex; justify-content: flex-end; padding-right: 10px; font-size: 12px; font-weight: 500; color: #6b6b6b; white-space: nowrap">{app_version("mobile")}</span>' if icons_only else ""
     return (f'<div style="min-height: {44 if icons_only else 64}px; padding: {"0 8px" if icons_only else "8px 8px 12px"}; display: flex; align-items: center">'

@@ -128,10 +128,10 @@ describe('schedule list as the board draws it', () => {
   beforeEach(() => { h.params = { id: 'abby' }; h.jobs = fleet; h.att = null; });
   afterEach(() => { h.jobs = base; h.att = null; });
 
-  it('groups under Needs you, Active and Paused with counts, in that order', () => {
+  it('groups under To fix, Active and Paused with counts, in that order', () => {
     const { container } = render(<ScheduleList />);
     const headings = [...container.querySelectorAll('h2')].map((n) => n.textContent);
-    expect(headings).toEqual(['Needs you · 1', 'Active · 2', 'Paused · 1']);
+    expect(headings).toEqual(['To fix · 1', 'Active · 2', 'Paused · 1']);
   });
 
   it('shows title, one-line description and the next run, never a cron string', () => {
@@ -190,7 +190,7 @@ describe('schedule job page as the board draws it', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/^Last run failed \| smtp refused\. It has not succeeded yet\./);
     page.unmount();
     const list = render(<ScheduleList />);
-    expect([...list.container.querySelectorAll('h2')].map((n) => n.textContent)).toEqual(['Needs you · 1']);
+    expect([...list.container.querySelectorAll('h2')].map((n) => n.textContent)).toEqual(['To fix · 1']);
   });
 
   it('omits ABOUT without a description and shows no banner for a healthy job', () => {

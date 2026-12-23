@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.20.16 — 2026-12-23 — what waits for you is apart from what broke
+
+- `alpi activity` and the console list failed jobs under To fix, apart from Needs you, until each one runs well or is paused.
+- `host.activity.list` sends every failed job, up to 100, beside the next 20 runs, so failures no longer push the next runs out.
+- `alpi status`, `alpi profile show` and the daily notice say to fix for skills, memory and jobs with a problem.
+
 ## v0.20.15 — 2026-12-23 — an approval covers one profile, and you can take it back
 
 - Stopping the question for a kind of command, until alpi restarts or from now on, covers only the profile that asked. Until alpi restarts used to reach every profile.

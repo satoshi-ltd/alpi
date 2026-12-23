@@ -19,7 +19,7 @@ describe("workgroup list", () => {
     expect(state({ pipeline_status: "queued", queue_position: 12 })).toEqual({ id: "queued", label: "Queued · #12" });
     expect(state({ pipeline_status: "blocked" }).id).toBe("needs");
     expect(state({ pipeline_status: "running", pipeline_phase: "build", phase_map: { build: { owner: "@pixel" } } })).toEqual({ id: "active", label: "Working · build · @pixel" });
-    expect(state({}, { task: { state: "error" } })).toEqual({ id: "error", label: "Needs attention" });
+    expect(state({}, { task: { state: "error" } })).toEqual({ id: "error", label: "Failed" });
     expect(state({}, { busy: true }).id).toBe("active");
     expect(state({}, { run: { phase: "build", phasesDone: 1, phasesTotal: 3 } })).toEqual({ id: "active", label: "Working · build" });
     expect(state({}, { task: { state: "open", slug: "assets" } })).toEqual({ id: "active", label: "Working" });
@@ -27,9 +27,9 @@ describe("workgroup list", () => {
     expect(state({ pipeline_status: "completed" }).id).toBe("idle");
   });
 
-  it("says how many work and how many wait for the owner, never the two as one number", () => {
-    expect(workgroupSummaryLine(["needs", "error", "idle"])).toBe("3 · 0 working · 2 need you");
-    expect(workgroupSummaryLine(["active", "needs", "error", "queued", "idle", "idle", "paused"])).toBe("7 · 1 working · 2 need you");
+  it("says how many work and how many wait for the owner and how many failed, never as one number", () => {
+    expect(workgroupSummaryLine(["needs", "error", "idle"])).toBe("3 · 0 working · 1 needs you · 1 to fix");
+    expect(workgroupSummaryLine(["active", "needs", "error", "queued", "idle", "idle", "paused"])).toBe("7 · 1 working · 1 needs you · 1 to fix");
     expect(workgroupSummaryLine(["active", "active", "needs"])).toBe("3 · 2 working · 1 needs you");
     expect(workgroupSummaryLine(["active", "idle"])).toBe("2 · 1 working");
     expect(workgroupSummaryLine([])).toBe("0 · 0 working");
@@ -37,7 +37,7 @@ describe("workgroup list", () => {
     expect(noMatchLine("active", "")).toBe("No active workgroups right now.");
   });
 
-  it("counts every filter over the whole set, with needs you and attention under Active", () => {
+  it("counts every filter over the whole set, with needs you and failed under Active", () => {
     expect(filterCounts(["active", "needs", "error", "queued", "idle", "idle", "paused"])).toEqual({ all: 7, active: 3, queued: 1, paused: 1 });
     expect(filterCounts(Array(59).fill("idle"))).toEqual({ all: 59, active: 0, queued: 0, paused: 0 });
     expect(inFilter("needs", "active")).toBe(true);
@@ -47,8 +47,8 @@ describe("workgroup list", () => {
   it("groups rows in the table's order and drops the empty groups", () => {
     const rows = ["idle", "queued", "error", "active", "paused", "needs"].map((id, i) => ({ key: i, state: { id } }));
     const groups = groupWorkgroupRows(rows);
-    expect(groups.map((g) => g.label)).toEqual(["Needs you", "Working", "Queued", "Idle", "Paused"]);
-    expect(groups[0].rows.map((r) => r.state.id)).toEqual(["error", "needs"]);
+    expect(groups.map((g) => g.label)).toEqual(["Needs you", "To fix", "Working", "Queued", "Idle", "Paused"]);
+    expect(groups.slice(0, 2).map((g) => g.rows.map((r) => r.state.id))).toEqual([["needs"], ["error"]]);
     expect(groupWorkgroupRows([{ state: { id: "idle" } }]).map((g) => g.id)).toEqual(["idle"]);
   });
 

@@ -1,0 +1,86 @@
+{
+  "now": 1766484000,
+  "activity": {
+    "needs_you": [
+      {
+        "kind": "approval",
+        "request_id": "r1",
+        "profile": "abby",
+        "title": "rm -rf build",
+        "ts": 1766483880,
+        "timeout_s": 60
+      },
+      {
+        "kind": "clarification",
+        "request_id": "q1",
+        "profile": "doc",
+        "title": "Which lab?",
+        "ts": 1766483940,
+        "timeout_s": 300
+      }
+    ],
+    "running": [
+      {
+        "kind": "turn",
+        "profile": "clonara",
+        "job_id": "again",
+        "title": "Again",
+        "source": "schedule",
+        "started_at": 1766483970
+      }
+    ],
+    "scheduled": [
+      {
+        "profile": "clonara",
+        "job_id": "fresh",
+        "title": "Fresh",
+        "status": "scheduled",
+        "next_fire": "2099-01-01T08:00:00+00:00",
+        "last_run_at": 1766483400,
+        "last_run_status": "error"
+      },
+      {
+        "profile": "clonara",
+        "job_id": "old",
+        "title": "Old",
+        "status": "scheduled",
+        "next_fire": "2099-01-01T09:00:00+00:00",
+        "last_run_at": 1763892000,
+        "last_run_status": "error"
+      },
+      {
+        "profile": "clonara",
+        "job_id": "spent",
+        "title": "Spent",
+        "status": "failed",
+        "next_fire": null,
+        "last_run_at": 1766224800,
+        "last_run_status": "error"
+      },
+      {
+        "profile": "clonara",
+        "job_id": "again",
+        "title": "Again",
+        "status": "scheduled",
+        "next_fire": "2099-01-01T10:00:00+00:00",
+        "last_run_at": 1766483100,
+        "last_run_status": "error"
+      },
+      {
+        "profile": "doc",
+        "job_id": "fine",
+        "title": "Fine",
+        "status": "scheduled",
+        "next_fire": "2099-01-01T11:00:00+00:00",
+        "last_run_at": 1766483940,
+        "last_run_status": "ok"
+      }
+    ]
+  },
+  "needs_you": 2,
+  "to_fix": [
+    "fresh",
+    "spent",
+    "old"
+  ]
+}

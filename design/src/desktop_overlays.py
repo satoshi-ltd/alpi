@@ -274,7 +274,7 @@ def activity_chip(label, count, on=False, danger=False):
 
 
 def activity_filters(counts, current="all"):
-    items = (("all", "All"), ("needs", "Needs you"), ("failing", "Failing"), ("running", "Running"), ("upcoming", "Upcoming"))
+    items = (("all", "All"), ("needs", "Needs you"), ("failing", "To fix"), ("running", "Running"), ("upcoming", "Upcoming"))
     chips = "".join(activity_chip(label, counts[k], k == current, k == "failing" and counts[k] > 0) for k, label in items)
     return f'<div role="radiogroup" aria-label="Filter activity" style="display: flex; gap: 8px; padding: 4px 20px 8px; overflow: hidden">{chips}</div>'
 
@@ -323,7 +323,7 @@ def activity_panel_shell():
         activity_row(glyph("doc", DOC_ACCENT), "Which lab should I book with?", "doc · question · just now", "warning", review)], first=True)
     sentinel = (activity_row(None, "PR review", failed("19m ago", "1d ago"), None, actions, nested=True, hover=True)
                 + activity_row(None, "Project learning", failed("8h ago", "1d ago"), None, "", nested=True))
-    failing = activity_group("Failing · 3", [
+    failing = activity_group("To fix · 3", [
         activity_fail_head("sentinel", "#3b6fe0", 2, "19m ago", True, sentinel),
         activity_fail_head("clonara", "#f05940", 1, "3h ago", False)], right=button("Retry all", "secondary", "sm"))
     running = activity_group("Running · 2", [
@@ -382,9 +382,9 @@ def desktop_overlays():
     from approval_parts import dialog, live_form, paused_form
     body = (f'<div style="padding: 28px 32px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box">'
             f'<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 20px; font-weight: 600; letter-spacing: -0.018em">Desktop overlays</span>'
-            f'<span style="font-size: 15px; color: {INK3}; max-width: 900px; line-height: 1.5">Palette, Activity and shortcuts share one Scrim and PanelShell; Activity opens on counts and filters, groups the failing jobs per profile (the first group open, Open and Retry on the hovered row, Retry all for admins), keeps Running and Upcoming apart and its eyebrows sticky; shortcuts render as KeyHint chips everywhere. Modals, dropdowns and menus register on useOverlay so Escape, focus and layering behave the same.</span></div>'
+            f'<span style="font-size: 15px; color: {INK3}; max-width: 900px; line-height: 1.5">Palette, Activity and shortcuts share one Scrim and PanelShell; Activity opens on counts and filters, keeps what waits for an answer (Needs you) apart from what broke (To fix: every failed job until it runs well or is paused, grouped per profile ; the first group open, Open and Retry on the hovered row, Retry all for admins), keeps Running and Upcoming apart and its eyebrows sticky; shortcuts render as KeyHint chips everywhere. Modals, dropdowns and menus register on useOverlay so Escape, focus and layering behave the same.</span></div>'
             f'<div style="display: flex; gap: 16px">{scrim_frame("Command palette ⌘K · New session first, recent sessions below", palette_idle(), 600, 400)}{scrim_frame("Command palette · a query searches profiles, workgroups and sessions", palette_search(), 600, 400)}</div>'
-            f'<div style="display: flex; gap: 16px">{scrim_frame("Activity ⌘J · filters, failing jobs per profile, running, upcoming", activity_panel_shell(), 540, 700)}{scrim_frame("Keyboard shortcuts ⌘/", shortcuts_shell(), 680, 700)}</div>'
+            f'<div style="display: flex; gap: 16px">{scrim_frame("Activity ⌘J · filters, jobs to fix per profile, running, upcoming", activity_panel_shell(), 540, 700)}{scrim_frame("Keyboard shortcuts ⌘/", shortcuts_shell(), 680, 700)}</div>'
             f'<div style="display: flex; gap: 16px">{scrim_frame("Activity ⌘J · nothing running: Twin idle above the line, once an answer has landed", activity_empty_shell(), 540, 340)}</div>'
             f'<div style="display: flex; gap: 16px">{scrim_frame("Notifications ⌘O · inbox zero: Twin done above the line, in the browse window", notifications_empty_shell(), 760, 440)}</div>'
             f'<div style="display: flex; gap: 16px">{edit_connection_panel()}{dropdown_panel()}</div>'

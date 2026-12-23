@@ -1048,13 +1048,13 @@ describe('ProfileSettings attention', () => {
     expect(screen.getByText('2 over their limit')).toBeTruthy();
     expect(screen.getByText('1 failed')).toBeTruthy();
     const pill = (label) => document.querySelector(`[accessibilitylabel="${label}"]`)?.textContent;
-    expect(pill('1 skill needs you')).toBe('1');
-    expect(pill('2 files need you')).toBe('2');
-    expect(pill('1 job needs you')).toBe('1');
+    expect(pill('1 skill to fix')).toBe('1');
+    expect(pill('2 files to fix')).toBe('2');
+    expect(pill('1 job to fix')).toBe('1');
     expect(screen.getByText('native callable functions')).toBeTruthy();
     expect(screen.getByText('view')).toBeTruthy();
     const spoken = [...document.querySelectorAll('[data-spoken]')].map((n) => n.getAttribute('data-spoken'));
-    expect(spoken).toEqual(expect.arrayContaining(['1 skill needs you, 5', '2 files need you, 3 files', '1 job needs you, 4']));
+    expect(spoken).toEqual(expect.arrayContaining(['1 skill to fix, 5', '2 files to fix, 3 files', '1 job to fix, 4']));
   });
 
   it('keeps today\'s rows when the daemon does not know the verb', async () => {
@@ -1064,13 +1064,13 @@ describe('ProfileSettings attention', () => {
     await waitFor(() => expect(call.mock.calls.some(([m]) => m === 'host.profile.attention')).toBe(true));
     expect(screen.getByText('User · memory · agent')).toBeTruthy();
     expect(screen.getByText('disable · fire · delete · add new')).toBeTruthy();
-    expect(document.querySelector('[accessibilitylabel*="need"]')).toBeNull();
+    expect(document.querySelector('[accessibilitylabel*="to fix"]')).toBeNull();
   });
 
   it('keeps healthy rows as they are when nothing is flagged', async () => {
     render(<ProfileSettings />, { wrapper: wrapper(daemon(() => ({ memory: [], skills: [], schedules: [], counts: { memory: 0, skills: 0, schedules: 0 }, total: 0 }))) });
     await waitFor(() => expect(screen.getByText('instructions loaded on demand')).toBeTruthy());
-    expect(document.querySelector('[accessibilitylabel*="need"]')).toBeNull();
+    expect(document.querySelector('[accessibilitylabel*="to fix"]')).toBeNull();
   });
 });
 
@@ -1095,7 +1095,7 @@ describe('ProfileSettings section jump', () => {
   it('opens on what needs the user and keeps one chip per section under the header', async () => {
     render(<ProfileSettings />, { wrapper: wrapper(callWith({ memory: [], skills: [], schedules: [{ id: 'j1', title: 'weekly labs', message: 'timed out' }], counts: {}, total: 1 })) });
     await waitFor(() => expect(screen.getByText(/14-day total \$0\.12/)).toBeTruthy());
-    await waitFor(() => expect(screen.getByText('Needs you · 1')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('To fix · 1')).toBeTruthy());
     expect(document.querySelector('[accessibilitylabel="1 job failed, Schedule"]')).toBeTruthy();
     expect([...document.querySelectorAll('[accessibilitylabel^="Go to "]')].map((n) => n.getAttribute('accessibilitylabel').slice(6))).toEqual(['Overview', 'Usage', 'Identity', 'Service', 'ALP', 'Schedule', 'Sandbox', 'Voice', 'MCP', 'Brain', 'Storage']);
   });
@@ -1103,7 +1103,7 @@ describe('ProfileSettings section jump', () => {
   it('leaves the summary out while nothing is flagged', async () => {
     render(<ProfileSettings />, { wrapper: wrapper(callWith({ memory: [], skills: [], schedules: [], counts: {}, total: 0 })) });
     await waitFor(() => expect(screen.getByText(/14-day total \$0\.12/)).toBeTruthy());
-    expect(screen.queryByText(/^Needs you/)).toBeNull();
+    expect(screen.queryByText(/^To fix/)).toBeNull();
     expect(document.querySelector('[accessibilitylabel="Go to Overview"]')).toBeTruthy();
   });
 });

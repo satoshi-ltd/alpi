@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { space } from '../../theme/tokens';
 
 import { useAttention } from '../../hooks/useAttention';
-import { memoryItem, memoryWord } from '../../../../common/attention.mjs';
+import { TO_FIX, memoryItem, memoryWord } from '../../../../common/attention.mjs';
 import { RowGroup, SectionHeader, RowSeparator } from '../../components/Row';
 import { MEMORY_FILES } from '../../../../common/memoryEntries.mjs';
 import { memoryMeta, memoryShare } from '../../../../common/panelRow.mjs';
@@ -47,7 +47,7 @@ export function MemoryList({ profile: id, selectedFile = null, refreshKey = 0, o
         <LoadFailed inline label="memories" error={mem.error} onRetry={() => mem.refresh?.()} />
       ) : (
         <>
-          {[['Needs you', needs], ['', MEMORY_FILES.filter((f) => !memoryItem(att, f.file))]].map(([label, files]) => files.length === 0 ? null : (
+          {[[TO_FIX, needs], ['', MEMORY_FILES.filter((f) => !memoryItem(att, f.file))]].map(([label, files]) => files.length === 0 ? null : (
             <View key={label || 'rest'}>
               {label ? <SectionHeader>{`${label} · ${files.length}`}</SectionHeader> : null}
               <RowGroup style={!label && needs.length === 0 ? { marginTop: space.s5 } : undefined}>

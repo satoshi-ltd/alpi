@@ -51,7 +51,7 @@ import {
   NOTIFICATION_FILTERS,
   filterNotifications,
   groupNotifications,
-  isNeedsYou,
+  isToFix,
   triageCounts,
 } from "../../../common/notificationTriage.mjs";
 import { toastFailed } from "../../../common/toastSpec.mjs";
@@ -128,7 +128,7 @@ export default function NotificationsModal({
     const key = rowKey(r);
     return unreadIds.has(key) || (r.status === "unread" && !readIds.has(key));
   }, [unreadIds, readIds]);
-  const needsYou = useCallback((r) => isNeedsYou(r, isUnread(r)), [isUnread]);
+  const toFix = useCallback((r) => isToFix(r, isUnread(r)), [isUnread]);
 
   const visibleRows = useMemo(
     () => rows.filter((r) => !hiddenIds.has(rowKey(r))),
@@ -227,8 +227,8 @@ export default function NotificationsModal({
 
   useEffect(() => {
     if (!explicitlySelected || !activeRow) return;
-    setFrozen((cur) => (cur?.key === activeKey ? cur : { key: activeKey, pinned: needsYou(activeRow), unread: isUnread(activeRow) }));
-  }, [explicitlySelected, activeRow, activeKey, needsYou, isUnread]);
+    setFrozen((cur) => (cur?.key === activeKey ? cur : { key: activeKey, pinned: toFix(activeRow), unread: isUnread(activeRow) }));
+  }, [explicitlySelected, activeRow, activeKey, toFix, isUnread]);
 
   const commitRead = useCallback((acted = false) => {
     if (!(explicitlySelected || acted) || !detailUnread || heldUnread === activeKey) return;

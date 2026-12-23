@@ -74,12 +74,26 @@ def test_activity_table_lists_needs_you_first(fake_host) -> None:
     lines = result.output.splitlines()
     assert lines[0] == "Needs you · 1"
     assert "run a shell command" in lines[1] and "12s ago" in lines[1]
-    assert lines[2] == "Running · 2"
-    assert "deploy summary" in lines[3] and "chat" in lines[3]
-    assert "launch-crew" in lines[4] and "analyze 1/4" in lines[4]
-    assert lines[5] == "Scheduled · 2"
-    assert "daily brief" in lines[6] and "in " in lines[6]
-    assert "weekly labs" in lines[7] and "last run: error" in lines[7]
+    assert lines[2] == "To fix · 1"
+    assert "weekly labs" in lines[3] and "failed" in lines[3] and lines[3].endswith("ago")
+    assert lines[4] == "Running · 2"
+    assert "deploy summary" in lines[5] and "chat" in lines[5]
+    assert "launch-crew" in lines[6] and "analyze 1/4" in lines[6]
+    assert lines[7] == "Scheduled · 1"
+    assert "daily brief" in lines[8] and "in " in lines[8]
+
+
+def test_the_console_agrees_with_the_apps_on_what_to_fix() -> None:
+    from alpi import attention
+
+    snap = json.loads((Path(__file__).parents[1] / "fixtures" / "attention_snapshot.json").read_text())
+    assert {job["job_id"] for job in attention.failed_jobs(snap["activity"])} == set(snap["to_fix"])
+    lines = cli._activity_lines(snap["activity"], snap["now"])
+    assert lines[0] == f"Needs you · {snap['needs_you']}" and f"To fix · {len(snap['to_fix'])}" in lines
+    assert "Scheduled · 2" in lines
+    assert next(line for line in lines if "Fresh" in line).split("  ")[-1].startswith("next in ")
+    assert "next" not in next(line for line in lines if "Spent" in line)
+    assert attention.failed_jobs({"scheduled": [None, {"last_run_status": "error", "paused": True}]}) == []
 
 
 def test_activity_without_daemon_says_so(monkeypatch) -> None:

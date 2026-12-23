@@ -26,7 +26,7 @@ class SlashCommand:
 
 COMMANDS: tuple[SlashCommand, ...] = (
     SlashCommand("help", "commands and keys", "_cmd_help"),
-    SlashCommand("activity", "what needs you, what runs, what is scheduled (daemon)", "_cmd_activity"),
+    SlashCommand("activity", "what needs you, what to fix, what runs, what is scheduled (daemon)", "_cmd_activity"),
     SlashCommand("status", "session snapshot — model, turns, tokens, cost", "_cmd_status"),
     SlashCommand("model", "switch model for this session", "_cmd_model"),
     SlashCommand("new", "fresh session on the saved default model", "_cmd_new"),

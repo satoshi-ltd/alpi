@@ -22,7 +22,7 @@ vi.mock('../../components/Fold', () => ({ Fold: () => null }));
 vi.mock('../../components/Icon', () => ({ Icon: () => null }));
 vi.mock('../../components/PullRefresh', () => ({ PullRefresh: () => null }));
 vi.mock('../../hooks/useDaemonData', () => ({ useProfileSummaries: () => ({ data: null }) }));
-vi.mock('../../hooks/useActivity', () => ({ recentlyFailed: () => [], toEpochSeconds: () => 0 }));
+vi.mock('../../hooks/useActivity', () => ({ toEpochSeconds: () => 0 }));
 vi.mock('../../lib/appActive', () => ({ useScreenInterval: () => {} }));
 vi.mock('../../theme/ThemeContext', () => ({ useTheme: () => ({ colors: {}, fonts: { sans: {}, mono: 'm' }, fontSizes: {} }) }));
 

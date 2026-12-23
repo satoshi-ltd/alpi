@@ -171,12 +171,27 @@ def test_scheduled_sorts_soonest_first_caps_and_keeps_failures(monkeypatch, tmp_
 
     rows = activity.snapshot()["scheduled"]
 
-    assert len(rows) == activity.SCHEDULED_MAX
+    assert len(rows) == activity.SCHEDULED_MAX + 1
     ids = [r["job_id"] for r in rows]
     assert "broken" in ids and "paused" not in ids
     assert ids[:3] == ["j00", "j01", "j02"]
     assert ids[-1] == "broken" and rows[-1]["next_fire"] is None
-    assert "j18" in ids and "j19" not in ids
+    assert "j19" in ids and "j20" not in ids
+
+
+def test_failed_jobs_never_push_the_upcoming_ones_out(monkeypatch, tmp_path: Path) -> None:
+    home = tmp_path / "default"
+    (home / "schedule").mkdir(parents=True)
+    jobs = [{"id": f"f{i:03d}", "kind": "once", "run_at": "2026-01-01T03:00:00+00:00",
+             "last_run_at": "2026-01-01T03:00:00+00:00", "last_run_status": "error"} for i in range(activity.FAILED_MAX + 5)]
+    jobs.append({"id": "next", "kind": "once", "run_at": "2099-01-01T00:00:00+00:00"})
+    (home / "schedule" / "jobs.json").write_text(json.dumps(jobs))
+    monkeypatch.setattr(activity, "_profile_homes", lambda: [("default", home)])
+
+    rows = activity.snapshot()["scheduled"]
+
+    assert [r["job_id"] for r in rows][0] == "next"
+    assert sum(r["last_run_status"] == "error" for r in rows) == activity.FAILED_MAX
 
 
 def test_running_workgroup_reports_phase_progress(monkeypatch, tmp_path: Path) -> None:

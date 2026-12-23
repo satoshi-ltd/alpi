@@ -81,7 +81,7 @@ export default function WorkgroupsScreen() {
   const renderSectionHeader = useCallback(
     ({ section }) => (section.label ? (
       <View style={{ paddingHorizontal: space.s7, paddingTop: space.s5, paddingBottom: space.s2 }}>
-        <Eyebrow color={section.key === 'needs' ? colors.warningText : undefined}>{`${section.label} · ${section.data.length}`}</Eyebrow>
+        <Eyebrow color={section.key === 'needs' ? colors.warningText : section.key === 'fix' ? colors.dangerText : undefined}>{`${section.label} · ${section.data.length}`}</Eyebrow>
       </View>
     ) : null),
     [colors],

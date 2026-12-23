@@ -105,7 +105,7 @@ def test_design_kit_draws_what_desktop_0_7_and_mobile_0_6_shipped(tmp_path):
     assert "Pinned" in chat and 'aria-label="phase 2 of 4"' in chat and "Activity · 2 need you" in chat
     assert "Worked for 5s" in chat and "wants to run a command" in chat
     overlays = read("Desktop-Overlays.dc.html")
-    assert all(group in overlays for group in ("Needs you · 3", "waits until", "Decide later", "Failing · 3", "Running · 2", "Upcoming · 2", "Keyboard shortcuts", 'data-keys="⌘K"', "Sessions"))
+    assert all(group in overlays for group in ("Needs you · 3", "waits until", "Decide later", "To fix · 3", "Running · 2", "Upcoming · 2", "Keyboard shortcuts", 'data-keys="⌘K"', "Sessions"))
     assert "Tooltip" not in overlays and "was: raw" not in overlays
     profile = read("Desktop-ProfileSettings.dc.html")
     assert 'aria-label="Settings sections"' in profile and "Search settings" in profile and "MCP servers" in profile
@@ -125,7 +125,7 @@ def test_design_kit_draws_what_desktop_0_7_and_mobile_0_6_shipped(tmp_path):
         html = read(name)
         assert 'data-state="needs-you"' in html and "Activity · 2 need you" in html
     activity = read("Phone-Activity.dc.html")
-    assert all(text in activity for text in ("Needs you · 3", "waits until", "Failing · 3", "Upcoming · 3", "Retry all", "Review", "Tomorrow"))
+    assert all(text in activity for text in ("Needs you · 3", "waits until", "To fix · 3", "Upcoming · 3", "Retry all", "Review", "Tomorrow"))
     assert "Scheduled" not in activity
     tool = read("Phone-ToolSheet.dc.html")
     assert "Arguments" in tool and "Output" in tool and "Copy output" in tool
@@ -580,7 +580,8 @@ def test_kit_sidebar_and_search_row_follow_browse_modal_css():
 def test_kit_schedule_groups_are_the_shipped_job_groups():
     kit = _panel_kit()
     source = (REPO / "common" / "attention.mjs").read_text()
-    body = source.split("export function jobGroups", 1)[1]
+    to_fix = re.search(r'export const TO_FIX = ("[^"]+")', source).group(1)
+    body = source.split("export function jobGroups", 1)[1].replace("label: TO_FIX", f"label: {to_fix}")
     shipped = re.findall(r'id:\s*"(\w+)"\s*,\s*label:\s*"([^"]+)"', body)
     assert shipped and tuple(shipped) == tuple(kit.JOB_GROUPS)
     import profile_panel_studies as studies
@@ -588,7 +589,7 @@ def test_kit_schedule_groups_are_the_shipped_job_groups():
     text = _html_text(studies.schedules_window(True))
     positions = [text.index(label) for _, label in shipped]
     assert positions == sorted(positions)
-    assert "Needs you" not in _html_text(studies.schedules_window(False))
+    assert "To fix" not in _html_text(studies.schedules_window(False))
 
 
 def test_kit_banner_and_badge_follow_the_paper_direction():
@@ -666,9 +667,9 @@ def test_kit_phone_rows_use_the_attention_wording_and_groups_of_the_mobile_app()
     for phrase in ("1 fails lint", "2 over their limit", "1 failed", "Cron jobs"):
         assert phrase in flagged
     for screen in (REPO / "mobile" / "src" / "features" / "brain" / "SkillsList.jsx", REPO / "mobile" / "src" / "features" / "brain" / "MemoryList.jsx"):
-        assert "Needs you" in screen.read_text()
-    assert "Needs you · 1" in _html_text(studies.m_skill_list(True))
-    assert "Needs you · 2" in _html_text(studies.m_memory_list(True))
+        assert "[TO_FIX, needs]" in screen.read_text()
+    assert "To fix · 1" in _html_text(studies.m_skill_list(True))
+    assert "To fix · 2" in _html_text(studies.m_memory_list(True))
     sched = _html_text(studies.m_schedule_list(True))
     labels = [label for _, label in kit.JOB_GROUPS]
     assert [sched.index(label) for label in labels] == sorted(sched.index(label) for label in labels)
