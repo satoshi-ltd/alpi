@@ -902,8 +902,8 @@ def phone_notification_page():
     return page("Phone · notification", 390, 844, body)
 
 
-PHONE_ACTIVITY_H = 940
-FOLD_ACTIVITY_H = 940
+PHONE_ACTIVITY_H = 1024
+FOLD_ACTIVITY_H = 984
 
 
 PHONE_SETTINGS_H = 4192
@@ -916,6 +916,7 @@ def _ms():
 
 
 def phone_profile_settings():
+    from approval_parts import phone_saved
     body = f"""<div style="display: flex; flex-direction: column">
 {m_screen_header("doc", "Profile · settings", named=True)}
 {_ms().settings_head_chips("Overview")}
@@ -970,6 +971,7 @@ def phone_profile_settings():
     m_row("Terminal", "wraps shell tools in sandbox-exec / bubblewrap", control=switch(False, DOC_ACCENT, "Terminal sandbox"), chevron=False),
     m_row("Network", "enable terminal sandbox first", control=switch(False, DOC_ACCENT, "Sandbox network", disabled=True), chevron=False, sep=False),
 )}
+{phone_saved()}
 {m_section("Voice")}
 {m_group(
     m_row("Voice", "", "Alvaro · Spanish (ES) · male"),
@@ -1003,6 +1005,7 @@ def phone_profile_settings():
 
 
 def fold_profile_settings():
+    from approval_parts import fold_saved
     inner = fold_column(f"""{_ms().settings_summary()}
 {m_wide_section("Overview", first=False)}
 {m_wide_row("Paused", "paused profiles can't be chatted and sort last in new-chat", control=switch(False, DOC_ACCENT, "Paused"), chevron=False)}
@@ -1036,6 +1039,7 @@ def fold_profile_settings():
 {m_wide_section("Sandbox")}
 {m_wide_row("Terminal", "wraps shell tools in sandbox-exec / bubblewrap", control=switch(False, DOC_ACCENT, "Terminal sandbox"), chevron=False)}
 {m_wide_row("Network", "enable terminal sandbox first", control=switch(False, DOC_ACCENT, "Sandbox network", disabled=True), chevron=False)}
+{fold_saved()}
 {m_wide_section("Voice")}
 {m_wide_row("Voice", "", "Alvaro · Spanish (ES) · male")}
 {m_wide_row("Auto-read replies", "reads each agent reply aloud as it arrives — never your messages", control=switch(False, DOC_ACCENT, "Auto-read replies"), chevron=False)}
@@ -1405,6 +1409,7 @@ def build(desktop_boards):
         ("Overlays", [("Fold-Sheet.dc.html", MOBILE_OVERLAYS["fold_sheet"](), X_FOLD, 852, 884, "Fold · sheet as a centred dialog"), ("Phone-Sheet.dc.html", MOBILE_OVERLAYS["phone_sheet"](), X_PHONE, 390, 844, "Phone · sheet"), ("Phone-ActionSheet.dc.html", MOBILE_OVERLAYS["phone_action"](), X_PHONE + 470, 390, 844, "Phone · action sheet"), ("Phone-TypedConfirm.dc.html", MOBILE_OVERLAYS["phone_confirm"](), X_PHONE + 940, 390, 844, "Phone · typed confirm"), ("Phone-ConnectionSheet.dc.html", MOBILE_OVERLAYS["phone_connection"](), X_PHONE + 1410, 390, 844, "Phone · connection sheet")]),
         ("Fold overlays and the row menu", [("Fold-ActionPopover.dc.html", MOBILE_OVERLAYS["fold_popover"](), X_FOLD, 852, 884, "Fold · action sheet as a popover under its trigger"), ("Phone-RowMenu.dc.html", MOBILE_OVERLAYS["phone_row_menu"](), X_PHONE, 390, 844, "Phone · a long-pressed row lifts with its menu")]),
         ("Sheets", [("Phone-ToolSheet.dc.html", MOBILE_OVERLAYS["phone_tool"](), X_PHONE, 390, 844, "Phone · tool step sheet"), ("Phone-SelectText.dc.html", MOBILE_OVERLAYS["phone_select"](), X_PHONE + 470, 390, 844, "Phone · select text"), ("Phone-MessageActions.dc.html", MOBILE_OVERLAYS["phone_message"](), X_PHONE + 940, 390, 844, "Phone · message actions")]),
+        ("Approvals", [("Phone-Approval.dc.html", MOBILE_OVERLAYS["phone_approval"](), X_PHONE, 390, 844, "Phone · approval sheet; closing it denies"), ("Phone-ApprovalPaused.dc.html", MOBILE_OVERLAYS["phone_approval_paused"](), X_PHONE + 470, 390, 844, "Phone · a scheduled job’s request, opened from Review; closing it leaves it waiting")]),
         ("Schedule", [("Fold-Schedule.dc.html", fold_schedule(), X_FOLD, 1104, FOLD_SCHEDULE_H, "Fold · schedule, list and job side by side"), ("Fold-Notifications.dc.html", fold_notifications(), X_FOLD + 1180, 1104, FOLD_NOTIFICATIONS_H, "Fold · notifications, list and reader side by side")]),
         ("States", [("Phone-States.dc.html", phone_states(), X_FOLD, 1280, STATES_H, "Phone · empty, error and offline states")]),
     )

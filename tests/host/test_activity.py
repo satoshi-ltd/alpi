@@ -62,7 +62,7 @@ def test_snapshot_shape(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(activity, "_profile_homes", lambda: [("default", home)])
     _pending(
         host_approval, "ap1", command="rm -rf build", severity="caution", profile="default",
-        ts=20.0, timeout_s=60.0, session_id="s1", connection_id="host", device_id="",
+        pattern="recursive rm", grants=["session", "always"], cwd="/work/app", ts=20.0, timeout_s=60.0, session_id="s1", connection_id="host", device_id="",
     )
     _pending(
         host_clarification, "cl1", question="Which one?", profile="default",
@@ -76,7 +76,8 @@ def test_snapshot_shape(monkeypatch, tmp_path: Path) -> None:
         {"kind": "clarification", "request_id": "cl1", "profile": "default", "title": "Which one?",
          "ts": 10.0, "timeout_s": 300.0, "session_id": None},
         {"kind": "approval", "request_id": "ap1", "profile": "default", "title": "rm -rf build",
-         "severity": "caution", "ts": 20.0, "timeout_s": 60.0, "session_id": "s1"},
+         "severity": "caution", "pattern": "recursive rm", "grants": ["session", "always"], "cwd": "/work/app",
+         "ts": 20.0, "timeout_s": 60.0, "session_id": "s1"},
     ]
     [turn] = snap["running"]
     assert {k: v for k, v in turn.items() if k != "started_at"} == {

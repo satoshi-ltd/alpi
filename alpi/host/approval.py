@@ -34,6 +34,7 @@ import os
 import threading
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 
 from alpi import home as home_mod
@@ -74,7 +75,15 @@ def register(server: host_server.Server) -> None:
         _loop_ref = asyncio.new_event_loop()
     server.register("host.approval.respond", _respond_handler)
     server.register("host.approval.pending", _pending_handler)
+    server.register("host.approval.allowlist", _allowlist_handler)
+    server.register("host.approval.ask_again", _ask_again_handler)
     _approval.set_prompt_callback(host_approval_callback)
+    _approval.set_granted_callback(_announce_grant)
+
+
+def _announce_grant(home: Path) -> None:
+    from alpi.host.device_state import _emit_config_changed
+    _emit_config_changed(home, scope="tools")
 
 
 def _client_id_hint() -> str | None:
@@ -121,6 +130,7 @@ def host_approval_callback(
         "command": cmd,
         "severity": severity.value if hasattr(severity, "value") else str(severity),
         "pattern": pattern,
+        "grants": _approval.standing_answers(pattern),
         "profile": profile,
         "cwd": cwd_display,
         "ts": time.time(),
@@ -245,6 +255,32 @@ async def _pending_handler(
     """
     from alpi.host import parked_rpc
     return {"requests": pending_requests() + await parked_rpc.pending_async("approval")}
+
+
+async def _allowlist_handler(
+    params: dict[str, Any], _server: host_server.Server,
+) -> dict[str, Any]:
+    from alpi.host.handlers import _resolve_home
+    home = _resolve_home(str((params or {}).get("profile") or ""))
+    return {"entries": await asyncio.to_thread(_approval.runs_without_asking, home)}
+
+
+async def _ask_again_handler(
+    params: dict[str, Any], _server: host_server.Server,
+) -> dict[str, Any]:
+    from alpi.host.device_state import _emit_config_changed
+    from alpi.host.handlers import _resolve_home
+    home = _resolve_home(str((params or {}).get("profile") or ""))
+    entry = (params or {}).get("entry")
+    if not isinstance(entry, str) or not entry.strip():
+        raise host_server.HandlerError(-32602, "invalid-params", data={"detail": "entry required"})
+    try:
+        removed = await asyncio.to_thread(_approval.ask_again, home, entry)
+    except (OSError, ValueError) as exc:
+        raise host_server.HandlerError(-32602, "invalid-params", data={"detail": str(exc)}) from None
+    if removed:
+        _emit_config_changed(home, scope="tools")
+    return {"ok": True, "removed": removed}
 
 
 def pending_requests() -> list[dict[str, Any]]:

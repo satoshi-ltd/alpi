@@ -32,13 +32,14 @@ export function Sheet({
   maxHeight = '88%',
   hideHeader = false,
   dismissible = true,
+  itemKey = null,
 }) {
   const { colors, fonts, shadow , fontSizes} = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const { twoPane } = usePane();
   const dismiss = dismissible ? onClose : undefined;
-  const { gesture, sheetStyle, backdropStyle, mounted, onSheetLayout, lift } = useSheetGesture(open, dismiss, height + 100);
+  const { gesture, sheetStyle, backdropStyle, mounted, onSheetLayout, lift } = useSheetGesture(open, dismiss, height + 100, itemKey);
   const reduceMotion = useReduceMotion();
   const preset = twoPane ? shadow.dialog : shadow.sheet;
   const liftStyle = useAnimatedStyle(() => liftShadow(preset, reduceMotion ? 1 : lift.value), [preset, reduceMotion]);

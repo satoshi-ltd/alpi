@@ -33,6 +33,7 @@ import { Bold, Code, ConfirmDialog } from '../../../src/components/ConfirmDialog
 import { updateOutcome } from '../../../src/features/settings/daemonUpdate';
 import { canSelfUpdate, updateHint } from '../../../../common/updateHint.mjs';
 import { IdentityEditor } from '../../../src/features/settings/IdentityEditor';
+import { RunsWithoutAsking } from '../../../src/features/settings/RunsWithoutAsking';
 import {
   useEmailAccounts,
   useProfileStorage,
@@ -738,6 +739,8 @@ export default function ProfileSettings() {
             chevron={false}
           />
         </RowGroup>
+
+        <RunsWithoutAsking profile={id} />
 
         <SectionHeader {...anchor('voice')}>Voice</SectionHeader>
         <RowGroup>

@@ -38,6 +38,7 @@ def _reset_state():
     yield
     host_approval._reset_for_tests()
     _approval.set_prompt_callback(None)
+    _approval.set_granted_callback(None)
     _approval.clear_session_allowlist()
 
 
@@ -475,3 +476,118 @@ async def test_pending_and_respond_follow_the_turn_owner(short_tmp: Path, monkey
         data = next(d for k, d in emitted if k == kind)
         assert (data["connection_id"], data["device_id"]) == ("conn", "dev_a")
 
+
+
+@pytest.mark.asyncio
+async def test_a_request_says_which_standing_answers_it_honours(short_tmp: Path) -> None:
+    home = short_tmp / "h"
+    home.mkdir()
+    load_or_generate(home)
+    srv = await _make_server(home)
+
+    try:
+        reader, writer = await _subscribe(srv, kinds=["approval.request"])
+        for command, grants in (("rm -rf build", ["session", "always"]), ("echo 'open", [])):
+            thread = _run_check_in_thread(command, {})
+            request = (await _await_event(reader, "approval.request"))["data"]
+            assert request["grants"] == grants
+            await _rpc(srv, "host.approval.respond", {"request_id": request["request_id"], "choice": "deny"})
+            thread.join(timeout=3.0)
+        writer.close()
+        await writer.wait_closed()
+    finally:
+        await srv.stop()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("choice", "announced"), [("session", True), ("always", True), ("once", False), ("deny", False)])
+async def test_a_standing_answer_is_announced_once_it_is_on_the_list(short_tmp: Path, monkeypatch, choice: str, announced: bool) -> None:
+    from alpi import home as home_mod
+
+    root = short_tmp / "h"
+    casa = root / "profiles" / "casa"
+    casa.mkdir(parents=True)
+    load_or_generate(root)
+    monkeypatch.setattr(home_mod, "_ROOT", root)
+    srv = await _make_server(root)
+    seen: list[tuple[str, list[str]]] = []
+
+    def listen(kind: str, data: dict) -> None:
+        if kind == "config_changed":
+            seen.append((data["profile"], [row["entry"] for row in _approval.runs_without_asking(casa)]))
+
+    host_events.add_listener(listen)
+
+    def run() -> None:
+        token = home_mod.set_active_home(casa)
+        try:
+            _approval.check("rm -rf build")
+        finally:
+            home_mod.reset_active_home(token)
+
+    try:
+        reader, writer = await _subscribe(srv, kinds=["approval.request"])
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        request = (await _await_event(reader, "approval.request"))["data"]
+        await _rpc(srv, "host.approval.respond", {"request_id": request["request_id"], "choice": choice})
+        await asyncio.to_thread(thread.join, 3.0)
+        assert seen == ([("casa", ["recursive rm"])] if announced else [])
+        writer.close()
+        await writer.wait_closed()
+    finally:
+        host_events.remove_listener(listen)
+        await srv.stop()
+
+
+@pytest.mark.asyncio
+async def test_what_runs_without_asking_is_listed_and_taken_back_per_profile(short_tmp: Path, monkeypatch) -> None:
+    import yaml
+
+    from alpi import home as home_mod
+
+    home = short_tmp / "h"
+    casa, web = home / "profiles" / "casa", home / "profiles" / "web"
+    casa.mkdir(parents=True)
+    web.mkdir(parents=True)
+    load_or_generate(home)
+    monkeypatch.setattr(home_mod, "_ROOT", home)
+    config = "model: x\ntools:\n  terminal:\n    approval:\n      allowlist: [sudo]\n"
+    (casa / "config.yaml").write_text(config)
+    (web / "config.yaml").write_text(config)
+    token = home_mod.set_active_home(casa)
+    _approval.set_prompt_callback(lambda *a: "session")
+    try:
+        assert _approval.check("rm -rf build").allowed
+    finally:
+        home_mod.reset_active_home(token)
+    srv = await _make_server(home)
+
+    try:
+        reader, writer = await _subscribe(srv, kinds=["config_changed"])
+        listed = (await _rpc(srv, "host.approval.allowlist", {"profile": "casa"}))["result"]["entries"]
+        assert [(row["entry"], row["until_restart"]) for row in listed] == [("sudo", False), ("recursive rm", True)]
+        assert [row["entry"] for row in (await _rpc(srv, "host.approval.allowlist", {"profile": "web"}))["result"]["entries"]] == ["sudo"]
+
+        for entry in ("sudo", "recursive rm"):
+            reply = await _rpc(srv, "host.approval.ask_again", {"profile": "casa", "entry": entry})
+            assert reply["result"] == {"ok": True, "removed": True}
+            assert (await _await_event(reader, "config_changed"))["data"]["profile"] == "casa"
+        assert (await _rpc(srv, "host.approval.allowlist", {"profile": "casa"}))["result"] == {"entries": []}
+        assert (await _rpc(srv, "host.approval.ask_again", {"profile": "casa", "entry": "sudo"}))["result"]["removed"] is False
+        assert yaml.safe_load((web / "config.yaml").read_text())["tools"]["terminal"]["approval"]["allowlist"] == ["sudo"]
+
+        assert (await _rpc(srv, "host.approval.ask_again", {"profile": "casa"}))["error"]["code"] == -32602
+        assert (await _rpc(srv, "host.approval.allowlist", {"profile": "ghost"}))["error"]["code"] == -32004
+        writer.close()
+        await writer.wait_closed()
+    finally:
+        await srv.stop()
+
+
+def test_only_an_admin_lists_or_takes_back_what_runs_without_asking() -> None:
+    from alpi.host import admin_audit
+
+    assert {"host.approval.allowlist", "host.approval.ask_again"} <= host_server._ADMIN_METHODS
+    assert "host.approval.ask_again" in admin_audit.AUDITED_METHODS
+    assert admin_audit._TARGET_KEYS_BY_METHOD["host.approval.ask_again"] == ("profile",)

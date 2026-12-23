@@ -30,6 +30,19 @@ async def _wait_for(pilot, cond, timeout: float = 10.0) -> None:
 
 
 @pytest.mark.asyncio
+async def test_the_approval_names_the_profile_its_standing_answers_cover(tui_home) -> None:
+    app = AlpiApp(home_dir=tui_home)
+    results: list = []
+    async with app.run_test(size=(110, 40)) as pilot:
+        await pilot.pause()
+        thread = _ask_approval(app, "rm -rf build", results)
+        await _wait_for(pilot, lambda: app.query(ApprovalPanel))
+        assert app.query_one(ApprovalPanel)._profile == app._profile_name() != ""
+        await pilot.press("escape")
+        await asyncio.to_thread(thread.join, 5.0)
+
+
+@pytest.mark.asyncio
 async def test_escape_denies_the_approval_and_unblocks_the_tool_thread(tui_home) -> None:
     app = AlpiApp(home_dir=tui_home)
     results: list = []
@@ -205,3 +218,15 @@ def test_zero_remaining_is_a_deadline_not_none() -> None:
     panel = ApprovalPanel("x", "p", "caution", lambda c: None, timeout_s=0.0, blocking=False)
     assert panel.deadline is not None
     assert panel.hint_text() == "esc back · expired"
+
+
+def test_a_standing_answer_says_what_it_allows_and_an_unreadable_command_has_none() -> None:
+    from alpi.tools._approval import UNPARSEABLE_DESC
+
+    panel = ApprovalPanel("rm -rf build", "recursive rm", "caution", lambda c: None, profile="casa")
+    texts = {key: f"{label}: {text}" for key, label, text in panel.answers()}
+    assert list(texts) == ["once", "session", "always", "deny"]
+    assert texts["session"] == "Until you quit this console: stop asking for any recursive rm in casa"
+    assert texts["always"].startswith("From now on: stop asking for any recursive rm in casa")
+    unreadable = ApprovalPanel("echo 'open", UNPARSEABLE_DESC, "caution", lambda c: None)
+    assert [key for key, _, _ in unreadable.answers()] == ["once", "deny"]

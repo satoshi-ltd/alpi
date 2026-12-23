@@ -88,9 +88,11 @@ def next_row(glyph_html, title, sub, when):
 
 
 def activity_list():
-    counts = {"all": 10, "needs": 2, "failing": 3, "running": 2, "upcoming": 3}
-    needs = (section_head("Needs you · 2", WARNING_TEXT)
+    from approval_parts import JOB_WAITS, UNTIL
+    counts = {"all": 11, "needs": 3, "failing": 3, "running": 2, "upcoming": 3}
+    needs = (section_head("Needs you · 3", WARNING_TEXT)
              + m_activity_row(identity_glyph("abby", ABBY, 28), "abby · wants to run a command", "approval · 2m ago", "warning", "Review")
+             + m_activity_row(identity_glyph("abby", ABBY, 28), JOB_WAITS, f"waits until {UNTIL}", "warning", "Review")
              + m_activity_row(identity_glyph("doc", DOC_ACCENT, 28), "doc · Which lab should I book?", "question · 12s ago", "warning", "Review"))
     failing = (section_head("Failing · 3", DANGER, f'<span role="button" style="font-weight: 500; font-size: 14px; color: {INK2}">Retry all</span>')
                + fail_head("clonara", CLONARA, 2, "3h ago", True)

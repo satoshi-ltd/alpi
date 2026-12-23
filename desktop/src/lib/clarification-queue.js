@@ -1,3 +1,4 @@
+import { parkedFields } from "../../../common/approval.mjs";
 import { deadlineFor } from "./approval-queue.js";
 
 export { deadlineFor };
@@ -10,6 +11,7 @@ export function normalizeRequest(req) {
     request_id: req.request_id,
     profile: req.profile || null,
     session_id: req.session_id || null,
+    ...parkedFields(req),
     question: req.question || "",
     choices: choices
       .filter((c) => c && typeof c.label === "string" && c.label.trim())

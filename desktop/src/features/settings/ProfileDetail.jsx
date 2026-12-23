@@ -48,6 +48,7 @@ import {
   WorkgroupsField,
 } from "./fields/alp.jsx";
 import { EmailCell } from "./fields/services.jsx";
+import RunsWithoutAsking from "./fields/RunsWithoutAsking.jsx";
 import { DaemonField } from "./fields/DaemonField.jsx";
 import { ThemeField } from "./fields/ThemeField.jsx";
 import { canSelfUpdate } from "../../../../common/updateHint.mjs";
@@ -577,6 +578,8 @@ export default function ProfileDetail({
         >
           <SandboxField profile={profile} onSaved={onSaved} />
         </Section>
+
+        <RunsWithoutAsking profile={profile.name} connectionId={connId} refreshTick={refreshTick} />
 
         <Section title="Voice" tooltip="text-to-speech voice">
           <VoiceField profile={profile} onSaved={onSaved} />

@@ -17,7 +17,7 @@ import ActivityPanel from "./features/ActivityPanel.jsx";
 import ShortcutsSheet from "./features/ShortcutsSheet.jsx";
 import ApprovalModal from "./features/ApprovalModal.jsx";
 import ClarificationModal from "./features/ClarificationModal.jsx";
-import { splitInline } from "./lib/inlineRequests.js";
+import { modalRequests, splitInline } from "./lib/inlineRequests.js";
 import CreateProfileModal from "./features/CreateProfileModal.jsx";
 import CreateWorkgroupModal from "./features/CreateWorkgroupModal.jsx";
 import NotificationsModal from "./features/NotificationsModal.jsx";
@@ -515,7 +515,7 @@ export default function App() {
 
   const focusPendingRequest = useCallback((request) => {
     const queue = request.kind === "clarification" ? clarification : approval;
-    queue.refetch().then(() => queue.promote(request.id));
+    queue.review(request.id);
   }, [approval, clarification]);
   const openScheduleFor = useCallback((profile) => {
     if (!panelsMayLeave()) return;
@@ -1053,7 +1053,7 @@ export default function App() {
       setView({ kind: "profile", profile: item.profile, sessionId: item.session_id });
     }
     const q = item?.kind === "clarification" ? clarification : approval;
-    q.refetch().then(() => q.promote(item.request_id));
+    q.review(item.request_id);
   }, [approval, clarification]);
 
   const newSessionAvailable = profiles.length > 0;
@@ -1108,8 +1108,9 @@ export default function App() {
     sessionIds: [view.sessionId, pendingTurnForCurrentView?.sessionId],
     live: !!pendingTurnForCurrentView,
   }), [view, pendingTurnForCurrentView]);
-  const approvalSplit = useMemo(() => splitInline(approval.queue, inlineScope), [approval.queue, inlineScope]);
-  const clarificationSplit = useMemo(() => splitInline(clarification.queue, inlineScope), [clarification.queue, inlineScope]);
+  const approvalSplit = useMemo(() => splitInline(approval.open, inlineScope), [approval.open, inlineScope]);
+  const clarificationSplit = useMemo(() => splitInline(clarification.open, inlineScope), [clarification.open, inlineScope]);
+  const modals = useMemo(() => modalRequests(approvalSplit, clarificationSplit), [approvalSplit, clarificationSplit]);
   const sessionMark = useSessionMark({
     turn: pendingTurnForCurrentView,
     needs: (!!activeProfile && !activeProfile.model) || approvalSplit.inline.length > 0 || clarificationSplit.inline.length > 0,
@@ -1709,6 +1710,7 @@ export default function App() {
                   onLoadEarlierTurns={onLoadEarlierTurns}
                   markState={sessionMark}
                   inlineApprovals={approvalSplit.inline}
+                  managesApprovals={canManageProfileSurfaces}
                   inlineClarifications={clarificationSplit.inline}
                   onApprovalResolved={approval.resolve}
                   onClarificationResolved={clarification.resolve}
@@ -1834,8 +1836,8 @@ export default function App() {
           }
         }}
       />
-      <ApprovalModal requests={approvalSplit.modal} onResolved={approval.resolve} profiles={profiles} />
-      <ClarificationModal requests={clarificationSplit.modal} onResolved={clarification.resolve} profiles={profiles} />
+      <ApprovalModal requests={modals.approvals} onResolved={approval.resolve} onLater={approval.later} manages={canManageProfileSurfaces} profiles={profiles} />
+      <ClarificationModal requests={modals.clarifications} onResolved={clarification.resolve} onLater={clarification.later} profiles={profiles} />
       {notificationsPresence.mounted && <NotificationsModal
         open={!notificationsPresence.closing}
         onClose={onCloseNotifications}

@@ -217,6 +217,10 @@ def _home_for(profile: str) -> Path:
     raise FileNotFoundError(profile)
 
 
+def _command_facts(meta: dict[str, Any]) -> dict[str, Any]:
+    return {"pattern": meta.get("pattern"), "grants": meta.get("grants") or [], "cwd": meta.get("cwd")}
+
+
 def _needs_you() -> list[dict[str, Any]]:
     from alpi.host import approval, clarification
     rows = [{
@@ -225,6 +229,7 @@ def _needs_you() -> list[dict[str, Any]]:
         "profile": m.get("profile"),
         "title": m.get("command"),
         "severity": m.get("severity"),
+        **_command_facts(m),
         "ts": m.get("ts"),
         "timeout_s": m.get("timeout_s"),
         "session_id": m.get("session_id"),
@@ -250,7 +255,8 @@ def _needs_you() -> list[dict[str, Any]]:
             "session_id": None,
             "parked": True,
             "job_id": m.get("job_id"),
-            **({"severity": m.get("severity")} if kind == "approval" else {}),
+            "job_title": m.get("job_title"),
+            **({"severity": m.get("severity"), **_command_facts(m)} if kind == "approval" else {}),
         } for m in parked_rpc.pending(kind)]
     rows.sort(key=lambda r: float(r.get("ts") or 0.0))
     return rows

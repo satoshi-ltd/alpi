@@ -4,6 +4,12 @@ import { invoke } from "@tauri-apps/api/core";
 
 import ClarificationModal from "./ClarificationModal.jsx";
 
+const guard = vi.hoisted(() => ({ on: false }));
+vi.mock("../../../common/approval.mjs", async (load) => {
+  const real = await load();
+  return { ...real, justShown: (...args) => guard.on && real.justShown(...args) };
+});
+
 const SAMPLE_SINGLE = {
   request_id: "r1",
   question: "Pick one?",
@@ -128,6 +134,61 @@ describe("ClarificationModal", () => {
     expect(screen.getByPlaceholderText("Type your answer…")).toBeInTheDocument();
     fireEvent.keyDown(box, { key: "Escape", isComposing: true });
     expect(screen.getByPlaceholderText("Type your answer…")).toBeInTheDocument();
+  });
+
+  describe("a scheduled job's question", () => {
+    const PARKED = { request_id: "p1", profile: "doc", question: "Publish it?", choices: [{ label: "Yes" }, { label: "No" }, { label: "Wait" }], allow_other: false, multi: false, parked: true, job_title: "Release notes", askedAt: Date.now() - 60_000, deadline: Date.now() + 80_000_000 };
+
+    it("names the job and the time it waits until, never in seconds", () => {
+      render(<ClarificationModal requests={[PARKED]} />);
+      const text = screen.getByRole("dialog").textContent;
+      expect(text).toContain("paused in Release notes");
+      expect(text).toMatch(/It waits until (tomorrow )?\d\d:\d\d\. Your answer starts one more run of Release notes\./);
+      expect(text).not.toMatch(/auto-cancel/);
+    });
+
+    it.each([
+      ["Decide later", () => fireEvent.click(screen.getByRole("button", { name: "Decide later" }))],
+      ["Close", () => fireEvent.click(screen.getByRole("button", { name: "Close" }))],
+      ["Escape", () => fireEvent.keyDown(document.body, { key: "Escape" })],
+      ["the backdrop", () => fireEvent.mouseDown(screen.getByRole("dialog").parentElement)],
+    ])("leaves it waiting on %s and sends no answer", async (_name, leave) => {
+      const onLater = vi.fn();
+      render(<ClarificationModal requests={[PARKED]} onLater={onLater} />);
+      leave();
+      await waitFor(() => expect(onLater).toHaveBeenCalledWith("p1"));
+      expect(invoke).not.toHaveBeenCalled();
+    });
+
+    it("clears it only when Skip is pressed", async () => {
+      render(<ClarificationModal requests={[PARKED]} onResolved={() => {}} />);
+      fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+      await waitFor(() => expect(invoke).toHaveBeenCalledWith("clarification_respond", { requestId: "p1", choice: "User cancelled clarification." }));
+    });
+  });
+
+  it("takes no answer in its first moments, when the press was aimed at what was there before", () => {
+    guard.on = true;
+    try {
+      const view = render(<ClarificationModal requests={[{ ...SAMPLE_SINGLE, request_id: "p1", parked: true }]} onResolved={() => {}} />);
+      view.rerender(<ClarificationModal requests={[SAMPLE_SINGLE]} onResolved={() => {}} />);
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      fireEvent.click(screen.getByRole("button", { name: "Rust" }));
+      expect(invoke).not.toHaveBeenCalled();
+    } finally {
+      guard.on = false;
+    }
+  });
+
+  it("keeps what was typed for a paused question while a live one takes its place", () => {
+    const paused = { ...SAMPLE_SINGLE, request_id: "p1", parked: true };
+    const view = render(<ClarificationModal requests={[paused]} onResolved={() => {}} />);
+    fireEvent.click(screen.getByText("Type your own…"));
+    fireEvent.change(screen.getByPlaceholderText("Type your answer…"), { target: { value: "Zig, half" } });
+    view.rerender(<ClarificationModal requests={[SAMPLE_SINGLE, paused]} onResolved={() => {}} />);
+    expect(screen.queryByPlaceholderText("Type your answer…")).toBeNull();
+    view.rerender(<ClarificationModal requests={[paused]} onResolved={() => {}} />);
+    expect(screen.getByPlaceholderText("Type your answer…").value).toBe("Zig, half");
   });
 
   it("names the asking profile with its mark in needs", () => {

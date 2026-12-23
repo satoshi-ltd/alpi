@@ -4,85 +4,63 @@ import { invoke } from "@tauri-apps/api/core";
 import Button from "../primitives/Button.jsx";
 import Textarea from "../primitives/Textarea.jsx";
 import { Icon } from "../primitives/icons.jsx";
-import { profileLabel } from "../lib/profile-display.js";
+import Dropdown from "../primitives/Dropdown.jsx";
+import { SKIP_QUESTION, stopAsking } from "../../../common/approval.mjs";
+import { AskHead, Reason, standingFor, useAnswer, useRemaining } from "./ApprovalParts.jsx";
 import styles from "./InlineRequest.module.css";
 import { isComposing } from "../lib/composition.js";
 
-const CANCEL_CLARIFICATION = "User cancelled clarification.";
-
-function useRemaining(deadline) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!deadline) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [deadline]);
-  return deadline ? Math.max(0, Math.round((deadline - now) / 1000)) : null;
-}
-
 function useResponder(command, request, onResolved, { keepOnReject }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(null);
-  useEffect(() => {
-    setBusy(false);
-    setErr(null);
-  }, [request?.request_id]);
-  async function respond(choice) {
-    if (busy) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      const res = await invoke(command, { requestId: request.request_id, choice });
-      if (res && res.ok === false) {
-        setErr(res.reason || "request no longer pending");
-        if (keepOnReject) {
-          setBusy(false);
-          return;
-        }
-      }
-      onResolved?.(request.request_id, choice);
-    } catch (e) {
-      setErr(String(e?.message || e));
-      setBusy(false);
+  const id = request?.request_id ?? null;
+  const { busy, err, refuse, answer } = useAnswer(id);
+  const respond = (choice) => answer(async () => {
+    const res = await invoke(command, { requestId: id, choice });
+    if (res && res.ok === false) {
+      refuse(res.reason || "request no longer pending");
+      if (keepOnReject) return;
     }
-  }
+    onResolved?.(id, choice);
+  });
   return { busy, err, respond };
 }
 
 function escapeTo(action) {
   return (e) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
+    // The menu renders in a portal and its events still bubble here: its Escape closes the menu and must not answer.
+    if (!e.currentTarget.contains(e.target) || e.currentTarget.querySelector('[aria-expanded="true"]')) return;
     e.preventDefault();
     e.stopPropagation();
     action();
   };
 }
 
-export function InlineApproval({ request, onResolved }) {
+export function InlineApproval({ request, onResolved, asker = null, manages = true }) {
   const { busy, err, respond } = useResponder("approval_respond", request, onResolved, { keepOnReject: false });
   const remaining = useRemaining(request?.deadline);
   if (!request) return null;
-  const severity = (request.severity || "caution").toLowerCase();
-  const who = request.profile ? `@${profileLabel(request.profile)}` : "The agent";
+  const standing = standingFor(request, manages);
   return (
     <div
       role="group"
       aria-label="Allow this command?"
-      className={`${styles.card} ${severity === "dangerous" ? styles.dangerous : ""}`}
+      className={styles.card}
       onKeyDown={escapeTo(() => respond("deny"))}
     >
-      <div className={styles.head}>
-        <Icon name="triangle-alert" size={14} className={styles.alert} />
-        <span className={styles.title}>{who} wants to run a command</span>
-        {remaining !== null && <span className={`tnum ${styles.countdown}`}>auto-deny in {remaining}s</span>}
-      </div>
+      <AskHead request={request} asker={asker} timing={remaining === null ? null : `denied in ${remaining} s`} />
       <pre className={styles.command}>{request.command}</pre>
       {request.cwd ? <div className={styles.cwd}>cwd {request.cwd}</div> : null}
+      <Reason pattern={request.pattern} />
       <div className={styles.actions}>
-        <Button variant="ghost" size="sm" onClick={() => respond("deny")} disabled={busy}>Deny</Button>
+        <Button variant="secondary" size="sm" onClick={() => respond("deny")} disabled={busy}>Deny</Button>
         <Button variant="primary" size="sm" onClick={() => respond("once")} disabled={busy}>Allow once</Button>
-        <Button variant="ghost" size="sm" onClick={() => respond("session")} disabled={busy}>Allow this session</Button>
-        <Button variant="ghost" size="sm" onClick={() => respond("always")} disabled={busy}>Always allow</Button>
+        {standing.length ? (
+          <Dropdown portal align="left" width={320} trigger={{ label: stopAsking(request.pattern) }} disabled={busy}>
+            {({ close }) => standing.map((option) => (
+              <Dropdown.Row key={option.value} caption={option.hint} onClick={() => { close(); respond(option.value); }}>{option.label}</Dropdown.Row>
+            ))}
+          </Dropdown>
+        ) : null}
       </div>
       {err ? <div className={styles.error}>{err}</div> : null}
     </div>
@@ -120,7 +98,7 @@ export function InlineClarification({ request, onResolved }) {
       role="group"
       aria-label={request.question}
       className={styles.card}
-      onKeyDown={escapeTo(() => respond(CANCEL_CLARIFICATION))}
+      onKeyDown={escapeTo(() => respond(SKIP_QUESTION))}
     >
       <div className={styles.head}>
         <Icon name="sparkle" size={14} className={styles.ask} />
@@ -150,7 +128,7 @@ export function InlineClarification({ request, onResolved }) {
             ))}
           </div>
           <div className={styles.actions}>
-            <Button variant="secondary" size="sm" onClick={() => respond(CANCEL_CLARIFICATION)} disabled={busy}>Skip</Button>
+            <Button variant="secondary" size="sm" onClick={() => respond(SKIP_QUESTION)} disabled={busy}>Skip</Button>
             <Button variant="primary" size="sm" onClick={() => respond(JSON.stringify(picked))} disabled={busy || picked.length === 0}>
               {picked.length > 0 ? `Continue · ${picked.length}` : "Continue"}
             </Button>

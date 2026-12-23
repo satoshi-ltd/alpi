@@ -27,10 +27,12 @@ not reach.
 - **Command approval on `terminal`.** Every shell command is classified into
   three severities. **Safe** runs without prompting. **Caution** — `rm -rf
   <dir>`, `chmod 777`, `sudo <cmd>`, `git push --force`, `git reset --hard`,
-  SQL `DROP` / `TRUNCATE`, `kill -9` and similar — prompts in the TUI with
-  `Once` / `Session` / `Always` / `Deny`; `Always` persists the pattern to
-  `tools.terminal.approval.allowlist`, and unattended surfaces auto-deny
-  with a clear error. **Dangerous** — `mkfs`, `dd of=/dev/…`, fork bombs,
+  SQL `DROP` / `TRUNCATE`, `kill -9` and similar — prompts in the TUI and the
+  apps with `Allow once` / `Deny`, or stops asking for that kind in that one
+  profile, `Until alpi restarts` or `From now on` (saved to
+  `tools.terminal.approval.allowlist`). An answer never reaches another
+  profile, and an admin app or `alpi approvals` takes it back. A scheduled job
+  waits for the owner; a workgroup turn is refused. **Dangerous** — `mkfs`, `dd of=/dev/…`, fork bombs,
   any downloader piped into a shell or scripting interpreter (however it is
   wrapped, split or line-continued), `chown -R` on `/`, `~` or `$HOME`,
   reads of SSH private keys, writes under `/etc /var /usr /boot /sys /proc`

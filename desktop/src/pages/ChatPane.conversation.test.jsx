@@ -113,12 +113,12 @@ describe("ChatPane — approvals ask in the flow", () => {
   it("renders the open chat's approval inside the transcript", () => {
     const { container } = render(pane({
       sessionData: { turns: [{ user: "one", assistant: "1", at: 100 }] },
-      inlineApprovals: [{ request_id: "x", profile: "a", command: "rm -rf dist", severity: "caution", session_id: "s1", deadline: null }],
+      inlineApprovals: [{ request_id: "x", profile: "a", command: "rm -rf dist", severity: "caution", session_id: "s1", deadline: null, pattern: "recursive rm", grants: ["session", "always"] }],
       onApprovalResolved: vi.fn(),
     }));
     const group = screen.getByRole("group", { name: "Allow this command?" });
     expect(within(group).getByText("rm -rf dist")).toBeTruthy();
-    expect(within(group).getByRole("button", { name: "Always allow" })).toBeTruthy();
+    expect(within(group).getByRole("button", { name: "Stop asking for any recursive rm" })).toBeTruthy();
     expect(container.querySelector("[class*='timeline']").contains(group)).toBe(true);
   });
 });

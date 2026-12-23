@@ -361,3 +361,30 @@ async def test_activity_does_not_count_a_failed_one_shot_as_scheduled(tui_home, 
         assert panel.message == "2 need you · 2 running · 1 scheduled · 1 failed one-shot"
         rendered = " ".join(str(w.render()) for w in panel.query(".list-row"))
         assert "Call the bank · one-shot failed" in rendered
+
+
+def _parked(kind: str = "approval", **fields) -> dict:
+    return {"kind": kind, "request_id": "pk1", "profile": "casa", "title": "rm -rf build", "severity": "caution",
+            "pattern": "recursive rm", "grants": ["always"], "cwd": "/work/app", "ts": time.time(),
+            "timeout_s": 24 * 3600, "session_id": None, "parked": True, "job_id": "j1", "job_title": "Nightly build", **fields}
+
+
+def test_a_parked_row_names_the_job_and_the_time_it_waits_until() -> None:
+    title, meta = activity.needs_row(_parked())
+    assert title == "Nightly build wants to run a command"
+    assert "waits until tomorrow" in meta and "expires in" not in meta
+    assert activity.needs_row(_parked("clarification"))[0] == "Nightly build has a question"
+    assert activity.needs_row(_parked(job_title=None))[0] == "rm -rf build"
+
+
+@pytest.mark.asyncio
+async def test_reviewing_a_parked_command_offers_only_what_it_honours(tui_home) -> None:
+    app = AlpiApp(home_dir=tui_home)
+    async with app.run_test(size=(120, 50)):
+        panel = await activity.open_review(app, _parked())
+        assert [(key, label) for key, label, _ in panel.answers()] == [
+            ("once", "Allow and run"), ("always", "From now on"), ("deny", "Deny"),
+        ]
+        assert panel.hint_text().startswith("esc back · waits until tomorrow")
+        unreadable = await activity.open_review(app, _parked(grants=[]))
+        assert [key for key, _, _ in unreadable.answers()] == ["once", "deny"]

@@ -111,6 +111,7 @@ export default function ChatPane({
   loadError = null,
   onRetryLoad,
   inlineApprovals = null,
+  managesApprovals = true,
   inlineClarifications = null,
   onApprovalResolved,
   onClarificationResolved,
@@ -120,7 +121,9 @@ export default function ChatPane({
     clarifications: inlineClarifications ?? [],
     onApprovalResolved,
     onClarificationResolved,
-  }), [inlineApprovals, inlineClarifications, onApprovalResolved, onClarificationResolved]);
+    asker: activeProfile ?? null,
+    manages: managesApprovals,
+  }), [inlineApprovals, inlineClarifications, onApprovalResolved, onClarificationResolved, activeProfile, managesApprovals]);
   const storedTurn = usePendingTurn(turnsStore, {
     view,
     activeProfileName: activeProfile?.name,
@@ -1072,7 +1075,7 @@ function InlineRequests({ inline }) {
   if (!approval && !clarification) return null;
   return (
     <div className={styles.inline}>
-      {approval && <InlineApproval request={approval} onResolved={inline.onApprovalResolved} />}
+      {approval && <InlineApproval request={approval} onResolved={inline.onApprovalResolved} asker={inline.asker} manages={inline.manages} />}
       {clarification && <InlineClarification request={clarification} onResolved={inline.onClarificationResolved} />}
     </div>
   );

@@ -11,6 +11,13 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.43 — 2026-12-23 — an approval says what it allows, and a job's request waits
+
+- An approval shows the command's folder and why alpi asks, and keeps Allow once apart from no longer asking for that kind of command in that profile.
+- A scheduled job's request no longer opens over your work: it waits in Activity and the tray, and closing it or Decide later leaves it waiting.
+- A profile's settings list what runs without asking, each with Ask again.
+- Needs alpi ≥ 0.20.15 for that list and for Until alpi restarts.
+
 ## v0.10.42 — 2026-12-16 — an unchecked MCP server says so
 
 - Adding an MCP server now tells you when the daemon could not reach the malware lookup: the server is added, and the toast says it went in without the check instead of a plain "added".

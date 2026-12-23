@@ -180,6 +180,8 @@ _ADMIN_METHODS = frozenset({
     "host.workgroup.recipes.list",
     "host.workgroup.launch_recipe",
     "host.approval.respond",
+    "host.approval.allowlist",
+    "host.approval.ask_again",
     "host.daemon.restart",
     "host.daemon.update",
     "host.devices.list",

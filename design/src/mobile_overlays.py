@@ -244,6 +244,29 @@ def phone_row_menu():
     return page("Phone · long-pressed row lifts with its menu", 390, 844, page_body)
 
 
-MOBILE_OVERLAYS = {"fold_popover": fold_popover, "phone_connection": phone_connection_sheet, "phone_sheet": phone_sheet, "phone_action": phone_action_sheet, "phone_confirm": phone_typed_confirm, "fold_sheet": fold_sheet,
+def approval_sheet(title, form):
+    grabber = f'<div style="display: flex; justify-content: center; padding-top: 8px"><span style="width: 36px; height: 4px; border-radius: 999px; background: {INK4}"></span></div>'
+    close = f'<div style="display: flex; justify-content: flex-end; padding: 4px 4px 0"><button aria-label="Close" style="width: 44px; height: 44px; border: 0; border-radius: 999px; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: pointer">{ic("x", 20, INK3)}</button></div>'
+    page_body = f"""{stepped_back(chat_backdrop())}
+{backdrop(390, 844)}
+<div style="position: absolute; left: 0; right: 0; bottom: 0; border-radius: {R_SHEET}px {R_SHEET}px 0 0; background: {ELEV}; {SHEET_EDGE}; overflow: hidden; display: flex; flex-direction: column">
+{grabber}{close}
+<div style="display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 44px">{form}</div>
+</div>
+"""
+    return page(title, 390, 844, page_body)
+
+
+def phone_approval():
+    from approval_parts import live_form
+    return approval_sheet("Phone · approval", live_form(True))
+
+
+def phone_approval_paused():
+    from approval_parts import paused_form
+    return approval_sheet("Phone · a scheduled job’s request", paused_form(True))
+
+
+MOBILE_OVERLAYS = {"phone_approval": phone_approval, "phone_approval_paused": phone_approval_paused, "fold_popover": fold_popover, "phone_connection": phone_connection_sheet, "phone_sheet": phone_sheet, "phone_action": phone_action_sheet, "phone_confirm": phone_typed_confirm, "fold_sheet": fold_sheet,
                    "phone_tool": phone_tool_sheet, "phone_select": phone_select_text, "phone_message": phone_message_actions,
                    "phone_row_menu": phone_row_menu}

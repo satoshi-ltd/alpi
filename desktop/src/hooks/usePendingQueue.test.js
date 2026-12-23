@@ -113,19 +113,55 @@ describe("usePendingQueue reconcile", () => {
 });
 
 describe("usePendingQueue review", () => {
-  it("refetch pulls a request the event stream missed and promote moves it to the front", async () => {
+  it("review pulls a request the event stream missed and puts it in front", async () => {
     invoke
       .mockResolvedValueOnce({ requests: [{ request_id: "a" }] })
-      .mockResolvedValueOnce({ requests: [{ request_id: "a" }, { request_id: "b" }] });
+      .mockResolvedValue({ requests: [{ request_id: "a" }, { request_id: "b" }] });
     const { result } = renderHook(() =>
       usePendingQueue({ command: "clarification_pending", connectionId: "local", enqueue }),
     );
     await waitFor(() => expect(result.current.queue).toHaveLength(1));
-    await act(async () => { await result.current.refetch(); });
-    expect(result.current.queue.map((r) => r.request_id)).toEqual(["a", "b"]);
-    act(() => result.current.promote("b"));
-    expect(result.current.queue.map((r) => r.request_id)).toEqual(["b", "a"]);
-    act(() => result.current.promote("missing"));
-    expect(result.current.queue.map((r) => r.request_id)).toEqual(["b", "a"]);
+    await act(async () => { await result.current.review("b"); });
+    expect(result.current.open.map((r) => r.request_id)).toEqual(["b", "a"]);
+    await act(async () => { await result.current.review("missing"); });
+    expect(result.current.open.map((r) => r.request_id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("usePendingQueue parked requests", () => {
+  const parked = { request_id: "p", parked: true };
+
+  it("never opens one at launch or when it arrives, only when it is reviewed, and later puts it back", async () => {
+    invoke.mockResolvedValue({ requests: [parked, { request_id: "live" }] });
+    const { result } = renderHook(() =>
+      usePendingQueue({ command: "approval_pending", connectionId: "local", enqueue }),
+    );
+    await waitFor(() => expect(result.current.queue).toHaveLength(2));
+    expect(result.current.open.map((r) => r.request_id)).toEqual(["live"]);
+    act(() => result.current.merge({ request_id: "p2", parked: true }));
+    expect(result.current.open.map((r) => r.request_id)).toEqual(["live"]);
+    await act(async () => { await result.current.review("p"); });
+    expect(result.current.open.map((r) => r.request_id)).toEqual(["live", "p"]);
+    act(() => result.current.resolve("live"));
+    expect(result.current.open.map((r) => r.request_id)).toEqual(["p"]);
+    act(() => result.current.merge({ request_id: "live" }));
+    expect(result.current.open.map((r) => r.request_id)).toEqual(["live", "p"]);
+    act(() => result.current.later());
+    expect(result.current.open.map((r) => r.request_id)).toEqual(["live"]);
+    expect(result.current.queue.map((r) => r.request_id)).toContain("p");
+  });
+
+  it("forgets the one under review when the connection changes", async () => {
+    invoke.mockResolvedValue({ requests: [parked] });
+    const { result, rerender } = renderHook(
+      ({ conn }) => usePendingQueue({ command: "approval_pending", connectionId: conn, enqueue }),
+      { initialProps: { conn: "one" } },
+    );
+    await waitFor(() => expect(result.current.queue).toHaveLength(1));
+    await act(async () => { await result.current.review("p"); });
+    expect(result.current.open).toHaveLength(1);
+    rerender({ conn: "two" });
+    await waitFor(() => expect(result.current.queue).toHaveLength(1));
+    expect(result.current.open).toHaveLength(0);
   });
 });

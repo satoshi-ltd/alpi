@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.20.15 — 2026-12-23 — an approval covers one profile, and you can take it back
+
+- Stopping the question for a kind of command, until alpi restarts or from now on, covers only the profile that asked. Until alpi restarts used to reach every profile.
+- `alpi approvals list` shows what a profile runs without asking, and `alpi approvals remove` makes alpi ask again.
+- `alpi activity` and the console name the scheduled job that waits for your answer and say until when.
+
 ## v0.20.14 — 2026-12-18 — the documents say what alpi does today
 
 - The agent's system prompt says when its memory snapshot is read: on every message in the apps, at session start in the console. It used to say it was always frozen at session start.

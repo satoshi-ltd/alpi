@@ -36,6 +36,14 @@ describe("trayLink", () => {
   });
 });
 
+describe("buildTraySnapshot needs", () => {
+  it("names the job that waits for an answer", () => {
+    const paused = { request_id: "p1", kind: "approval", profile: "abby", title: "wants to run a command", parked: true, job_title: "Nightly backup", ts: sec(60) };
+    const s = buildTraySnapshot({ connection: online, activity: { needs_you: [paused], running: [], scheduled: [] }, nowMs: NOW });
+    expect(s.needs.rows[0].title).toBe("Nightly backup wants to run a command");
+  });
+});
+
 describe("buildTraySnapshot next", () => {
   const future = (secs) => sec(-secs);
   const sched = (over) => ({ profile: "doc", job_id: "j", title: "Daily brief", next_fire: new Date(future(3600) * 1000).toISOString(), ...over });

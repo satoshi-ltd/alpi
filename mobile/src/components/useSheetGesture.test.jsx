@@ -90,6 +90,17 @@ describe('useSheetGesture springs', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('comes back up when a flick leaves it open on its next item', () => {
+    const { rerender } = renderHook(({ item }) => useSheetGesture(true, () => {}, 1294, item), { initialProps: { item: 'p1' } });
+    h.handlers.onEnd({ translationY: 200, velocityY: 0 });
+    h.calls.length = 0;
+    rerender({ item: 'p1' });
+    expect(h.calls).toEqual([]);
+    rerender({ item: 'r1' });
+    expect(springsTo(0)).toEqual([SURFACE_SPRING]);
+    expect(springsTo(1)).toHaveLength(1);
+  });
+
   it('never draws the sheet above its rest when an upward flick overshoots', () => {
     const { result, rerender } = renderHook(({ open }) => useSheetGesture(open, () => {}, 1294), { initialProps: { open: true } });
     h.handlers.onEnd({ translationY: 0, velocityY: -3000 });

@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import fnmatch
+import logging
+import os
 import re
 import threading
 from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
 from typing import Any, Callable, Optional
 
 from alpi.tools._command_paths import INDIRECT_RE, _nested_commands, touches_credential_path
@@ -149,7 +152,7 @@ _PATTERNS: list[Pattern] = [
 ]
 
 
-_session_allowlist: set[str] = set()
+_session_allowlist: dict[str, set[str]] = {}
 _lock = threading.Lock()
 
 PromptChoice = str  # "once" | "session" | "always" | "deny"
@@ -183,7 +186,6 @@ def unreadable_text_advice() -> str:
 
 
 def _phase_scratch_files() -> tuple[bool, list[str]]:
-    import os
     raw = os.environ.get("ALPI_WORKGROUP_WRITE_SCOPE")
     if raw is None:
         return False, []
@@ -216,6 +218,7 @@ def _phase_scratch_files() -> tuple[bool, list[str]]:
 
 
 _prompt_callback: Optional[PromptFn] = None
+_granted_callback: Optional[Callable[[Path], None]] = None
 
 
 def set_prompt_callback(fn: Optional[PromptFn]) -> None:
@@ -223,37 +226,68 @@ def set_prompt_callback(fn: Optional[PromptFn]) -> None:
     _prompt_callback = fn
 
 
-def clear_session_allowlist() -> None:
+def clear_session_allowlist(home: Path | None = None) -> None:
     with _lock:
-        _session_allowlist.clear()
+        if home is None:
+            _session_allowlist.clear()
+        else:
+            _session_allowlist.pop(_home_key(home), None)
 
 
-def _persistent_allowlist() -> list[str]:
+def set_granted_callback(fn: Optional[Callable[[Path], None]]) -> None:
+    global _granted_callback
+    _granted_callback = fn
+
+
+def _granted(home: Path) -> None:
+    if _granted_callback is None:
+        return
+    try:
+        _granted_callback(home)
+    except Exception:  # noqa: BLE001
+        logging.getLogger("alpi.approval").warning("could not announce a standing approval", exc_info=True)
+
+
+# The inode keeps a grant from a profile created again after its folder was archived; a folder removed by hand can give its inode back.
+def _home_key(home: Path) -> str:
+    real = os.path.realpath(home)
+    try:
+        return f"{real}:{os.stat(real).st_ino}"
+    except OSError:
+        return real
+
+
+def _session_kinds(home: Path) -> set[str]:
+    with _lock:
+        return set(_session_allowlist.get(_home_key(home), ()))
+
+
+def _persistent_allowlist(home: Path | None = None) -> list[str]:
     import yaml
     from alpi.home import get_home
     try:
-        p = get_home() / "config.yaml"
+        p = (home or get_home()) / "config.yaml"
         if not p.exists():
             return []
         data = yaml.safe_load(p.read_text()) or {}
         term = ((data.get("tools") or {}).get("terminal") or {})
         approval = (term.get("approval") or {})
-        return list(approval.get("allowlist") or [])
+        allow = approval.get("allowlist")
+        return [entry for entry in allow if isinstance(entry, str)] if isinstance(allow, list) else []
     except Exception:  # noqa: BLE001
         return []
 
 
-def _persist_always(pattern_desc: str) -> None:
+def _edit_allowlist(home: Path, edit: Callable[[list[Any]], bool], failed: str) -> bool:
     import yaml
     from alpi.config import atomic_write_yaml, config_lock
-    from alpi.home import get_home
-    p = get_home() / "config.yaml"
-    with config_lock(get_home()):
+    p = home / "config.yaml"
+    with config_lock(home):
         if p.exists():
             try:
                 data = yaml.safe_load(p.read_text())
             except Exception:  # noqa: BLE001
-                raise ValueError("config.yaml could not be read as YAML, so the pattern was not saved") from None
+                raise ValueError(f"config.yaml could not be read as YAML, so {failed}") from None
             data = {} if data is None else data
         else:
             data = {}
@@ -268,10 +302,66 @@ def _persist_always(pattern_desc: str) -> None:
             node["allowlist"] = []
         allow = node.get("allowlist") if isinstance(node, dict) else None
         if not isinstance(allow, list):
-            raise ValueError("config.yaml does not hold tools.terminal.approval.allowlist as a list, so the pattern was not saved")
+            raise ValueError(f"config.yaml does not hold tools.terminal.approval.allowlist as a list, so {failed}")
+        if not edit(allow):
+            return False
+        atomic_write_yaml(p, data)
+        return True
+
+
+def _persist_always(pattern_desc: str) -> None:
+    from alpi.home import get_home
+
+    def _add(allow: list[Any]) -> bool:
         if pattern_desc not in allow:
             allow.append(pattern_desc)
-        atomic_write_yaml(p, data)
+        return True
+
+    home = get_home()
+    _edit_allowlist(home, _add, "the pattern was not saved")
+    _granted(home)
+
+
+def standing_answers(desc: str, *, parked: bool = False) -> list[str]:
+    if not desc or desc == UNPARSEABLE_DESC:
+        return []
+    return ["always"] if parked else ["session", "always"]
+
+
+def runs_without_asking(home: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for entry in _persistent_allowlist(home):
+        if not entry.strip() or any(row["entry"] == entry for row in rows):
+            continue
+        known = entry in _PATTERN_DESCS
+        # A dangerous kind is refused whatever the list says, so listing it here would promise a run that never happens.
+        if known and entry not in _CAUTION_DESCS:
+            continue
+        rows.append({"entry": entry, "covers": "kind" if known else "command", "until_restart": False})
+    saved = {row["entry"] for row in rows}
+    rows += [
+        {"entry": desc, "covers": "kind", "until_restart": True}
+        for desc in sorted(_session_kinds(home) - saved)
+    ]
+    return rows
+
+
+def ask_again(home: Path, entry: str) -> bool:
+    if entry in _persistent_allowlist(home):
+        def _drop(allow: list[Any]) -> bool:
+            kept = [item for item in allow if item != entry]
+            changed = len(kept) != len(allow)
+            allow[:] = kept
+            return changed
+
+        dropped = _edit_allowlist(home, _drop, "nothing was removed")
+    else:
+        dropped = False
+    with _lock:
+        kinds = _session_allowlist.get(_home_key(home), set())
+        held = entry in kinds
+        kinds.discard(entry)
+    return dropped or held
 
 
 _MAX_NESTED_DEPTH = 3
@@ -422,6 +512,7 @@ def classify(
 
 
 _PATTERN_DESCS = frozenset(p.desc for p in _PATTERNS)
+_CAUTION_DESCS = frozenset(p.desc for p in _PATTERNS if p.severity == Severity.CAUTION)
 
 # A command that chains via &&, ||, ;, |, newline, backtick, or $( subshell
 # is considered "compound" and is not eligible for glob bypass — the glob
@@ -506,13 +597,14 @@ def _check_inner(cmd: str, cwd: str | None = None) -> Decision:
             reason=f"dangerous pattern: {desc}",
         )
 
+    from alpi.home import get_home
+    home = get_home()
     once_only = desc == UNPARSEABLE_DESC
-    with _lock:
-        if desc in _session_allowlist and not once_only:
-            return Decision(
-                allowed=True, severity=severity, pattern=desc,
-                reason="session allowlist",
-            )
+    if not once_only and desc in _session_kinds(home):
+        return Decision(
+            allowed=True, severity=severity, pattern=desc,
+            reason="session allowlist",
+        )
     match = None if once_only else _allowlist_match(cmd, _persistent_allowlist(), desc)
     if match is not None:
         entry, kind = match
@@ -576,7 +668,8 @@ def _check_inner(cmd: str, cwd: str | None = None) -> Decision:
         pass
     elif choice == "session":
         with _lock:
-            _session_allowlist.add(desc)
+            _session_allowlist.setdefault(_home_key(home), set()).add(desc)
+        _granted(home)
     elif choice == "always":
         try:
             _persist_always(desc)
@@ -584,8 +677,8 @@ def _check_inner(cmd: str, cwd: str | None = None) -> Decision:
             return Decision(
                 allowed=False, severity=severity, pattern=desc,
                 reason=(
-                    f"could not persist allowlist: {e}. The user chose Always but the command did not run; "
-                    "do not retry it. Tell them to fix config.yaml, or to choose Once or Session next time."
+                    f"could not persist allowlist: {e}. The user chose \"From now on\" but the command did not run; "
+                    "do not retry it. Tell them to fix config.yaml, or to choose \"Allow once\" next time."
                 ),
             )
     return Decision(

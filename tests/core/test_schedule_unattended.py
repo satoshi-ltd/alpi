@@ -969,3 +969,34 @@ def test_a_once_job_whose_fire_only_found_a_request_waiting_stays_due(home: Path
     monkeypatch.setattr(scheduler, "_run_guarded", lambda j, _home, *_rest: ran.append(j["id"]) or scheduler.JobOutcome(True, "done"))
     run_once()
     assert ran == ["j1"] and jobs_store.read(home) == []
+
+
+def test_a_parked_command_offers_only_the_standing_answer_it_honours(home: Path, monkeypatch) -> None:
+    from alpi.host import activity
+
+    quiet(monkeypatch)
+    readable = waiting_command(home, monkeypatch, command="rm -rf build", pattern="recursive rm")
+    [row] = [r for r in activity.snapshot()["needs_you"] if r["request_id"] == readable["request_id"]]
+    assert parked.public(parked.load(home, readable["request_id"]), "default")["grants"] == ["always"]
+    assert row["grants"] == ["always"] and row["pattern"] == "recursive rm" and row["job_title"] == "Release"
+
+    unreadable = parked.public({**readable, "pattern": _approval.UNPARSEABLE_DESC}, "default")
+    assert unreadable["grants"] == []
+
+
+def test_the_wait_of_a_parked_request_is_said_as_a_time_not_a_countdown() -> None:
+    now = time.mktime((2026, 12, 23, 9, 40, 0, 0, 0, -1))
+    assert parked.waits_until(now + 3600, now) == "10:40"
+    assert parked.waits_until(now + parked.WAIT_S, now) == "tomorrow 09:40"
+    assert parked.waits_until(now + 2 * parked.WAIT_S, now) == "Fri 09:40"
+
+
+def test_allowing_a_parked_command_from_now_on_says_the_profile_changed(home: Path, monkeypatch) -> None:
+    from alpi.host import approval as host_approval
+
+    events = quiet(monkeypatch)
+    request = waiting_command(home, monkeypatch, command="rm -rf build", pattern="recursive rm")
+    monkeypatch.setattr(_approval, "_granted_callback", host_approval._announce_grant)
+    assert parked_rpc.answer("approval", request["request_id"], "always", follow_up=lambda h, r: None)["ok"] is True
+    assert [e["scope"] for e in events if e["kind"] == "config_changed"] == ["tools"]
+    assert [row["entry"] for row in _approval.runs_without_asking(home)] == ["recursive rm"]

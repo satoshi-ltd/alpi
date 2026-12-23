@@ -768,9 +768,10 @@ class PromptPanel(FloatingPanel):
     cancel_verb = "deny"
 
     def __init__(self, on_choice, *, timeout_s: float | None = None, blocking: bool = True,
-                 cancel_choice: str = "deny", timeout_choice: str = "deny") -> None:
+                 cancel_choice: str = "deny", timeout_choice: str = "deny", waits_until: str = "") -> None:
         super().__init__()
         self._on_choice = on_choice
+        self._waits_until = waits_until
         self.blocking = blocking
         self.cancel_choice = cancel_choice
         self.timeout_choice = timeout_choice
@@ -790,7 +791,11 @@ class PromptPanel(FloatingPanel):
         if not self.blocking:
             if remaining is None:
                 return "esc back"
-            return "esc back · expired" if remaining <= 0 else f"esc back · expires in {fmt_remaining(remaining)}"
+            if remaining <= 0:
+                return "esc back · expired"
+            if self._waits_until:
+                return f"esc back · waits until {self._waits_until}"
+            return f"esc back · expires in {fmt_remaining(remaining)}"
         verb = self.cancel_verb
         if remaining is None:
             return f"esc {verb}"
@@ -852,22 +857,20 @@ class ApprovalPanel(PromptPanel):
     timeout_label = "unanswered, not run"
     cancel_verb = "deny"
 
-    _OPTIONS: list[tuple[str, str, str]] = [
-        ("once",    "Once",    "approve just this one call"),
-        ("session", "Session", "approve for this session"),
-        ("always",  "Always",  "persist to config.yaml allowlist"),
-        ("deny",    "Deny",    "refuse"),
-    ]
-
     def __init__(self, command: str, pattern: str, severity: str, on_choice, *,
                  cwd: str | None = None, profile: str = "", timeout_s: float | None = None,
-                 blocking: bool = True) -> None:
+                 blocking: bool = True, grants: list[str] | None = None, job_title: str = "",
+                 waits_until: str = "") -> None:
+        from alpi.tools._approval import standing_answers
         super().__init__(on_choice, timeout_s=timeout_s, blocking=blocking,
-                         cancel_choice="deny", timeout_choice="unanswered")
+                         cancel_choice="deny", timeout_choice="unanswered", waits_until=waits_until)
         self._command = command
         self._pattern = pattern
         self._severity = severity
         self._cwd = cwd
+        self._profile = profile
+        self._job_title = job_title
+        self._grants = standing_answers(pattern) if grants is None else grants
         head = f"⚠ {severity.upper()}" if severity else "⚠ approval"
         if pattern:
             head += f" · {pattern}"
@@ -880,13 +883,30 @@ class ApprovalPanel(PromptPanel):
         from alpi.tool_hints import truncate
         return f"approval for `{truncate(self._command, 60)}`"
 
+    def answers(self) -> list[tuple[str, str, str]]:
+        kind = f"any {self._pattern}" if self._pattern else "this kind of command"
+        where = self._profile or "this profile"
+        until = "you quit this console" if self.blocking else "alpi restarts"
+        once = f"starts one more run of {self._job_title}" if self._job_title else "just this command"
+        standing = {
+            "session": ("session", f"Until {until}", f"stop asking for {kind} in {where}"),
+            "always": ("always", "From now on", f"stop asking for {kind} in {where}; undo with `alpi approvals remove`"),
+        }
+        return [
+            ("once", "Allow and run" if self._job_title else "Allow once", once),
+            *(standing[g] for g in ("session", "always") if g in self._grants),
+            ("deny", "Deny", "refuse"),
+        ]
+
     def compose_body(self) -> ComposeResult:
         from alpi.tui.list_row import build_options
         yield Static(self._command, classes="entry-desc")
         if self._cwd:
             yield Static(f"in {self._cwd.replace(str(Path.home()), '~')}", classes="entry-desc")
+        if self._job_title:
+            yield Static(f"paused in {self._job_title}", classes="entry-desc")
         accent = self.app.theme_variables.get("accent")
-        options = build_options(list(self._OPTIONS), accent=accent)
+        options = build_options(self.answers(), accent=accent)
         yield OptionList(*options, id="approval-options", compact=True)
 
     def on_option_list_option_selected(
@@ -920,9 +940,10 @@ class ClarificationPanel(PromptPanel):
         cancel_choice: str = "",
         profile: str = "",
         encode_multi=None,
+        waits_until: str = "",
     ) -> None:
         super().__init__(on_choice, timeout_s=timeout_s, blocking=blocking,
-                         cancel_choice=cancel_choice, timeout_choice="")
+                         cancel_choice=cancel_choice, timeout_choice="", waits_until=waits_until)
         self._question = question
         self._choices = choices
         self._allow_other = bool(allow_other) and not bool(multi)

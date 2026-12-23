@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { defaultAsTwin } from '../../../common/shapes.mjs';
+import { runsRows } from '../../../common/approval.mjs';
 import { useEndpoint } from '../lib/EndpointContext';
 import { useEventEffect } from './useEvents';
 import { useTheme } from '../theme/ThemeContext';
@@ -567,6 +568,12 @@ export function useTools(profile, opts = {}) {
     [profile, opts.skipWhen],
     { skipWhen: !profile || opts.skipWhen },
   ), profile);
+}
+
+export function useRunsWithoutAsking(profile) {
+  const read = usePolledCall('host.approval.allowlist', { profile }, [profile], { skipWhen: !profile });
+  useRefreshOnConfigChange(read, profile);
+  return { ...read, rows: runsRows(read.data) };
 }
 
 export function useEmailAccounts(profile, opts = {}) {

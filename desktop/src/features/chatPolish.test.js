@@ -61,21 +61,20 @@ describe("one disclosure affordance", () => {
 });
 
 describe("approval card", () => {
-  it("draws the card as a fill at the surface radius with no ring and tints nothing but the glyph", () => {
+  it("draws the card as a fill at the surface radius with no ring and no alarm", () => {
     const css = read("features/InlineRequest.module.css");
     expect(css).toMatch(/\.card \{[^}]*border-radius: var\(--r-surface\);\s*background: var\(--card\);/);
     expect(css.match(/\.card \{([^}]*)\}/)[1]).not.toMatch(/box-shadow|border:/);
     expect(css).not.toMatch(/c-warning\) \d+%, var\(--bg-pane\)/);
-    expect(css).not.toMatch(/\.dangerous \{/);
-    expect(css).toMatch(/\.dangerous \.alert \{ color: var\(--c-danger\); \}/);
+    expect(css).not.toMatch(/dangerous|c-danger\)/);
   });
 
-  it("offers one primary action and ghost alternatives", () => {
+  it("offers one primary action beside a plain Deny", () => {
     const source = read("features/InlineRequest.jsx");
     const approval = source.slice(source.indexOf("export function InlineApproval"), source.indexOf("function modeFor"));
     expect(approval.match(/variant="primary"/g)).toHaveLength(1);
-    expect(approval.match(/variant="ghost"/g)).toHaveLength(3);
-    expect(approval).not.toMatch(/variant="secondary"/);
+    expect(approval.match(/variant="secondary"/g)).toHaveLength(1);
+    expect(approval).not.toMatch(/variant="(ghost|danger)"/);
   });
 });
 

@@ -24,8 +24,6 @@
   min-width: 0;
 }
 
-.alert { flex: none; color: var(--c-warning); }
-.dangerous .alert { color: var(--c-danger); }
 .ask { flex: none; color: var(--accent); }
 
 .title {
@@ -67,6 +65,7 @@
 .choices {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--sp-8);
 }
 

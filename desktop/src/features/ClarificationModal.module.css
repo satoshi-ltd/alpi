@@ -21,6 +21,13 @@
   line-height: var(--lh-cozy);
 }
 
+.note {
+  font-family: var(--font-sans);
+  font-size: var(--text-small);
+  line-height: var(--lh-cozy);
+  color: var(--ink-2);
+}
+
 .choices {
   display: flex;
   flex-direction: column;
@@ -143,22 +150,4 @@
   background: var(--well-focus);
   box-shadow: var(--field-focus);
   outline: none;
-}
-
-.who {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-8);
-  min-width: 0;
-}
-
-.who .profile {
-  font-size: var(--text-ui);
-  font-weight: var(--fw-semibold);
-  color: var(--ink);
-}
-
-.who .surface {
-  font-size: var(--text-meta);
-  color: var(--ink-3);
 }

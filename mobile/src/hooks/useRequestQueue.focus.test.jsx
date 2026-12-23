@@ -18,7 +18,7 @@ vi.mock('./useEvents', () => ({
 
 import { focusRequest, promote, useRequestQueue } from './useRequestQueue';
 
-const enqueue = (q, req) => (q.some((r) => r.request_id === req.request_id) ? q : [...q, { request_id: req.request_id }]);
+const enqueue = (q, req) => (q.some((r) => r.request_id === req.request_id) ? q : [...q, { request_id: req.request_id, parked: req.parked === true }]);
 
 let seen = null;
 function Probe({ domain = 'approval' }) {
@@ -93,6 +93,57 @@ describe('focusRequest', () => {
     await act(async () => {});
     await act(async () => {});
     expect(ids()).toEqual(['r9', 'x']);
+  });
+});
+
+describe('requests of a paused job', () => {
+  const openIds = () => seen.open.map((r) => r.request_id);
+  const paused = (request_id) => ({ request_id, parked: true });
+
+  it('stay queued without opening anything, and never hold back a live one', async () => {
+    h.call.mockResolvedValue({ requests: [paused('p'), { request_id: 'a' }] });
+    render(<Probe />);
+    await act(async () => {});
+    expect(ids()).toEqual(['p', 'a']);
+    expect(openIds()).toEqual(['a']);
+  });
+
+  it('open when the owner asks for one, and go back to waiting on later', async () => {
+    h.call.mockResolvedValue({ requests: [paused('p'), paused('q')] });
+    render(<Probe />);
+    await act(async () => {});
+    expect(openIds()).toEqual([]);
+    await act(async () => { focusRequest('approval', 'q'); });
+    expect(openIds()).toEqual(['q']);
+    await act(async () => { seen.later(); });
+    expect(openIds()).toEqual([]);
+    expect(ids()).toEqual(['q', 'p']);
+    await act(async () => { focusRequest('approval', 'q'); });
+    expect(openIds()).toEqual(['q']);
+  });
+
+  it('give way to a live one that arrives during the review, and come back after it', async () => {
+    h.call.mockResolvedValue({ requests: [paused('p')] });
+    render(<Probe />);
+    await act(async () => {});
+    await act(async () => { focusRequest('approval', 'p'); });
+    const send = (event, data) => act(async () => { for (const fn of [...h.listeners]) fn({ event, data }); });
+    await send('approval.request', { request_id: 'live' });
+    expect(openIds()).toEqual(['live', 'p']);
+    await send('approval.resolved', { request_id: 'live' });
+    expect(openIds()).toEqual(['p']);
+  });
+
+  it('close with the connection they belong to', async () => {
+    h.call.mockResolvedValue({ requests: [paused('p')] });
+    const view = render(<Probe />);
+    await act(async () => {});
+    await act(async () => { focusRequest('approval', 'p'); });
+    expect(openIds()).toEqual(['p']);
+    h.endpoint = { id: 'c2' };
+    view.rerender(<Probe />);
+    await act(async () => {});
+    expect(openIds()).toEqual([]);
   });
 });
 

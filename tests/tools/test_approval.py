@@ -438,3 +438,95 @@ def test_bash_order_is_kept_when_braces_nest() -> None:
     assert _approval._brace_words("a{b,c}d{e,f}") == ["abde", "abdf", "acde", "acdf"]
     assert _approval._brace_words("{solo}") == ["{solo}"] and _approval._brace_words("x{1,2") == ["x{1,2"]
     assert _approval._brace_words("{,}" * 8) is None
+
+
+def _in_profile(home: Path, command: str) -> _approval.Decision:
+    from alpi.home import reset_active_home, set_active_home
+
+    token = set_active_home(home)
+    try:
+        return check(command)
+    finally:
+        reset_active_home(token)
+
+
+def test_a_session_grant_stays_in_the_profile_that_gave_it(tmp_path: Path) -> None:
+    casa, web = tmp_path / "profiles" / "casa", tmp_path / "profiles" / "web"
+    casa.mkdir(parents=True)
+    web.mkdir(parents=True)
+    _approval.set_prompt_callback(lambda *a: "session")
+    assert _in_profile(casa, "rm -rf build").allowed
+    _approval.set_prompt_callback(lambda *a: "deny")
+    assert _in_profile(casa, "rm -rf dist").allowed
+    assert not _in_profile(web, "rm -rf dist").allowed
+    assert not _in_profile(tmp_path, "rm -rf dist").allowed
+
+
+def test_a_session_grant_does_not_reach_a_profile_created_again_under_the_same_name(tmp_path: Path) -> None:
+    web = tmp_path / "profiles" / "web"
+    web.mkdir(parents=True)
+    _approval.set_prompt_callback(lambda *a: "session")
+    assert _in_profile(web, "rm -rf build").allowed
+    web.rename(tmp_path / "web-archived")
+    web.mkdir()
+    _approval.set_prompt_callback(lambda *a: "deny")
+    assert not _in_profile(web, "rm -rf build").allowed
+    assert _approval.runs_without_asking(web) == []
+
+
+def test_an_allowlist_that_is_not_a_list_allows_and_lists_nothing(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("tools:\n  terminal:\n    approval:\n      allowlist: sudo\n")
+    assert _approval.runs_without_asking(tmp_path) == []
+    assert _approval._persistent_allowlist(tmp_path) == []
+
+
+def test_an_allowlist_entry_that_is_not_text_does_not_break_the_others(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text("tools:\n  terminal:\n    approval:\n      allowlist: [5, {a: b}, sudo]\n")
+    assert _in_profile(tmp_path, "sudo ls").allowed
+    assert _in_profile(tmp_path, "rm -rf build").reason.startswith("caution pattern")
+    assert [row["entry"] for row in _approval.runs_without_asking(tmp_path)] == ["sudo"]
+
+
+def test_the_list_of_what_runs_without_asking_and_taking_an_entry_back(tmp_path: Path) -> None:
+    _write_allowlist(tmp_path, ["sudo", "git reset --hard origin/*", "sudo", ""])
+    _approval.set_prompt_callback(lambda *a: "session")
+    assert check("rm -rf build").allowed
+    _approval.set_prompt_callback(None)
+
+    assert _approval.runs_without_asking(tmp_path) == [
+        {"entry": "sudo", "covers": "kind", "until_restart": False},
+        {"entry": "git reset --hard origin/*", "covers": "command", "until_restart": False},
+        {"entry": "recursive rm", "covers": "kind", "until_restart": True},
+    ]
+
+    assert _approval.ask_again(tmp_path, "recursive rm")
+    assert not check("rm -rf dist").allowed
+    assert _approval.ask_again(tmp_path, "sudo")
+    assert not check("sudo ls").allowed
+    assert check("git reset --hard origin/main").allowed
+    assert not _approval.ask_again(tmp_path, "sudo")
+
+
+def test_a_dangerous_kind_is_never_listed_as_running_without_asking(tmp_path: Path) -> None:
+    dangerous = next(p.desc for p in _approval._PATTERNS if p.severity == Severity.DANGEROUS)
+    _write_allowlist(tmp_path, [dangerous, "sudo"])
+    assert [row["entry"] for row in _approval.runs_without_asking(tmp_path)] == ["sudo"]
+
+
+def test_taking_back_an_entry_keeps_the_rest_of_the_config(tmp_path: Path) -> None:
+    import yaml
+
+    (tmp_path / "config.yaml").write_text(
+        "model: x\ntools:\n  terminal:\n    sandbox: true\n    approval:\n      allowlist: [sudo, sudo, recursive rm]\n"
+    )
+    assert _approval.ask_again(tmp_path, "sudo")
+    assert yaml.safe_load((tmp_path / "config.yaml").read_text()) == {
+        "model": "x", "tools": {"terminal": {"sandbox": True, "approval": {"allowlist": ["recursive rm"]}}},
+    }
+
+
+def test_standing_answers_match_what_the_gate_honours() -> None:
+    assert _approval.standing_answers("recursive rm") == ["session", "always"]
+    assert _approval.standing_answers("recursive rm", parked=True) == ["always"]
+    assert _approval.standing_answers(_approval.UNPARSEABLE_DESC) == []
+    assert _approval.standing_answers("") == []

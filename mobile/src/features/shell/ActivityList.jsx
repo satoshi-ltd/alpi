@@ -19,6 +19,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { EMPTY } from '../../../../common/emptyCopy.mjs';
 import { applyFilter, capDays, failingJobs, nextRun, stripProfilePrefix, visibleFilters } from '../../../../common/activityGroups.mjs';
 import { pluralize } from '../../../../common/pluralize.mjs';
+import { needsTitle, needsWait } from '../../../../common/approval.mjs';
 import {
   CHIP_H,
   CHIP_ROW_H,
@@ -57,13 +58,15 @@ export function until(at, nowSec) {
 
 function needsYouRow(item, nowSec) {
   const question = item.kind === 'clarification';
+  const job = item.parked && item.job_title;
   return {
     key: `need:${item.request_id}`,
     tone: 'warning',
     profile: item.profile,
     icon: 'triangle-alert',
-    title: [profileLabel(item.profile), item.title || (question ? 'a question' : 'a command')].filter(Boolean).join(' · '),
-    sub: [question ? 'question' : 'approval', ago(item.ts, nowSec)].filter(Boolean).join(' · '),
+    spokenFor: job ? profileLabel(item.profile) : null,
+    title: job ? needsTitle(item) : [profileLabel(item.profile), item.title || (question ? 'a question' : 'a command')].filter(Boolean).join(' · '),
+    sub: needsWait(item, nowSec * 1000) || [question ? 'question' : 'approval', ago(item.ts, nowSec)].filter(Boolean).join(' · '),
     action: 'Review',
     target: { type: 'request', domain: question ? 'clarification' : 'approval', requestId: item.request_id },
   };
@@ -205,7 +208,7 @@ export function ActivityRow({ row, onPress, onRun, who }) {
       onPress={row.target ? () => onPress(row.target) : undefined}
       disabled={!row.target}
       accessibilityRole="button"
-      accessibilityLabel={[row.title, row.sub, separate ? null : row.action].filter(Boolean).join(', ')}
+      accessibilityLabel={[row.spokenFor, row.title, row.sub, separate ? null : row.action].filter(Boolean).join(', ')}
       style={({ pressed }) => ({
         flex: 1,
         minWidth: 0,

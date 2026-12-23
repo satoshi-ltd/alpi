@@ -562,6 +562,8 @@ async def _profile_delete(
     trash_root.mkdir(parents=True, exist_ok=True)
     stamp = _time.strftime("%Y%m%d-%H%M%S")
     archived = trash_root / f"{name}-{stamp}"
+    from alpi.tools import _approval
+    _approval.clear_session_allowlist(h)
     h.rename(archived)
     _emit_profile_changed(name, "deleted")
     return {"ok": True, "archived_at": str(archived)}

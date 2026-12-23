@@ -66,6 +66,17 @@ describe('needs-you band', () => {
     expect(onOpen).toHaveBeenLastCalledWith({ type: 'path', path: '/profile/clonara/schedule/j1' });
   });
 
+  it('names the paused job and how long it waits, and says whose it is aloud', () => {
+    const asked = new Date(2026, 11, 23, 9, 40).getTime() / 1000;
+    const onOpen = vi.fn();
+    const paused = { kind: 'approval', request_id: 'p1', profile: 'abby', title: 'wants to run a command', parked: true, job_title: 'Nightly backup', ts: asked, timeout_s: 86400 };
+    mount({ ...empty, needsYou: [paused] }, { onOpen, nowSec: asked + 7200 });
+    expect(screen.getByText('Nightly backup wants to run a command')).toBeTruthy();
+    expect(screen.getByText('waits until tomorrow 09:40')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/^abby, Nightly backup wants to run a command, waits until tomorrow 09:40/));
+    expect(onOpen).toHaveBeenCalledWith({ type: 'request', domain: 'approval', requestId: 'p1' });
+  });
+
   it('shows three rows at most but counts them all, and its title opens Activity', () => {
     const onOpenActivity = vi.fn();
     mount({ ...empty, needsYou: [1, 2, 3, 4].map(approval), scheduled: [failedJob] }, { onOpenActivity });

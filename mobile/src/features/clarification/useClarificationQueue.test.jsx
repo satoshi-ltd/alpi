@@ -280,4 +280,20 @@ describe("useClarificationQueue", () => {
     expect(result.current.error).toBe("unknown label(s): Z");
     expect(result.current.busy).toBe(false);
   });
+
+  it("leaves a paused job's question waiting and answers the live one", async () => {
+    const { result } = renderHook(() => useClarificationQueue(), { wrapper });
+    await waitFor(() => expect(streamHandlers).not.toBeNull());
+    const choices = [{ label: "a" }, { label: "b" }];
+    await act(async () => {
+      streamHandlers.onFrame({ event: "subscribed", next_seq: 0 });
+      frame("clarification.request", { request_id: "p1", question: "Which?", choices, parked: true, job_title: "Morning brief", timeout_s: 86400 });
+      frame("clarification.request", { request_id: "r1", question: "Now?", choices, timeout_s: 300 });
+    });
+    expect(result.current.current.request_id).toBe("r1");
+    await act(async () => { await result.current.respond("a"); });
+    expect(mockCall).toHaveBeenCalledWith("host.clarification.respond", { request_id: "r1", choice: "a" });
+    expect(result.current.current).toBeNull();
+    expect(result.current.queue[0]).toMatchObject({ request_id: "p1", parked: true, job_title: "Morning brief" });
+  });
 });

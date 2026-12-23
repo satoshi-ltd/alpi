@@ -367,17 +367,18 @@ severities:
 - **caution** — matches a pattern that's often legitimate but
   sometimes destructive. Examples: `rm -rf <dir>`, `chmod 777` or
   `chmod a+w`, `sudo <cmd>`, `git push --force`, `git reset --hard`,
-  `DROP TABLE`, `kill -9`. These pause for user approval in the TUI
-  with four options: `Once` (this call only), `Session` (allowlist
-  the pattern until restart), `Always` (persist the pattern
+  `DROP TABLE`, `kill -9`. These pause for your approval in the TUI and
+  the apps: `Allow once` (this call only), `Deny` (abort the tool call),
+  or stop asking for that kind of command in that profile, either
+  `Until alpi restarts` or `From now on`, which saves the pattern
   description to `tools.terminal.approval.allowlist` in config; a
   `config.yaml` that cannot be read as a YAML mapping, or whose path to
   that list holds something else, is left untouched and the command is
-  refused), or
-  `Deny` (abort the tool call). On non-interactive surfaces
-  (schedule) these are refused with a clear error telling the
-  user to rerun from the TUI or edit the config allowlist; a prompt
-  nobody answers in time is refused as unanswered, not as a denial.
+  refused. A scheduled job files the request and waits up to 24 hours
+  for your answer, which starts one more run of the job; a workgroup
+  turn is refused. A live prompt nobody answers in time is refused as
+  unanswered, not as a denial. A command alpi cannot read is asked
+  every time: neither answer that stops asking is offered.
 - **dangerous** — matches a pattern that's almost never legitimate.
   Examples: `mkfs`, `dd of=/dev/…`, fork bomb, pipe-to-interpreter
   from an unknown URL (`curl … | bash`, `bash <(curl …)`, `eval "$(curl …)"`,
@@ -394,7 +395,7 @@ Allowlist entries come in two shapes, sharing the same list:
 built-in caution regexes (`recursive rm`, `sudo`, `git force-push`,
 `git hard reset`, `chmod 777 / a+w`, `sql drop / truncate`,
 `process kill -9`). A pattern-desc entry allows **every** command of
-that severity-category. This is what the `Always` button writes.
+that severity-category. This is what `From now on` writes.
 
 **Command globs** — any other string is treated as an `fnmatch`
 pattern matched against the literal command (whitespace-trimmed).
@@ -417,10 +418,16 @@ tools:
         - git push --force origin my-branch  # glob: only this branch's force-push
 ```
 
-Session approvals live in memory (a module-level set) and die with
-the TUI process. Permanent approvals persist to `config.yaml` via the
-`Always` button (which writes a pattern-desc) or by hand-editing the
-list with globs. Dangerous commands never get an allowlist entry.
+`Until alpi restarts` lives in memory, one list per profile, and ends with
+the daemon; in the TUI, which runs its own engine, it ends when you quit
+that console. `From now on` persists to `config.yaml` as a pattern
+description; globs are added by hand. Dangerous commands never get an
+allowlist entry.
+
+To take one back, open the profile's settings in an app (Runs without
+asking, `Ask again`), or run `alpi -p <name> approvals list` and
+`alpi -p <name> approvals remove "<entry>"`. Both clear the saved entry
+and the one the daemon holds in memory.
 
 This layer composes with the sandbox (`tools.terminal.sandbox`): the
 sandbox is an OS-level boundary (network, filesystem writes outside

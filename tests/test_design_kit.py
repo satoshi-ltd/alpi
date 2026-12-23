@@ -105,7 +105,7 @@ def test_design_kit_draws_what_desktop_0_7_and_mobile_0_6_shipped(tmp_path):
     assert "Pinned" in chat and 'aria-label="phase 2 of 4"' in chat and "Activity · 2 need you" in chat
     assert "Worked for 5s" in chat and "wants to run a command" in chat
     overlays = read("Desktop-Overlays.dc.html")
-    assert all(group in overlays for group in ("Needs you · 2", "Failing · 3", "Running · 2", "Upcoming · 2", "Keyboard shortcuts", 'data-keys="⌘K"', "Sessions"))
+    assert all(group in overlays for group in ("Needs you · 3", "waits until", "Decide later", "Failing · 3", "Running · 2", "Upcoming · 2", "Keyboard shortcuts", 'data-keys="⌘K"', "Sessions"))
     assert "Tooltip" not in overlays and "was: raw" not in overlays
     profile = read("Desktop-ProfileSettings.dc.html")
     assert 'aria-label="Settings sections"' in profile and "Search settings" in profile and "MCP servers" in profile
@@ -125,7 +125,7 @@ def test_design_kit_draws_what_desktop_0_7_and_mobile_0_6_shipped(tmp_path):
         html = read(name)
         assert 'data-state="needs-you"' in html and "Activity · 2 need you" in html
     activity = read("Phone-Activity.dc.html")
-    assert all(text in activity for text in ("Needs you · 2", "Failing · 3", "Upcoming · 3", "Retry all", "Review", "Tomorrow"))
+    assert all(text in activity for text in ("Needs you · 3", "waits until", "Failing · 3", "Upcoming · 3", "Retry all", "Review", "Tomorrow"))
     assert "Scheduled" not in activity
     tool = read("Phone-ToolSheet.dc.html")
     assert "Arguments" in tool and "Output" in tool and "Copy output" in tool
@@ -1022,7 +1022,7 @@ def test_views_draw_the_composer_light_the_clients_ship():
 def test_every_generated_page_that_draws_the_composer_light_carries_its_motion_rules(tmp_path):
     subprocess.run([sys.executable, str(REPO / "design" / "build.py"), "--out", str(tmp_path)], check=True, capture_output=True)
     drawn = [page for page in tmp_path.rglob("*.html") if 'class="pr-arc' in page.read_text() or 'class="pr-breathe"' in page.read_text()]
-    assert {page.name for page in drawn} >= {"index.html", "desktop.html"}
+    assert {page.name for page in drawn} >= {"index.html", "System-DesktopConversation.dc.html", "System-MobileConversation.dc.html"}
     for page in drawn:
         text = page.read_text()
         assert "@keyframes pr-lap" in text and "@keyframes pr-breathe" in text and "@media (prefers-reduced-motion: reduce)" in text, page.name

@@ -8,13 +8,17 @@ import { Sheet } from '../../components/Sheet';
 import { warning } from '../../lib/haptics';
 import { lineHeights, mobile, radii, space, alpha } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeContext';
+import { useJustShown } from '../../hooks/useAnswering';
 import { useClarificationQueue } from './useClarificationQueue';
 import { useWell } from '../../components/well';
 import { buttonPressed } from '../../../../common/button.mjs';
 import { useScreenInterval } from '../../lib/appActive';
-import { Fold } from '../../components/Fold';
+import { Button } from '../../components/Button';
+import { AskHead } from '../approval/AskHead';
 import { useProfileSummaries } from '../../hooks/useDaemonData';
-import { profileLabel } from '../../lib/profileName';
+import { parkedNote } from '../../../../common/approval.mjs';
+
+const EMPTY_DRAFT = { otherText: '', otherMode: false, picked: [] };
 
 function modeFor(current) {
   if (!current) return 'single';
@@ -33,27 +37,34 @@ function formatRemaining(deadline, now) {
 
 export function ClarificationSheet() {
   const { colors, fonts, fontSizes } = useTheme();
-  const { current, busy, error, respond, cancel } = useClarificationQueue();
+  const { current, busy, error, respond: send, cancel: skip, later } = useClarificationQueue();
+  const parked = !!current?.parked;
+  const id = current?.request_id ?? null;
+  const justShown = useJustShown(id);
+  const respond = (choice) => { if (!justShown()) send(choice); };
+  const cancel = () => { if (!justShown()) skip(); };
   const mode = modeFor(current);
   const summaries = useProfileSummaries();
   const asker = current?.profile ? summaries.data?.profiles?.find((p) => p.name === current.profile) : null;
 
-  const [picked, setPicked] = useState([]);
-  const [otherMode, setOtherMode] = useState(false);
-  const [otherText, setOtherText] = useState('');
+  const [drafts, setDrafts] = useState({});
+  const { otherText, otherMode, picked } = drafts[id] ?? EMPTY_DRAFT;
+  const edit = (change) => setDrafts((all) => {
+    const draft = all[id] ?? EMPTY_DRAFT;
+    return { ...all, [id]: { ...draft, ...change(draft) } };
+  });
+  const setOtherText = (text) => edit(() => ({ otherText: text }));
+  const setOtherMode = (on) => edit(() => ({ otherMode: on }));
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    setPicked([]);
-    setOtherMode(false);
-    setOtherText('');
-    if (current?.request_id) warning();
-  }, [current?.request_id]);
+    if (current?.request_id && !current.parked) warning();
+  }, [current?.request_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useScreenInterval(() => setNow(Date.now()), 1000, !!current?.deadline);
+  useScreenInterval(() => setNow(Date.now()), 1000, !!current?.deadline && !parked);
 
   const remaining = useMemo(
-    () => (current ? formatRemaining(current.deadline, now) : null),
+    () => (current && !current.parked ? formatRemaining(current.deadline, now) : null),
     [current, now],
   );
 
@@ -64,32 +75,23 @@ export function ClarificationSheet() {
   }, [current, remaining]);
 
   function toggle(label) {
-    setPicked((prev) => (
-      prev.includes(label) ? prev.filter((p) => p !== label) : [...prev, label]
-    ));
+    edit(({ picked: prev }) => ({ picked: prev.includes(label) ? prev.filter((p) => p !== label) : [...prev, label] }));
   }
 
   return (
     <Sheet
       open={!!current}
-      onClose={cancel}
+      itemKey={current?.request_id}
+      onClose={parked ? () => { if (!busy) later(); } : cancel}
       maxHeight="78%"
       hideHeader
-      dismissible={false}
+      dismissible={parked && !busy}
     >
       {current ? (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.s7, paddingTop: space.s1, paddingBottom: space.s8, gap: space.s6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.s5 }}>
             <View style={{ flex: 1, gap: space.s2 }}>
-              {current.profile ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s3 }}>
-                  <Fold shape={asker?.shape} color={asker?.accent ?? undefined} state="needs" seed={current.profile} />
-                  <Text style={{ fontFamily: fonts.sans.semibold, fontSize: fontSizes.md, color: colors.ink }}>
-                    {profileLabel(current.profile)}
-                  </Text>
-                  <Text style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.sm, color: colors.ink3 }}>asks</Text>
-                </View>
-              ) : null}
+              {current.profile ? <AskHead request={current} asker={asker} question /> : null}
               <Text
                 style={{
                   fontFamily: fonts.sans.regular,
@@ -109,6 +111,11 @@ export function ClarificationSheet() {
               >
                 {current.question}
               </Text>
+              {parked ? (
+                <Text style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.sm, lineHeight: fontSizes.sm * lineHeights.normal, color: colors.ink2 }}>
+                  {parkedNote(current)}
+                </Text>
+              ) : null}
             </View>
           </View>
 
@@ -152,6 +159,17 @@ export function ClarificationSheet() {
               colors={colors}
               fonts={fonts}
             />
+          ) : null}
+
+          {parked ? (
+            <View style={{ flexDirection: 'row', gap: space.s5 }}>
+              <View style={{ flex: 1 }}>
+                <Button title="Skip" variant="ghost" size="lg" fullWidth disabled={busy} onPress={cancel} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button title="Decide later" variant="ghost" size="lg" fullWidth disabled={busy} onPress={later} />
+              </View>
+            </View>
           ) : null}
 
           {error ? (

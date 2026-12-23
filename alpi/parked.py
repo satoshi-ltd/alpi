@@ -405,7 +405,18 @@ def record_answer(
         return "answered", _write_sealed(home, request)
 
 
+def waits_until(expires_at: float, now: float | None = None) -> str:
+    from datetime import date, datetime, timedelta
+    at = datetime.fromtimestamp(expires_at)
+    today = date.fromtimestamp(time.time() if now is None else now)
+    clock = f"{at:%H:%M}"
+    if at.date() == today:
+        return clock
+    return f"tomorrow {clock}" if at.date() == today + timedelta(days=1) else f"{at:%a} {clock}"
+
+
 def public(request: dict[str, Any], profile: str | None) -> dict[str, Any]:
+    from alpi.tools import _approval
     created = float(request.get("created_at") or 0)
     base = {
         "request_id": request["request_id"],
@@ -432,6 +443,7 @@ def public(request: dict[str, Any], profile: str | None) -> dict[str, Any]:
         "command": request.get("command") or "",
         "severity": request.get("severity") or "",
         "pattern": request.get("pattern") or "",
+        "grants": _approval.standing_answers(request.get("pattern") or "", parked=True),
         "cwd": request.get("cwd") or None,
     }
 

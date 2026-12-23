@@ -12,6 +12,7 @@ vi.mock("../../lib/EndpointContext", () => ({
 
 const { EventsProvider } = await import("../../hooks/useEvents.jsx");
 const { useApprovalQueue } = await import("./useApprovalQueue.js");
+const { focusRequest } = await import("../../hooks/useRequestQueue.js");
 
 beforeEach(() => {
   mockEndpoint = { id: "alpha", ip: "10.0.0.1", port: 49200 };
@@ -205,7 +206,8 @@ describe("useApprovalQueue", () => {
 
   it("surfaces a 'no longer pending' reason when daemon responds ok:false (race with timeout)", async () => {
     mockCall = vi.fn(async () => ({ ok: false, reason: "unknown or already resolved" }));
-    const { result } = renderHook(() => useApprovalQueue(), { wrapper });
+    const onRejected = vi.fn();
+    const { result } = renderHook(() => useApprovalQueue({ onRejected }), { wrapper });
     await waitFor(() => expect(streamHandlers).not.toBeNull());
 
     await act(async () => {
@@ -217,8 +219,71 @@ describe("useApprovalQueue", () => {
       await result.current.respond("once");
     });
 
-    expect(result.current.error).toContain("already resolved");
+    expect(onRejected).toHaveBeenCalledWith("unknown or already resolved", expect.objectContaining({ request_id: "r1" }));
     // request still popped locally so the sheet doesn't get stuck
     expect(result.current.current).toBeNull();
+  });
+
+  it("keeps the failure and the wait of an answer with its own request when a live one takes the sheet", async () => {
+    let fail;
+    mockCall = vi.fn((method) => (method === "host.approval.respond" ? new Promise((_, reject) => { fail = reject; }) : Promise.resolve({ requests: [] })));
+    const { result } = renderHook(() => useApprovalQueue(), { wrapper });
+    await waitFor(() => expect(streamHandlers).not.toBeNull());
+    await act(async () => {
+      streamHandlers.onFrame({ event: "subscribed", next_seq: 0 });
+      frame("approval.request", { request_id: "p1", pattern: "recursive rm", severity: "caution", parked: true });
+    });
+    await act(async () => { focusRequest("approval", "p1"); });
+    let answer;
+    act(() => { answer = result.current.respond("once"); });
+    expect(result.current.busy).toBe(true);
+    await act(async () => { frame("approval.request", { request_id: "l1", pattern: "recursive rm", severity: "caution", timeout_s: 60 }); });
+    expect(result.current.current.request_id).toBe("l1");
+    expect(result.current.busy).toBe(false);
+    await act(async () => { fail(new Error("socket closed")); await answer; });
+    expect(result.current.error).toBeNull();
+    await act(async () => { frame("approval.resolved", { request_id: "l1" }); });
+    expect(result.current.current.request_id).toBe("p1");
+    expect(result.current.error).toContain("socket closed");
+  });
+
+  it("keeps the answers the daemon takes, and the job a paused request belongs to", async () => {
+    const { result } = renderHook(() => useApprovalQueue(), { wrapper });
+    await waitFor(() => expect(streamHandlers).not.toBeNull());
+    await act(async () => {
+      streamHandlers.onFrame({ event: "subscribed", next_seq: 0 });
+      frame("approval.request", { request_id: "r1", command: "rm -rf a", pattern: "recursive rm", grants: ["session", "always"], timeout_s: 60 });
+      frame("approval.request", { request_id: "p1", command: "rm -rf b", pattern: "recursive rm", grants: ["always"], parked: true, job_title: "Nightly backup", timeout_s: 86400 });
+    });
+    expect(result.current.current).toMatchObject({ request_id: "r1", grants: ["session", "always"], parked: false });
+    expect(result.current.queue[1]).toMatchObject({ request_id: "p1", grants: ["always"], parked: true, job_title: "Nightly backup" });
+  });
+
+  it("answers the request on screen, not a paused one queued before it", async () => {
+    const { result } = renderHook(() => useApprovalQueue(), { wrapper });
+    await waitFor(() => expect(streamHandlers).not.toBeNull());
+    await act(async () => {
+      streamHandlers.onFrame({ event: "subscribed", next_seq: 0 });
+      frame("approval.request", { request_id: "p1", command: "rm -rf b", parked: true, timeout_s: 86400 });
+      frame("approval.request", { request_id: "r1", command: "rm -rf a", timeout_s: 60 });
+    });
+    expect(result.current.current.request_id).toBe("r1");
+    await act(async () => { await result.current.respond("deny"); });
+    expect(mockCall).toHaveBeenCalledWith("host.approval.respond", { request_id: "r1", choice: "deny" });
+    expect(result.current.queue.map((r) => r.request_id)).toEqual(["p1"]);
+    expect(result.current.current).toBeNull();
+  });
+
+  it("reports a rejected answer once its sheet has already closed", async () => {
+    mockCall = vi.fn(async () => ({ ok: false, reason: "unknown or already resolved" }));
+    const onRejected = vi.fn();
+    const { result } = renderHook(() => useApprovalQueue({ onRejected }), { wrapper });
+    await waitFor(() => expect(streamHandlers).not.toBeNull());
+    await act(async () => {
+      streamHandlers.onFrame({ event: "subscribed", next_seq: 0 });
+      frame("approval.request", { request_id: "r1", profile: "doc", timeout_s: 60 });
+    });
+    await act(async () => { await result.current.respond("once"); });
+    expect(onRejected).toHaveBeenCalledWith("unknown or already resolved", expect.objectContaining({ request_id: "r1", profile: "doc" }));
   });
 });

@@ -161,6 +161,7 @@ vi.mock('../src/hooks/useDaemonData', () => ({
   seedCache: vi.fn(),
   useProfileSnapshot: () => h.snap,
   useEmailAccounts: () => ({ data: null, loading: false }),
+  useRunsWithoutAsking: () => ({ rows: [], invalidate: async () => null }),
   useProfileStorage: () => ({ data: null, loading: false }),
   useScheduleList: () => ({ data: null, loading: false }),
   useProfileSummaries: () => ({ data: { profiles: [] }, loading: false, refresh: vi.fn() }),

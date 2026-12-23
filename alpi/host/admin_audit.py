@@ -25,6 +25,7 @@ MAX_FIELD_LENGTH = 160
 MAX_RECORD_BYTES = 4_096
 
 AUDITED_METHODS = frozenset({
+    "host.approval.ask_again",
     "host.approval.respond",
     "host.cleanup.apply",
     "host.config.set_field",
@@ -112,6 +113,7 @@ _TARGET_KEYS_BY_PREFIX = {
     ),
 }
 _TARGET_KEYS_BY_METHOD = {
+    "host.approval.ask_again": ("profile",),
     "host.approval.respond": ("profile", "request_id", "choice"),
     "host.cleanup.apply": ("profile",),
     "host.daemon.restart": (),

@@ -354,7 +354,8 @@ def chat_actions():
 
 
 def desktop_chat():
-    from conversation_boards import d_assistant, d_composer, d_step, d_user, inline_request, process, d_thought, work_line
+    from conversation_boards import d_assistant, d_composer, d_step, d_user, process, d_thought, work_line
+    from approval_parts import LABS, inline_approval
     header = d_hero(h1("doc", identity_glyph("doc", DOC_ACCENT, 28), DOC_ACCENT), "", chat_actions(), DOC_ACCENT)
     turn = lambda *parts: f'<div style="display: flex; flex-direction: column; gap: 12px">{"".join(parts)}</div>'
     first = turn(
@@ -363,13 +364,13 @@ def desktop_chat():
         d_assistant("Triglycerides moved most: <strong>142 → 88 mg/dL</strong> since March. LDL-P eased to 1,180 nmol/L; HDL held at 68.", hover=False),
     )
     second = turn(
-        d_user("Book a follow-up draw for early November.", DOC_ACCENT),
-        inline_request("@doc", "open https://labs.example.com/book?date=2026-11-04"),
+        d_user("Delete last year’s exports, they are in the archive.", DOC_ACCENT),
+        inline_approval(**LABS),
     )
     body = f"""<div style="display: flex; height: 100%">
 {d_sidebar(800)}
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: {PANE}">
-{header}{stream_shell(first + second, d_composer(state="busy", name="doc", model_name="deepseek-v4.1-flash", accent=DOC_ACCENT))}
+{header}{stream_shell(first + second, d_composer(state="busy", needs=True, name="doc", model_name="deepseek-v4.1-flash", accent=DOC_ACCENT))}
 </div>
 </div>
 """
@@ -382,10 +383,14 @@ COST_DAYS = [("W", 0.16, 0.02), ("T", 0.22, 0.02), ("F", 0.08, 0.01), ("S", 0.18
 
 
 WG_SECTIONS = ("Overview", "Budget", "Usage", "Briefing", "Pipelines", "Members", "Invitations", "Danger zone")
-PROFILE_SECTIONS = ("Overview", "Usage", "Service", "ALP", "Sandbox", "Voice", "MCP servers", "Email", "Storage", "Danger zone")
+PROFILE_SECTIONS = ("Overview", "Usage", "Service", "ALP", "Sandbox", "Runs without asking", "Voice", "MCP servers", "Email", "Storage", "Danger zone")
+
+
+PROFILE_SETTINGS_H = 3440
 
 
 def desktop_profile_settings():
+    from approval_parts import desktop_saved
     from desktop_overlays import effort_block
     hero = d_hero(h1("doc", identity_glyph("doc", DOC_ACCENT, 28), DOC_ACCENT) + '<span style="font-size: 20px; font-weight: 400; color: #6b6b6b; margin-left: 2px">Settings</span>', "", button("Connections", "ghost", "sm", "globe") + iconbtn("arrow-left", "Back to chat"), DOC_ACCENT)
     clean = lambda: button("Clean", "ghost", "sm")
@@ -427,6 +432,7 @@ def desktop_profile_settings():
             row("concurrency", chip("unlimited", "plain")),
         ]))
         + section("Sandbox", "isolate shell commands", row("terminal", chip("off", "off") + button("Enable", "ghost", "sm")) + row("network", chip("needs the sandbox", "off")))
+        + desktop_saved()
         + section("Voice", "text-to-speech voice", row("voice", selectish("Alvaro · Spanish (ES) · male") + button("Test", "ghost", "sm")) + row("auto-read", chip("off", "off") + button("Enable", "ghost", "sm")))
         + section("MCP servers", "external tool servers", row("servers", muted("No MCP servers yet") + button("Add MCP", "ghost", "sm", "plus")))
         + section("Email", "IMAP + Gmail accounts", row("accounts", button("Add account", "ghost", "sm", "plus")))
@@ -434,13 +440,13 @@ def desktop_profile_settings():
         + section("Danger zone", "", row("Delete", button("Delete profile", "danger-ghost", "sm"), desc="Moves ~/.alpi/profiles/doc/ to ~/.alpi/.trash/. The daemon picks up the change on its next restart."))
     )
     body = f"""<div style="display: flex; height: 100%">
-{d_sidebar(2420, settings_mode=True)}
+{d_sidebar(PROFILE_SETTINGS_H, settings_mode=True)}
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: {PANE}">
 {hero}{railed_body(settings_rail(PROFILE_SECTIONS), inner)}
 </div>
 </div>
 """
-    return page("Desktop · profile settings", 1280, 2420, body, bg=PANE)
+    return page("Desktop · profile settings", 1280, PROFILE_SETTINGS_H, body, bg=PANE)
 
 
 def member_row(name, color, bio, hub=False, removable=True):

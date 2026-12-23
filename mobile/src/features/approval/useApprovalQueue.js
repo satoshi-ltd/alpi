@@ -1,8 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef } from 'react';
 
+import { useAnswering } from '../../hooks/useAnswering';
 import { deadlineFor, useRequestQueue } from '../../hooks/useRequestQueue';
 import { dismissRequestNotifications } from '../aln/dismiss';
 import { describeError } from '../../lib/rpc.js';
+import { parkedFields } from '../../../../common/approval.mjs';
 
 function enqueueRequest(q, req) {
   if (!req?.request_id) return q;
@@ -16,37 +18,49 @@ function enqueueRequest(q, req) {
       pattern: req.pattern || '',
       profile: req.profile || null,
       cwd: req.cwd || null,
+      grants: Array.isArray(req.grants) ? req.grants : null,
+      ...parkedFields(req),
       deadline: deadlineFor(req),
     },
   ];
 }
 
-export function useApprovalQueue() {
-  const { call, queue, setQueue } = useRequestQueue('approval', enqueueRequest);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
+export function useApprovalQueue({ onRejected } = {}) {
+  const { call, queue, open, later, setQueue } = useRequestQueue('approval', enqueueRequest);
+  const current = open[0] ?? null;
+  const currentId = current?.request_id ?? null;
+  const rejectedRef = useRef(onRejected);
+  rejectedRef.current = onRejected;
+  const { busy, error, refuse, start } = useAnswering(currentId);
 
   const respond = useCallback(async (choice) => {
-    const current = queue[0];
     if (!current || busy) return false;
-    setBusy(true);
-    setError(null);
+    const done = start();
     try {
       const res = await call('host.approval.respond', {
         request_id: current.request_id,
         choice,
       });
-      if (res && res.ok === false) setError(res.reason || 'request no longer pending');
+      if (res && res.ok === false) {
+        const reason = res.reason || 'request no longer pending';
+        refuse(reason);
+        rejectedRef.current?.(reason, current);
+      }
       setQueue((q) => q.filter((r) => r.request_id !== current.request_id));
       dismissRequestNotifications(current.request_id);
       return true;
     } catch (e) {
-      setError(describeError(e));
+      refuse(describeError(e));
       return false;
     } finally {
-      setBusy(false);
+      done();
     }
-  }, [busy, call, queue, setQueue]);
+  }, [busy, call, current, refuse, setQueue, start]);
 
-  return { current: queue[0] ?? null, queue, busy, error, respond };
+  const leave = useCallback(() => {
+    refuse(null);
+    later();
+  }, [later, refuse]);
+
+  return { current, queue, busy, error, respond, later: leave };
 }

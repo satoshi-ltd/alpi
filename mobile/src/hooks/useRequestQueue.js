@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { dismissRequestNotifications } from '../features/aln/dismiss';
 import { useEndpoint } from '../lib/EndpointContext';
 import { useEventEffect } from './useEvents';
+import { useRequestFront } from './requestFront';
+import { openRequests } from '../../../common/approval.mjs';
+
+const NONE = [];
 
 export function deadlineFor(req) {
   if (typeof req.timeout_s !== 'number') return null;
@@ -28,6 +32,7 @@ export function useRequestQueue(domain, enqueueRequest) {
   const { call, endpoint } = useEndpoint();
   const endpointId = endpoint?.id ?? null;
   const [queue, setQueue] = useState([]);
+  const [reviewing, setReviewing] = useState(null);
   const [tick, setTick] = useState(0);
   const endpointRef = useRef(endpointId);
   endpointRef.current = endpointId;
@@ -55,6 +60,7 @@ export function useRequestQueue(domain, enqueueRequest) {
 
   useEffect(() => {
     setQueue([]);
+    setReviewing(null);
     askedRef.current = null;
     landedRef.current = null;
     if (!endpoint) return;
@@ -80,6 +86,7 @@ export function useRequestQueue(domain, enqueueRequest) {
     const wanted = target.id;
     if (queue[0]?.request_id === wanted) {
       wantedRef.current = null;
+      setReviewing(wanted);
       return;
     }
     if (queue.some((r) => r.request_id === wanted)) {
@@ -101,5 +108,9 @@ export function useRequestQueue(domain, enqueueRequest) {
     dismissRequestNotifications(rid);
   });
 
-  return { call, queue, setQueue };
+  const later = useCallback(() => setReviewing(null), []);
+  const wanted = useMemo(() => openRequests(queue, reviewing), [queue, reviewing]);
+  const open = useRequestFront(domain, wanted[0]) ? wanted : NONE;
+
+  return { call, queue, open, later, setQueue };
 }

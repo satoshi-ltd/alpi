@@ -902,10 +902,11 @@ def _activity_lines(data: dict[str, Any], now: float) -> list[str]:
     lines = [f"Needs you · {len(needs)}"]
     for row in needs:
         age = _epoch(row.get("ts"))
-        lines.append(
-            f"  {row.get('kind', '?'):<13} {row.get('profile') or '-':<12} "
-            f"{row.get('title') or ''}  ({_ago(now - age) + ' ago' if age else '-'})"
-        )
+        when = _ago(now - age) + " ago" if age else "-"
+        if row.get("parked") and age and isinstance(row.get("timeout_s"), (int, float)):
+            from alpi import parked
+            when = f"{row.get('job_title') or 'a scheduled job'} waits until {parked.waits_until(age + float(row['timeout_s']), now)}"
+        lines.append(f"  {row.get('kind', '?'):<13} {row.get('profile') or '-':<12} {row.get('title') or ''}  ({when})")
     lines.append(f"Running · {len(running)}")
     for row in running:
         if row.get("kind") == "workgroup":
@@ -2123,6 +2124,68 @@ def tools_set(ctx: click.Context, name: str, state: str, yes: bool) -> None:
     except tool_switches.SwitchRefused as exc:
         raise click.ClickException(str(exc)) from None
     click.echo(f"{name} {state} — applies from the next turn")
+
+
+@main.group("approvals")
+def approvals_group() -> None:
+    """List the commands this profile runs without asking, and make alpi ask again."""
+
+
+def _approvals_from_daemon(h: Path, method: str, **params: Any) -> dict[str, Any] | None:
+    from alpi.tui import host_client
+
+    if not host_client.daemon_present():
+        return None
+    try:
+        reply = asyncio.run(host_client.acall(method, {"profile": home.profile_name(h), **params}))
+    except host_client.HostUnavailable:
+        reply = None
+    except host_client.HostError as exc:
+        if not exc.missing_verb:
+            raise click.ClickException(exc.message) from None
+        reply = None
+    if isinstance(reply, dict):
+        return reply
+    click.echo("(the running daemon did not answer: only what config.yaml holds is covered, not an approval given until alpi restarts)", err=True)
+    return None
+
+
+@approvals_group.command("list")
+@click.pass_context
+def approvals_list(ctx: click.Context) -> None:
+    """Show each kind or command alpi runs without asking, and which ones last only until alpi restarts."""
+    from alpi.tools import _approval
+
+    h: Path = ctx.obj["home"]
+    reply = _approvals_from_daemon(h, "host.approval.allowlist")
+    rows = _approval.runs_without_asking(h) if reply is None else reply.get("entries") or []
+    if not rows:
+        click.echo("approvals: alpi asks before every risky command")
+    for row in rows:
+        scope = "any command of this kind" if row.get("covers") == "kind" else "commands that match"
+        until = "until alpi restarts" if row.get("until_restart") else "from now on"
+        click.echo(f"{row.get('entry'):<32} {scope} · {until}")
+
+
+@approvals_group.command("remove")
+@click.argument("entry")
+@click.pass_context
+def approvals_remove(ctx: click.Context, entry: str) -> None:
+    """Make alpi ask again before ENTRY, written as `alpi approvals list` shows it."""
+    from alpi.tools import _approval
+
+    if _agent_shell():
+        click.echo("FAIL  an agent's shell or an unattended run cannot change what runs without asking; the owner does it from a console or an app", err=True)
+        ctx.exit(1)
+    h: Path = ctx.obj["home"]
+    reply = _approvals_from_daemon(h, "host.approval.ask_again", entry=entry)
+    try:
+        removed = _approval.ask_again(h, entry) if reply is None else reply.get("removed") is True
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from None
+    if not removed:
+        raise click.ClickException(f"{entry!r} is not in the list; see `alpi approvals list`")
+    click.echo(f"{entry} — alpi asks again")
 
 
 @main.group("skills")

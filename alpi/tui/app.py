@@ -361,7 +361,7 @@ class AlpiApp(App):
             box[0] = choice or "deny"
             done.set()
 
-        panel = ApprovalPanel(command, pattern, sev_str, _on_choice, cwd=cwd, timeout_s=self.APPROVAL_TIMEOUT_S)
+        panel = ApprovalPanel(command, pattern, sev_str, _on_choice, cwd=cwd, profile=self._profile_name(), timeout_s=self.APPROVAL_TIMEOUT_S)
         return self._await_prompt(panel, self.APPROVAL_TIMEOUT_S, "unanswered", box, done)
 
     def _clarification_prompt_blocking(

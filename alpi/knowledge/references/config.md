@@ -140,7 +140,7 @@ These are constants, not config knobs: memory char limits, low-confidence expiry
 
 ## Terminal approval allowlist
 
-`tools.terminal.approval.allowlist` skips prompts for approved command globs or severity-category descriptions.
+`tools.terminal.approval.allowlist` skips prompts for approved command globs or severity-category descriptions, in that profile only.
 
 ```yaml
 tools:
@@ -152,7 +152,7 @@ tools:
         - git reset --hard origin/main
 ```
 
-Dangerous classifications are always blocked. Globs do not apply to compound commands with pipes, `&&`, `;`, backticks, or command substitution. Pressing `Always` saves the pattern only when `config.yaml` parses as a mapping and `tools.terminal.approval.allowlist` is a list (or absent); otherwise the file is left as it is and the command is refused with "the pattern was not saved" — fix the file, then approve again.
+Dangerous classifications are always blocked. Globs do not apply to compound commands with pipes, `&&`, `;`, backticks, or command substitution. The owner answers a caution prompt with Allow once, Deny, or "Stop asking for any <kind> in <profile>": Until alpi restarts (held in the daemon's memory for that profile; in the TUI, until that console quits) or From now on (saves the kind here). A command the classifier cannot read offers neither, and a scheduled job's request offers only From now on. To take one back: the profile's settings in the apps (Runs without asking, Ask again; admins only, hidden while the list is empty), or `alpi -p <name> approvals list` and `alpi -p <name> approvals remove "<entry>"`, which cover both the file and the daemon's memory and are refused in an agent's shell. Editing the list by hand does not clear what the daemon holds in memory. From now on saves the pattern only when `config.yaml` parses as a mapping and `tools.terminal.approval.allowlist` is a list (or absent); otherwise the file is left as it is and the command is refused with "the pattern was not saved" — fix the file, then approve again.
 
 ## Tool denylist
 

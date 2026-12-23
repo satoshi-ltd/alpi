@@ -17,6 +17,7 @@ import { ICON_ROLES } from "../../../common/iconRoles.mjs";
 import { EMPTY } from "../../../common/emptyCopy.mjs";
 import { pluralize } from "../../../common/pluralize.mjs";
 import { toastFailed } from "../../../common/toastSpec.mjs";
+import { needsTitle, needsWait } from "../../../common/approval.mjs";
 
 const FILTER_LABEL = { all: "All", needs: "Needs you", failing: "Failing", running: "Running", upcoming: "Upcoming" };
 const FILTER_EMPTY = {
@@ -269,8 +270,8 @@ export default function ActivityPanel({
                   key={item.request_id}
                   tone="warning"
                   glyph={<Fold shape={shapeByProfile[item.profile]} color={accentByProfile[item.profile] || undefined} />}
-                  title={item.title || (item.kind === "clarification" ? "has a question" : "wants to run a command")}
-                  sub={`${profileLabel(item.profile ?? "")} · ${item.kind === "clarification" ? "question" : "approval"} · ${ago(toEpochSeconds(item.ts), now)}`}
+                  title={needsTitle(item)}
+                  sub={`${profileLabel(item.profile ?? "")} · ${needsWait(item, now) || `${item.kind === "clarification" ? "question" : "approval"} · ${ago(toEpochSeconds(item.ts), now)}`}`}
                   action={
                     <Button size="sm" variant="primary" onClick={close(() => onReview?.(item))}>
                       Review

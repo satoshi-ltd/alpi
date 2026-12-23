@@ -232,6 +232,15 @@ describe("ActivityPanel filters", () => {
 });
 
 describe("ActivityPanel empty states", () => {
+  it("titles a scheduled job's request after the job and says until when it waits", () => {
+    const parked = { kind: "approval", request_id: "p1", profile: "builder", title: "rm -rf dist", ts: now, timeout_s: 86_400, parked: true, job_title: "Weekly invoices" };
+    const props = mount({ activity: { needs_you: [parked], running: [], scheduled: [] } });
+    expect(screen.getByText("Weekly invoices wants to run a command")).toBeInTheDocument();
+    expect(screen.getByText(/builder · waits until tomorrow \d\d:\d\d/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    expect(props.onReview).toHaveBeenCalledWith(parked);
+  });
+
   it("says nothing needs you and names the next run when only running and upcoming remain", () => {
     mount({ activity: { needs_you: [], running: [ACTIVITY.running[0]], scheduled: [ACTIVITY.scheduled[0]] } });
     expect(screen.getByText(/^Nothing needs you · next daily brief, today /)).toBeInTheDocument();

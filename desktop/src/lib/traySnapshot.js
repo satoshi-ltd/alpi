@@ -1,5 +1,6 @@
 import { groupActivity } from "../../../common/activityGroups.mjs";
 import { trayState, MAX_NEEDS_ROWS, MAX_RUNNING_ROWS, MAX_NEXT_ROWS } from "../tray/trayModel.js";
+import { needsTitle } from "../../../common/approval.mjs";
 import { profileLabel } from "./profile-display.js";
 
 export const TRAY_SNAPSHOT_VERSION = 1;
@@ -38,7 +39,7 @@ function needsRows(items) {
       kind: question ? "question" : "approval",
       profile: item.profile ?? null,
       label: clip(profileLabel(item.profile ?? "")),
-      title: clip(item.title),
+      title: clip(needsTitle(item)),
       ts: Number.isFinite(item.ts) ? item.ts : null,
       source,
       shape: shapes?.[item.profile] ?? null,

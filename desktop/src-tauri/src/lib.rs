@@ -3040,6 +3040,34 @@ async fn approval_pending() -> Result<serde_json::Value, String> {
 }
 
 #[tauri::command]
+async fn approval_allowlist(
+    profile: String,
+    connection_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let params = serde_json::json!({"profile": profile});
+    tauri::async_runtime::spawn_blocking(move || match connection_id.as_deref() {
+        Some(cid) => host_client::call_for(cid, "host.approval.allowlist", params),
+        None => host_client::call("host.approval.allowlist", params),
+    })
+    .await
+    .map_err(|e| format!("approval_allowlist: {e}"))?
+}
+
+#[tauri::command]
+async fn approval_ask_again(
+    profile: String,
+    entry: String,
+    connection_id: Option<String>,
+) -> Result<(), String> {
+    alp_call_async_for(
+        connection_id,
+        "host.approval.ask_again",
+        serde_json::json!({"profile": profile, "entry": entry}),
+    )
+    .await
+}
+
+#[tauri::command]
 async fn activity_list(connection_id: Option<String>) -> Result<serde_json::Value, String> {
     let params = serde_json::json!({});
     tauri::async_runtime::spawn_blocking(move || match connection_id.as_deref() {
@@ -4601,6 +4629,8 @@ pub fn run() {
             outputs_delete,
             approval_respond,
             approval_pending,
+            approval_allowlist,
+            approval_ask_again,
             clarification_respond,
             clarification_pending,
             activity_list,

@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
-import { Button, DialogFooter, Eyebrow, Fold, IconBtn, Modal, Textarea, Tip } from "../primitives/index.js";
-import { profileLabel } from "../lib/profile-display.js";
+import { Button, DialogFooter, Eyebrow, IconBtn, Modal, Textarea, Tip } from "../primitives/index.js";
+import { SKIP_QUESTION, parkedNote } from "../../../common/approval.mjs";
+import { AskHead, useAnswer, useRemaining } from "./ApprovalParts.jsx";
 import { CheckIcon, EditIcon, XIcon } from "../primitives/icons.jsx";
 import styles from "./ClarificationModal.module.css";
 import { isComposing } from "../lib/composition.js";
+
+const EMPTY_DRAFT = { otherText: "", otherMode: false, picked: [] };
 
 function modeFor(current) {
   if (!current) return "single";
@@ -14,34 +17,23 @@ function modeFor(current) {
   return "single";
 }
 
-export default function ClarificationModal({ requests, onResolved, profiles = [] }) {
+export default function ClarificationModal({ requests, onResolved, onLater, profiles = [] }) {
   const current = requests[0] ?? null;
   const mode = modeFor(current);
 
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(null);
-  const [otherText, setOtherText] = useState("");
-  const [otherMode, setOtherMode] = useState(false);
-  const [picked, setPicked] = useState([]);
-  const [now, setNow] = useState(() => Date.now());
+  const id = current?.request_id ?? null;
+  const { busy, err, refuse, answer } = useAnswer(id);
+  const [drafts, setDrafts] = useState({});
+  const { otherText, otherMode, picked } = drafts[id] ?? EMPTY_DRAFT;
+  const edit = (change) => setDrafts((all) => {
+    const draft = all[id] ?? EMPTY_DRAFT;
+    return { ...all, [id]: { ...draft, ...change(draft) } };
+  });
+  const setOtherText = (text) => edit(() => ({ otherText: text }));
+  const setOtherMode = (on) => edit(() => ({ otherMode: on }));
 
-  useEffect(() => {
-    setBusy(false);
-    setErr(null);
-    setOtherText("");
-    setOtherMode(false);
-    setPicked([]);
-  }, [current?.request_id]);
-
-  useEffect(() => {
-    if (!current?.deadline) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [current?.deadline]);
-
-  const remaining = current?.deadline
-    ? Math.max(0, Math.round((current.deadline - now) / 1000))
-    : null;
+  const parked = !!current?.parked;
+  const remaining = useRemaining(parked ? null : current?.deadline);
 
   const eyebrow = useMemo(() => {
     if (!current) return "";
@@ -51,56 +43,46 @@ export default function ClarificationModal({ requests, onResolved, profiles = []
 
   if (!current) return null;
 
-  async function respond(choice) {
-    if (busy) return;
+  function respond(choice) {
     const text = (choice || "").trim();
     if (!text) {
-      setErr("answer cannot be empty");
+      refuse("answer cannot be empty");
       return;
     }
-    setBusy(true);
-    setErr(null);
-    try {
-      const res = await invoke("clarification_respond", {
-        requestId: current.request_id,
-        choice: text,
-      });
+    answer(async () => {
+      const res = await invoke("clarification_respond", { requestId: id, choice: text });
       // Server-side validation can reject; keep the request and surface the reason so the user can retry.
-      if (res && res.ok === false) {
-        setErr(res.reason || "request no longer pending");
-        setBusy(false);
-        return;
-      }
-      onResolved?.(current.request_id, text);
-    } catch (e) {
-      setErr(String(e?.message || e));
-      setBusy(false);
-    }
+      if (res && res.ok === false) refuse(res.reason || "request no longer pending");
+      else onResolved?.(id, text);
+    });
   }
 
-  function cancel() {
-    respond("User cancelled clarification.");
-  }
+  const skip = () => respond(SKIP_QUESTION);
+  // A parked question keeps waiting, so leaving it answers nothing; leaving a live one cancels it.
+  const cancel = parked ? () => { refuse(null); onLater?.(id); } : skip;
 
   function togglePick(label) {
-    setPicked((prev) => (prev.includes(label) ? prev.filter((p) => p !== label) : [...prev, label]));
+    edit(({ picked: prev }) => ({ picked: prev.includes(label) ? prev.filter((p) => p !== label) : [...prev, label] }));
   }
 
   const asker = current.profile ? profiles.find((p) => p.name === current.profile) : null;
+  const wait = parked ? (
+    <>
+      <Button variant="ghost" onClick={cancel} disabled={busy}>Decide later</Button>
+      <Button variant="ghost" onClick={skip} disabled={busy}>Skip</Button>
+    </>
+  ) : null;
 
   return (
-    <Modal open onClose={busy ? undefined : cancel} closeOnBackdrop={false} width="var(--modal-md)" aria-label={current.question}>
+    <Modal open onClose={busy ? undefined : cancel} closeOnBackdrop={parked} width="var(--modal-md)" aria-label={current.question}>
       <div className={styles.head}>
         <div className={styles.headText}>
           {current.profile ? (
-            <div className={styles.who}>
-              <Fold shape={asker?.shape} color={asker?.accent || undefined} state="needs" seed={current.profile} />
-              <span className={styles.profile}>{profileLabel(current.profile)}</span>
-              <span className={styles.surface}>asks</span>
-            </div>
+            <AskHead request={current} asker={asker} question />
           ) : null}
           <Eyebrow>{eyebrow}</Eyebrow>
           <div className={styles.question}>{current.question}</div>
+          {parked ? <div className={styles.note}>{parkedNote(current)}</div> : null}
         </div>
         <Tip text="Close" side="down">
           <IconBtn aria-label="Close" onClick={cancel} disabled={busy}>
@@ -128,6 +110,7 @@ export default function ClarificationModal({ requests, onResolved, profiles = []
 
       {mode === "multi" ? (
         <DialogFooter
+          leading={wait}
           primaryLabel={picked.length > 0 ? `Continue · ${picked.length}` : "Continue"}
           primaryDisabled={picked.length === 0}
           primaryLoading={busy}
@@ -135,13 +118,14 @@ export default function ClarificationModal({ requests, onResolved, profiles = []
         />
       ) : mode === "confirm" ? (
         <DialogFooter
+          leading={wait}
           onCancel={() => respond(current.choices[1].label)}
           cancelLabel={current.choices[1].label}
           primaryLabel={current.choices[0].label}
           primaryLoading={busy}
           onPrimary={() => respond(current.choices[0].label)}
         />
-      ) : null}
+      ) : wait ? <DialogFooter leading={wait} /> : null}
     </Modal>
   );
 }

@@ -9,6 +9,7 @@ from textual.app import ComposeResult
 from textual.containers import VerticalScroll
 from textual.widgets import OptionList, Static
 
+from alpi import parked
 from alpi.tui import host_client
 from alpi.tui.screens import _LIST_PANEL_CSS, ApprovalPanel, ClarificationPanel, FloatingPanel, fmt_remaining
 
@@ -49,13 +50,25 @@ def _when(value: Any) -> str:
 def needs_row(item: dict) -> tuple[str, str]:
     kind = "approval" if item.get("kind") == "approval" else "question"
     title = " ".join(str(item.get("title") or "").split()) or "(untitled)"
+    if item.get("parked") and item.get("job_title"):
+        title = f"{item['job_title']} {'wants to run a command' if kind == 'approval' else 'has a question'}"
     meta = [kind, str(item.get("profile") or "")]
     if item.get("severity"):
         meta.append(str(item["severity"]))
     remaining = expires_in(item)
-    if remaining is not None:
+    until = waits_until(item)
+    if until:
+        meta.append(f"waits until {until}")
+    elif remaining is not None:
         meta.append(f"expires in {fmt_remaining(remaining)}")
     return title, " · ".join(m for m in meta if m)
+
+
+def waits_until(item: dict) -> str:
+    ts, timeout = _epoch(item.get("ts")), item.get("timeout_s")
+    if not item.get("parked") or ts is None or not isinstance(timeout, (int, float)):
+        return ""
+    return parked.waits_until(ts + float(timeout))
 
 
 def expires_in(item: dict) -> float | None:
@@ -194,9 +207,11 @@ async def open_review(app, item: dict) -> FloatingPanel | str:
 
     if item.get("kind") == "approval":
         return ApprovalPanel(
-            str(item.get("title") or ""), "", str(item.get("severity") or ""),
-            responder("host.approval.respond"), profile=profile,
-            timeout_s=remaining, blocking=False,
+            str(item.get("title") or ""), str(item.get("pattern") or ""), str(item.get("severity") or ""),
+            responder("host.approval.respond"), profile=profile, cwd=item.get("cwd") or None,
+            timeout_s=remaining, blocking=False, grants=[str(g) for g in item.get("grants") or []],
+            job_title=str(item.get("job_title") or "") if item.get("parked") else "",
+            waits_until=waits_until(item),
         )
     try:
         pending = await host_client.acall("host.clarification.pending", {"profile": profile} if profile else {}, timeout=3.0)
@@ -213,7 +228,7 @@ async def open_review(app, item: dict) -> FloatingPanel | str:
         [c for c in meta.get("choices") or [] if isinstance(c, dict) and c.get("label")],
         bool(meta.get("allow_other")), bool(meta.get("multi")),
         responder("host.clarification.respond"),
-        timeout_s=remaining, blocking=False, profile=profile,
+        timeout_s=remaining, blocking=False, profile=profile, waits_until=waits_until(item),
         encode_multi=lambda picks: json.dumps(picks),
     )
 

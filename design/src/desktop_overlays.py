@@ -316,8 +316,10 @@ def activity_panel_shell():
     review = button("Review", "primary", "sm")
     actions = button("Open", "ghost", "sm") + button("Retry", "ghost", "sm")
     glyph = lambda name, color: (lambda c: identity_glyph(name, color, 24))
-    needs = activity_group("Needs you · 2", [
+    from approval_parts import JOB_WAITS, UNTIL
+    needs = activity_group("Needs you · 3", [
         activity_row(glyph("abby", "#df4b9d"), "wants to run a command", "abby · approval · 2m ago", "warning", review),
+        activity_row(glyph("abby", "#df4b9d"), JOB_WAITS, f"abby · waits until {UNTIL}", "warning", review),
         activity_row(glyph("doc", DOC_ACCENT), "Which lab should I book with?", "doc · question · just now", "warning", review)], first=True)
     sentinel = (activity_row(None, "PR review", failed("19m ago", "1d ago"), None, actions, nested=True, hover=True)
                 + activity_row(None, "Project learning", failed("8h ago", "1d ago"), None, "", nested=True))
@@ -331,7 +333,7 @@ def activity_panel_shell():
         day_head("Tomorrow · 2"),
         timed_row("07:00 AM", "Daily brief", "doc", DOC_ACCENT),
         timed_row("09:00 AM", "Invoice reminder", "abby", "#df4b9d")])
-    counts = {"all": 9, "needs": 2, "failing": 3, "running": 2, "upcoming": 2}
+    counts = {"all": 10, "needs": 3, "failing": 3, "running": 2, "upcoming": 2}
     body = f'<div style="padding: 0 8px 12px">{needs}{failing}{running}{upcoming}</div>'
     return shell(sheet_head("role:activity", "Activity", "⌘J") + activity_filters(counts) + body, 520)
 
@@ -377,6 +379,7 @@ def palette_search():
 
 
 def desktop_overlays():
+    from approval_parts import dialog, live_form, paused_form
     body = (f'<div style="padding: 28px 32px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box">'
             f'<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 20px; font-weight: 600; letter-spacing: -0.018em">Desktop overlays</span>'
             f'<span style="font-size: 15px; color: {INK3}; max-width: 900px; line-height: 1.5">Palette, Activity and shortcuts share one Scrim and PanelShell; Activity opens on counts and filters, groups the failing jobs per profile (the first group open, Open and Retry on the hovered row, Retry all for admins), keeps Running and Upcoming apart and its eyebrows sticky; shortcuts render as KeyHint chips everywhere. Modals, dropdowns and menus register on useOverlay so Escape, focus and layering behave the same.</span></div>'
@@ -386,10 +389,11 @@ def desktop_overlays():
             f'<div style="display: flex; gap: 16px">{scrim_frame("Notifications ⌘O · inbox zero: Twin done above the line, in the browse window", notifications_empty_shell(), 760, 440)}</div>'
             f'<div style="display: flex; gap: 16px">{edit_connection_panel()}{dropdown_panel()}</div>'
             f'<div style="display: flex; gap: 16px">{profile_menu_panel()}{sessions_panel()}</div>'
+            f'<div style="display: flex; gap: 16px">{scrim_frame("Approval · a chat that is not open asks; closing it denies, and an answer that stops the asking covers that kind in that profile", dialog(live_form()), 600, 540)}{scrim_frame("Approval · Review on a scheduled job’s request: it never opens by itself, and closing it leaves it waiting", dialog(paused_form()), 600, 540)}</div>'
             f'<div style="display: flex; gap: 14px">{confirm_panel()}{ask_panel()}{sidebar_hover_panel()}</div>'
             f'<div style="display: flex; gap: 14px">{context_menu_panel()}{model_picker_panel()}</div>'
             f'<div style="display: flex; gap: 14px">{toast_panel()}</div></div>')
     return page("Desktop · overlays", 1280, OVERLAYS_H, body)
 
 
-OVERLAYS_H = 4600
+OVERLAYS_H = 5200

@@ -1,3 +1,5 @@
+import { parkedFields } from "../../../common/approval.mjs";
+
 // Pure helpers for the approval queue in App.jsx. Split out so the dedupe + deadline math can be unit-tested without rendering the modal tree.
 
 export function deadlineFor(req) {
@@ -14,6 +16,8 @@ export function normalizeRequest(req) {
     command: req.command || "",
     severity: req.severity || "caution",
     pattern: req.pattern || "",
+    grants: Array.isArray(req.grants) ? req.grants : null,
+    ...parkedFields(req),
     profile: req.profile || null,
     cwd: req.cwd || null,
     session_id: req.session_id || null,

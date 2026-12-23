@@ -13,7 +13,7 @@ const DISMISS_PX = 80;
 const DISMISS_VELOCITY = 800;
 const OFF_SCREEN = 900;
 
-export function useSheetGesture(open, onClose, offScreen = OFF_SCREEN) {
+export function useSheetGesture(open, onClose, offScreen = OFF_SCREEN, itemKey = null) {
   const tx = useSharedValue(offScreen);
   const backdrop = useSharedValue(0);
   const range = useSharedValue(offScreen / 2);
@@ -31,6 +31,7 @@ export function useSheetGesture(open, onClose, offScreen = OFF_SCREEN) {
     if (!openRef.current) setMounted(false);
   }, []);
 
+  // itemKey: a swipe that leaves the sheet open on its next item has already sent it off screen, so it must spring back.
   useEffect(() => {
     if (open) {
       setMounted(true);
@@ -53,7 +54,7 @@ export function useSheetGesture(open, onClose, offScreen = OFF_SCREEN) {
       if (finished) scheduleOnRN(settleClosed);
     });
     backdrop.value = withSpring(0, EXIT_SPRING);
-  }, [open, offScreen, tx, backdrop, reduceMotion, settleClosed]);
+  }, [open, itemKey, offScreen, tx, backdrop, reduceMotion, settleClosed]);
 
   const close = () => {
     onClose?.();
