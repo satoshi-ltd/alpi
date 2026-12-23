@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderMarkdown, parseFrontmatter } from './markdown.mjs';
 import { copyButton, copyCss, copyScript } from './copy.mjs';
-import { FONT_FILE, brandCss, cardSvg, castCss, castHtml, castScript, demoProfiles, familyRow, favicon, honeycomb, liveMark, lockup, profileName, statesHtml, themeScript, thumbnailSvg, twinBadge } from './brand.mjs';
+import { FONT_FILE, SOCIAL_ALT, brandCss, cardSvg, castCss, castHtml, castScript, demoProfiles, familyRow, favicon, honeycomb, liveMark, lockup, profileName, socialSvg, statesHtml, themeScript, thumbnailSvg, twinBadge } from './brand.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SITE = resolve(__dirname, '..');
@@ -24,7 +24,8 @@ const SITE_NAME   = process.env.SITE_NAME   || 'alpi';
 const SITE_TAGLINE = 'agent infrastructure you run yourself';
 const SITE_DESCRIPTION = "alpi runs long-lived agents on machines you own. Every agent gets an Ed25519 identity, its own memory, a deny-by-default permission list and a daily spend ceiling the daemon enforces below the model. ALP links agents across machines with no registry, no central account and no mandatory cloud.";
 // 1200×630 — standard OG / Twitter card ratio. Crops cleanly on Twitter, Slack, LinkedIn and Discord previews.
-const OG_IMAGE = `${SITE_URL}/assets/alpi-social.png`;
+const OG_IMAGE_KEY = createHash('sha256').update(readFileSync(join(SITE, 'assets', 'alpi-social.png'))).digest('hex').slice(0, 8);
+const OG_IMAGE = `${SITE_URL}/assets/alpi-social.png?v=${OG_IMAGE_KEY}`;
 const OG_IMAGE_W = 1200;
 const OG_IMAGE_H = 630;
 
@@ -148,14 +149,14 @@ function renderHead({ kind, title, description, path, iconPath, date }) {
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="${OG_IMAGE_W}" />
 <meta property="og:image:height" content="${OG_IMAGE_H}" />
-<meta property="og:image:alt" content="alpi — your private agent network" />
+<meta property="og:image:alt" content="${SOCIAL_ALT}" />
 
 <!-- Twitter -->
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="${escapeAttr(title)}" />
 <meta name="twitter:description" content="${escapeAttr(description)}" />
 <meta name="twitter:image" content="${OG_IMAGE}" />
-<meta name="twitter:image:alt" content="alpi — your private agent network" />
+<meta name="twitter:image:alt" content="${SOCIAL_ALT}" />
 
 ${structuredData}`;
 }
@@ -930,7 +931,7 @@ ensureDir(DIST);
 const fontData = readFileSync(join(SITE, 'assets', 'fonts', FONT_FILE)).toString('base64');
 writeFileSync(join(SITE, 'assets', FAVICON), favicon());
 writeFileSync(join(SITE, 'assets', 'alpi-brand.svg'), cardSvg({ height: 520, fontData }));
-writeFileSync(join(SITE, 'assets', 'alpi-social.svg'), cardSvg({ height: OG_IMAGE_H, fontData }));
+writeFileSync(join(SITE, 'assets', 'alpi-social.svg'), socialSvg({ fontData }));
 
 copyTree(join(SITE, 'assets'), join(DIST, 'assets'));
 for (const name of ROOT_ICONS) copyFileSync(join(SITE, 'assets', name), join(DIST, name));
@@ -964,7 +965,7 @@ const landing = readFileSync(join(TPL, 'landing.html'), 'utf8')
   .replace('<!-- STATES -->', statesHtml())
   .replace('<!-- STAGE -->', stageHtml())
   .replace('<!-- RUNG 1 -->', `<span class="rung-pair inside">${liveMark({ shape: 'bell', state: 'working', size: 32, seed: 'rung1a' })}${liveMark({ shape: 'pebble', state: 'busy', size: 32, seed: 'rung1b' })}</span>`)
-  .replace('<!-- RUNG 2 -->', `<span class="rung-pair">${liveMark({ shape: 'bell', state: 'working', size: 32, seed: 'rung2a' })}<span aria-hidden="true">&#8644;</span>${liveMark({ shape: 'clover', state: 'busy', size: 32, seed: 'rung2b' })}</span>`)
+  .replace('<!-- RUNG 2 -->', `<span class="rung-pair"><span class="rung-pair inside">${liveMark({ shape: 'bell', state: 'working', size: 32, seed: 'rung2a' })}</span><span class="rung-link" aria-hidden="true">ALP</span><span class="rung-pair inside">${liveMark({ shape: 'clover', state: 'busy', size: 32, seed: 'rung2b' })}</span></span>`)
   .replace('<!-- RUNG 3 -->', honeycomb('bell', 44))
   .replaceAll('<!-- CHECK -->', lucide('check', 'check'))
   .replace('<!-- ICON clock -->', lucide('clock', 'clock'))

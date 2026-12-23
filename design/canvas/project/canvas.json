@@ -732,16 +732,8 @@
    "x": 0,
    "y": 240,
    "w": 1280,
-   "h": 2241,
-   "title": "Proposals \u00b7 presence.distinct \u00b7 the picker says what a profile's look will be mistaken for",
-   "page": "proposals"
-  },
-  "Proposals-PRESENCE.SITE.dc.html": {
-   "x": 0,
-   "y": 2721,
-   "w": 1280,
-   "h": 1715,
-   "title": "Proposals \u00b7 presence.site \u00b7 the site shows the light that passes between agents, in the hero, in alp and in the card people share",
+   "h": 2104,
+   "title": "Proposals \u00b7 presence.distinct \u00b7 pick a look beside the profiles it will live with",
    "page": "proposals"
   }
  },
@@ -833,8 +825,7 @@
   "Brand-Names.dc.html",
   "Brand-Workgroups.dc.html",
   "Brand-Gate.dc.html",
-  "Proposals-PRESENCE.DISTINCT.dc.html",
-  "Proposals-PRESENCE.SITE.dc.html"
+  "Proposals-PRESENCE.DISTINCT.dc.html"
  ],
  "notes": {
   "s-Foundations": {
@@ -1221,18 +1212,10 @@
    "maxW": 2600,
    "page": "brand"
   },
-  "p-PRESENCE.DISTINCT \u00b7 The picker says what a profile's look will be mistaken for": {
+  "p-PRESENCE.DISTINCT \u00b7 Pick a look beside the profiles it will live with": {
    "x": 0,
    "y": 17,
-   "text": "PRESENCE.DISTINCT \u00b7 The picker says what a profile's look will be mistaken for",
-   "kind": "title1",
-   "maxW": 2600,
-   "page": "proposals"
-  },
-  "p-PRESENCE.SITE \u00b7 The site shows the light that passes between agents, in the hero, in ALP and in the card people share": {
-   "x": 0,
-   "y": 2498,
-   "text": "PRESENCE.SITE \u00b7 The site shows the light that passes between agents, in the hero, in ALP and in the card people share",
+   "text": "PRESENCE.DISTINCT \u00b7 Pick a look beside the profiles it will live with",
    "kind": "title1",
    "maxW": 2600,
    "page": "proposals"

@@ -1,5 +1,5 @@
 import { ACCENTS, ACCENT_SHAPES } from '../../common/accents.mjs';
-import { BODY, LOOK, MARK_SIZES, MOTION_CSS, MOTION_MIN, POSE, SHAPES, STILL, TURN, TURN_CSS } from '../../common/agentMarks.mjs';
+import { BODY, LOOK, MARK_SIZES, MOTION_CSS, MOTION_MIN, POSE, SHAPES, SHAPE_ORDER, STILL, TURN, TURN_CSS } from '../../common/agentMarks.mjs';
 import { eyePair, eyePath } from '../../common/markEyes.mjs';
 import { NAME_FONT, nameTone } from '../../common/name.mjs';
 import { markTone, toneAgainst } from '../../common/markTone.mjs';
@@ -66,17 +66,19 @@ function project(points, pose) {
   });
 }
 
-export function twinParts(size, pose) {
-  const shape = twinShape(size);
-  const spec = SHAPES[shape];
-  const body = project(knots(shape), pose);
-  const ox = spec.eyeX + POSE.idle.shift;
-  const oy = spec.eyeY + POSE.idle.lift;
+function posedEyes(spec, size, pose, state = 'idle') {
+  const lean = POSE[state] ?? POSE.idle;
+  const ox = spec.eyeX + lean.shift;
+  const oy = spec.eyeY + lean.lift;
   const [sy, sx] = [Math.sin((pose[0] * Math.PI) / 180), Math.sin((pose[1] * Math.PI) / 180)];
   const slide = [TURN.slide[0] * sy, -TURN.slide[1] * sx];
   const squeeze = [1 - TURN.squeeze * Math.abs(sy), 1 - TURN.squeeze * Math.abs(sx)];
-  const eyes = eyePair(spec, size).map((eye) => project(eye.map(([x, y]) => [ox + slide[0] + (x - ox) * squeeze[0], oy + slide[1] + (y - oy) * squeeze[1]]), pose));
-  return { body, eyes };
+  return eyePair(spec, size, STILL[state] ?? STILL.idle).map((eye) => project(eye.map(([x, y]) => [ox + slide[0] + (x - ox) * squeeze[0], oy + slide[1] + (y - oy) * squeeze[1]]), pose));
+}
+
+export function twinParts(size, pose) {
+  const shape = twinShape(size);
+  return { body: project(knots(shape), pose), eyes: posedEyes(SHAPES[shape], size, pose) };
 }
 
 function bezier(points) {
@@ -291,6 +293,46 @@ export function cardSvg({ width = 1200, height = 630, fontData = '' } = {}) {
     `<rect width="${width}" height="${height}" fill="${CARD_GROUND}"/>`,
     `<path d="${twinPath(parts, place)}" fill="${INK}" fill-rule="evenodd"/>`,
     `<text x="${fixed(left + markWidth + gap)}" y="${baseline}" font-family="${NAME_FONT}, Geist, Arial Black, sans-serif" font-size="${fontSize}" font-weight="800" letter-spacing="${fixed(-0.04 * fontSize)}" fill="${INK}">alpi</text>`,
+    '</svg>',
+    '',
+  ].join('');
+}
+
+export const PROMISE = ['Your agents.', 'Your machines.'];
+export const SOCIAL_ALT = 'alpi: your agents, your machines, and the twelve faces a profile can wear';
+export const SOCIAL_FACES = { round: 'working', drop: 'done', pill: 'working', clover: 'busy', bean: 'working', pebble: 'done' };
+const SOCIAL = { width: 1200, height: 630, word: 112, top: 62, line: 84, baselines: [327, 411], mark: 72, gap: 18, marksTop: 492 };
+
+function stillFace({ shape, hex }, x, y, size) {
+  const state = SOCIAL_FACES[shape] ?? 'idle';
+  const spec = SHAPES[shape];
+  const pose = TURN.still[state];
+  const place = ([px, py]) => [x + (px * size) / 100, y + (py * size) / 100].map(f2).join(' ');
+  const body = spec.d.replace(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g, (_, px, py) => place(project([[Number(px), Number(py)]], pose)[0]));
+  const eyes = posedEyes(spec, size, pose, state).map((eye) => `M${eye.map(place).join(' ')}Z`).join('');
+  return `<g data-shape="${shape}" data-state="${state}"><path d="${body}" fill="${markTone(hex, 'light')}"/><path d="${eyes}" fill="${EYE_PAPER}"/></g>`;
+}
+
+export function socialSvg({ fontData = '' } = {}) {
+  const { width, height, word, top, line, baselines, mark, gap, marksTop } = SOCIAL;
+  const parts = twinParts(100, heldPose());
+  const box = bounds(parts.body);
+  const k = (word * 1.15) / 100;
+  const markWidth = (box.right - box.left) * k;
+  const wordGap = word * 0.22;
+  const left = (width - (markWidth + wordGap + word * WORD_WIDTH)) / 2;
+  const place = ([x, y]) => [left + (x - box.left) * k, top + (y - box.top) * k];
+  const baseline = top + (box.bottom - box.top) * k * 0.9;
+  const text = (value, x, y, size, anchor) => `<text x="${fixed(x)}" y="${fixed(y)}"${anchor ? ` text-anchor="${anchor}"` : ''} font-family="${NAME_FONT}, Geist, Arial Black, sans-serif" font-size="${size}" font-weight="800" letter-spacing="${fixed(-0.04 * size)}" fill="${INK}">${value}</text>`;
+  const start = (width - (IDENTITIES.length * mark + (IDENTITIES.length - 1) * gap)) / 2;
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${SOCIAL_ALT}">`,
+    fontData ? `<style>@font-face{font-family:"${NAME_FONT}";font-weight:800;src:url(data:font/woff2;base64,${fontData}) format("woff2")}</style>` : '',
+    `<rect width="${width}" height="${height}" fill="${CARD_GROUND}"/>`,
+    `<path d="${twinPath(parts, place)}" fill="${INK}" fill-rule="evenodd"/>`,
+    text('alpi', left + markWidth + wordGap, baseline, word),
+    ...PROMISE.map((value, i) => text(value, width / 2 - 0.02 * line, baselines[i], line, 'middle')),
+    ...SHAPE_ORDER.map((shape, i) => stillFace(identityFor(shape), start + i * (mark + gap), marksTop, mark)),
     '</svg>',
     '',
   ].join('');

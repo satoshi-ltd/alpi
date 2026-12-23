@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -283,8 +284,17 @@ test('scrapers find a raster icon at the root of the site', () => {
 
 test('scrapers keep a raster social image', () => {
   const html = read('index.html');
-  assert.ok(html.includes('og:image" content="https://alpi-agent.com/assets/alpi-social.png"'));
-  assert.ok(existsSync(join(dist, 'assets/alpi-social.png')));
+  const png = readFileSync(join(dist, 'assets/alpi-social.png'));
+  const key = createHash('sha256').update(png).digest('hex').slice(0, 8);
+  assert.ok(html.includes(`og:image" content="https://alpi-agent.com/assets/alpi-social.png?v=${key}"`));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+  assert.equal(html.match(/image:alt" content="alpi: your agents, your machines/g).length, 2);
+});
+
+test('the social raster was rendered from the current SVG', () => {
+  const rendered = 'de4dbf7ef35851b9c1750e1b7d2b09a18a271e2919c0aebced9b17effa9bac93';
+  const current = createHash('sha256').update(readFileSync(join(site, 'assets/alpi-social.svg'))).digest('hex');
+  assert.equal(current, rendered, 'render alpi-social.png again from alpi-social.svg, then record the new hash here');
 });
 
 test('the README card points at a generated file and stays out of the rendered doc', () => {
@@ -378,7 +388,6 @@ test('everything the console writes goes through the one helper that keeps the n
 });
 
 test('the demo assets are versioned by their content, so an edit within a release is never served stale', async () => {
-  const { createHash } = await import('node:crypto');
   const v = (file) => createHash('sha256').update(read(file)).digest('hex').slice(0, 10);
   const landing = read('index.html');
   assert.ok(landing.includes(`src="demo.js?v=${v('demo.js')}"`));
@@ -709,6 +718,9 @@ test('ALP is one panel: three rungs drawn with the marks, the rules in one line 
   assert.ok(rungs[2].includes(honeycomb('bell', 44)));
   assert.equal([...rungs[0].matchAll(/data-shape=/g)].length, 2);
   assert.equal([...rungs[1].matchAll(/data-shape=/g)].length, 2);
+  assert.equal([...rungs[0].matchAll(/rung-pair inside/g)].length, 1);
+  assert.equal([...rungs[1].matchAll(/rung-pair inside/g)].length, 2);
+  assert.match(rungs[1], /<span class="rung-link" aria-hidden="true">ALP<\/span>/);
   for (const rung of rungs) assert.ok(!/aria-label/.test(rung) && /aria-hidden="true"/.test(rung));
   assert.match(alp, /<p class="rules">[^<]+<a class="link-inline" href="docs\/ALP\.html">Read the protocol/);
   assert.ok(!/<div class="grid c3"/.test(alp));

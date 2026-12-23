@@ -7,7 +7,7 @@ import { contrastRatio, nameTone, NAME_MIN_CONTRAST } from '../../common/name.mj
 import { shiftLightness } from '../../common/shapes.mjs';
 import { markTone } from '../../common/markTone.mjs';
 import { STATE_ROWS, castScript, familyRow, honeycomb, liveMark, statesHtml, twinBadge } from './brand.mjs';
-import { AGENTS_FLOOR, AGENTS_PASS_S, AGENTS_TILE_EM, CARD_GROUND, CREAM, EYE_NIGHT, EYE_PAPER, FAVICON_CREAM, FAVICON_INK, IDENTITIES, INK, NIGHT, PAPER, CAST, CAST_TWIN, STATE_NAMES, agentTones, brandCss, heroTone, cardSvg, castCss, castHtml, castMark, demoProfiles, favicon, lockup, pairMark, profileName, twinMark } from './brand.mjs';
+import { AGENTS_FLOOR, AGENTS_PASS_S, AGENTS_TILE_EM, CARD_GROUND, CREAM, EYE_NIGHT, EYE_PAPER, FAVICON_CREAM, FAVICON_INK, IDENTITIES, INK, NIGHT, PAPER, CAST, CAST_TWIN, STATE_NAMES, agentTones, brandCss, heroTone, cardSvg, PROMISE, SOCIAL_FACES, socialSvg, castCss, castHtml, castMark, demoProfiles, favicon, lockup, pairMark, profileName, twinMark } from './brand.mjs';
 
 const paths = (svg) => [...svg.matchAll(/<path((?: class="[^"]+")?) d="([^"]+)"([^>]*)\/>/g)].map((m) => ({ d: m[2], attrs: m[1] + m[3] }));
 const subpaths = (d) => d.match(/M/g).length;
@@ -87,6 +87,23 @@ test('the card is a self-contained SVG: Twin in its held turn and the solid ink 
   assert.match(paths(svg)[0].attrs, new RegExp(`fill="${INK}"`));
   assert.notEqual(paths(svg)[0].d, paths(twinMark({ cut: true }))[0].d);
   assert.equal(cardSvg({ height: 630, fontData: 'QUJD' }), svg);
+});
+
+test('the social card is the lockup, the promise on two lines and the twelve flat faces on white', () => {
+  const svg = socialSvg({ fontData: 'QUJD' });
+  assert.ok(svg.includes('viewBox="0 0 1200 630"') && svg.includes('data:font/woff2;base64,QUJD'));
+  assert.ok(svg.includes(`<rect width="1200" height="630" fill="${CARD_GROUND}"/>`));
+  assert.deepEqual([...svg.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]), ['alpi', ...PROMISE]);
+  const faces = [...svg.matchAll(/<g data-shape="([^"]+)" data-state="([^"]+)"><path d="([^"]+)" fill="([^"]+)"\/><path d="[^"]+" fill="([^"]+)"\/><\/g>/g)];
+  assert.deepEqual(faces.map((m) => m[1]), SHAPE_ORDER);
+  for (const [, shape, state, d, fill, eye] of faces) {
+    assert.equal(state, SOCIAL_FACES[shape] ?? 'idle');
+    assert.ok(!['needs', 'failed', 'paused'].includes(state));
+    assert.equal(fill, markTone(IDENTITIES.find((i) => i.shape === shape).hex, 'light'));
+    assert.equal(eye, EYE_PAPER);
+    assert.ok(!d.includes('NaN') && d.match(/-?[\d.]+/g).every((n) => Number(n) > 0 && Number(n) < 1200));
+  }
+  assert.ok(!/Gradient|filter|stroke|<image/.test(svg));
 });
 
 test('each identity wears the shape paired with its accent, with two filled eyes over it', () => {
