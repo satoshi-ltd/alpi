@@ -193,6 +193,7 @@ def _hydrate_from_path(engine: Engine, path: Path, console=None, last_turns: int
         )
     engine.session.connection_id = str(data.get("connection_id") or "host")
     engine.session.device_id = str(data.get("device_id") or "")
+    engine.session.variables = dict(data.get("variables") or {})
     engine.session.input_tokens = int(data.get("input_tokens", 0))
     engine.session.cached_input_tokens = int(data.get("cached_input_tokens", 0))
     engine.session.cache_measured_input_tokens = int(
@@ -241,11 +242,12 @@ def _run_once(
     session_id: str | None = None,
     continue_last: bool = False,
     thread: str | None = None,
+    variables: dict[str, Any] | None = None,
 ) -> None:
     from alpi import authority
     with authority.apply(authority.from_environ()):
         _run_once_with_authority(
-            h, user_text, emit_events, persist, attach, session_id, continue_last, thread,
+            h, user_text, emit_events, persist, attach, session_id, continue_last, thread, variables,
         )
 
 
@@ -258,6 +260,7 @@ def _run_once_with_authority(
     session_id: str | None,
     continue_last: bool,
     thread: str | None = None,
+    variables: dict[str, Any] | None = None,
 ) -> None:
     import json
 
@@ -275,6 +278,11 @@ def _run_once_with_authority(
     _resume_once(
         engine, h, session_id=session_id, continue_last=continue_last, thread=thread,
     )
+    from alpi import variables as variables_mod
+    try:
+        variables_mod.bind(engine.session, variables, inherit=True)
+    except variables_mod.VariablesError as exc:
+        raise click.ClickException(str(exc)) from None
 
     from alpi.alp import mention as alp_mention
     parsed = (
@@ -467,6 +475,7 @@ async def _host_chat_delegate(
     attachments: list[dict[str, str]] | None = None,
     session_id: str | None = None,
     emit_events: bool = False,
+    variables: dict[str, Any] | None = None,
 ) -> tuple[str, list[dict]]:
     import json
     import uuid
@@ -483,6 +492,8 @@ async def _host_chat_delegate(
         params["attachments"] = attachments
     if session_id:
         params["session_id"] = session_id
+    if variables:
+        params["variables"] = variables
     writer.write((json.dumps({
         "id": request_id,
         "method": "host.chat.delegate",
@@ -562,6 +573,7 @@ def _run_once_delegated(
     emit_events: bool = False,
     attach: tuple[str, ...] = (),
     session_id: str | None = None,
+    variables: dict[str, Any] | None = None,
 ) -> None:
     attachments = (
         [{"path": str(Path(p).expanduser().resolve()), "name": Path(p).name} for p in attach]
@@ -575,6 +587,7 @@ def _run_once_delegated(
             attachments=attachments,
             session_id=session_id,
             emit_events=emit_events,
+            variables=variables,
         ))
     except (OSError, ValueError, RuntimeError) as exc:
         raise click.ClickException(f"delegated chat failed: {exc}") from None
@@ -982,6 +995,10 @@ def activity_cmd(as_json: bool) -> None:
     "--connection-id", default=None,
     help="Run through the local daemon and assign the new chat to this paired connection.",
 )
+@click.option(
+    "--var", "var", multiple=True, metavar="NAME=VALUE",
+    help="With --once, a variable the skills of this chat can read (repeatable; a repeated name makes a list).",
+)
 @click.pass_context
 def chat(
     ctx: click.Context,
@@ -993,10 +1010,18 @@ def chat(
     session: str | None,
     attach: tuple[str, ...],
     connection_id: str | None,
+    var: tuple[str, ...],
 ) -> None:
     """Launch the TUI, or run one turn with --once "text"."""
     h: Path = ctx.obj["home"]
     resume_last = continue_last or bool(ctx.obj.get("continue_last"))
+    from alpi import variables as variables_mod
+    try:
+        variables = variables_mod.from_pairs(var) if var else None
+    except variables_mod.VariablesError as exc:
+        raise click.UsageError(str(exc)) from None
+    if variables and input_text is None and not attach:
+        raise click.UsageError("--var requires --once")
     if input_text is not None or attach:
         if connection_id:
             if resume_last:
@@ -1010,6 +1035,7 @@ def chat(
                 emit_events=emit_events,
                 attach=attach,
                 session_id=session,
+                variables=variables,
             )
             return
         _run_once(
@@ -1021,6 +1047,7 @@ def chat(
             session_id=session,
             continue_last=resume_last,
             thread=thread,
+            variables=variables,
         )
     else:
         _run_chat(h, continue_last=resume_last)
@@ -2082,7 +2109,7 @@ def tools_list(ctx: click.Context) -> None:
 
     cfg = config.load(h)
     entries = [str(entry) for entry in cfg.tools.deny]
-    limited = _policy.write_limited(cfg)
+    limited = _policy.folder_limited(cfg)
     token = set_active_home(h)
     try:
         for cls in sorted(tools_mod.all_tools(), key=lambda c: c.name):
@@ -2096,7 +2123,7 @@ def tools_list(ctx: click.Context) -> None:
             else:
                 ok, reason = is_available(cls)
                 state = "on" if ok else f"on, unusable here: {reason}"
-                actions = tool_switches.denied_actions(cls.name, entries, write_limited=limited)
+                actions = tool_switches.denied_actions(cls.name, entries, folder_limited=limited)
                 if actions:
                     state += " (actions denied: " + ", ".join(actions) + ")"
             click.echo(f"{cls.name:<20} {state}")
@@ -3566,6 +3593,7 @@ def _devices_network_setup(h: Path) -> None:
 
 def _device_detail(h: Path, connection_id: str) -> None:
     from alpi import ui
+    from alpi import variables as variables_mod
     from alpi.host import connections as connections_mod
     from alpi.host.network import resolve_host_endpoints
     from alpi.host.usage import connections_summary
@@ -3592,6 +3620,7 @@ def _device_detail(h: Path, connection_id: str) -> None:
             ("Role", "noop", public["role"]),
             ("Profiles", "noop", profiles_display),
             ("Session scope", "session_scope", "per device" if session_scope == "device" else "per connection"),
+            ("Variables", "variables", variables_mod.policy_text(public["variables"]) or "none"),
             ("Status", "noop", public["status"]),
             ("Access ends", "expires", _format_connection_end(public.get("expires_at"))),
             ("Last seen", "noop", _format_last_seen(public.get("last_seen"))),
@@ -3676,6 +3705,19 @@ def _device_detail(h: Path, connection_id: str) -> None:
             )
             if ui.confirm(prompt, default=False):
                 connections_mod.update_connection(connection_id, session_scope=target_scope)
+        elif choice == "variables":
+            typed = ui.text(
+                "Variables its messages may carry (level=public,client; domains=*; blank = none):",
+                default=variables_mod.policy_text(public["variables"]),
+            )
+            if typed is not None:
+                try:
+                    connections_mod.update_connection(
+                        connection_id, variables=variables_mod.policy_from_text(typed),
+                    )
+                except variables_mod.VariablesError as exc:
+                    ui.fail(str(exc))
+                    ui.press_enter()
         elif isinstance(choice, tuple) and choice[0] == "revoke_device":
             device = next(
                 (row for row in public["devices"] if row["id"] == choice[1]),

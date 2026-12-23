@@ -19,6 +19,7 @@ class ConnectionContext:
     session_scope: str = "connection"
     provisioner: bool = False
     profile_scope: tuple[str, ...] = ()
+    variables: dict[str, Any] | None = None
 
 
 _current: ContextVar[ConnectionContext] = ContextVar(
@@ -79,6 +80,8 @@ def can_handle_prompt(owner_connection_id: str | None, owner_device_id: str | No
 
 def can_read_session(data: dict[str, Any]) -> bool:
     ctx = current()
+    if data.get("variables") and ctx.connection_id != HOST_CONNECTION_ID:
+        return False
     if ctx.role == "admin":
         return True
     if (data.get("connection_id") or HOST_CONNECTION_ID) != ctx.connection_id:

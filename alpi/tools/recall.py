@@ -227,7 +227,7 @@ def index_sessions(
                         ) from e
                     continue
                 sid = str(data.get("id") or path.stem)
-                if exclude_id and sid == exclude_id:
+                if data.get("variables") or (exclude_id and sid == exclude_id):
                     continue
                 seen.add(sid)
                 stat = path.stat()

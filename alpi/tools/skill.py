@@ -1825,7 +1825,7 @@ def _run_or_test(home: Path, name: str, args: list[str], *, mode: str) -> ToolRe
             error=f"skill {name!r} has no output_schema; invoke requires a structured contract",
         )
 
-    from alpi import authority
+    from alpi import authority, variables
     from alpi.home import effective_profile_env, workspace_env
     extra_env = {
         "ALPI_HOME": str(home),
@@ -1834,6 +1834,7 @@ def _run_or_test(home: Path, name: str, args: list[str], *, mode: str) -> ToolRe
         "ALPI_AGENT_SHELL": "1",
         **workspace_env(home),
         **authority.environ(),
+        **variables.environ(),
     }
     env = effective_profile_env(home, extra=extra_env)
 

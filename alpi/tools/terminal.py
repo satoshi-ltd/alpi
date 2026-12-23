@@ -123,11 +123,11 @@ def _default_cwd() -> str:
 
 
 _MEMBER_NO_SANDBOX = (
-    "terminal is unavailable here to member devices and to peers without a tool policy: their "
+    "terminal is unavailable here to member devices, to peers without a tool policy and to chats with variables: their "
     "commands run only inside an OS "
     "sandbox that hides the whole alpi home and every other process, which only Linux bubblewrap "
     "provides outside Docker (the macOS sandbox cannot hide other processes' arguments and "
-    "environment). An admin device can run it."
+    "environment). An admin device can run it in a chat without variables."
 )
 _MEMBER_OUTSIDE_WORKSPACE = (
     "terminal is unavailable to member devices and peers without a tool policy for cwd {path}: with the "

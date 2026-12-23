@@ -545,6 +545,7 @@ class Engine:
             job_id=os.environ.get("ALPI_SCHEDULE_ID") or None,
             workgroup_id=os.environ.get("ALPI_WORKGROUP_DISPATCH") or None,
             run_id=run_id or os.environ.get("ALPI_RUN_ID") or None,
+            variables=self.session.variables,
         )
         preserve_interrupt = (
             self.interrupt_requested and self.active_run_id == run_context.run_id
@@ -552,10 +553,13 @@ class Engine:
         self.interrupt_requested = bool(preserve_interrupt)
         self._interrupted_this_turn = False
         profile_denies = frozenset(self.cfg.tools.deny)
+        with use_connection(self.connection_context), use_run_context(run_context):
+            denies = _tool_policy.turn_denies(self.cfg)
+            deny_reasons = _dispatch_tool_deny_reasons(profile_denies)
         executor = ToolExecutor(
             run_context,
-            deny=_tool_policy.effective_denies(profile_denies, write_limited=_tool_policy.write_limited(self.cfg)),
-            deny_reasons=_dispatch_tool_deny_reasons(profile_denies),
+            deny=denies,
+            deny_reasons=deny_reasons,
             max_workers=self.cfg.tools.max_parallel_tool_calls,
             call_timeout_s=self.cfg.tools.call_timeout_s,
         )
@@ -594,6 +598,10 @@ class Engine:
             with use_run_context(run_context):
                 with use_execution_world(execution_world), use_tool_executor(executor):
                     with use_connection(self.connection_context):
+                        if self.session.variables and not self.connection_context.variables:
+                            # The prompt was rendered before the conversation got its variables, with the memory in it.
+                            self._system_prompt = self._render_system_prompt()
+                            self.session.messages[0] = {"role": "system", "content": self._system_prompt}
                         with tools.use_mcp_tools(self._mcp_tools):
                             self._run_turn_locked(
                                 user_text, recorded_emit, source=source,
@@ -681,6 +689,7 @@ class Engine:
         self.cfg.budget = fresh.budget
         self.cfg.tools.deny = fresh.tools.deny
         self.cfg.tools.write_paths = fresh.tools.write_paths
+        self.cfg.tools.read_paths = fresh.tools.read_paths
         self.cfg.tools.max_parallel_tool_calls = fresh.tools.max_parallel_tool_calls
         self.cfg.tools.call_timeout_s = fresh.tools.call_timeout_s
         self.cfg.tools.execution = fresh.tools.execution
@@ -865,7 +874,7 @@ class Engine:
             except Exception:  # noqa: BLE001
                 pass
 
-        deny_tools = _tool_policy.profile_denies(self.cfg)
+        deny_tools = _tool_policy.turn_denies(self.cfg)
         schemas = tools.schemas(deny=deny_tools)
         if relay_peer:
             schemas = [s for s in schemas if _schema_name(s) in ("peer", "decline")]
@@ -1989,7 +1998,8 @@ class Engine:
 
         Snapshots the live messages list so the daemon thread is decoupled
         from any subsequent mutation by the parent loop."""
-        if os.environ.get("ALPI_WORKGROUP_PIPELINE"):
+        from alpi import variables
+        if os.environ.get("ALPI_WORKGROUP_PIPELINE") or variables.isolated():
             return
         interval = int(getattr(self.cfg.memory, "review_interval", 0) or 0)
         if interval <= 0:
@@ -2279,7 +2289,9 @@ class Engine:
             emit, new_messages, result, trigger="manual" if force else "auto", ctx_window=ctx_window,
         )
 
-        if result.fired:
+        from alpi import variables
+        # By hand, compaction runs outside a turn: the session is what says it has variables.
+        if result.fired and not self.session.variables and not variables.isolated():
             summary_text = compaction.summary_text_of(new_messages)
 
             def _candidate_call(messages: list[dict], max_tokens: int) -> str:

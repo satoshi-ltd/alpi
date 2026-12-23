@@ -161,6 +161,54 @@ terminal.
 To continue a conversation, pass the `session_id` you got back as
 `params.session_id` on the next `host.chat.send`.
 
+### Variables for skills
+
+A message can carry values that the profile's skills read and the model neither
+fills in nor can change: who is asking, which level they may see, a hotel, a
+language. Your server decides them; nobody has to write them in the text.
+
+```json
+{ "id": 1, "method": "host.chat.send",
+  "params": { "auth_token": "<TOKEN>", "profile": "abby", "request_id": 1,
+              "text": "how do refunds work?",
+              "variables": { "level": "client", "domains": ["payments", "bookings"] } } }
+```
+
+- **Names and values.** Up to 16 names (lowercase letters, digits and `_`, 32
+  characters), each a line of text of up to 256 characters or a list of up to 64,
+  16,000 characters in all. An empty list is refused.
+  They are saved with the conversation: a value that looks like a credential is refused.
+- **The connection holds the permission.** By default a connection may send none.
+  Set them in `alpi setup` → **Connections** → the connection → **Variables**, as
+  `level=public,client; domains=*`, or with `variables` on `host.connections.create`
+  and `update` (`{"level": ["public", "client"], "domains": "*"}`); an allowed value cannot contain
+  `,` or `;`. `*` accepts any value. Anything else ends in an `error` frame with
+  `code: "forbidden"`, so an app that is only for hotels cannot ask for `internal`.
+  Use a **member** connection: an admin one can change its own permission.
+- **One conversation, one set.** Send the same variables with every message of a
+  session. A different set, or none, is refused with `code: "variables-changed"`,
+  because what was already said stays in the conversation: open a new one. A
+  conversation that began without variables cannot gain them.
+- **Nothing crosses conversations.** On a connection with this permission the agent has
+  no `memory`, no search over past sessions and no `db`, its prompt leaves out
+  `USER.md` and `MEMORY.md`, file tools, `terminal`, `skill` and
+  `schedule` are held to a member's limits, for an admin and the owner too, and the chat
+  leaves nothing for the memory. Conversations with variables stay out of the other
+  connections' history search, also after the permission is removed. What the agent
+  writes to the workspace is shared, as always.
+
+The skill reads them from `ALPI_VARIABLES` (see [SKILLS.md](SKILLS.md)). They limit
+only what that skill does: a profile that must not show more also needs the other
+ways to the same data closed, with `tools.deny` (`terminal`, `knowledge`, MCP servers)
+and `tools.read_paths` ([CONFIG.md](CONFIG.md)). Send them from a server you control:
+whoever holds the token of a connection chooses among the values it allows. An
+`@mention` does not pass them to the other agent.
+
+To try a skill from the console: `alpi chat --once "…" --var level=client --var
+domains=payments --var domains=bookings` (a repeated name makes a list). As the owner
+you may send any; add `--connection-id` to be held to what that connection allows. A skill whose steps use `terminal`
+meets the member limits there as well: on macOS it does not run.
+
 ### Local delegated chat
 
 A sovereign local operator can create a chat owned by an existing paired

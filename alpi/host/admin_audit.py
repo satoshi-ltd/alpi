@@ -96,7 +96,7 @@ AUDITED_METHODS = frozenset({
 _COMMON_TARGET_KEYS = ("profile",)
 _TARGET_KEYS_BY_PREFIX = {
     "host.connections.": (
-        "connection_id", "device_id", "pairing_id", "status", "role", "profiles", "name", "expires_at",
+        "connection_id", "device_id", "pairing_id", "status", "role", "profiles", "name", "expires_at", "variables",
     ),
     "host.devices.": ("token_id", "role", "profiles"),
     "host.providers.": ("profile", "provider", "key", "model"),
@@ -176,6 +176,11 @@ def _safe_target(
             profiles = [_safe_text(item) for item in value[:8] if isinstance(item, str) and item]
             if profiles:
                 target[key] = profiles
+        elif key == "variables" and isinstance(value, dict):
+            target[key] = _safe_text(", ".join(
+                f"{name}={'|'.join(map(str, allowed)) if isinstance(allowed, list) else allowed}"
+                for name, allowed in value.items()
+            ))
         elif key == "paused" and isinstance(value, bool):
             target[key] = value
         elif key == "expires_at" and key in candidates:

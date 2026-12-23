@@ -88,7 +88,7 @@ async def _tools_list(
         cfg = cfg_mod.load(home)
         deny = _tool_policy.profile_denies(cfg)
         entries = [str(entry).strip() for entry in cfg.tools.deny]
-        limited = _tool_policy.write_limited(cfg)
+        limited = _tool_policy.folder_limited(cfg)
     except Exception:  # noqa: BLE001 — config absent / malformed → no deny filter, list everything
         cfg = None
     raw_mcp = cfg.raw.get("mcp") if cfg is not None else None
@@ -113,7 +113,7 @@ async def _tools_list(
                     "denied": _tool_policy.is_denied(cls.name, deny),
                     "denied_by": tool_switches.denied_by(cls.name, entries),
                     "switchable": tool_switches.is_switchable(cls.name, entries),
-                    "denied_actions": tool_switches.denied_actions(cls.name, entries, write_limited=limited),
+                    "denied_actions": tool_switches.denied_actions(cls.name, entries, folder_limited=limited),
                     "available": available,
                     "unavailable_reason": "" if available else ("probe failed" if reason.startswith("check raised:") else reason),
                 })

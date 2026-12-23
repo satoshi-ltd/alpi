@@ -3,7 +3,7 @@ from __future__ import annotations
 import contextvars
 import uuid
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
 
@@ -21,6 +21,7 @@ class RunContext:
     role: str = "admin"
     job_id: str | None = None
     workgroup_id: str | None = None
+    variables: dict[str, str | list[str]] = field(default_factory=dict)
 
     @classmethod
     def create(
@@ -37,6 +38,7 @@ class RunContext:
         job_id: str | None = None,
         workgroup_id: str | None = None,
         run_id: str | None = None,
+        variables: dict[str, str | list[str]] | None = None,
     ) -> "RunContext":
         return cls(
             run_id=run_id or uuid.uuid4().hex,
@@ -50,6 +52,7 @@ class RunContext:
             role=role,
             job_id=job_id,
             workgroup_id=workgroup_id,
+            variables=dict(variables or {}),
         )
 
 

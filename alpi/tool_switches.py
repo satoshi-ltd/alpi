@@ -22,10 +22,10 @@ def switchable_names() -> frozenset[str]:
     return frozenset(cls.name for cls in tools.all_tools() if ":" not in cls.name and "__" not in cls.name)
 
 
-def denied_actions(name: str, entries: list[str], *, write_limited: bool = False) -> list[str]:
+def denied_actions(name: str, entries: list[str], *, folder_limited: bool = False) -> list[str]:
     from alpi.tools._paths import dispatch_tool_denies
 
-    effective = _policy.effective_denies(entries, write_limited=write_limited) - dispatch_tool_denies()
+    effective = _policy.effective_denies(entries, folder_limited=folder_limited) - dispatch_tool_denies()
     return sorted(_policy.denied_actions(name, effective))
 
 

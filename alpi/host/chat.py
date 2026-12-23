@@ -105,6 +105,7 @@ async def _data_chat_delegate(
         connection_id=connection_id,
         source="local-delegate",
         role=role,
+        variables=target.get("variables") or {},
     )
     with use(delegated):
         await _data_chat_send(forwarded, server, send_frame)
@@ -192,6 +193,17 @@ async def _data_chat_send(
             })
             return
 
+    from alpi import variables as variables_mod
+    from alpi.host.connection_context import HOST_CONNECTION_ID, current as current_connection
+    owner_turn = current_connection().connection_id == HOST_CONNECTION_ID
+    try:
+        sent = variables_mod.parse(params["variables"]) if params.get("variables") is not None else None
+        if not owner_turn:
+            variables_mod.check(sent or {}, current_connection().variables)
+    except variables_mod.VariablesError as exc:
+        await send_frame({"event": "error", "text": str(exc), "code": exc.code})
+        return
+
     home = _resolve_home(profile)
     from alpi.home import profile_name as resolved_profile_name
     run_profile = resolved_profile_name(home)
@@ -231,7 +243,7 @@ async def _data_chat_send(
                 "text": "attachments aren't supported with @mentions",
             })
             return
-        await _send_mention(home, parsed, request_id, session_id, send_frame)
+        await _send_mention(home, parsed, request_id, session_id, send_frame, sent, owner_turn)
         return
 
     from alpi.engine import AgentEvent
@@ -259,6 +271,8 @@ async def _data_chat_send(
             if isinstance(session_id, str) and session_id:
                 if not cli_mod._continue_specific_session(engine, home, session_id):
                     return cfg, None
+            variables_mod.bind(engine.session, sent, inherit=owner_turn)
+            if isinstance(session_id, str) and session_id:
                 if rewrite_from_turn is not None:
                     _truncate_hydrated_session(engine, rewrite_from_turn)
             _timing.mark_current("session_hydrated")
@@ -301,7 +315,11 @@ async def _data_chat_send(
                 pass
         pre_hb_task = asyncio.create_task(_pre_heartbeat())
 
-        cfg, engine = await asyncio.to_thread(_prepare)
+        try:
+            cfg, engine = await asyncio.to_thread(_prepare)
+        except variables_mod.VariablesError as exc:
+            await send_frame({"event": "error", "text": str(exc), "code": exc.code})
+            return
 
         pre_hb_task.cancel()
         try:
@@ -557,10 +575,12 @@ def _close_crashed_turn(engine: Any, profile: str) -> None:
 
 async def _send_mention(
     home: Path, parsed, request_id: str, session_id, send_frame,
+    sent: dict[str, Any] | None = None, owner_turn: bool = True,
 ) -> None:
     """Execute an @-mention via ALP and persist the turn."""
     import time as _time
     from alpi import session as sess
+    from alpi import variables as variables_mod
     from alpi.alp import mention as alp_mention
     from alpi.engine import _result_for_log
 
@@ -577,9 +597,14 @@ async def _send_mention(
         if isinstance(session_id, str) and session_id:
             if not cli_mod._continue_specific_session(engine, home, session_id):
                 return None
+        variables_mod.bind(engine.session, sent, inherit=owner_turn)
         return engine
 
-    engine = await asyncio.to_thread(_prepare_mention)
+    try:
+        engine = await asyncio.to_thread(_prepare_mention)
+    except variables_mod.VariablesError as exc:
+        await send_frame({"event": "error", "text": str(exc), "code": exc.code})
+        return
     if engine is None:
         await send_frame({"event": "error", "text": f"session not found: {session_id}"})
         return

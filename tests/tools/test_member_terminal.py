@@ -188,7 +188,7 @@ def test_a_member_is_refused_before_anything_runs_when_no_sandbox_exists(home: P
     with use(MEMBER):
         result = terminal.Terminal().run(action=action, command=f"touch {marker}")
     assert result.ok is False
-    assert "member devices and to peers without a tool policy" in result.error and "sandbox=false" not in result.error
+    assert "member devices, to peers without a tool policy" in result.error and "sandbox=false" not in result.error
     assert spawned == [] and not marker.exists()
 
 

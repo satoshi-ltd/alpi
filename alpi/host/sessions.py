@@ -455,7 +455,7 @@ def read_session_slice(
         if max_turns is not None and max_turns > 0:
             offset = max(0, end - max_turns)
     first_user = str(turns[0].get("user") or "") if turns and isinstance(turns[0], dict) else ""
-    out = {k: _copy_jsonish(v) for k, v in data.items() if k != "turns"}
+    out = {k: _copy_jsonish(v) for k, v in data.items() if k not in ("turns", "variables")}
     out["turns"] = [_copy_jsonish(t) for t in turns[offset:end]]
     return out, total, offset, first_user
 

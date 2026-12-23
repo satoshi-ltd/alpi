@@ -261,7 +261,7 @@ def _profile_tools(cfg) -> frozenset[str]:
     from alpi import tools
     from alpi.tools import _policy
 
-    names = {schema["function"]["name"] for schema in tools.schemas(deny=_policy.profile_denies(cfg))}
+    names = {schema["function"]["name"] for schema in tools.schemas(deny=_policy.turn_denies(cfg))}
     # A shortcut stands for its tool: the sections written for `skill` and `knowledge` follow it.
     return frozenset(names | {tool for short, (tool, _action) in _policy.SHORTCUTS.items() if short in names})
 
@@ -349,7 +349,7 @@ def build_parts(home: Path, cfg, profile_scope: tuple[str, ...] = ()) -> dict[st
     """Assemble the cacheable system-prompt contributors as a name→content map. Mirrors ``Engine._build_system_prompt`` byte-for-byte after the ``"\\n\\n".join`` step."""
     from importlib import resources
 
-    from alpi import clock, memory
+    from alpi import clock, memory, variables
     from alpi.prompts import guidance
     from alpi.tools.knowledge import PROMPT_RULE as _ALPI_KNOWLEDGE_RULE
     from alpi.tools.skill import skills_index_block
@@ -380,8 +380,9 @@ def build_parts(home: Path, cfg, profile_scope: tuple[str, ...] = ()) -> dict[st
     # Read-only by contract: pruning lives in memory.run_maintenance (post-turn), so building a prompt can never mutate its own input mid-build.
     mem = memory.MemoryStore(home=home)
     snap = mem.snapshot()
-    user_md = snap["USER.md"].strip()
-    memory_md = "" if os.environ.get("ALPI_WORKGROUP_PIPELINE") else snap["MEMORY.md"].strip()
+    isolated = variables.isolated()
+    user_md = "" if isolated else snap["USER.md"].strip()
+    memory_md = "" if isolated or os.environ.get("ALPI_WORKGROUP_PIPELINE") else snap["MEMORY.md"].strip()
     parts["user_md"] = _guard_recalled(("# USER PROFILE\n" + user_md) if user_md else "")
     parts["memory_md"] = _guard_recalled(("# AGENT MEMORY\n" + memory_md) if memory_md else "")
     return parts

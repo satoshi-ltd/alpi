@@ -6,6 +6,7 @@
 - Use the `skill` tool for skill file changes; generic file tools bypass validation.
 - Static env vars go in profile `.env`; runtime credentials go in `<skill>/secrets/`.
 - Skill `scripts/run.py` runs with `cwd` = the skill dir: use `$ALPI_WORKSPACE` for workspace/project files and `$ALPI_SKILL_DIR` for bundled files — a bare relative path roots at the skill dir, not the workspace. It gets no stdin, like a script job and a pipeline gate: a prompt reads end-of-file at once. With `tools.terminal.sandbox` on, the script runs inside the terminal's sandbox: no writes to `schedule/`, `config.yaml` or `.env`, network only if the sandbox allows it, and on macOS with the default `~/.alpi` home no reads of any `secrets/` but the skill's own (reached under `skills/` with no link on the way).
+- `ALPI_VARIABLES` (JSON object, `{}` when none) holds the variables the app sent with the message: read it with `json.loads(os.environ["ALPI_VARIABLES"])`. The model cannot see or set it and `.env` cannot replace it. A skill that limits access by it must treat a missing name as the least access, accept a value or a list, and never take the level from its arguments. Test with `alpi chat --once "…" --var level=client`.
 - `alpi_knowledge` is not a skill; it is a native tool for alpi docs.
 
 ## Shape
@@ -79,7 +80,7 @@ Never deliver from shared tmp: sessions retain absolute paths, but tmp has no re
 - Inspect: `list`, `view(name, [file])`, `validate(name)`.
 - Mutate: `create`, `edit`, `patch`, `set_meta`, `add_file`, `remove_file`, `delete`, `reset_state`.
 - Execute: `run`, `test`, `invoke`.
-- A profile whose `tools.deny` has `write_file` or `terminal`, or that sets `tools.write_paths`, gets no mutation: it runs the skills its operator installed and never authors one to get around the limit.
+- A profile whose `tools.deny` has `write_file` or `terminal`, or that sets `tools.write_paths` or `tools.read_paths`, gets no mutation: it runs the skills its operator installed and never authors one to get around the limit.
 - Member devices get `list`/`view`/`validate`/`run`/`invoke`: they can call existing skills (scripts run outside the member's fence with the profile's environment) but never `test` or any mutation, nested calls included. ALP peers without `tools.allow` get only `list`/`view`/`validate`; prose skills work through `view`.
 
 Notes:

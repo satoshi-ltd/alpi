@@ -199,7 +199,7 @@ not reach.
   the refusal names the tool to use. Symlinks are resolved first, so a link in
   the workspace gets no way in. Everything else — `$HOME`, `/tmp`,
   directories outside the workspace — is allowed.
-  For a turn started from a member device, file tools also refuse every
+  For a turn started from a member device, or one that carries message variables (below), file tools also refuse every
   profile's `host/`, `secrets/`, `gateway/`, `cache/`, `logs/`, `outputs/`,
   `out/`, `sessions/`, `memories/`, `schedule/`, `skills/`, `runs/`, `run/`,
   `mentions/`, `browser/` and `recipes/`, and its `config.yaml`, for reads and writes, and `search` leaves them out of its
@@ -580,6 +580,22 @@ Layer 1 covers the common-case attacks (known patterns, known
 sensitive paths, known SSRF targets). Layer 2 adds defense-in-depth
 so a creative prompt that bypasses the regex still can't touch the
 FS or the network.
+
+## Message variables (access a skill decides)
+
+An app can send `variables` with a message, for example the level of documents its
+user may see; skills read them and the model cannot set them ([INTEGRATIONS.md](INTEGRATIONS.md#variables-for-skills)).
+A connection may send only the names and values the owner allowed, none by default,
+and a conversation keeps the set it started with.
+
+- Turns with variables, and every turn of a connection allowed to send them, are kept
+  apart from other conversations: no `memory`, session history or `db`, no `USER.md` or
+  `MEMORY.md` in the prompt, nothing proposed for the memory, and a member's limits on
+  files, `terminal`, `skill` and `schedule` even for an admin or the owner.
+- Give such an app a member connection. An admin one can edit its own permission; the
+  audit trail records the change.
+- They limit only the skill that reads them. `terminal` (sandboxed on Linux, it still reads the workspace), `knowledge`, MCP servers and
+  workspace files can reach the same data unless the profile denies them.
 
 ## Closed system prompt (by construction)
 

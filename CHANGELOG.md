@@ -4,6 +4,12 @@ What each alpi version changes for the people who use and run it. This file cove
 [CHANGELOG-archive.md](CHANGELOG-archive.md). The apps have their own: [desktop](desktop/CHANGELOG.md) and
 [mobile](mobile/CHANGELOG.md).
 
+## v0.20.19 — 2026-12-23 — an app can tell skills who is asking, and a profile can stay inside its folders
+
+- `host.chat.send` accepts `variables` that skills read from `ALPI_VARIABLES` and the model cannot change; allow them per connection in `alpi setup` → Connections → Variables.
+- `tools.read_paths` in a profile's `config.yaml` lists the only folders its file tools and knowledge base read from; files attached to the message stay readable.
+- `terminal`, MCP servers and installed skill scripts are outside this limit, as with `tools.write_paths`: deny `terminal` too when it has to hold.
+
 ## v0.20.18 — 2026-12-23 — no two new profiles look the same
 
 - From the thirteenth profile on, a new one takes a shape its colour does not wear yet, instead of repeating the look of the first.

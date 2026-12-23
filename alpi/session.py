@@ -118,6 +118,7 @@ class Session:
     model: str
     connection_id: str = "host"
     device_id: str = ""
+    variables: dict[str, Any] = field(default_factory=dict)
     # Subdirectory under ``home`` where ``save()`` lands.
     subdir: str = "sessions"
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
@@ -210,6 +211,8 @@ class Session:
             "turns": [
                 _saved_row(t, redact, settled=i < len(self.turns) - 1) for i, t in enumerate(self.turns)
             ],
+            # Last on purpose: the list view reads fields by name from the head of the file, and a variable may be called `user`.
+            "variables": self.variables,
         }
         with sessions_lock(path.parent, exclusive=False):
             fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{self.id}.", suffix=".tmp")

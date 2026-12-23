@@ -100,6 +100,7 @@ providers:
 | `tools.deny` | Next turn (re-read from disk per turn, same as `budget`). |
 | `skills.disabled` | Next turn for running a skill (re-read on each run); the prompt's skills index on the next app turn or the console's next `/new`. |
 | `tools.write_paths` | Next file write (read on every write); the skill-authoring deny, next turn. |
+| `tools.read_paths` | Next file read (read on every read); the skill-authoring deny, next turn. |
 | `tools.call_timeout_s` | Next turn (re-read from disk per turn). |
 | `providers.openrouter.ignore` | Next turn (re-read from disk per turn, same as `tools.deny`). |
 | `tools.max_steps_per_turn` | Next turn. |
@@ -183,6 +184,10 @@ tools:
   deny: [terminal]
   write_paths: [out]
 ```
+
+## Read folders
+
+`tools.read_paths` lists the only folders this profile's file tools may read from, for every caller, with the same entry rules, invalid-value behaviour and `skill` authoring deny as `tools.write_paths`. A read elsewhere is refused with `cannot read <path>: this profile reads only inside <absolute folders> (tools.read_paths in config.yaml)`: use what is inside those folders, or say the file is out of this profile's reach. Covered: `read_file`, `search`, `attach_file`, `pdf`, `read_image`, `stt`, `email` attachments, browser uploads, `workgroup_file`, `edit_file` and every `knowledge` action (the default base must be inside the folders too). Files attached to the turn are always readable. The two lists are independent: list `out` in both when the profile attaches what it writes, and set both, because `read_paths` alone does not stop overwriting a file outside. Not covered: `terminal`, MCP servers, installed skill scripts, what a `peer` or workgroup member without the limit answers, and past sessions (`session_search`, `session_read`, `recall_sessions`); deny those tools when that matters. Omitted or empty list = no limit.
 
 ## Relay (read-only front door to one peer)
 

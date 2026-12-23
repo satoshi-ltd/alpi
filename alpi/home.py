@@ -141,6 +141,8 @@ def effective_profile_env(
     """Effective env map for a profile call: ``base`` ∪ profile ``.env`` ∪ ``extra`` (last wins). Use this everywhere a profile-scoped subprocess/library lookup would otherwise reach into ``os.environ`` — the daemon supervises many profiles in one process, so global env would leak secrets across them. ``base`` defaults to ``os.environ`` so process-level vars (PATH, HOME, TZ, ALPI_PLATFORM) still propagate; per-profile keys (provider API keys, integration secrets) overlay from the profile's .env."""
     out: dict[str, str] = dict(base if base is not None else os.environ)
     out.update(read_profile_env(home))
+    from alpi import variables
+    out[variables.ENV] = "{}"
     if extra:
         out.update(extra)
     _ensure_node_on_path(out)

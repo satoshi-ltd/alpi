@@ -53,12 +53,12 @@ SKILL_AUTHORING_ACTIONS = frozenset({
     "create", "edit", "patch", "add_file", "remove_file", "delete", "reset_state", "set_meta",
 })
 _AUTHORING_GUARDS = ("write_file", "terminal")
-WRITE_PATHS_GUARD = "tools.write_paths"
+FOLDERS_GUARD = "tools.write_paths or tools.read_paths"
 
 
 def _authoring_guard(deny: Iterable[str] | None) -> str | None:
-    if WRITE_PATHS_GUARD in (deny or ()):
-        return WRITE_PATHS_GUARD
+    if FOLDERS_GUARD in (deny or ()):
+        return FOLDERS_GUARD
     return next((tool for tool in _AUTHORING_GUARDS if is_denied(tool, deny)), None)
 
 
@@ -76,17 +76,23 @@ def canonical(name: str, arguments: object) -> tuple[str, object]:
     return target[0], {**arguments, "action": target[1]}
 
 
-def write_limited(cfg) -> bool:
-    return cfg.tools.write_paths != []
+def folder_limited(cfg) -> bool:
+    return cfg.tools.write_paths != [] or cfg.tools.read_paths != []
 
 
 def profile_denies(cfg) -> frozenset[str]:
-    return effective_denies(cfg.tools.deny, write_limited=write_limited(cfg))
+    return effective_denies(cfg.tools.deny, folder_limited=folder_limited(cfg))
 
 
-def effective_denies(profile_denies: Iterable[str], *, write_limited: bool = False) -> frozenset[str]:
+def turn_denies(cfg) -> frozenset[str]:
+    from alpi import variables
+    from alpi.tools._paths import CROSS_CONVERSATION_TOOLS
+    return profile_denies(cfg) | (CROSS_CONVERSATION_TOOLS if variables.isolated() else frozenset())
+
+
+def effective_denies(profile_denies: Iterable[str], *, folder_limited: bool = False) -> frozenset[str]:
     from alpi.tools._paths import dispatch_tool_denies
-    profile_denies = frozenset(profile_denies) | ({WRITE_PATHS_GUARD} if write_limited else frozenset())
+    profile_denies = frozenset(profile_denies) | ({FOLDERS_GUARD} if folder_limited else frozenset())
     denies = profile_denies | dispatch_tool_denies()
     # By its exact name only: a pattern written for `web_search` must not take the knowledge search with it.
     denies |= {f"{tool}:{action}" for short, (tool, action) in SHORTCUTS.items() if short in profile_denies}
@@ -173,12 +179,12 @@ def action_denied(name: str, arguments: object, deny: Iterable[str] | None, sche
     shown = f"{name}:{action}" if action else name
     tail = f"; allowed: {', '.join(allowed)}" if allowed else ""
     guard = _authoring_guard(deny) if name == "skill" and action in SKILL_AUTHORING_ACTIONS else None
-    if guard is not None and guard != WRITE_PATHS_GUARD and os.environ.get("ALPI_WORKGROUP_WRITE_SCOPE") is not None:
+    if guard is not None and guard != FOLDERS_GUARD and os.environ.get("ALPI_WORKGROUP_WRITE_SCOPE") is not None:
         guard = None
-    if guard == WRITE_PATHS_GUARD:
+    if guard == FOLDERS_GUARD:
         return (
-            f"tool action denied for this profile: {shown}. tools.write_paths in config.yaml limits where "
-            "this profile writes, and a skill's files and scripts would write and run code past it, so skills "
+            f"tool action denied for this profile: {shown}. {FOLDERS_GUARD} in config.yaml limits the "
+            "folders of this profile, and a skill's files and scripts would write and run code past it, so skills "
             f"here are installed by the operator, not authored in a turn{tail}"
         )
     if guard is not None:

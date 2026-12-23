@@ -19,6 +19,7 @@ from typing import Any
 
 import yaml
 
+from alpi import variables as variables_mod
 from alpi.host import server as host_server
 from alpi.host.connection_context import ConnectionContext
 
@@ -81,6 +82,7 @@ class AuthResult:
     reason: str = ""
     session_scope: str = "connection"
     provisioner: bool = False
+    variables: dict[str, Any] | None = None
 
     @property
     def context(self) -> ConnectionContext:
@@ -91,6 +93,7 @@ class AuthResult:
             role=self.role or "member",
             session_scope=self.session_scope,
             provisioner=self.provisioner,
+            variables=self.variables,
         )
 
 
@@ -389,6 +392,7 @@ def _normalise_connection(row: Any) -> dict[str, Any] | None:
         "role": _role(row.get("role")),
         "profile_scope": _scope(row.get("profile_scope")),
         "session_scope": _session_scope(row.get("session_scope")),
+        "variables": variables_mod.stored_policy(row.get("variables")),
         "devices": devices,
         "pairings": pairings,
         "deleted_at": int(row["deleted_at"]) if row.get("deleted_at") else None,
@@ -735,6 +739,7 @@ def public_connection(row: dict[str, Any]) -> dict[str, Any]:
         "role": row.get("role") or "member",
         "profile_scope": list(row.get("profile_scope") or []),
         "session_scope": _session_scope(row.get("session_scope")),
+        "variables": variables_mod.stored_policy(row.get("variables")),
         "expires_at": row.get("expires_at"),
         "expired": connection_ended(row),
         "devices": devices,
@@ -774,6 +779,7 @@ def _new_pairing(now: int, provisioner: bool = False) -> tuple[dict[str, Any], d
 def create_pairing_connection(
     label: str, *, role: str = "member", profile_scope: list[str] | None = None,
     session_scope: str = "connection", expires_at: int | None = None,
+    variables: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     with _locked():
         data = _load_inside_lock()
@@ -789,6 +795,7 @@ def create_pairing_connection(
             "session_scope": _session_scope(session_scope),
             "devices": [],
             "pairings": [stored_pairing],
+            "variables": variables or {},
             "expires_at": expires_at,
         })
         data["connections"].append(connection)
@@ -971,6 +978,7 @@ def update_connection(
     connection_id: str, *, label: str | None = None, role: str | None = None,
     profile_scope: list[str] | None = None, status: str | None = None,
     session_scope: str | None = None, expires_at: Any = _MISSING,
+    variables: dict[str, Any] | None = None,
 ) -> bool:
     with _locked():
         clean_label = None
@@ -1002,6 +1010,8 @@ def update_connection(
             row["status"] = status
         if expires_at is not _MISSING:
             row["expires_at"] = _expires_at(expires_at)
+        if variables is not None:
+            row["variables"] = variables
         _atomic_write(data)
         return True
 
@@ -1135,6 +1145,7 @@ def authenticate(token: str, min_interval: float = 60.0) -> AuthResult:
                 device["id"],
                 session_scope=_session_scope(connection.get("session_scope")),
                 provisioner=bool(device.get("provisioner")),
+                variables=connection.get("variables") or {},
             )
             if now - int(device.get("last_seen") or 0) >= min_interval:
                 _touch(presented, now, min_interval)
@@ -1247,10 +1258,11 @@ async def _create(params: dict[str, Any], _server: host_server.Server) -> dict[s
     session_scope = _session_scope_param(params)
     raw_end = (params or {}).get("expires_at")
     expires_at = None if raw_end is None else _expires_param(raw_end)
+    variables = _variables_param(params)
     network = await asyncio.to_thread(_pairing_network)
     connection, pairing = create_pairing_connection(
         label, role=role, profile_scope=profiles, session_scope=session_scope,
-        expires_at=expires_at,
+        expires_at=expires_at, variables=variables,
     )
     return _pairing_payload(connection, pairing, network)
 
@@ -1259,6 +1271,13 @@ def _expires_param(raw: Any) -> int:
     try:
         return validate_expires_at(raw)
     except ValueError as exc:
+        raise host_server.HandlerError(-32602, "invalid-params", data={"detail": str(exc)}) from exc
+
+
+def _variables_param(params: dict[str, Any]) -> dict[str, Any]:
+    try:
+        return variables_mod.parse_policy((params or {}).get("variables"))
+    except variables_mod.VariablesError as exc:
         raise host_server.HandlerError(-32602, "invalid-params", data={"detail": str(exc)}) from exc
 
 
@@ -1371,6 +1390,7 @@ async def _update(params: dict[str, Any], _server: host_server.Server) -> dict[s
         profile_scope=profiles,
         session_scope=session_scope,
         expires_at=expires_at,
+        variables=_variables_param(params) if "variables" in params else None,
     )
     if not ok:
         raise host_server.HandlerError(-32004, "not-found", data={"detail": "connection not found"})

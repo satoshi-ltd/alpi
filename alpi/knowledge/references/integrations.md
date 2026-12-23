@@ -92,6 +92,18 @@ started another turn. After a drop reopen it with `after_seq` (the last
 cursor is ignored when the session is on another turn. Fall back to
 `events_since` when it answers `-32601`.
 
+An app passes values to skills with `variables` on `host.chat.send`
+(`{"level": "client", "domains": ["payments"]}`); the skill reads them from
+`ALPI_VARIABLES` and the model does not set them. The connection must allow each
+name and value first: `alpi setup -> Connections -> <connection> -> Variables`
+(`level=public,client; domains=*`) or `variables` on `host.connections.create` /
+`update`; anything else fails with `code: "forbidden"`. Use a member connection: an admin one can change its own permission. Every
+message of a conversation repeats the same set; a different one or none fails with
+`code: "variables-changed"`, and the cure is a new conversation. Those connections
+have no `memory`, past-session search or `db`, and no USER.md / MEMORY.md in the prompt. Variables bind only the skill that
+reads them: close other ways to the data with `tools.deny` and `tools.read_paths`.
+The desktop and mobile apps do not edit this permission.
+
 Local automation that must place the chat in an existing paired connection
 uses `alpi -p <profile> chat --once <text> --connection-id <id>`. The CLI calls
 the Unix-socket-only `host.chat.delegate`, validates that the connection is

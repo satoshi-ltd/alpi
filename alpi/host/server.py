@@ -1162,6 +1162,7 @@ class Server:
                     session_scope=meta.session_scope,
                     provisioner=meta.provisioner,
                     profile_scope=tuple(meta.scope),
+                    variables=meta.variables,
                 )
                 remote_meta = meta
         if bootstrap and method != "host.connections.exchange_pairing":
@@ -1800,6 +1801,7 @@ class AuthMeta:
     reason: str = ""
     session_scope: str = "connection"
     provisioner: bool = False
+    variables: dict[str, Any] | None = None
 
     def __iter__(self):
         yield self.valid
@@ -1906,4 +1908,5 @@ def _check_token_meta(body: dict[str, Any], quiet: bool = False) -> AuthMeta:
         auth.device_id,
         session_scope=auth.session_scope,
         provisioner=auth.provisioner,
+        variables=auth.variables,
     )

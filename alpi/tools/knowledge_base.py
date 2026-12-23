@@ -21,7 +21,7 @@ from alpi.core.store import open_store
 from alpi.home import get_home
 from alpi.tools import _state
 from alpi.tools import _paths
-from alpi.tools._paths import enforce_write_paths, resolve_path
+from alpi.tools._paths import enforce_read_paths, enforce_write_paths, resolve_path
 from alpi.tools.base import Tool, ToolResult
 from alpi.tools.workspace import (
     EmbedderMismatch,
@@ -102,6 +102,10 @@ def _mismatch_error(stored: str, root: Path, *, indexing: bool) -> KnowledgeRoot
         if indexing
         else f'run knowledge(action="index", path="{root}", force=true) first'
     )
+    try:
+        enforce_read_paths(Path(stored).resolve(), stored)
+    except (OSError, RuntimeError, ValueError):
+        stored = "another folder"
     return KnowledgeRootMismatch(
         f"Knowledge index was built for {stored}, not {root}. Indexing another bundle "
         f"replaces it; {fix}."
@@ -1532,6 +1536,7 @@ class Knowledge(Tool):
         try:
             # ingest and maintain write pages under the root: the areas the file tools may not write are not a wiki.
             root = opened[0] if opened else _knowledge_root(get_home(), path, for_write=action in ("ingest", "maintain"))
+            enforce_read_paths(root.resolve(), str(root))
         except ValueError as e:
             return ToolResult(ok=False, output="", error=str(e))
         try:

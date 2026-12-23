@@ -271,7 +271,8 @@ Output attachments (MM.2):
 - `scripts/run.py` for a scripted skill runs with `sys.executable` from the
   host alpi process. Terminal `python3` resolves from PATH and may differ.
 - Skill scripts run with `cwd=<skill_dir>` and receive env such as `ALPI_HOME`,
-  `ALPI_SKILL_DIR`, `ALPI_SKILL_NAME`; profile `.env` and active skill env keys
+  `ALPI_SKILL_DIR`, `ALPI_SKILL_NAME`, `ALPI_VARIABLES` (what the app sent with
+  the message); profile `.env` and active skill env keys
   are scoped through the runtime, not global process mutation.
 - Skill secrets live in `<skill>/secrets/` or profile `.env`, never in
   `SKILL.md`, references, scripts, docs, or assets.
@@ -323,13 +324,16 @@ Output attachments (MM.2):
 - `tool action denied for this profile: knowledge:ingest … allowed: search`:
   the profile denies that action in `tools.deny`; use an allowed one.
 - `tool action denied for this profile: skill:create. tools.deny … denies
-  write_file …` (or `… tools.write_paths … limits where this profile writes`):
+  write_file …` (or `… tools.write_paths or tools.read_paths … limits the folders`):
   this profile cannot author skills; do the job with the tools you have, and for
   a report or a PDF write it as your reply (the apps export it).
 - `cannot write <path>: this profile writes only inside <folders>
   (tools.write_paths in config.yaml)`: write the file inside one of those
   folders, with the absolute path the error gives; never try another tool to
   reach the refused place.
+- `cannot read <path>: this profile reads only inside <folders>
+  (tools.read_paths in config.yaml)`: the file is out of this profile's reach
+  on purpose; say so and never look for another way to it.
 
 ## Related topics
 

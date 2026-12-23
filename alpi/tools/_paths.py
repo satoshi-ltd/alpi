@@ -6,6 +6,8 @@ import fnmatch
 import json
 import os
 import re
+from contextlib import suppress
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -170,9 +172,10 @@ def _always_private_error(area: str, path: str, *, for_write: bool) -> str:
 
 
 def private_areas_fenced() -> bool:
+    from alpi import variables
     from alpi.host.connection_context import current
     from alpi.tools import _policy
-    return current().role != "admin" or _policy.fences_private_areas()
+    return current().role != "admin" or variables.isolated() or _policy.fences_private_areas()
 
 
 def _member_denied_area(p: Path | str, resolved: Path, *, for_write: bool) -> str | None:
@@ -193,10 +196,12 @@ def _member_denied_area(p: Path | str, resolved: Path, *, for_write: bool) -> st
 def _own_upload_path(resolved: Path) -> bool:
     from alpi.home import get_home
     from alpi.host.attachments_rpc import caller_owns_upload
-    from alpi.host.connection_context import current
-    from alpi.tools import _state
-    # Only a remote device's attachments were checked against their owner when the turn was sent.
-    if current().source != "remote" or resolved not in _state.turn_attachment_paths():
+    from alpi.host.connection_context import HOST_CONNECTION_ID, current
+    from alpi.tools import _policy, _state
+    ctx = current()
+    owner = ctx.connection_id == HOST_CONNECTION_ID and ctx.role == "admin" and not _policy.fences_private_areas()
+    # Only the owner and a remote device have their attachments checked against who staged them.
+    if not (owner or ctx.source == "remote") or resolved not in _state.turn_attachment_paths():
         return False
     return caller_owns_upload(get_home().resolve(), resolved)
 
@@ -243,6 +248,8 @@ SESSION_HISTORY_TOOLS = frozenset({
     "recall_sessions",
     "index_sessions",
 })
+
+CROSS_CONVERSATION_TOOLS = SESSION_HISTORY_TOOLS | {"memory", "db"}
 
 PEER_HISTORY_TOOLS = SESSION_HISTORY_TOOLS | {"workgroup_search", "index_workgroups"}
 
@@ -302,9 +309,14 @@ def dispatch_tool_denies() -> frozenset[str]:
 def dispatch_tool_deny_reasons(
     profile_denies: frozenset[str] | set[str] | None = None,
 ) -> dict[str, str]:
+    from alpi import variables
+    reasons: dict[str, str] = dict.fromkeys(CROSS_CONVERSATION_TOOLS, (
+        "memory, session history and skill databases are unavailable on a connection that sends variables: each conversation keeps "
+        "to itself, because another one may hold what this one may not see"
+    )) if variables.isolated() else {}
     denied = dispatch_tool_denies()
     if not denied:
-        return {}
+        return reasons
     raw = os.environ.get("ALPI_WORKGROUP_WRITE_SCOPE")
     try:
         scope = json.loads(raw or "")
@@ -315,7 +327,6 @@ def dispatch_tool_deny_reasons(
         phase, owner, readable = "the active phase", "", False
     profile_denies = frozenset(profile_denies or ())
     terminal_opted_in = readable and "terminal" in denied and docker_scoped_terminal()
-    reasons: dict[str, str] = {}
     if not os.environ.get("ALPI_WORKGROUP_PIPELINE"):
         for name in denied & SESSION_HISTORY_TOOLS:
             reasons[name] = (
@@ -396,10 +407,14 @@ def is_read_denied(path: Path | str) -> bool:
         return True
     if _always_private_area(typed, resolved, for_write=False) is not None:
         return True
+    try:
+        enforce_read_paths(resolved, str(path))
+    except ValueError:
+        return True
     return private_areas_fenced() and _member_denied_area(typed, resolved, for_write=False) is not None
 
 
-def resolve_path(path: str, *, for_write: bool = False) -> Path:
+def resolve_path(path: str, *, for_write: bool = False, reads: bool = False) -> Path:
     """Expand + resolve a path and refuse sensitive system locations.
 
     Relative paths root at the active workspace (matches the path rule
@@ -418,6 +433,8 @@ def resolve_path(path: str, *, for_write: bool = False) -> Path:
     from alpi.tools import _state
     claimed = _state.is_turn_output(resolved)
     try:
+        if for_write and reads:
+            enforce_read_paths(resolved, path)
         return _checked(p, resolved, path, for_write)
     except ValueError:
         if for_write and not claimed:
@@ -445,6 +462,8 @@ def _checked(p: Path, resolved: Path, path: str, for_write: bool) -> Path:
     if for_write:
         enforce_write_paths(resolved, path)
         _enforce_dispatch_write_scope(resolved, path)
+    else:
+        enforce_read_paths(resolved, path)
     from alpi.core.execution_world import current as current_world
     world = current_world()
     return world.filesystem_path(resolved) if world is not None else resolved
@@ -463,16 +482,61 @@ def _profile_write_roots() -> list[Path]:
             "tools.write_paths in config.yaml is invalid: it must be a list of folder names; "
             "every write is refused until it is fixed"
         )
+    return _folder_roots(home, tools_cfg.write_paths, "write")
+
+
+def _folder_roots(home: Path, entries: list[str] | tuple[str, ...], verb: str) -> list[Path]:
     roots = []
-    for entry in tools_cfg.write_paths:
+    for entry in entries:
         try:
             root = Path(entry).expanduser()
             roots.append((root if root.is_absolute() else home / root).resolve())
         except (OSError, RuntimeError, ValueError) as exc:
             raise ValueError(
-                f"tools.write_paths entry {entry!r} cannot be resolved ({exc}); every write is refused until it is fixed"
+                f"tools.{verb}_paths entry {entry!r} cannot be resolved ({exc}); every {verb} is refused until it is fixed"
             ) from exc
     return roots
+
+
+# Keyed by the file's stat: a search asks this once per file it lists.
+@lru_cache(maxsize=64)
+def _read_entries(home: Path, _stamp: tuple[int, ...] | None) -> tuple[str, ...] | None:
+    from alpi import config as cfg_mod
+    entries = cfg_mod.load(home).tools.read_paths
+    return None if entries is None else tuple(entries)
+
+
+def _profile_read_roots() -> list[Path]:
+    from alpi.home import get_home
+    home = get_home().resolve()
+    try:
+        try:
+            st = (home / "config.yaml").stat()
+            stamp = (st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size)
+        except FileNotFoundError:
+            stamp = None
+        entries = _read_entries(home, stamp)
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError(f"config failed to load; refusing to read: {exc}") from exc
+    if entries is None:
+        raise ValueError(
+            "tools.read_paths in config.yaml is invalid: it must be a list of folder names; "
+            "every read is refused until it is fixed"
+        )
+    return _folder_roots(home, entries, "read")
+
+
+def enforce_read_paths(resolved: Path, original: str) -> None:
+    roots = _profile_read_roots()
+    if not roots or any(resolved.is_relative_to(root) for root in roots):
+        return
+    from alpi.tools import _state
+    if resolved in _state.turn_attachment_paths():
+        return
+    raise ValueError(
+        f"cannot read {original}: this profile reads only inside {', '.join(str(r) for r in roots)} "
+        "(tools.read_paths in config.yaml)"
+    )
 
 
 def enforce_write_paths(resolved: Path, original: str) -> None:
@@ -553,4 +617,11 @@ def suggest_similar_paths(target: Path, limit: int = 5) -> list[str]:
     except OSError:
         return []
     scored.sort(key=lambda t: (t[0], t[1]))
-    return [s for _, s in scored[:limit]]
+    shown: list[str] = []
+    for _, name in scored:
+        if len(shown) == limit:
+            break
+        with suppress(OSError, RuntimeError):
+            if not is_read_denied(name):
+                shown.append(name)
+    return shown

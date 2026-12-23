@@ -107,6 +107,7 @@ Three options:
 | `tools.call_timeout_s` | `600` | seconds one tool call may run before the engine moves on without it (`0` = off; tools with their own bound are exempt) | next turn |
 | `tools.deny` | `[]` | list of tool names or `tool:action` entries | next turn |
 | `tools.write_paths` | `[]` | list of folders the file tools may write in; relative entries root at the profile home; empty = no limit | next file write (skill authoring: next turn) |
+| `tools.read_paths` | `[]` | list of folders the file tools may read from, written the same way; empty = no limit | next file read (skill authoring: next turn) |
 | `tools.execution.backend` | `"local"` | `local` \| `docker` — terminal shell backend; background jobs are refused in Docker | next turn |
 | `tools.execution.docker_image` | `"python:3.12-slim"` | Docker image used when the execution backend is `docker` | next turn |
 | `tools.web_extract.model` | `""` (use main) | string — a model id, or the literal `fast` / `deep` to reference a tier | next turn |
@@ -326,6 +327,34 @@ documents keeps those documents in `out/` and nothing else:
 tools:
   deny: [terminal]
   write_paths: [out]
+```
+
+`tools.read_paths` limits where a profile's file tools read, for every caller,
+with the same entries and the same check on the resolved path. A read elsewhere
+is refused with `cannot read <path>: this profile reads only inside …`. It covers
+`read_file`, `search`, `attach_file`, `pdf`, `read_image`, `stt`, `email` and
+browser uploads, `workgroup_file`, `edit_file` (which shows what it finds) and
+`knowledge`, whose base must be inside the folders too, the default one
+included. A listing or a search leaves out links that point outside. Files the
+person attaches to the turn are always readable. The two lists are independent:
+a profile that attaches what it writes lists `out` in both. Like
+`write_paths`, a non-empty list denies the `skill` actions that write skill
+files, an invalid value refuses every read, and `terminal`, MCP servers and the
+scripts of installed skills are outside it. It limits reading only: without
+`write_paths` the profile can still overwrite a file it may not read, so set
+both. It does not reach what other profiles or earlier sessions know: a `peer`
+or a workgroup member without the limit can answer from the original, and
+`session_search`, `session_read` and `recall_sessions` return what this profile
+read before the limit, so deny those tools when that matters.
+
+A profile that answers from one copy of a shared base, and must not open the
+original:
+
+```yaml
+tools:
+  deny: [terminal]
+  write_paths: [out]
+  read_paths: [/data/workspace/base-for-workers, out]
 ```
 
 `tools.terminal.sandbox` enables OS-level isolation on shell commands

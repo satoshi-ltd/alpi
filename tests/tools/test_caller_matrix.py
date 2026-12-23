@@ -72,8 +72,10 @@ def run_as(key: str, home: Path, monkeypatch, probe):
         with use_connection(ADMIN if key == "A" else MEMBER):
             return probe()
     engines: list[_ProbeEngine] = []
+    real_load = alp_handlers.cfg_mod.load
 
     def factory(*, home: Path, cfg) -> _ProbeEngine:
+        monkeypatch.setattr(alp_handlers.cfg_mod, "load", real_load)
         engines.append(_ProbeEngine(probe))
         return engines[0]
 
