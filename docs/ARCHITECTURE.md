@@ -1100,7 +1100,12 @@ Verb namespaces in current shape:
   `ACCENT_SHAPES`, the shape each colour is seeded with, live in `common/accents.mjs`. A new
   profile (`host.profile.create`, `alpi profile create`, or any first bootstrap of a home under `profiles/`)
   is seeded with the next pair of a fixed roulette (`appearance.ROULETTE`): the least worn colour among the
-  existing profiles, in roulette order, with its own shape, so no pair repeats until all twelve are worn. The default profile (the host-plane one, never one under `profiles/`) is not one of the twelve: its
+  existing profiles, in roulette order, with its own shape, so no pair repeats until all twelve are worn; from then on the
+  colour takes the least worn shape along `SHAPE_STEPS`, so none of the 144 pairs repeats before all are worn. The pickers
+  (desktop `AppearancePicker`, phone `AppearanceSheet`) draw the pick in its place among the connection's profiles, in roster
+  order (`orderedProfiles` in `common/rosterOrder.mjs`), still, at 24, one image to a screen reader that says which one is being edited; no line-up when only the default
+  profile is beside it. `lookAlike` in `common/lookAlike.mjs` names the closest profile with the same shape and an OKLab gap
+  under 8 on the mark tones of either theme, or the one whose look it repeats; the sentence is announced, and it informs and never blocks. The default profile (the host-plane one, never one under `profiles/`) is not one of the twelve: its
   summary always reports `shape: "twin"` and no `accent`; the apps draw Twin for it in
   the brand ink of the theme (`defaultAsTwin` in `common/shapes.mjs` gives it that shape whatever the daemon reports), show its
   appearance read-only, and `host.config.set_field` refuses `tui.shape` and `tui.accent` for it. A roster mark carries the

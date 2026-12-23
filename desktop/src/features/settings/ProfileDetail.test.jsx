@@ -468,6 +468,14 @@ describe("ProfileDetail appearance", () => {
   const mount = () =>
     render(<ProfileDetail profile={profile} profiles={[]} activeConnection={{ id: "local", kind: "local" }} />);
 
+  it("opens the picker with the connection's profiles in sidebar order, pinned first", () => {
+    const team = [{ name: "abby", model: "a/b", shape: "drop", accent: "#df4b9d" }, profile, { name: "otto", model: "a/b", shape: "bell", accent: "#3ac9f3" }];
+    render(<ProfileDetail profile={profile} profiles={team} pinnedProfiles={["otto"]} activeConnection={{ id: "local", kind: "local" }} />);
+    fireEvent.click(screen.getByRole("button", { name: "blue bell" }));
+    expect(screen.getByRole("img", { name: "With your other profiles: otto, abby, doc (this one)" })).toBeInTheDocument();
+    expect(screen.getByText("otto").parentElement).toHaveTextContent("Easy to mix up with otto: same shape, close colour.");
+  });
+
   it("shows the profile's current shape and colour", async () => {
     const { invoke } = await import("@tauri-apps/api/core");
     invoke.mockImplementation(async () => null);

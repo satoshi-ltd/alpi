@@ -23,6 +23,7 @@ import {
 } from "../../primitives/index.js";
 import { TWIN } from "../../lib/brandMark.js";
 import { profileLabel } from "../../lib/profile-display.js";
+import { orderedSidebarProfiles } from "../../lib/profile-order.js";
 import { ProfileDetails, profileBudget } from "../../primitives/HeaderDetails.jsx";
 import RefreshBar from "../../primitives/RefreshBar.jsx";
 import { FIELD_KEYS, providerPills } from "./util.js";
@@ -116,6 +117,7 @@ function initialDraft(profile) {
 export default function ProfileDetail({
   profile: profileSummary,
   profiles,
+  pinnedProfiles,
   activeConnection,
   connectionSyncing = false,
   intent,
@@ -431,6 +433,8 @@ export default function ProfileDetail({
               <AppearancePicker
                 shape={draft.shape}
                 accent={draft.accent}
+                profileName={profile.name}
+                team={orderedSidebarProfiles(profiles, pinnedProfiles)}
                 onChange={(patch, { typed = false } = {}) => Object.entries(patch).forEach(([field, value]) => (typed ? update : choose)(field, value))}
               />
             )}

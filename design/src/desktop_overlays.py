@@ -379,6 +379,7 @@ def palette_search():
 
 
 def desktop_overlays():
+    from appearance_parts import appearance_popover
     from approval_parts import dialog, live_form, paused_form
     body = (f'<div style="padding: 28px 32px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box">'
             f'<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 20px; font-weight: 600; letter-spacing: -0.018em">Desktop overlays</span>'
@@ -392,8 +393,9 @@ def desktop_overlays():
             f'<div style="display: flex; gap: 16px">{scrim_frame("Approval · a chat that is not open asks; closing it denies, and an answer that stops the asking covers that kind in that profile", dialog(live_form()), 600, 540)}{scrim_frame("Approval · Review on a scheduled job’s request: it never opens by itself, and closing it leaves it waiting", dialog(paused_form()), 600, 540)}</div>'
             f'<div style="display: flex; gap: 14px">{confirm_panel()}{ask_panel()}{sidebar_hover_panel()}</div>'
             f'<div style="display: flex; gap: 14px">{context_menu_panel()}{model_picker_panel()}</div>'
+            f'<div style="display: flex; gap: 14px">{scrim_frame("Appearance · the pick sits in its place among the connection’s profiles, and a sentence names the one it could be mistaken for", appearance_popover(), 540, 540)}</div>'
             f'<div style="display: flex; gap: 14px">{toast_panel()}</div></div>')
     return page("Desktop · overlays", 1280, OVERLAYS_H, body)
 
 
-OVERLAYS_H = 5200
+OVERLAYS_H = 5800

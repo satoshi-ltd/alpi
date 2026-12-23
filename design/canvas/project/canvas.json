@@ -172,13 +172,13 @@
    "x": 0,
    "y": 24760,
    "w": 1280,
-   "h": 5200,
+   "h": 5800,
    "title": "Desktop \u00b7 overlays",
    "page": "desktop"
   },
   "Desktop-Tray.dc.html": {
    "x": 0,
-   "y": 30200,
+   "y": 30800,
    "w": 1280,
    "h": 4400,
    "title": "Desktop \u00b7 tray",
@@ -186,7 +186,7 @@
   },
   "Desktop-TrayIcon.dc.html": {
    "x": 0,
-   "y": 34840,
+   "y": 35440,
    "w": 1280,
    "h": 1590,
    "title": "Desktop \u00b7 tray icon",
@@ -616,9 +616,17 @@
    "title": "Phone \u00b7 message actions",
    "page": "mobile"
   },
+  "Phone-Appearance.dc.html": {
+   "x": 2342,
+   "y": 34532,
+   "w": 390,
+   "h": 884,
+   "title": "Phone \u00b7 appearance sheet, the pick among the other profiles",
+   "page": "mobile"
+  },
   "Phone-Approval.dc.html": {
    "x": 932,
-   "y": 35616,
+   "y": 35656,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 approval sheet; closing it denies",
@@ -626,7 +634,7 @@
   },
   "Phone-ApprovalPaused.dc.html": {
    "x": 1402,
-   "y": 35616,
+   "y": 35656,
    "w": 390,
    "h": 844,
    "title": "Phone \u00b7 a scheduled job\u2019s request, opened from Review; closing it leaves it waiting",
@@ -634,7 +642,7 @@
   },
   "Fold-Schedule.dc.html": {
    "x": 0,
-   "y": 36700,
+   "y": 36740,
    "w": 1104,
    "h": 620,
    "title": "Fold \u00b7 schedule, list and job side by side",
@@ -642,7 +650,7 @@
   },
   "Fold-Notifications.dc.html": {
    "x": 1180,
-   "y": 36700,
+   "y": 36740,
    "w": 1104,
    "h": 620,
    "title": "Fold \u00b7 notifications, list and reader side by side",
@@ -650,7 +658,7 @@
   },
   "Phone-States.dc.html": {
    "x": 0,
-   "y": 37560,
+   "y": 37600,
    "w": 1280,
    "h": 1800,
    "title": "Phone \u00b7 empty, error and offline states",
@@ -727,14 +735,6 @@
    "h": 590,
    "title": "Brand \u00b7 gate",
    "page": "brand"
-  },
-  "Proposals-PRESENCE.DISTINCT.dc.html": {
-   "x": 0,
-   "y": 240,
-   "w": 1280,
-   "h": 2104,
-   "title": "Proposals \u00b7 presence.distinct \u00b7 pick a look beside the profiles it will live with",
-   "page": "proposals"
   }
  },
  "order": [
@@ -811,6 +811,7 @@
   "Phone-ToolSheet.dc.html",
   "Phone-SelectText.dc.html",
   "Phone-MessageActions.dc.html",
+  "Phone-Appearance.dc.html",
   "Phone-Approval.dc.html",
   "Phone-ApprovalPaused.dc.html",
   "Fold-Schedule.dc.html",
@@ -824,8 +825,7 @@
   "Brand-Motion.dc.html",
   "Brand-Names.dc.html",
   "Brand-Workgroups.dc.html",
-  "Brand-Gate.dc.html",
-  "Proposals-PRESENCE.DISTINCT.dc.html"
+  "Brand-Gate.dc.html"
  ],
  "notes": {
   "s-Foundations": {
@@ -942,7 +942,7 @@
   },
   "d-Tray": {
    "x": 0,
-   "y": 29977,
+   "y": 30577,
    "text": "Tray",
    "kind": "title1",
    "maxW": 2600,
@@ -950,7 +950,7 @@
   },
   "d-Tray icon": {
    "x": 0,
-   "y": 34617,
+   "y": 35217,
    "text": "Tray icon",
    "kind": "title1",
    "maxW": 2600,
@@ -1118,7 +1118,7 @@
   },
   "m-Approvals": {
    "x": 0,
-   "y": 35393,
+   "y": 35433,
    "text": "Approvals",
    "kind": "title1",
    "maxW": 2600,
@@ -1126,7 +1126,7 @@
   },
   "m-Schedule": {
    "x": 0,
-   "y": 36477,
+   "y": 36517,
    "text": "Schedule",
    "kind": "title1",
    "maxW": 2600,
@@ -1134,7 +1134,7 @@
   },
   "m-States": {
    "x": 0,
-   "y": 37337,
+   "y": 37377,
    "text": "States",
    "kind": "title1",
    "maxW": 2600,
@@ -1211,14 +1211,6 @@
    "kind": "title1",
    "maxW": 2600,
    "page": "brand"
-  },
-  "p-PRESENCE.DISTINCT \u00b7 Pick a look beside the profiles it will live with": {
-   "x": 0,
-   "y": 17,
-   "text": "PRESENCE.DISTINCT \u00b7 Pick a look beside the profiles it will live with",
-   "kind": "title1",
-   "maxW": 2600,
-   "page": "proposals"
   }
  },
  "designSystems": []

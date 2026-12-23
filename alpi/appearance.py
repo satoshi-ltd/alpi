@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,7 @@ SHAPE_OF = {
     "violet": "clover", "green": "pebble", "sky": "squircle", "indigo": "dome", "lime": "cloud", "orange": "bean",
 }
 ROULETTE = ("amber", "blue", "vermilion", "green", "violet", "orange", "teal", "magenta", "lime", "indigo", "rose", "sky")
+SHAPE_STEPS = (0, 4, 8, 1, 5, 9, 2, 6, 10, 3, 7, 11)
 LOCKED_KEYS = frozenset({"tui.shape", "tui.accent"})
 LOCKED_MESSAGE = "the default profile always wears the alpi brand mark in the brand ink"
 DEFAULT_PAIR = "twin (brand mark)"
@@ -104,18 +106,23 @@ def apply(home: Path, shape: str | None = None, colour: str | None = None) -> st
 
 def next_pair(profiles_dir: Path, exclude: str | None = None) -> dict[str, str]:
     worn = dict.fromkeys(ROULETTE, 0)
+    pairs: Counter[tuple[str, str]] = Counter()
     if profiles_dir.is_dir():
         for home in profiles_dir.iterdir():
             if not home.is_dir() or home.name.startswith(".") or home.name == exclude or not (home / "config.yaml").exists():
                 continue
             try:
-                colour = accent_name(palette.canonical_accent(current(config.load(home).tui)[1]))
+                shape, accent = current(config.load(home).tui)
+                colour = accent_name(palette.canonical_accent(accent))
             except Exception:  # noqa: BLE001
                 continue
             if colour in worn:
                 worn[colour] += 1
+                pairs[shape, colour] += 1
     colour = min(ROULETTE, key=lambda name: (worn[name], ROULETTE.index(name)))
-    return {"shape": SHAPE_OF[colour], "accent": _HEX[colour]}
+    own = palette.SHAPES.index(SHAPE_OF[colour])
+    turns = [palette.SHAPES[(own + step) % len(palette.SHAPES)] for step in SHAPE_STEPS]
+    return {"shape": min(turns, key=lambda shape: pairs[shape, colour]), "accent": _HEX[colour]}
 
 
 def listing() -> str:

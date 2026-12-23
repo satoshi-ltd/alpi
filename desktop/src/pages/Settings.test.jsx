@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BUSY_DELAY_MS, BUSY_MIN_MS } from "../../../common/busy.mjs";
 
@@ -17,6 +17,21 @@ describe("Settings", () => {
       />,
     );
     expect(await screen.findByText("Delete workgroup #research")).toBeInTheDocument();
+  });
+
+  it("hands the sidebar's pins to the appearance picker, which keeps their order", async () => {
+    const look = { model: "a/b", shape: "bell", accent: "#3899e2" };
+    render(
+      <Settings
+        profiles={[{ ...look, name: "abby" }, { ...look, name: "doc" }, { ...look, name: "otto" }]}
+        workgroups={[]}
+        pinned={{ profiles: ["otto"] }}
+        target={{ kind: "profile", id: "doc" }}
+        activeConnection={{ id: "local", kind: "local" }}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "blue bell" }));
+    expect(screen.getByRole("img", { name: "With your other profiles: otto, abby, doc (this one)" })).toBeInTheDocument();
   });
 
   it("waits with the ink mark and its words while the selected target fetches remote summaries", async () => {

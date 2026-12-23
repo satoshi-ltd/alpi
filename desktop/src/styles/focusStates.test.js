@@ -67,7 +67,7 @@ describe("focus", () => {
       ["primitives/TasksButton.module.css", ".phaseBody", /gap:\s*var\(--space-snug\)/],
       ["features/VersionButton.module.css", ".trigger", /padding:\s*0 calc\(\(var\(--ctl-32\) - var\(--icon-sm\)\) \/ 2\) 0 0/],
       ["features/NotificationBody.module.css", ".factLabel", /padding-top:\s*var\(--space-tight\)/],
-      ["primitives/AppearancePicker.module.css", ".previewText", /gap:\s*var\(--space-tight\)/],
+      ["primitives/AppearancePicker.module.css", ".lineUp", /gap:\s*var\(--space-tight\)/],
     ]) expect(find(read(file), selector), `${file} ${selector}`).toMatch(pattern);
   });
 });

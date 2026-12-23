@@ -14,6 +14,12 @@ The mobile app is a host-plane client of one or more remote
 ``alpi`` daemons over Tailscale. Each release pins a minimum
 compatible alpi version.
 
+## v0.10.38 — 2026-12-23 — pick a look beside your other profiles
+
+- The Appearance sheet shows the shape and colour you are choosing in its place among the profiles of the connection.
+- One sentence names the profile it would be easy to mix up with, or the one whose look it repeats. You can still pick it.
+- Needs alpi ≥ 0.20.16.
+
 ## v0.10.37 — 2026-12-23 — five settings sections instead of eleven
 
 - A profile's settings are Overview, Abilities, Safety, Peers and Machine, in the same order as on the desktop, and the five tabs fit on screen.

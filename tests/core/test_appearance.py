@@ -126,7 +126,29 @@ def test_new_profiles_take_the_next_colour_of_the_roulette_without_repeating(tmp
     assert all(t["shape"] == appearance.SHAPE_OF[appearance.accent_name(t["accent"])] for t in worn)
     assert all("fold" not in t for t in worn)
     assert all(t["show_cost"] is True and t["theme"] == "dark" for t in worn)
-    assert appearance.accent_name(_create(tmp_path, "again")["accent"]) == appearance.ROULETTE[0]
+    again = [_create(tmp_path, f"again{i}") for i in range(len(appearance.ROULETTE))]
+    assert [appearance.accent_name(t["accent"]) for t in again] == list(appearance.ROULETTE)
+    assert len({(t["shape"], t["accent"]) for t in worn + again}) == 24
+    assert again[0]["shape"] == "pill"
+
+
+def test_the_first_36_new_profiles_never_share_a_shape_in_two_close_colours(tmp_path: Path) -> None:
+    worn = [_create(tmp_path, f"p{i}") for i in range(36)]
+    looks = {(t["shape"], appearance.accent_name(t["accent"])) for t in worn}
+    assert len(looks) == 36
+    for first, second in (("amber", "orange"), ("blue", "sky"), ("green", "lime"), ("sky", "teal")):
+        assert not {s for s, c in looks if c == first} & {s for s, c in looks if c == second}, (first, second)
+
+
+def test_the_roulette_walks_every_pair_before_it_repeats_one(tmp_path: Path) -> None:
+    assert sorted(appearance.SHAPE_STEPS) == list(range(len(palette.SHAPES)))
+    home = tmp_path / "profiles" / "a"
+    home.mkdir(parents=True)
+    config.seed_defaults(home)
+    appearance.apply(home, "cloud", "#f0b447")
+    for name in appearance.ROULETTE[1:]:
+        _create(tmp_path, name + "-p")
+    assert appearance.next_pair(tmp_path / "profiles") == {"shape": "round", "accent": "#f0b447"}
 
 
 def test_the_roulette_reuses_a_colour_freed_by_a_deleted_or_restyled_profile(tmp_path: Path) -> None:

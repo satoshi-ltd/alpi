@@ -19,6 +19,7 @@ export default function Settings({
   activeConnection,
   connectionSyncing = false,
   refreshTick = 0,
+  pinned,
   onSelectTarget,
   onReplaceTarget,
   onRefresh,
@@ -68,6 +69,7 @@ export default function Settings({
           key={`${activeConnection?.id ?? "local"}:${selectedProfile.name}`}
           profile={selectedProfile}
           profiles={profiles}
+          pinnedProfiles={pinned?.profiles}
           activeConnection={activeConnection}
           connectionSyncing={connectionSyncing}
           intent={target?.kind === "profile" ? target.intent : undefined}

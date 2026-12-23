@@ -7,10 +7,14 @@ import { SHAPE_IDS } from '../../../../common/shapes.mjs';
 
 afterEach(cleanup);
 
-const h = vi.hoisted(() => ({ toast: vi.fn() }));
+const h = vi.hoisted(() => ({ toast: vi.fn(), announce: vi.fn(), profiles: undefined, pinned: [] }));
+
+vi.mock('../../hooks/useDaemonData', () => ({ useProfileSummaries: () => ({ data: h.profiles ? { profiles: h.profiles } : null }) }));
+vi.mock('../../lib/EndpointContext', () => ({ useEndpoint: () => ({ endpoint: { id: 'c1' } }) }));
+vi.mock('../../lib/pins', () => ({ usePins: () => ({ isProfilePinned: (name) => h.pinned.includes(name) }) }));
 
 vi.mock('react-native', () => {
-  const View = ({ children, style, ...p }) => React.createElement('div', p, children);
+  const View = ({ children, style, accessible, accessibilityRole, accessibilityLabel, accessibilityLiveRegion, testID, ...p }) => React.createElement('div', { ...p, 'aria-live': accessibilityLiveRegion, 'aria-label': accessibilityLabel, 'data-testid': testID }, children);
   const Text = ({ children, style, ...p }) => React.createElement('span', p, children);
   const Pressable = ({ children, onPress, style, accessibilityLabel, accessibilityRole, accessibilityState, ...p }) =>
     React.createElement(
@@ -33,6 +37,8 @@ vi.mock('react-native', () => {
     View,
   };
   return {
+    AccessibilityInfo: { announceForAccessibility: h.announce },
+    Platform: { OS: 'ios' },
     Animated,
     Easing: { inOut: (fn) => fn, ease: 'ease' },
     Pressable,
@@ -97,7 +103,12 @@ const mount = (props = {}) => {
 
 const save = () => fireEvent.click(screen.getByText('Save appearance'));
 
-beforeEach(() => h.toast.mockReset());
+beforeEach(() => {
+  h.toast.mockReset();
+  h.announce.mockReset();
+  h.profiles = undefined;
+  h.pinned = [];
+});
 
 describe('AppearanceSheet', () => {
   it('lays the colours out like the shapes, six to a row', () => {
@@ -126,7 +137,7 @@ describe('AppearanceSheet', () => {
     expect(screen.getByLabelText('arch').getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByLabelText('blue').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('Blue bell')).toBeTruthy();
-    expect(screen.getByText('shape: bell · accent: #3899e2')).toBeTruthy();
+    expect(screen.queryByText(/shape: /)).toBeNull();
   });
 
   it('selects the nearest swatch for an old stored colour', () => {
@@ -199,6 +210,41 @@ describe('AppearanceSheet', () => {
     expect(h.toast).not.toHaveBeenCalled();
     fail(new Error('boom'));
     await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Couldn’t save the appearance', kind: 'danger' })));
+  });
+
+  const team = [
+    { name: 'abby', model: 'm', shape: 'drop', accent: '#df4b9d', latest_session: { updated_at: 9 } },
+    { name: 'otto', model: 'm', shape: 'squircle', accent: '#3899e2', latest_session: { updated_at: 5 } },
+    { name: 'default', shape: 'twin', accent: '#111111' },
+    { name: 'doc', model: 'm', shape: 'bell', accent: '#3899e2' },
+  ];
+
+  it('shows the pick in its place among the other profiles, in roster order', () => {
+    h.profiles = team;
+    h.pinned = ['otto'];
+    mount();
+    const row = screen.getByLabelText('With your other profiles: alpi, otto, abby, doc (this one)');
+    fireEvent.click(screen.getByLabelText('heart'));
+    expect([...row.querySelectorAll('svg[data-shape]')].map((el) => el.getAttribute('data-shape'))).toEqual(['twin', 'squircle', 'drop', 'heart']);
+    expect(row.lastChild.getAttribute('data-testid')).toBe('line-up-mine');
+    expect(screen.queryByText(/mix up/)).toBeNull();
+  });
+
+  it('names the profile a pick is easy to mix up with, or the one it repeats', () => {
+    h.profiles = team;
+    mount();
+    fireEvent.click(screen.getByLabelText('squircle'));
+    expect(screen.getByText('otto').parentElement.textContent).toBe('Same look as otto.');
+    fireEvent.click(screen.getByLabelText('sky'));
+    expect(screen.getByText('otto').parentElement.textContent).toBe('Easy to mix up with otto: same shape, close colour.');
+    expect(screen.getByText('otto').closest('[aria-live="polite"]')).toBeTruthy();
+    expect(h.announce.mock.calls.map(([text]) => text)).toEqual(['Same look as otto.', 'Easy to mix up with otto: same shape, close colour.']);
+  });
+
+  it('has no line-up when only the default profile is beside it', () => {
+    h.profiles = [team[2], team[3]];
+    mount();
+    expect(screen.queryByText('With your other profiles')).toBeNull();
   });
 
   it('blocks saving an invalid custom hex', () => {

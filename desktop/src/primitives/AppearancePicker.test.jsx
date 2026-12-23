@@ -10,7 +10,7 @@ afterEach(cleanup);
 const open = (props = {}) => {
   const onChange = vi.fn();
   render(<AppearancePicker shape="bell" accent="#3899e2" onChange={onChange} {...props} />);
-  fireEvent.click(screen.getByRole("button", { name: /bell/ }));
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(props.shape ?? "bell") }));
   return onChange;
 };
 
@@ -76,10 +76,39 @@ describe("AppearancePicker", () => {
     expect(onChange.mock.calls[0][0]).not.toHaveProperty("accent");
   });
 
-  it("previews the pair by name with the values that will be saved", () => {
+  it("previews the pair by name, without its config values", () => {
     open();
     expect(screen.getByText("Blue bell")).toBeInTheDocument();
-    expect(screen.getByText('shape: bell · accent: "#3899e2"')).toBeInTheDocument();
+    expect(screen.queryByText(/shape: /)).toBeNull();
+  });
+
+  const team = [
+    { name: "default", shape: "twin", accent: "var(--accent)" },
+    { name: "doc", shape: "squircle", accent: "#3899e2" },
+    { name: "otto", shape: "heart", accent: "#3ac9f3" },
+  ];
+
+  it("shows the pick in its place among the other profiles, as one image", () => {
+    open({ profileName: "otto", team, shape: "bell", accent: "#3ac9f3" });
+    const row = screen.getByRole("img", { name: "With your other profiles: alpi, doc, otto (this one)" });
+    expect([...row.querySelectorAll("[data-shape]")].map((el) => el.dataset.shape)).toEqual(["twin", "squircle", "bell"]);
+    expect([...row.children].map((el) => el.hasAttribute("data-mine"))).toEqual([false, false, true]);
+    expect(row.querySelector("[data-live]")).toBeNull();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("names the profile a pick is easy to mix up with, or the one it repeats", () => {
+    open({ profileName: "otto", team, shape: "squircle", accent: "#3ac9f3" });
+    expect(screen.getByRole("status")).toHaveTextContent("Easy to mix up with doc: same shape, close colour.");
+    cleanup();
+    render(<AppearancePicker profileName="otto" team={team} shape="squircle" accent="#3899e2" />);
+    fireEvent.click(screen.getByRole("button", { name: "blue squircle" }));
+    expect(screen.getByText("doc").parentElement).toHaveTextContent("Same look as doc.");
+  });
+
+  it("has no line-up when only the default profile is beside it", () => {
+    open({ profileName: "otto", team: [team[0], team[2]] });
+    expect(screen.queryByText("With your other profiles")).toBeNull();
   });
 
   it("commits a valid hex and explains an invalid one without committing it", () => {

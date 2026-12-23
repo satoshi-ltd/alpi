@@ -11,6 +11,12 @@ schemes:
 The desktop app is a host-plane client of a local ``alpi``
 daemon. Each release pins a minimum compatible alpi version.
 
+## v0.10.46 — 2026-12-23 — pick a look beside your other profiles
+
+- The appearance picker shows the shape and colour you are choosing in its place among the profiles of the connection, in sidebar order.
+- One sentence names the profile it would be easy to mix up with, or the one whose look it repeats. You can still pick it.
+- Needs alpi ≥ 0.20.16.
+
 ## v0.10.45 — 2026-12-23 — the same five settings sections as the phone
 
 - A profile's settings are Overview, Abilities, Safety, Peers and Machine, in the same order on the phone. Search still finds ALP, MCP, Brain and Service.

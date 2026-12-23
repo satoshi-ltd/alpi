@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { DEFAULT_SHAPE, SHAPE_IDS, shapeOf } from "../../../common/shapes.mjs";
+import { DEFAULT_SHAPE, FALLBACK_ACCENT, SHAPE_IDS, shapeOf } from "../../../common/shapes.mjs";
 import { ACCENTS, pairName, selectedAccent } from "../../../common/accents.mjs";
+import { LINE_UP_LABEL, alikeWords, lineUp, lineUpWords, lookAlike } from "../../../common/lookAlike.mjs";
+import { profileLabel } from "../lib/profile-display.js";
 import ActionLink from "./ActionLink.jsx";
 import Eyebrow from "./Eyebrow.jsx";
 import Fold from "./Fold.jsx";
@@ -10,10 +12,9 @@ import { useDismissOnOutside } from "../hooks/useDismissOnOutside.js";
 import useExit from "../hooks/useExit.js";
 import styles from "./AppearancePicker.module.css";
 
-const FALLBACK_ACCENT = "#f0b447";
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
-export default function AppearancePicker({ shape, accent, onChange }) {
+export default function AppearancePicker({ shape, accent, profileName = "", team = [], onChange }) {
   const [open, setOpen] = useState(false);
   const { mounted, closing } = useExit(open);
   const [hex, setHex] = useState(accent || FALLBACK_ACCENT);
@@ -29,6 +30,8 @@ export default function AppearancePicker({ shape, accent, onChange }) {
   const colour = accent || FALLBACK_ACCENT;
   const name = pairName(id, colour);
   const swatch = selectedAccent(colour);
+  const row = lineUp(team, profileName, { shape: id, accent: colour });
+  const alike = lookAlike(team, profileName, { shape: id, accent: colour });
   const isValidHex = HEX_RE.test(hex);
 
   const pickColour = (c) => {
@@ -104,11 +107,21 @@ export default function AppearancePicker({ shape, accent, onChange }) {
           )}
           <div className={styles.preview}>
             <Fold shape={id} color={colour} size={40} />
-            <div className={styles.previewText}>
-              <span className={styles.previewName}>{name.charAt(0).toUpperCase() + name.slice(1)}</span>
-              <span className={`mono ${styles.previewMeta}`}>{`shape: ${id} · accent: "${colour}"`}</span>
-            </div>
+            <span className={styles.previewName}>{name.charAt(0).toUpperCase() + name.slice(1)}</span>
           </div>
+          {row && (
+            <>
+              <Eyebrow>{LINE_UP_LABEL}</Eyebrow>
+              <div className={styles.lineUp} role="img" aria-label={lineUpWords(row, profileLabel)}>
+                {row.map((p) => (
+                  <span key={p.name} title={profileLabel(p.name)} className={`${styles.place} ${p.mine ? styles.mine : ""}`} data-mine={p.mine || undefined}>
+                    <Fold shape={p.shape} color={p.accent || FALLBACK_ACCENT} still />
+                  </span>
+                ))}
+              </div>
+            </>
+          )}
+          <span className={styles.alike} role="status">{alike && <>{alikeWords(alike)[0]}<b>{alike.name}</b>{alikeWords(alike)[1]}</>}</span>
           <ActionLink onClick={() => onChange?.({ shape: DEFAULT_SHAPE })}>{`Reset to ${DEFAULT_SHAPE}`}</ActionLink>
         </div>
       )}

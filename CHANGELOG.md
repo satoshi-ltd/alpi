@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.20.18 — 2026-12-23 — no two new profiles look the same
+
+- From the thirteenth profile on, a new one takes a shape its colour does not wear yet, instead of repeating the look of the first.
+
 ## v0.20.17 — 2026-12-23 — alpi knows the new settings map
 
 - Asked where a setting is, alpi answers with the five sections desktop and phone now share: Overview, Abilities, Safety, Peers and Machine.
