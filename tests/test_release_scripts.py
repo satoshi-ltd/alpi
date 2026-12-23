@@ -382,6 +382,9 @@ def test_a_release_audits_the_locked_dependencies_before_it_builds() -> None:
     assert "|| true" not in script and "continue-on-error" not in steps[audit]
     skipped = re.findall(r"grep -v '\^([\w-]+)==", script)
     assert skipped == ["filelock"], skipped
+    ignored = re.findall(r"--ignore-vuln (\S+)", script)
+    assert ignored == ["CVE-2026-137940"], ignored
+    assert "grep -q '^pillow==13\\.0\\.0'" in script
 
 
 @pytest.mark.parametrize(
