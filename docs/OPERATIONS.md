@@ -27,9 +27,9 @@ every 250 records or once a day, not on every record).
 
 The noisy `websockets` logger is held at WARNING inside the daemon, and a
 connection that closes without sending a byte (a load balancer's TCP health
-check) leaves no line. One that sends something and closes before finishing the
-handshake does. If `service.log` ever rotates through its whole window in hours,
-look for another library logging once per connection before raising the cap.
+check) leaves no line; an error while serving a client does. If `service.log`
+ever rotates through its whole window in hours, look for another library logging
+once per connection before raising the cap.
 
 | File | Scope | Format | What it answers | Who writes it |
 |---|---|---|---|---|

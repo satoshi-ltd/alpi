@@ -63,7 +63,7 @@ Rotated text caps at **1 MB** (`.log.1` = previous gen); `compaction.jsonl` does
 
 | File | Scope | Content |
 |---|---|---|
-| `service.log` | root | daemon supervisor + per-profile services. `alpi logs --source service` always reads the root file regardless of `-p`. A connection to the host port that closes without sending a byte (a load balancer's health check) leaves no line; `opening handshake failed` means the peer did send something. |
+| `service.log` | root | daemon supervisor + per-profile services. `alpi logs --source service` always reads the root file regardless of `-p`. A connection to the host port that closes without sending a byte (a load balancer's health check) leaves no line; an error while serving a client does (`connection handler failed`). |
 | `agent.log` | per profile | one line per engine turn on every surface (TUI, schedule, workgroup, inbound ALP, sub-agents). |
 | `approval.log` | per profile | terminal approval decisions (audit trail with `agent.log`). |
 | `admin-audit.jsonl` | root | administrative mutations, max ~20 MB across current + 3 rotations; query with `alpi audit-log`. |

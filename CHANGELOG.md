@@ -7,7 +7,7 @@ What each alpi version changes for the people who use and run it. This file cove
 ## v0.20.20 — 2026-12-24 — health checks no longer fill the daemon's log
 
 - `service.log` leaves out connections that open and close without sending anything, such as a load balancer's health check, so real errors stay readable for longer.
-- A connection that sends something and closes before finishing the handshake is still logged.
+- An error while alpi serves a client that did connect is still logged.
 
 ## v0.20.19 — 2026-12-23 — an app can tell skills who is asking, and a profile can stay inside its folders
 

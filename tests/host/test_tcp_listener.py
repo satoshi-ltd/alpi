@@ -10,7 +10,7 @@ import json
 import shutil
 import tempfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import websockets
@@ -273,34 +273,50 @@ async def test_server_accepts_calls_over_websocket_when_bound(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("abort", [False, True])
-async def test_a_connection_that_says_nothing_leaves_no_log_line(short_tmp: Path, monkeypatch, caplog, abort) -> None:
+async def test_only_a_connection_that_says_nothing_leaves_no_log_line(short_tmp: Path, monkeypatch, caplog, abort) -> None:
     home = short_tmp / "h"
     home.mkdir()
     from alpi import home as home_mod
     monkeypatch.setattr(home_mod, "_ROOT", short_tmp)
+    made, lost = [], []
+
+    class Watched(host_server._Connection):
+        def connection_made(self, transport) -> None:
+            super().connection_made(transport)
+            made.append(self)
+
+        def connection_lost(self, exc) -> None:
+            super().connection_lost(exc)
+            lost.append(self)
+
+    monkeypatch.setattr(host_server, "_Connection", Watched)
     with patch.object(host_server.Server, "_validate_tcp_bind", staticmethod(lambda bind, allow_public=False: bind)):
         srv = host_server.Server(home=home, tcp_bind=("127.0.0.1", 0))
+        monkeypatch.setattr(srv, "_handle_websocket", AsyncMock(side_effect=RuntimeError("boom")))
         await srv.start()
         try:
             port = srv._ws_server.sockets[0].getsockname()[1]
 
-            async def visit(data: bytes) -> list[str]:
-                caplog.clear()
-                reader, writer = await asyncio.open_connection("127.0.0.1", port)
-                async with asyncio.timeout(5):
-                    while not srv._ws_server.handlers:
-                        await asyncio.sleep(0.01)
-                    if data:
-                        writer.write(data)
-                        await writer.drain()
-                        await asyncio.sleep(0.05)
-                    writer.transport.abort() if abort else writer.close()
-                    while srv._ws_server.handlers:
-                        await asyncio.sleep(0.01)
+            def errors() -> list[str]:
                 return [r.getMessage() for r in caplog.records if r.name == "websockets.server" and r.levelname == "ERROR"]
 
-            assert await visit(b"") == []
-            assert await visit(b"GET / HT") == ["opening handshake failed"]
+            _, writer = await asyncio.open_connection("127.0.0.1", port)
+            async with asyncio.timeout(5):
+                while not made:
+                    await asyncio.sleep(0.01)
+                writer.transport.abort() if abort else writer.close()
+                while not lost:
+                    await asyncio.sleep(0.01)
+            await asyncio.sleep(0.1)
+            assert errors() == []
+
+            async with asyncio.timeout(5):
+                async with websockets.connect(f"ws://127.0.0.1:{port}") as ws:
+                    with pytest.raises(websockets.ConnectionClosed):
+                        await ws.recv()
+                while not errors():
+                    await asyncio.sleep(0.01)
+            assert errors() == ["connection handler failed"]
         finally:
             await srv.stop()
 
