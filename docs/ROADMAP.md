@@ -1,6 +1,6 @@
 # alpi roadmap
 
-Updated 2026-12-16. Current versions live in the changelogs. The Queue runs top to bottom; the creator
+Updated 2026-12-24. Current versions live in the changelogs. The Queue runs top to bottom; the creator
 approves the next tasks from Proposed.
 
 This is the task pool. [ARCHITECTURE.md](ARCHITECTURE.md) owns current state and
@@ -61,10 +61,9 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 - **The roadmap was cut on 2026-12-02.** Every entry was checked against the code; what stayed is work that moves
   the product or a fault a user or an operator meets. A task that shaves milliseconds, tidies code, hardens against
   someone who already owns the machine or polishes what nobody notices goes to Discarded, not to Proposed.
-- **Three lines, in this order.** The unattended agent (an action that leaves the machine passes a gate). Connectors
-  without Node (a remote MCP server by address). Every model family works as well as the one the fleet runs. ALP for
-  two owners left the roadmap on 2026-12-16 and returns when a second owner is about to pair. Nothing is approved by
-  being listed; the creator moves each task to Queue.
+- **One line.** Every model family works as well as the one the fleet runs. The gate for outward actions and remote
+  MCP servers without Node left the roadmap on 2026-12-24, ALP for two owners on 2026-12-16; Discarded says what
+  brings each back. Nothing is approved by being listed; the creator moves each task to Queue.
 - **Faults ride along.** A fault a user meets goes ahead of a feature.
 - **Chat platforms stay out of the core.** The decision of v0.10 stands. Code that talks to a profile from a chat
   service is a host-plane client with a member token ([INTEGRATIONS.md](INTEGRATIONS.md)), outside this repository.
@@ -75,19 +74,17 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-- **MCP.REMOTE** — A remote MCP server over HTTP, signed in with OAuth
-  `feature · alpi, desktop, mobile · agent · normal`
-  note: the client speaks stdio only (`mcp/client.py`); a remote endpoint goes through `mcp-remote` and Node. The
-  streamable-HTTP transport is `httpx`, already a dependency. Sign-in generalises the three flows of
-  `mail/gmail_auth.py` (loopback, pasted URL, loopback run by the client through `host.*`), today written for
-  Gmail only. Tokens live in the profile's `secrets/` and never reach a tool result. A remote server has no code to
-  scan, so its tool descriptions are pinned when the owner adds it and a change is reported before the tools are
-  offered again. It waits for `DECIDE.3`: more accounts in reach only behind the gate.
-  accept: a server added by URL lists and calls its tools with no Node on the machine; the three sign-in flows work
-  for it; a changed description withholds that server's tools until the owner accepts it; an older daemon answers
-  `-32601` and the apps hide the option.
-  scope (2026-12-02): First cut: the HTTP transport with a fixed token, no Node; OAuth is the second commit. It
-  does not wait for DECIDE.3: a stdio server behind `mcp-remote` already reaches the same accounts today.
+- **HARN.CACHE-MARKER** — On Claude, the conversation is cached and not only the system prompt
+  `feature · alpi · agent · normal`
+  note: `cache_kwargs_for_model` ([prompt_cache.py](../alpi/prompt_cache.py)) marks only `messages[0]`, so on
+  providers that need explicit markers (Anthropic, Bedrock, a gateway to them) every step of a turn pays the whole
+  history again at full price. Estimated from a real profile's token counts at Claude Sonnet prices: about 5 times
+  less input cost overall, 2.6 times on a turn of 8 steps, little on one of 3. Providers that cache by prefix on
+  their own keep getting no marker.
+  accept: with a fake provider, each step of a turn with tool calls carries the marker on `messages[0]` and on the
+  last message, never more than the four Anthropic allows; the bytes before the previous marker do not change
+  between two steps; OpenAI, Gemini and the ChatGPT plan send the same request as before; a live `pytest --llm` case
+  on Claude reads from the cache more than the system prompt from the second step on.
 
 ## In progress
 
@@ -137,19 +134,6 @@ At most one agent task.
 
 Parked on 2026-12-16: worth doing, not now. Each says what it waits for.
 
-- **DECIDE.3** — An action that leaves the machine passes the gate
-  `feature · alpi · agent · high`
-  note: `email` send, reply, forward and delete run on one sentence of the tool description; `browser` click, type
-  and press on nothing; MCP calls on deny globs — in unattended turns too. A profile policy names allow, ask or
-  deny per tool action. On an attended turn "ask" is today's approval sheet. On an unattended one it parks the
-  action: the exact call (recipient and body, selector, MCP arguments) is stored, shown to the owner and executed
-  as stored once approved, without another model call. The defaults for outward actions are the creator's choice
-  and are settled before this enters Queue.
-  accept: the approved call runs byte-identical to what was shown; a denied one reaches the next turn as a denial;
-  the audit trail records who approved; a profile with no policy behaves as today; console parity.
-  scope (2026-12-02): First cut: `email` send, reply and forward in unattended turns only. Browser and MCP actions
-  follow only if that proves the gate.
-
 - **HARN.REASONING-FAMILIES** — The model's reasoning survives a tool call on Anthropic, Gemini and OpenAI
   `feature · alpi · agent · low`
   note: `engine.py` re-sends `reasoning_content` on the assistant message only for DeepSeek models. Anthropic
@@ -160,11 +144,10 @@ Parked on 2026-12-16: worth doing, not now. Each says what it waits for.
   requested, so only the first-token limit bounds it. Unverifiable without a live profile on one of those
   families: every fleet profile runs DeepSeek today.
   promote when: a profile is configured on an Anthropic, Gemini or OpenAI model.
-  Related (H10): on providers that need explicit cache markers, [prompt_cache.py](../alpi/prompt_cache.py)
-  marks only `messages[0]`, so the growing history is never cached; on Gemini, system-role notes in the middle
-  of the history are hoisted into the system instruction.
+  Related (H10): on Gemini, system-role notes in the middle of the history are hoisted into the system instruction.
+  The cache marker is HARN.CACHE-MARKER.
   accept: the blocks the provider returned are echoed unchanged on the assistant message for every family that
-  returned them; a moving cache marker on the last message and mid-history notes sent as `user` for those families;
+  returned them; mid-history notes sent as `user` for those families;
   a fake-provider test for each shape; a live `pytest --llm` case on the family that promoted it.
 
 - **SECRET.REF** — The browser types a secret by name, on the site it belongs to
@@ -190,9 +173,11 @@ Parked on 2026-12-16: worth doing, not now. Each says what it waits for.
 
 | Decision | Reason |
 |---|---|
+| A gate that asks the owner before an outward action (DECIDE.3) | Cut on 2026-12-24 by the creator: no fleet profile with jobs has an email account, and the outward MCP calls are the jobs' own work, about 1,200 writes a day on one profile, too many to approve by hand. `tools.deny` blocks a tool or one action. Reopen, `email` first, when a profile with jobs gets an email account. |
+| Remote MCP servers over HTTP without Node (MCP.REMOTE) | Cut on 2026-12-24 by the creator: the fleet reaches its remote server through `mcp-remote` with 2 connection failures in 23,300 calls, so a client of our own gains little. Pin the bridge's version instead of `@latest`. Reopen for a service that needs an OAuth sign-in or a machine without Node. |
 | Work for deployments that do not exist (WG.REPEAT, WG.ORIGIN-WIRE, POL.2, OUT.OWN, DECIDE.WG, MEM.PROMOTE-APPS, SCHED.TZ-APPS) | Cut on 2026-12-16: nobody asked, the `promote when` of each never came true, and a scheduled job or the console already covers the need. Reopen with a real request. |
 | ALP for two owners (ALP.PAIR-LINK, ALP.ONE-PORT, SEC.ALP-CONFINE) | Cut on 2026-12-16: no two owners use ALP, so this is pairing polish and hardening for peers that do not exist. Reopen, confinement first, when a second owner is about to pair. |
-| A calendar connector of its own (CONN.CALENDAR) | Cut on 2026-12-16: a remote calendar MCP server through MCP.REMOTE gives the read access with no code of ours. |
+| A calendar connector of its own (CONN.CALENDAR) | Cut on 2026-12-16: a remote calendar MCP server gives the read access with no code of ours. |
 | Daemon caches and the memory reading (DAEMON.PAYLOAD-BYTES, DAEMON.HUB-CACHE, ALPI.PERF-MEMORY-VERIFY) | Cut on 2026-12-16: the reading of 2026-12-07 put the gap to 838 MB in native memory; these caches hold 10 to 40 MB. |
 | Streaming re-renders on the phone (MOB.PERF-STREAM) | Cut on 2026-12-16: a large rewrite with no dropped frame seen on a device. MOB.CLIENT-VERIFY reopens it with a measurement. |
 | A workgroup post's `[Errno 22]` (WG.POST-EINVAL) | Cut on 2026-12-16: 4 posts in 30 days and no traceback. Since 0.20 the daemon logs it; reopen with one. |
@@ -200,7 +185,7 @@ Parked on 2026-12-16: worth doing, not now. Each says what it waits for.
 | Faults with no realistic exposure for this deployment (WRAP.NONCE, AUDIT.MARKUP, PROMPT.PEER-SCOPE, SKILL.DESC-TRIM, DESIGN.IDENTITY-OVER, SK.2) | Cut on 2026-12-07 by the creator: a look-alike marker never tried on a live model, a device name only a member could make hostile, a peer prompt no daemon serves, two cosmetic slips and an import nobody asked for. |
 | The ChatGPT plan half of the first battery run (EVAL.FIRST-RUN) and the measure of the "Working on code" section (PROMPT.CODE) | Closed on 2026-12-06 with data. `server-query` passes on the branch with both models (DeepSeek flash 9/9, `chatgpt-plan/gpt-6-luna` 3/3; `luna` replaced `sol` at the creator's request to spare the plan). On DeepSeek flash, eight coding tasks, 24 runs a variant: all pass; clean runs 19 with the section, 17 without, 18 with the verify guidance added for the `unknown` family. The section stays; the verify guidance is not added. Raw tables in `reports/battery-*-2026-12-06.json`. |
 | Replaying tool results between the messages of a chat (CONT.3) | Cut on 2026-12-06: measuring it needs battery tasks of several messages, which the battery does not have; the fleet's profiles are mostly one-turn jobs, and every replayed result is paid for again in each request. |
-| Loading MCP tool schemas only when needed (from the harness analysis, E4) | Cut on 2026-12-06: no battery task uses MCP, so nothing could show a gain, and the per-tool warning that made those schemas heavy is already gone. Remote MCP stays as MCP.REMOTE. |
+| Loading MCP tool schemas only when needed (from the harness analysis, E4) | Cut on 2026-12-06: no battery task uses MCP, so nothing could show a gain, and the per-tool warning that made those schemas heavy is already gone. |
 | A spending cap per scheduled job (from the harness analysis, E6) | Cut on 2026-12-06: the daily budget of each profile already caps spending, and no job was seen overrunning it. |
 | `knowledge ingest` reads only the first 12,000 characters of a source (from the harness analysis) | Cut on 2026-12-06: the cut is not silent, the tool result reports it (`source_budget.truncated`), and the fleet ingests through its own skills. |
 | The driver-restart browser test that lost a cookie once (TEST.BROWSER-DRIVER-COOKIE) | Closed on 2026-12-06: it failed once on 2026-12-06 and passed in every full run after (seven local validations, a full `--integration` run and the Linux CI run). The test now checks the saved cookie before the driver is killed, so a recurrence says whether saving or restoring failed. |
