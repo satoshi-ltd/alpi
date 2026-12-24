@@ -25,9 +25,11 @@ three generations, 4 MB in all. JSONL telemetry feeds are append-only, read with
 (never fewer than its newest 1,000 records, about 10,000 at most; it is trimmed
 every 250 records or once a day, not on every record).
 
-The noisy `websockets` logger is held at WARNING inside the daemon; if
-`service.log` ever rotates through its whole window in hours, look for another
-library logging once per connection before raising the cap.
+The noisy `websockets` logger is held at WARNING inside the daemon, and a
+connection that closes without sending a byte (a load balancer's TCP health
+check) leaves no line. One that sends something and closes before finishing the
+handshake does. If `service.log` ever rotates through its whole window in hours,
+look for another library logging once per connection before raising the cap.
 
 | File | Scope | Format | What it answers | Who writes it |
 |---|---|---|---|---|

@@ -4,6 +4,11 @@ What each alpi version changes for the people who use and run it. This file cove
 [CHANGELOG-archive.md](CHANGELOG-archive.md). The apps have their own: [desktop](desktop/CHANGELOG.md) and
 [mobile](mobile/CHANGELOG.md).
 
+## v0.20.20 — 2026-12-24 — health checks no longer fill the daemon's log
+
+- `service.log` leaves out connections that open and close without sending anything, such as a load balancer's health check, so real errors stay readable for longer.
+- A connection that sends something and closes before finishing the handshake is still logged.
+
 ## v0.20.19 — 2026-12-23 — an app can tell skills who is asking, and a profile can stay inside its folders
 
 - `host.chat.send` accepts `variables` that skills read from `ALPI_VARIABLES` and the model cannot change; allow them per connection in `alpi setup` → Connections → Variables.

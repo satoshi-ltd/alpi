@@ -311,6 +311,23 @@ _PAIRING_MAX_CHARS = 64 * 1024
 _RAW_AUTH_TOKEN = re.compile(r'"auth_token"\s*:\s*"([A-Za-z0-9_\-.~+/=]{1,512})"')
 
 
+class _Connection(ServerConnection):
+    spoke = False
+
+    def data_received(self, data: bytes) -> None:
+        self.spoke = True
+        super().data_received(data)
+
+
+def _not_a_silent_probe(record: logging.LogRecord) -> bool:
+    # A load balancer's TCP health check opens and closes without a byte, hundreds of times a minute.
+    peer = getattr(record, "websocket", None)
+    return not (isinstance(peer, _Connection) and not peer.spoke)
+
+
+logging.getLogger("websockets.server").addFilter(_not_a_silent_probe)
+
+
 class Server:
     def __init__(
         self,
@@ -455,6 +472,7 @@ class Server:
             self._handle_websocket, host=host, port=port,
             compression="deflate", max_size=_max_message_bytes(),
             process_request=self._process_ws_handshake,
+            create_connection=_Connection,
             close_timeout=self._ws_close_timeout,
             max_queue=WS_MAX_QUEUE,
         )
