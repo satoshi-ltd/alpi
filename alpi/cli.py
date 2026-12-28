@@ -21,21 +21,9 @@ if TYPE_CHECKING:
 
 
 def _is_local_chat_session_payload(data: dict[str, Any]) -> bool:
-    turns = data.get("turns") or []
-    first = ""
-    if turns:
-        first = str((turns[0] or {}).get("user") or "").lstrip()
-    if not first:
-        return True
-    if first.startswith("[workgroup-") or first.startswith("[workgroup "):
-        return False
-    if first.startswith("[SCHEDULED:") or first.startswith("[CRON"):
-        return False
-    if first.startswith("[INBOUND "):
-        return False
-    if first.startswith("["):
-        return False
-    return True
+    from alpi.host.sessions import classify_first_user, first_message
+
+    return classify_first_user(first_message(data.get("turns") or []), str(data.get("id") or "")) == "chat"
 
 
 def _suggest(name: str, candidates: list[str]) -> str:

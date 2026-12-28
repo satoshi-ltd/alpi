@@ -73,17 +73,6 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-- **SESSION.CHAT-KIND** — Chats starting with an attachment or a JSON array remain in history
-  `bug · alpi · agent · high`
-  note: saving a turn with only an attachment gives it kind `empty` and starting with `[1,2,3]` gives it
-  `system`. Both app pickers filter on `chat`. The console also skips bracketed text on `-c`.
-  note: desktop's [command palette](../desktop/src/features/CommandPalette.jsx) also requires a
-  nonempty `first_user`. Check that an attachment-only summary passes both filters without changing
-  the stored user text or exposing a local path.
-  accept: save each example after an older chat. Listing, latest chat, a sliced read and `alpi -c` agree
-  on the new chat, including a warm index and a large transcript. Recognize actual internal turns separately
-  from punctuation. Keep empty records, job threads and workgroup dispatches out of chat and preserve scope.
-
 - **HOST.MENTION-EDIT** — Editing a message into a direct mention respects the local edit boundary
   `bug · alpi · agent · normal`
   note: both clients send `rewrite_from_turn` on edits. With three saved turns and an edit at index 1,

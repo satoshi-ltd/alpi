@@ -4,6 +4,10 @@ What each alpi version changes for the people who use and run it. This file cove
 [CHANGELOG-archive.md](CHANGELOG-archive.md). The apps have their own: [desktop](desktop/CHANGELOG.md) and
 [mobile](mobile/CHANGELOG.md).
 
+## v0.20.25 — 2026-12-28 — find chats that start with an attachment or JSON
+
+- History and resume now include conversations that start with a file alone or a JSON array, while skipping empty records and scheduled threads.
+
 ## v0.20.24 — 2026-12-28 — profiles with dots work across the host
 
 - Profiles such as ops.eu now work in chat, history, usage reports and connection permissions. Existing profiles keep their names.

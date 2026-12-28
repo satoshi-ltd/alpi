@@ -35,7 +35,7 @@ Set both `HOME` and `ALPI_HOME` before importing alpi in an isolated test.
 | `.env` | Provider keys / static secrets. Process environment credentials can be shared. |
 | `secrets/` | Per-profile non-ALP credential files (OAuth / Gmail tokens, etc.). `0o700`. The ALP keypair lives at `alp/secrets/alp_key.{pem,pub}`, not here. |
 | `memories/` (USER.md, MEMORY.md, AGENT.md) | Persistent user/project memory + identity. |
-| `sessions/<id>.json` | Chat logs and persisted job threads. The apps show rows classified as chat. A first message starting with `[` or with just an attachment can be omitted from that view even when saved. |
+| `sessions/<id>.json` | Chat logs and persisted job threads. The apps show rows classified as chat. A JSON array is a normal opener. An attachment without text appears as `Attachment` in the summary, with the original user text unchanged. |
 | `mentions/<sender>@<conversation>.json` | `@`-mention threads per sender and originating conversation, capped 20 turns, receiving side only; `<sender>.json` is the legacy thread for callers that send no `conversation`. |
 | `skills/` | Installed/user skills, under this profile's allowlist. |
 | `recipes/` | Saved workgroup recipes owned by this profile when it acts as hub. The YAML filename stem is the recipe id. |

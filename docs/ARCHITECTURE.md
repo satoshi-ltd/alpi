@@ -1772,10 +1772,10 @@ Live replay is a separate sidecar (`sessions/_events_<id>.jsonl`). It is append-
 `sessions/` is local human chat history: TUI, desktop, and manual
 `alpi chat --once` runs that should be resumable. `--continue`,
 `tui.auto_resume`, host `latest_session`, and desktop profile opening
-all treat only `kind == "chat"` as resumable local history. Historical
-files whose first user message starts with `[SCHEDULED:]`,
-`[workgroup-poller]`, or another system bracket are ignored by
-resume/profile history.
+all treat only `kind == "chat"` as resumable local history. The first turn determines the kind before slicing. An attachment-only
+opener has the preview `Attachment`. JSON arrays count as chat. Empty records,
+`job-` threads and recognized schedule, workgroup, inbound and system markers
+stay out of chat history.
 
 **TUI resume.** Bare `alpi` resumes the most recent session when `tui.auto_resume: true`; `-c` / `--continue` is the manual override.
 

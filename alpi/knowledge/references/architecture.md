@@ -99,6 +99,8 @@ live at `{home}/skills/<category>/<name>/`.
 
 ## Host API
 
+Resume selects chats, including attachment-only and JSON array openers. Job threads and workgroup dispatches are separate.
+
 Use `default` for the root. Pass dotted profile names unchanged in chat, usage, session and scope requests. Session IDs follow separate rules.
 
 Transport (see `deployments`):

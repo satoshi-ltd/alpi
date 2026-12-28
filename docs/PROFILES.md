@@ -52,7 +52,7 @@ Everything that represents state, identity, or cost:
 | `.env` | ✓ | API keys loaded for this profile. Credentials inherited from the process can be shared. |
 | `secrets/` | ✓ | Per-profile non-ALP credential files (OAuth tokens, Gmail tokens, etc.). Created `0o700` on bootstrap. The ALP keypair lives separately at `alp/secrets/alp_key.{pem,pub}`. |
 | `memories/` (USER.md, MEMORY.md, AGENT.md) | ✓ | Your identity and what alpi remembers. |
-| `sessions/<id>.json` | ✓ | Saved conversations and persistent job threads. Regular host turns write `_events_<id>.jsonl` for reconnects. A file can be absent from the apps’ chat list if the first message starts with `[` or contains only an attachment. |
+| `sessions/<id>.json` | ✓ | Saved conversations and persistent job threads. Regular host turns write `_events_<id>.jsonl` for reconnects. An attachment-only opener appears as `Attachment` in history. JSON arrays and other bracketed messages count as chat unless they carry an internal marker. |
 | `mentions/<sender>@<conversation>.json` | ✓ | `@`-mention threads per sender and originating conversation (capped at 20 turns); `<sender>.json` serves callers that send no conversation. Receiving side only. |
 | `skills/` | ✓ | Installed skills (live under this profile's allowlist). |
 | `recipes/` | ✓ | Saved workgroup recipes owned by this profile when it acts as hub. The YAML filename stem is the recipe id. |

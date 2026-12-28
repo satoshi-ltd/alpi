@@ -151,7 +151,7 @@ async def _session_read(
             "total_turns": total,
             "turns_offset": offset,
             "in_flight": in_flight,
-            "kind": host_sessions.classify_first_user(first_user),
+            "kind": host_sessions.classify_first_user(first_user, session_id),
         }
 
     try:

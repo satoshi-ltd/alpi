@@ -846,14 +846,14 @@ def _seed_large_empty_session(home: Path, sid: str = "bigempty") -> Path:
     return p
 
 
-def test_large_default_kind_is_not_baked_into_the_cache(tmp_path: Path) -> None:
+def test_large_empty_session_is_never_resumable(tmp_path: Path) -> None:
     _seed_large_empty_session(tmp_path)
     best = data_sessions.latest_chat_summary(tmp_path)
-    assert best is not None and best["kind"] == "chat"
+    assert best is None
     row = next(r for r in data_sessions.list_sessions(tmp_path) if r["id"] == "bigempty")
     assert row["kind"] == "empty"
     best_again = data_sessions.latest_chat_summary(tmp_path)
-    assert best_again is not None and best_again["kind"] == "chat"
+    assert best_again is None
 
 
 def _seed_multi_turn(home: Path, sid: str = "multi3") -> Path:
@@ -1509,3 +1509,56 @@ def test_a_large_session_still_takes_its_recency_from_the_sidecar(tmp_path: Path
     later = int(before) + 5000
     os.utime(sidecar, (later, later))
     assert data_sessions.list_sessions(tmp_path)[0]["updated_at"] == float(later)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("large", [False, True])
+@pytest.mark.parametrize("text", ["", "[1,2,3]", "[review] notes"])
+async def test_chat_history_handles_attachment_and_bracketed_openers(tmp_path, monkeypatch, text, large):
+    from alpi import cli, home
+
+    monkeypatch.setattr(home, "_ROOT", tmp_path)
+    old = _seed_session(tmp_path, "older", "old")
+    os.utime(old, (10, 10))
+    path = _seed_session(tmp_path, "recent", text, started_at=1714000200.0)
+    data = json.loads(path.read_text())
+    if not text:
+        data["turns"][0]["attachments"] = [{"path": "/private/file.pdf"}]
+    data["turns"].append({"user": "[SCHEDULED: later]", "assistant": "x" * (2100000 if large else 1)})
+    path.write_text(json.dumps(data))
+    for _ in range(2):
+        row = data_sessions.list_sessions(tmp_path)[0]
+        assert row["kind"] == "chat" and row["first_user"] == (text or "Attachment")
+        assert data_sessions.latest_chat_summary(tmp_path)["id"] == "recent"
+        data_sessions._clear_row_cache()
+    result = await data_handlers._session_read({"profile": "default", "id": "recent", "tail_turns": 1}, None)
+    assert result["kind"] == "chat" and result["turns_offset"] == 1
+    assert json.loads(path.read_text())["turns"][0]["user"] == text
+    monkeypatch.setattr(cli, "_hydrate_from_path", lambda engine, p, console: p == path)
+    assert cli._continue_last_session(None, tmp_path)
+
+
+@pytest.mark.parametrize("sid, text", [
+    ("job-nightly", "run"), ("follow", "[SCHEDULED FOLLOW-UP: answer]"),
+    ("dispatch", "[workgroup] task"), ("blank", ""),
+])
+def test_internal_and_empty_records_are_not_resumed(tmp_path, sid, text):
+    from alpi import cli
+
+    path = _seed_session(tmp_path, sid, text)
+    assert not cli._is_local_chat_session_path(path)
+    assert data_sessions.latest_chat_summary(tmp_path) is None
+
+
+def test_large_attachment_after_tool_output_still_appears_in_history(tmp_path):
+    path = _seed_session(tmp_path, "upload", "")
+    data = json.loads(path.read_text())
+    first = data["turns"][0]
+    first["tools"] = [{"result": "x" * 2100000, "args": {"attachments": [{}]}}]
+    data["turns"].append({"user": "", "attachments": [{}]})
+    for attached in (False, True):
+        if attached:
+            first["attachments"] = [{"path": "/private/file"}]
+        path.write_text(json.dumps(data))
+        row = data_sessions.list_sessions(tmp_path)[0]
+        assert row["kind"] == ("chat" if attached else "empty")

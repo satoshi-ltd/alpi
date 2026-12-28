@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import mmap
 import os
 import re
 import threading
@@ -77,7 +78,7 @@ def session_overview(
     best: dict[str, Any] | None = None
     count = 0
     for p, stats in files:
-        row = _session_row(p, large_default_kind="chat", disk=disk, stats=stats)
+        row = _session_row(p, disk=disk, stats=stats)
         if can_read is not None and not can_read(row):
             continue
         count += 1
@@ -141,7 +142,7 @@ _ROW_CACHE_MAX = 32768
 _row_cache: OrderedDict[str, tuple[tuple[int, int, int, int], dict[str, Any]]] = OrderedDict()
 _row_cache_lock = threading.Lock()
 
-_INDEX_VERSION = 3
+_INDEX_VERSION = 4
 
 
 def _clear_row_cache() -> None:
@@ -210,7 +211,6 @@ class _DiskIndex:
 def _session_row(
     p: Path,
     *,
-    large_default_kind: str | None = None,
     stats: "_Stats",
     disk: "_DiskIndex | None" = None,
 ) -> dict[str, Any]:
@@ -219,8 +219,6 @@ def _session_row(
     row["size_bytes"] = stats.size_bytes
     if stats.main_size > _LARGE_SESSION_BYTES and stats.sidecar_mtime > float(row.get("updated_at") or 0):
         row["updated_at"] = float(stats.sidecar_mtime)
-    if large_default_kind and stats.main_size > _LARGE_SESSION_BYTES and row.get("kind") == "empty":
-        row["kind"] = large_default_kind
     return row
 
 
@@ -268,9 +266,7 @@ def _compute_row(p: Path, stats: _Stats) -> dict[str, Any]:
 
 def _row_from_data(sid: str, data: dict[str, Any], *, mtime: int, size_bytes: int) -> dict[str, Any]:
     turns = data.get("turns") or []
-    first_user = ""
-    if turns:
-        first_user = _truncate(str(turns[0].get("user") or ""), _FIRST_USER_MAX)
+    first_user = _truncate(first_message(turns), _FIRST_USER_MAX)
     last_user = ""
     last_assistant = ""
     if turns:
@@ -301,7 +297,7 @@ def _row_from_data(sid: str, data: dict[str, Any], *, mtime: int, size_bytes: in
         "connection_id": str(data.get("connection_id") or "host"),
         "device_id": str(data.get("device_id") or ""),
         "turn_count": len(turns),
-        "kind": classify_first_user(first_user),
+        "kind": classify_first_user(first_user, sid),
         "input_tokens": int(data.get("input_tokens") or 0),
         "output_tokens": int(data.get("output_tokens") or 0),
         "cost_usd": float(data.get("cost_usd") or 0.0),
@@ -320,7 +316,7 @@ def _large_session_row(
     first_user = _truncate(str(fields.get("user") or ""), _FIRST_USER_MAX)
     started_at = fields.get("started_at")
     updated_at = max(_as_ts(started_at), float(mtime), float(sidecar_mtime))
-    kind = classify_first_user(first_user)
+    kind = classify_first_user(first_user, p.stem)
     return {
         "id": p.stem,
         "mtime": mtime,
@@ -342,6 +338,31 @@ def _large_session_row(
     }
 
 
+_TURN_TOKEN = re.compile(rb'(?P<attachment>"attachments"\s*:\s*\[\s*\{)|"(?:[^"\\]++|\\.)*+"|[{}]')
+
+
+def _first_turn_has_attachment(path: Path) -> bool:
+    # Tools can precede attachments by megabytes. Skip strings and nested objects without loading the transcript.
+    try:
+        with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            start = re.search(rb'"turns"\s*:\s*\[\s*\{', data[:_HEAD_READ_BYTES])
+            if not start:
+                return False
+            depth = 1
+            for token in _TURN_TOKEN.finditer(data, start.end()):
+                if token.lastgroup == "attachment" and depth == 1:
+                    return True
+                if data[token.end() - 1] == ord("{"):
+                    depth += 1
+                elif data[token.end() - 1] == ord("}"):
+                    depth -= 1
+                    if not depth:
+                        break
+    except (OSError, ValueError):
+        pass
+    return False
+
+
 def _large_session_head_fields(p: Path, *, strict: bool = False) -> dict[str, Any]:
     try:
         with p.open("rb") as fh:
@@ -359,6 +380,8 @@ def _large_session_head_fields(p: Path, *, strict: bool = False) -> dict[str, An
             out[key] = json.loads(m.group("value"))
         except json.JSONDecodeError:
             pass
+    if not strict and not str(out.get("user") or "").strip() and _first_turn_has_attachment(p):
+        out["user"] = "Attachment"
     for m in _NUMBER_FIELD_RE.finditer(text):
         key = m.group("key")
         if key in out:
@@ -454,7 +477,7 @@ def read_session_slice(
         end = min(before_turn, total)
         if max_turns is not None and max_turns > 0:
             offset = max(0, end - max_turns)
-    first_user = str(turns[0].get("user") or "") if turns and isinstance(turns[0], dict) else ""
+    first_user = first_message(turns)
     out = {k: _copy_jsonish(v) for k, v in data.items() if k not in ("turns", "variables")}
     out["turns"] = [_copy_jsonish(t) for t in turns[offset:end]]
     return out, total, offset, first_user
@@ -503,15 +526,22 @@ def delete_session(home: Path, session_id: str) -> bool:
     return existed
 
 
-def classify_first_user(first_user: str) -> str:
+def first_message(turns: list) -> str:
+    if not turns or not isinstance(turns[0], dict):
+        return ""
+    text = str(turns[0].get("user") or "")
+    return "Attachment" if not text.strip() and turns[0].get("attachments") else text
+
+
+def classify_first_user(first_user: str, session_id: str = "") -> str:
     s = first_user.lstrip()
-    if s.startswith("[workgroup-") or s.startswith("[workgroup "):
+    if s.startswith(("[workgroup-", "[workgroup ", "[workgroup]")):
         return "workgroup"
-    if s.startswith("[SCHEDULED:") or s.startswith("[CRON"):
+    if session_id.startswith("job-") or s.startswith(("[SCHEDULED:", "[SCHEDULED FOLLOW-UP:", "[CRON")):
         return "scheduled"
     if s.startswith("[INBOUND IMAP") or s.startswith("[INBOUND GMAIL"):
         return "email"
-    if s.startswith("["):
+    if s.startswith(("[INBOUND ", "[SYSTEM]", "[system]")):
         return "system"
     if not s:
         return "empty"
