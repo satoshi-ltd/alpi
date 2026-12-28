@@ -73,16 +73,6 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-- **HOST.MENTION-TURN** — A direct `@peer` message cannot overwrite a concurrent turn
-  `bug · alpi · agent · high`
-  note: [host/chat.py](../alpi/host/chat.py) branches to `_send_mention` before claiming the session.
-  With a fake peer, hold the first request, finish a second on the same session, then release the first.
-  Both send `done`, but only the first turn survives. The active mention also reads as `in_flight: false`.
-  accept: use a barrier in a fake peer stream. A competing mention or ordinary turn gets one `busy` error
-  without executing, and a mention respects an existing chat or deletion claim. Reads see the active turn.
-  On completion, failure or cancellation the claim is released. Retrying preserves every accepted turn once,
-  with the original connection and device ownership. Independent sessions can still run concurrently.
-
 - **HOST.MENTION-SAVE** — Report a failed local save after a peer has replied
   `bug · alpi · agent · high`
   note: `_send_mention` catches a save exception and sends the usual `reply` and `done`. A local write
@@ -125,6 +115,34 @@ defect, so a helper is extracted only when it removes evidenced duplication.
   accept: render the prompt with and without a workspace, with each folder limit and with both. Point to
   `alpi setup` → Workspace when unset. Describe the actual base and file-tool limits without promising
   unrestricted access or implying those limits contain the shell. Keep the stable prefix tests green.
+
+- **HOST.CHAT-SAVE** — Report a failed final save on an ordinary chat turn
+  `bug · alpi · agent · high`
+  note: the regular engine path in [host/chat.py](../alpi/host/chat.py) catches a final save error
+  and sends `reply` and `done` as usual. This path is separate from HOST.MENTION-SAVE.
+  accept: make the final save fail after a stubbed model reply, both with and without a saved
+  in-flight turn. Preserve the answer and surface a clear warning without leaking paths or retrying
+  tool calls. Verify a successful final save after a failed early save raises no false warning.
+
+- **HOST.MENTION-DISCONNECT** — Keep a peer answer when the client disconnects
+  `bug · alpi · agent · high`
+  note: in [host/chat.py](../alpi/host/chat.py), raising `BrokenPipeError` on `tool_end` after
+  a fake peer returns its final answer exits before `log_turn` or `save`. HOST.MENTION-SAVE
+  covers a different failure, when the write itself fails.
+  accept: disconnect on a streamed delta and on `tool_end` in separate tests. Finish the same
+  peer call once and reopen the saved answer under the original ownership. Release activity
+  and any session claim. Keep a connected client's frame order and explicit cancellation intact.
+
+- **HOST.MENTION-CANCEL** — Stop waiting for a direct peer reply
+  `bug · alpi · agent · normal`
+  note: while a fake peer is answering, `host.chat.cancel` returns `cancelled: false` for the
+  active request ID. The mention registers activity but has no entry in the cancellation lookup.
+  accept: hold a fake peer stream open and cancel from the originating client. Close the local
+  stream, clear activity and release the session without claiming remote actions were undone.
+  A different member, a disallowed device or profile and a finished request cannot cancel it.
+  Cover ordinary chat cancellation. Test both arrival orders of socket close and cancellation,
+  since [mobile](../mobile/src/lib/rpc.js) sends the RPC without waiting before it closes.
+  Detaching without a cancellation must let the peer finish.
 
 - **HARN.CACHE-MARKER** — Extend Claude caching to the conversation prefix
   `feature · alpi · agent · normal`
@@ -191,34 +209,6 @@ At most one agent task.
   motion, notifications, the camera pairing and the fold layout behave as before.
 
 ## Proposed
-
-- **HOST.CHAT-SAVE** — Report a failed final save on an ordinary chat turn
-  `bug · alpi · agent · high`
-  note: the regular engine path in [host/chat.py](../alpi/host/chat.py) catches a final save error
-  and sends `reply` and `done` as usual. This path is separate from HOST.MENTION-SAVE.
-  accept: make the final save fail after a stubbed model reply, both with and without a saved
-  in-flight turn. Preserve the answer and surface a clear warning without leaking paths or retrying
-  tool calls. Verify a successful final save after a failed early save raises no false warning.
-
-- **HOST.MENTION-DISCONNECT** — Keep a peer answer when the client disconnects
-  `bug · alpi · agent · high`
-  note: in [host/chat.py](../alpi/host/chat.py), raising `BrokenPipeError` on `tool_end` after
-  a fake peer returns its final answer exits before `log_turn` or `save`. HOST.MENTION-SAVE
-  covers a different failure, when the write itself fails.
-  accept: disconnect on a streamed delta and on `tool_end` in separate tests. Finish the same
-  peer call once and reopen the saved answer under the original ownership. Release activity
-  and any session claim. Keep a connected client's frame order and explicit cancellation intact.
-
-- **HOST.MENTION-CANCEL** — Stop waiting for a direct peer reply
-  `bug · alpi · agent · normal`
-  note: while a fake peer is answering, `host.chat.cancel` returns `cancelled: false` for the
-  active request ID. The mention registers activity but has no entry in the cancellation lookup.
-  accept: hold a fake peer stream open and cancel from the originating client. Close the local
-  stream, clear activity and release the session without claiming remote actions were undone.
-  A different member, a disallowed device or profile and a finished request cannot cancel it.
-  Cover ordinary chat cancellation. Test both arrival orders of socket close and cancellation,
-  since [mobile](../mobile/src/lib/rpc.js) sends the RPC without waiting before it closes.
-  Detaching without a cancellation must let the peer finish.
 
 - **SECRET.REF** — The browser types a secret by name, on the site it belongs to
   `feature · alpi · agent · normal`

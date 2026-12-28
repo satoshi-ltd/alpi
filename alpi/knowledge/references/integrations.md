@@ -84,8 +84,8 @@ stopped turn. On connection errors preserve the request ID and the last
 known session ID. Even `done` only confirms the end of the stream. Check
 `host.session.read { profile, id }` for a stored turn.
 A direct `@peer` mention can start with `tool_start` and return a session ID
-only in `reply` and `done`. It has no engine replay stream. Keep mentions
-sequential in the same session and send them as new messages. They ignore
+only in `reply` and `done`. It has no engine replay stream. Overlapping sends to that
+session get `busy`. Send mentions as new messages. They ignore
 `rewrite_from_turn`. The peer may have acted already, so avoid automatic retries.
 
 For regular engine turns use `host.chat.events_since` with

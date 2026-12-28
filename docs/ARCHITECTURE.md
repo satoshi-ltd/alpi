@@ -1204,8 +1204,8 @@ Verb namespaces in current shape:
   died mid-turn replay the missed frames and reconstruct the turn
   without losing the model's reply. A direct `@peer` mention follows a separate path. It
   starts with a peer tool frame, returns its session ID in `reply` and `done`, and does not
-  populate this replay stream. The mention path loads a separate session snapshot, bypasses the
-  active-session claim and appends even when `rewrite_from_turn` is set. A direct mention
+  populate this replay stream. Mentions claim the session before loading its history. A competing
+  send gets `busy` and reads report `in_flight`. A mention appends even when `rewrite_from_turn` is set. A direct mention
   is absent from the `host.chat.cancel` lookup. A failed socket write on a peer delta or
   `tool_end` exits before the daemon records the turn, even if the peer has replied. On both paths
   `done` confirms stream completion even if saving the final transcript failed.

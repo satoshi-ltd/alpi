@@ -243,7 +243,7 @@ async def _data_chat_send(
                 "text": "attachments aren't supported with @mentions",
             })
             return
-        await _send_mention(home, parsed, request_id, session_id, send_frame, sent, owner_turn)
+        await _send_mention(home, parsed, request_id, session_id, send_frame, sent, owner_turn, profile=profile)
         return
 
     from alpi.engine import AgentEvent
@@ -575,43 +575,41 @@ def _close_crashed_turn(engine: Any, profile: str) -> None:
 
 async def _send_mention(
     home: Path, parsed, request_id: str, session_id, send_frame,
-    sent: dict[str, Any] | None = None, owner_turn: bool = True,
+    sent: dict[str, Any] | None = None, owner_turn: bool = True, *, profile: str = "",
 ) -> None:
     """Execute an @-mention via ALP and persist the turn."""
-    import time as _time
-    from alpi import session as sess
-    from alpi import variables as variables_mod
-    from alpi.alp import mention as alp_mention
-    from alpi.engine import _result_for_log
+    from alpi import cli, config, variables
+    from alpi.engine import Engine
+    from alpi.home import profile_name
+    from alpi.host.handlers import _check_id
 
-    if isinstance(session_id, str) and session_id:
-        from alpi.host.handlers import _check_id
+    resume = isinstance(session_id, str) and bool(session_id)
+    if resume:
         _check_id(session_id, "session_id")
 
-    def _prepare_mention():
-        import alpi.cli as cli_mod
-        import alpi.engine as engine_mod
-        from alpi import config as cfg_mod
+    engine = await asyncio.to_thread(lambda: Engine(home=home, cfg=config.load(home)))
+    run_profile = profile or profile_name(home)
+    with claim_idle_session(run_profile, session_id if resume else engine.session.id) as claimed:
+        if not claimed:
+            await send_frame({"event": "error", "text": "session already has a running turn", "code": "busy"})
+            return
+        if resume and not await asyncio.to_thread(cli._continue_specific_session, engine, home, session_id):
+            await send_frame({"event": "error", "text": f"session not found: {session_id}"})
+            return
+        try:
+            variables.bind(engine.session, sent, inherit=owner_turn)
+        except variables.VariablesError as exc:
+            await send_frame({"event": "error", "text": str(exc), "code": exc.code})
+            return
+        await _run_mention(home, parsed, request_id, send_frame, engine, run_profile)
 
-        engine = engine_mod.Engine(home=home, cfg=cfg_mod.load(home))
-        if isinstance(session_id, str) and session_id:
-            if not cli_mod._continue_specific_session(engine, home, session_id):
-                return None
-        variables_mod.bind(engine.session, sent, inherit=owner_turn)
-        return engine
 
-    try:
-        engine = await asyncio.to_thread(_prepare_mention)
-    except variables_mod.VariablesError as exc:
-        await send_frame({"event": "error", "text": str(exc), "code": exc.code})
-        return
-    if engine is None:
-        await send_frame({"event": "error", "text": f"session not found: {session_id}"})
-        return
-
-    from alpi.home import profile_name
+async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile):
+    import time as _time
+    from alpi import session as sess
+    from alpi.alp import mention as alp_mention
+    from alpi.engine import _result_for_log
     from alpi.host import activity
-    run_profile = profile_name(home)
     run_key = f"mention:{request_id}"
     activity.start_run(
         run_profile, run_key, session_id=engine.session.id,
@@ -669,10 +667,17 @@ async def _send_mention(
             )],
             started_at=started,
         )
-        try:
-            await asyncio.to_thread(engine.session.save)
-        except Exception:  # noqa: BLE001
-            pass
+        save = asyncio.create_task(asyncio.to_thread(engine.session.save))
+        cancelled = None
+        while not save.done():
+            try:
+                await asyncio.shield(save)
+            except asyncio.CancelledError as exc:
+                cancelled = exc
+            except Exception:
+                break
+        if cancelled is not None:
+            raise cancelled
 
         sid = engine.session.id
         await send_frame({"event": "reply", "text": reply, "session_id": sid})
