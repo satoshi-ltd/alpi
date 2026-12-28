@@ -581,3 +581,31 @@ it("keeps the unsaved peer answer instead of replaying the previous turn", async
   expect(result.current.pendingTurn.error).toContain("not saved");
   expect(mockCall).not.toHaveBeenCalled();
 });
+
+it("keeps a recovered unsaved answer and reports the save failure", async () => {
+  mockCall.mockResolvedValueOnce({ events: [
+    { request_id: "wire-id", frame: { event: "reply", text: "answer", session_id: "s" } },
+    { request_id: "wire-id", frame: { event: "error", code: "save_failed", text: "not saved" } },
+    { request_id: "wire-id", frame: { event: "done" } },
+  ] });
+  const onCompleted = vi.fn();
+  const { result } = renderHook(() => useChatSend({ profile: "doc", sessionId: "s", onCompleted }));
+  act(() => result.current.send("hi"));
+  lastStreamHandle.requestId = "wire-id";
+  await act(async () => lastStreamHandlers.onError(new Error("ws died")));
+  expect(result.current.pendingTurn).toMatchObject({ assistant: "answer", error: "not saved", pending: false });
+  expect(onCompleted).toHaveBeenCalledWith(expect.objectContaining({ ok: false, recovered: true }));
+});
+
+it("does not recover another request's save failure", async () => {
+  mockCall.mockResolvedValueOnce({ events: [
+    { request_id: "old", frame: { event: "reply", text: "previous" } },
+    { request_id: "old", frame: { event: "error", code: "save_failed", text: "not saved" } },
+    { request_id: "old", frame: { event: "done" } },
+  ] });
+  const { result } = renderHook(() => useChatSend({ profile: "doc", sessionId: "s" }));
+  act(() => result.current.send("hi"));
+  await act(async () => lastStreamHandlers.onError(new Error("ws died")));
+  expect(result.current.pendingTurn.assistant).not.toBe("previous");
+  expect(result.current.pendingTurn.error).toContain("ws died");
+});

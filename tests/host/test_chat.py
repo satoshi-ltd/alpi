@@ -1609,3 +1609,48 @@ async def test_a_client_that_stops_reading_does_not_hold_the_turn_or_its_replay_
     assert '"event": "done"' in stored
     key = dc.session_key("default", session_id)
     assert key not in dc._session_active and not (key in dc._session_locks and dc._session_locks[key].locked())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("early, fail_final", [(None, True), (True, True), (False, False)])
+async def test_final_chat_save_warning(monkeypatch, tmp_path, early, fail_final):
+    from alpi import home
+    from alpi.engine import AgentEvent, Engine
+    from alpi.host import chat, _chat_events
+    from alpi.session import Session
+
+    monkeypatch.setattr(home, "_ROOT", tmp_path)
+    calls, frames = [], []
+    original = Session.save
+
+    def save(session):
+        if (not session.turns[-1].assistant and not early) or (session.turns[-1].assistant and fail_final):
+            raise OSError("private/path")
+        return original(session)
+
+    def run(engine, text, emit, **kwargs):
+        calls.append(text)
+        engine.session.log_turn(user=text, assistant="", tools=[])
+        if early is not None:
+            try:
+                engine.save_session()
+            except OSError:
+                pass
+        engine.session.turns[-1].assistant = "answer"
+        emit(AgentEvent(kind="assistant_done", text="answer", final=True))
+
+    async def collect(frame):
+        frames.append(frame)
+
+    monkeypatch.setattr(Session, "save", save)
+    monkeypatch.setattr(Engine, "run_turn", run)
+    await chat._data_chat_send({"profile": "default", "request_id": "save", "text": "question"}, None, collect)
+    assert calls == ["question"]
+    assert frames[-1]["event"] == "done"
+    sid = frames[-1]["session_id"]
+    replay = _chat_events.read_since(tmp_path, sid, after_seq=0, limit=100)
+    for stream in (frames, [record["frame"] for record in replay["events"]]):
+        assert "private/path" not in str(stream)
+        assert [f["text"] for f in stream if f["event"] == "reply"] == ["answer"]
+        errors = [f["code"] for f in stream if f["event"] == "error"]
+        assert errors == (["save_failed"] if fail_final else [])

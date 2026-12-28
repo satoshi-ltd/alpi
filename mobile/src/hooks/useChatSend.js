@@ -296,7 +296,7 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
             });
             if (requestIdRef.current !== requestId) return false;
             const chunk = Array.isArray(replay?.events) ? replay.events : [];
-            records.push(...chunk);
+            records.push(...chunk.filter(rec => !rec?.request_id || rec.request_id === handleRef.current?.requestId));
             if (chunk.length < REPLAY_PAGE) break;
             after = chunk.reduce((m, rec) => Math.max(m, Number(rec?.seq) || 0), after);
           }
@@ -308,14 +308,16 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
             rafRef.current = null;
           }
           writeTurn((cur) => ({ ...cur, assistant: '', note: '', reasoning: '', reasoned_s: 0, reasoning_spans: [], reasoningOpen: false, tools: [], error: null }));
+          let saveError = null;
           let sawDone = false;
           for (const rec of records) {
             const f = rec?.frame ?? rec;
             applyFrame(f, rec?.ts);
+            if (f?.event === 'error' && f.code === 'save_failed') saveError = new Error(f.text);
             if (f?.event === 'done') sawDone = true;
           }
           flushDeltas();
-          if (!sawDone) return false;
+          if (!sawDone && !saveError) return false;
           if (watchdogTimerRef.current) {
             clearInterval(watchdogTimerRef.current);
             watchdogTimerRef.current = null;
@@ -324,17 +326,18 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
           requestIdRef.current = null;
           if (activeRef.current?.req === requestId) activeRef.current = null;
           handleRef.current = null;
-          writeTurn((cur) => ({ ...cur, pending: false }));
+          writeTurn((cur) => ({ ...cur, pending: false, error: saveError?.message ?? null }));
           try {
             await onCompletedRef.current?.({
-              ok: true,
+              ok: !saveError,
+              ...(saveError ? { error: saveError } : {}),
               sessionId: streamSessionId,
               recovered: true,
               userText: trimmed,
               baseline,
             });
           } catch { /* */ }
-          settleTurn(requestId);
+          if (!saveError) settleTurn(requestId);
           return true;
         } catch {
           return false;

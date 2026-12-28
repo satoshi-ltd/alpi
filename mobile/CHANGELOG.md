@@ -4,6 +4,11 @@ What each version of the mobile app changes for the people who use it. This file
 [CHANGELOG-archive.md](CHANGELOG-archive.md). Each entry ends with the alpi version it needs; alpi has its own
 [changelog](../CHANGELOG.md).
 
+## v0.10.40 — 2026-12-29 — keep save warnings after reconnecting
+
+- A recovered chat keeps the answer and its save warning visible. A replay belonging to another request cannot replace it.
+- Needs alpi ≥ 0.20.28.
+
 ## v0.10.39 — 2026-12-28 — keep an unsaved answer visible
 
 - If the daemon cannot save a peer reply, the phone keeps the answer and warning on screen instead of showing the previous turn.

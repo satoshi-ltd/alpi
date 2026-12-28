@@ -73,14 +73,6 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-- **HOST.CHAT-SAVE** — Report a failed final save on an ordinary chat turn
-  `bug · alpi · agent · high`
-  note: the regular engine path in [host/chat.py](../alpi/host/chat.py) catches a final save error
-  and sends `reply` and `done` as usual. This path is separate from HOST.MENTION-SAVE.
-  accept: make the final save fail after a stubbed model reply, both with and without a saved
-  in-flight turn. Preserve the answer and surface a clear warning without leaking paths or retrying
-  tool calls. Verify a successful final save after a failed early save raises no false warning.
-
 - **HOST.MENTION-DISCONNECT** — Keep a peer answer when the client disconnects
   `bug · alpi · agent · high`
   note: in [host/chat.py](../alpi/host/chat.py), raising `BrokenPipeError` on `tool_end` after

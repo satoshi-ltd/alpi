@@ -411,13 +411,17 @@ async def _data_chat_send(
                     return
                 await emit({"event": "heartbeat"})
 
+        save_failed = False
+        streamed = False
+
         def run_engine() -> None:
+            nonlocal save_failed
             try:
                 engine.run_turn(text, emit=sink, attachments=attachments, run_id=run_id)
                 try:
                     engine.save_session()
                 except Exception:  # noqa: BLE001
-                    pass
+                    save_failed = True
             except Exception as exc:  # noqa: BLE001
                 # Surface engine failures before done so the client captures them.
                 sink(AgentEvent(kind="error", text=f"engine error: {exc}"))
@@ -480,6 +484,7 @@ async def _data_chat_send(
             elif ev.kind == "reasoning_done":
                 await emit({"event": "reasoning_done", "seconds": ev.seconds})
             elif ev.kind == "assistant_delta":
+                streamed |= bool(ev.text)
                 await emit({"event": "assistant_delta", "text": ev.text})
             elif ev.kind == "model_state" and not tool_call_announced:
                 tool_call_announced = True
@@ -511,6 +516,8 @@ async def _data_chat_send(
                 if ev.text.strip():
                     parts.append(ev.text)
         final = "\n\n".join(parts).strip()
+        if save_failed and final and not streamed:
+            await emit({"event": "assistant_delta", "text": final})
         await emit({
             "event": "reply",
             "text": final,
@@ -519,6 +526,11 @@ async def _data_chat_send(
             "run_id": run_id,
             **({"attachments": produced} if produced else {}),
         })
+        if save_failed:
+            await emit({
+                "event": "error", "code": "save_failed",
+                "text": "The final turn was not saved. Check completed actions before retrying.",
+            })
         await emit({"event": "done", "session_id": engine.session.id, "run_id": run_id})
     except asyncio.CancelledError as exc:
         server_stopping = "server-stop" in exc.args

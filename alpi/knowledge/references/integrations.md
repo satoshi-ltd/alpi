@@ -86,7 +86,7 @@ known session ID. Even `done` only confirms the end of the stream. Check
 A direct `@peer` mention can start with `tool_start` and return a session ID
 only in `reply` and `done`. It has no engine replay stream. Overlapping sends to that
 session get `busy`. A mention with `rewrite_from_turn` replaces local turns from that index.
-The peer still has its own history. The delegated CLI prints the warning on stderr in plain mode. Keep the mention reply if a `save_failed` error follows. The peer may have acted already, so avoid automatic retries.
+The peer still has its own history. The delegated CLI prints the warning on stderr in plain mode. Keep any reply followed by `save_failed`, including during replay. The peer may have acted already, so avoid automatic retries.
 
 For regular engine turns use `host.chat.events_since` with
 `{ profile, session_id, after_seq }`. Only accept records matching the

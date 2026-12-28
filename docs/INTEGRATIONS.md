@@ -159,7 +159,9 @@ failed; if it failed **during** the stream a `done` still follows, but a
 request rejected before the turn began (missing text or `request_id`, unknown
 session, or a turn already running on that session — the latter carries
 `code: "busy"`) ends with the error frame and no `done`. Treat either as
-terminal for error reporting. A clean socket close before `done` still leaves
+terminal for error reporting. On a final save failure, keep the `reply` that precedes the
+`save_failed` error. The same warning is available in regular turn replay.
+A clean socket close before `done` still leaves
 the result unconfirmed. Recover the turn before sending the same request again.
 
 A direct `@peer` message takes a shorter path. It can start with `tool_start`
