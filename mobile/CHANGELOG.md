@@ -4,6 +4,11 @@ What each version of the mobile app changes for the people who use it. This file
 [CHANGELOG-archive.md](CHANGELOG-archive.md). Each entry ends with the alpi version it needs; alpi has its own
 [changelog](../CHANGELOG.md).
 
+## v0.10.39 — 2026-12-28 — keep an unsaved answer visible
+
+- If the daemon cannot save a peer reply, the phone keeps the answer and warning on screen instead of showing the previous turn.
+- Needs alpi ≥ 0.20.23.
+
 ## v0.10.38 — 2026-12-23 — pick a look beside your other profiles
 
 - The Appearance sheet shows the shape and colour you are choosing in its place among the profiles of the connection.

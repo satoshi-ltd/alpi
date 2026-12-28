@@ -394,7 +394,7 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
         },
         onError: async (err) => {
           if (requestIdRef.current !== requestId) return;
-          const recovered = await tryRecoverFromSidecar();
+          const recovered = err?.data?.code !== 'save_failed' && await tryRecoverFromSidecar();
           if (recovered || requestIdRef.current !== requestId) return;
           if (rafRef.current) {
             cancelAnimationFrame(rafRef.current);

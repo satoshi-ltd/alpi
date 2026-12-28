@@ -1209,6 +1209,8 @@ Verb namespaces in current shape:
   is absent from the `host.chat.cancel` lookup. A failed socket write on a peer delta or
   `tool_end` exits before the daemon records the turn, even if the peer has replied. On both paths
   `done` confirms stream completion even if saving the final transcript failed.
+  If a mention fails to save, the answer precedes a `save_failed` error and `done`.
+  The phone keeps this answer and skips replay of the previous turn.
   During an ordinary turn a 5-second `heartbeat` frame is
   woven into the same stream so a long-running tool with no deltas
   doesn't fool the client's stall watchdog. The daemon-side emit

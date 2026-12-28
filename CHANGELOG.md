@@ -4,6 +4,10 @@ What each alpi version changes for the people who use and run it. This file cove
 [CHANGELOG-archive.md](CHANGELOG-archive.md). The apps have their own: [desktop](desktop/CHANGELOG.md) and
 [mobile](mobile/CHANGELOG.md).
 
+## v0.20.23 — 2026-12-28 — direct mentions report local save failures
+
+- If a peer replies but the chat cannot be saved, you get the answer and a warning to check before trying again.
+
 ## v0.20.22 — 2026-12-28 — one turn at a time for direct mentions
 
 - While a peer answers, another send in the same chat reports busy. The conversation stays intact and other chats remain available.

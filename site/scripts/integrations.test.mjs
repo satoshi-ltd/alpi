@@ -32,3 +32,25 @@ for (const event of ['error', 'close']) {
     });
   });
 }
+
+test('the chat example keeps an unsaved answer with its warning', async () => {
+  class WebSocket extends EventEmitter {
+    constructor() {
+      super();
+      queueMicrotask(() => this.emit('open'));
+    }
+    send() {
+      for (const frame of [
+        { event: 'reply', text: 'answer', session_id: 's1' },
+        { event: 'error', code: 'save_failed', text: 'not saved' },
+        { event: 'done' },
+      ]) this.emit('message', JSON.stringify({ id: 'req', ...frame }));
+    }
+    close() {}
+  }
+  const source = example.replace(/^import .*$/gm, '').replace('export function', 'function');
+  const chat = runInNewContext(source + '\nchat', { WebSocket, randomUUID: () => 'req' });
+  const result = await chat({}, { profile: 'demo', text: 'hello' });
+  assert.equal(result.text, 'answer');
+  assert.equal(result.warning, 'not saved');
+});

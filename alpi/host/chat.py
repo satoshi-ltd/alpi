@@ -680,7 +680,15 @@ async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile
             raise cancelled
 
         sid = engine.session.id
+        failed = save.exception() is not None
+        if failed and not parts:
+            await send_frame({"event": "assistant_delta", "text": reply})
         await send_frame({"event": "reply", "text": reply, "session_id": sid})
+        if failed:
+            await send_frame({
+                "event": "error", "code": "save_failed",
+                "text": "This turn was not saved locally. Check with the peer before retrying.",
+            })
         await send_frame({"event": "done", "session_id": sid})
     finally:
         activity.end_run(run_profile, run_key)

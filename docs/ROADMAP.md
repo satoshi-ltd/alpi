@@ -73,14 +73,6 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-- **HOST.MENTION-SAVE** — Report a failed local save after a peer has replied
-  `bug · alpi · agent · high`
-  note: `_send_mention` catches a save exception and sends the usual `reply` and `done`. A local write
-  failure is invisible even though the peer already handled the request.
-  accept: make `Session.save` raise after a stub peer responds. Keep the peer answer available, surface the
-  failed save through an existing client-visible channel and leave the previous transcript intact. Avoid
-  leaking paths or retrying the peer. Cover a new chat, a resumed chat and the successful save path.
-
 - **HOST.PROFILE-NAME** — A profile created with a dot works throughout the host API
   `bug · alpi · agent · high`
   note: `host.profile.create` accepts `ops.eu`. Session listing, chat, daily usage and connection scope

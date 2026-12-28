@@ -167,7 +167,8 @@ and return the session ID only at `reply` and `done`. It has no per-turn replay
 stream. A competing send to the same session gets `busy` while the peer answers. Send mentions as new messages
 because this path ignores `rewrite_from_turn`. If you need confirmation
 that a mention was saved, check `host.session.read` after `done`. A failed
-local save does not undo work at the peer. Avoid automatic retries.
+local save sends an `error` with `code: "save_failed"` after `reply` and before `done`.
+Keep the answer. The peer may already have acted. Avoid automatic retries.
 
 The recovery steps below describe regular engine turns.
 
@@ -287,7 +288,13 @@ export function chat(endpoint, { profile, text, sessionId, onDelta }) {
           reply = { text: f.text, sessionId: session, attachments: f.attachments ?? [] };
           break;
         case 'interrupted': ws.close(); return fail(new Error('turn interrupted'));
-        case 'error': ws.close(); return fail(new Error(f.text || 'stream error'));
+        case 'error':
+          if (f.code === 'save_failed' && reply) {
+            reply.warning = f.text;
+            break;
+          }
+          ws.close();
+          return fail(new Error(f.text || 'stream error'));
         case 'done':
           ws.close();
           return reply ? resolve(reply) : fail(new Error('missing reply'));
@@ -303,12 +310,14 @@ const endpoint = { url: 'ws://100.64.50.234:49200', token: process.env.ALPI_TOKE
 
 const first = await chat(endpoint, { profile: 'abby', text: 'Did the nightly deploy pass?' });
 console.log(first.text);
+if (first.warning) throw new Error(first.warning);
 
 // continue the same conversation
 const next = await chat(endpoint, {
   profile: 'abby', sessionId: first.sessionId, text: 'And the migration step?',
 });
 console.log(next.text);
+if (next.warning) console.warn(next.warning);
 ```
 
 ### Surviving a dropped connection

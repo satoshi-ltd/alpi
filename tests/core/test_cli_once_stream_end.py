@@ -88,3 +88,15 @@ def test_an_error_after_the_turn_started_is_not_reported_as_a_refusal(daemon_str
     result = CliRunner().invoke(cli.main, ONCE)
     assert result.exit_code == 1, result.output
     assert "The provider is overloaded. Try again.; the daemon closed the connection before the turn finished" in result.output
+
+
+def test_save_failure_keeps_answer_and_warns_on_stderr(daemon_stream):
+    daemon_stream.extend([
+        {"event": "reply", "text": "answer"},
+        {"event": "error", "code": "save_failed", "text": "not saved"},
+        {"event": "done"},
+    ])
+    result = CliRunner().invoke(cli.main, ONCE)
+    assert result.exit_code == 0
+    assert result.stdout.strip() == "answer"
+    assert "not saved" in result.stderr

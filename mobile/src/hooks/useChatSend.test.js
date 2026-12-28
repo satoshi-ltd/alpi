@@ -564,3 +564,20 @@ describe("useChatSend.send", () => {
     expect(result.current.pendingTurn.reasoning).toBe("");
   });
 });
+
+it("keeps the unsaved peer answer instead of replaying the previous turn", async () => {
+  const { RpcError } = await import("../lib/rpc.js");
+  mockCall.mockResolvedValueOnce({ events: [
+    { frame: { event: "reply", text: "previous" } },
+    { frame: { event: "done" } },
+  ] });
+  const { result } = renderHook(() => useChatSend({ profile: "doc", sessionId: "s-1" }));
+  act(() => result.current.send("@bob hi"));
+  act(() => lastStreamHandlers.onFrame({ event: "reply", text: "answer", session_id: "s-1" }));
+  await act(async () => {
+    await lastStreamHandlers.onError(new RpcError(-32003, "not saved", { code: "save_failed" }));
+  });
+  expect(result.current.pendingTurn.assistant).toBe("answer");
+  expect(result.current.pendingTurn.error).toContain("not saved");
+  expect(mockCall).not.toHaveBeenCalled();
+});

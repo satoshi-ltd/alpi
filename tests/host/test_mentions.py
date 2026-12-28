@@ -118,3 +118,31 @@ async def test_cancel_during_save_keeps_claim_until_write_finishes(peer, monkeyp
         with pytest.raises(asyncio.CancelledError):
             await task
     assert not (await read(sid))["in_flight"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("resume", [False, True])
+async def test_failed_mention_save_preserves_answer(peer, monkeypatch, resume):
+    from alpi.session import Session
+
+    calls, _, _ = peer
+    first = await send("@bob first")
+    assert "not saved" not in first[-2]["text"]
+    sid = first[-1]["session_id"] if resume else None
+    before = await read(sid) if resume else None
+    calls.clear()
+
+    def fail(session):
+        raise OSError("/private/path")
+
+    monkeypatch.setattr(Session, "save", fail)
+    frames = await send("@bob second", sid)
+    delta, reply, error, done = frames[-4:]
+    assert delta == {"event": "assistant_delta", "text": "pong"}
+    assert reply["event"] == "reply" and reply["text"] == "pong"
+    assert error["event"] == "error" and error["code"] == "save_failed"
+    assert "not saved" in error["text"] and done["event"] == "done"
+    assert "/private/path" not in str(frames)
+    assert calls == ["second"]
+    if resume:
+        assert await read(sid) == before

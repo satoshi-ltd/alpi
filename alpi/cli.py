@@ -523,6 +523,8 @@ async def _host_chat_delegate(
                 produced = list(frame.get("attachments") or [])
             elif event == "error":
                 errors.append(str(frame.get("text") or "delegated chat failed"))
+                if frame.get("code") == "save_failed" and not emit_events:
+                    click.echo(errors[-1], err=True)
             elif event not in ("done", "preparing", "heartbeat"):
                 started = True
             if emit_events:
