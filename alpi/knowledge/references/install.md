@@ -45,7 +45,7 @@ Pin older: `uv tool install alpi-agent==0.2.99 --force`.
 ## Uninstall
 
 ```bash
-uv tool uninstall alpi-agent   # or: pipx uninstall alpi
+uv tool uninstall alpi-agent   # or: pipx uninstall alpi-agent
 rm -rf ~/.alpi                 # only for a full wipe of profile data
 ```
 
@@ -54,10 +54,12 @@ Removes the binary, not `~/.alpi`.
 ## Development install
 
 ```bash
-uv sync                            # from a checkout; venv from lock file
+uv sync --extra dev                # include pytest and development tools
 uv run alpi
 uv tool install -e . --reinstall   # editable into tool env, matches end-user daemon
 ```
+
+For Linux sandbox checks, use `pytest --integration tests/tools/test_sandbox.py tests/core/test_guards.py` on a Linux test host with bubblewrap.
 
 Tests: `python3 scripts/validate.py` runs the release check and every suite a change touches;
 `pytest -q`, `pytest --integration -q` and `pytest --llm` run the Python suites directly.

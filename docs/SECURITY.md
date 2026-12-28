@@ -729,25 +729,27 @@ Every runtime dependency is an attack surface. We keep the list
 tight (see [ARCHITECTURE.md → Dependencies](ARCHITECTURE.md#dependencies)
 for why each one earns its place) and audit it before each
 release. The `build` job of `publish.yml` exports the exact versions of `uv.lock` (runtime only) and runs
-`pip-audit` on them before anything is built, so a known advisory stops the release. The same check by hand:
+`pip-audit` on them before anything is built, so a known advisory stops the release. To reproduce
+the gate, run the dependency audit step in
+[`publish.yml`](../.github/workflows/publish.yml) from the repository root.
+A plain audit of the full environment can give a different result.
 
-```bash
-uv export --frozen --no-dev --no-hashes --no-emit-project --format requirements-txt -o locked.txt
-uvx pip-audit -r locked.txt --no-deps --disable-pip
-```
+The workflow checks the locked versions before applying two exceptions.
 
-`filelock` is left out of that check: every litellm release inside the cooldown requires `filelock<4`, and its
-advisories fixed in 4.x are races between local accounts on shared lock files, while alpi's lock files live only in
-the model caches under the owner's home. The step fails once the lock moves filelock to 4.x, so the exception is
-removed then. A fix younger than the cooldown blocks every release until it ages in, since the lock, the image and
-CI refuse it too; the override is the one in the cooldown policy below.
+- It excludes `filelock` while the lock stays on 3.x. The provider library
+  requires that series within the dependency cooldown.
+- For Pillow 13.0.0 it ignores only `CVE-2026-137940`. Other Pillow
+  advisories are still checked.
+
+A version outside either guard stops the job so the exception can be
+reviewed. See the workflow for the exact commands and rationale.
 
 Risk profile of the runtime set:
 
 | Dep | Risk | Notes |
 |---|---|---|
 | `litellm` | **Medium** | Large surface (100+ providers). Ships with `telemetry=True` by default — alpi flips it off in `llm.py::_silence_litellm()` so no request phones home. It also downloads its price map at import unless `LITELLM_LOCAL_MODEL_COST_MAP` is true; `alpi/__init__.py` defaults it to true and `llm.py` registers alpi's own catalogue of native models, so no network call happens at start (set it to `False` to fetch the latest map); the regression tests below also import alpi with sockets blocked and check every recommended model still has its window, price, vision and tool support. Regression test: `tests/core/test_llm_privacy.py`. |
-| `playwright` | Medium-high | Runs a full Chromium (~230 MB) that loads arbitrary web content. Chromium's own sandbox is the line of defence at that layer; alpi adds nothing on top. Used only by the `browser` tool. |
+| `playwright` | Medium-high | Runs a Chromium headless shell. The browser tool also checks navigation and request destinations. Used only by the `browser` tool. |
 | `playwright-stealth` | Low | Small patch set on `navigator.webdriver` and friends. Reverse-engineered detection bypass; breaks occasionally when detection vendors tighten. |
 | `pillow` | Medium | Image parsers have a long history of CVEs. Keep on the latest minor; `pip-audit` catches known issues. |
 | `faster-whisper` | Low | Bundles CTranslate2 native code. Models are downloaded from HuggingFace on first use — inspect the model hash if paranoia calls for it. |
@@ -758,8 +760,7 @@ Risk profile of the runtime set:
 
 ### Policy
 
-- **`pip-audit` before every release.** Zero tolerance for known CVEs on the lockfile; `publish.yml` enforces it,
-  with the one `filelock` exception above.
+- **`pip-audit` before every release.** The runtime lock must pass the audit in `publish.yml` with only the exceptions listed above.
 - **Seven-day dependency cooldown.** Project dependencies and Python build/check tools resolve only
   PyPI artifacts at least 7 days old:
   `[tool.uv] exclude-newer = "7 days"` for `uv lock`/`uv sync`, the Docker image installing exactly `uv.lock`

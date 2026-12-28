@@ -8,7 +8,7 @@ import alpi.tools  # noqa: F401  — the import is what populates the registry
 from dataclasses import fields, is_dataclass
 import typing
 
-from alpi import config as config_mod
+from alpi import config as config_mod, yamlfast
 from alpi.cli import main as cli_main
 from alpi.tools import all_tools
 
@@ -16,6 +16,13 @@ from alpi.tools import all_tools
 ROOT = Path(__file__).resolve().parents[2]
 ARCHITECTURE = (ROOT / "docs" / "ARCHITECTURE.md").read_text()
 CONFIG = (ROOT / "docs" / "CONFIG.md").read_text()
+
+
+def test_documented_starter_yaml_matches_the_default_profile(tmp_path):
+    section = CONFIG.split("## What ships in the YAML", 1)[1].split("\n## ", 1)[0]
+    example = re.search(r"```yaml\n(.*?)\n```", section, re.S)
+    assert example is not None
+    assert yamlfast.safe_load(example[1]) == config_mod.seed_config_for(tmp_path / ".alpi")
 
 
 def _runtime_dependencies() -> set[str]:

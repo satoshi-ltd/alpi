@@ -31,11 +31,11 @@ calls the same `host.*` JSON-RPC methods the apps use.
 
 | | Host-plane connection (this doc) | ALP peer ([ALP.md](ALP.md)) |
 |---|---|---|
-| Use when | both machines share a trusted private net (Tailscale/LAN) | the network is untrusted, or you want a first-class peer identity |
-| Transport | WebSocket + JSON-RPC | Noise_XK over TCP, signed envelopes |
+| Use when | an app or service acts through a local profile | a service needs its own peer identity |
+| Transport | JSON-RPC over private `ws://` or certificate-validated `wss://` | Noise_XK over TCP, signed envelopes |
 | Auth | bearer device token, profile-scoped | Ed25519 keypair pinned in `peers.yaml` |
 | Integration cost | a WebSocket + JSON — minutes | embed an ALP client (handshake + signing) |
-| Can `@mention` / be a workgroup peer identity | no (acts as a local member) | yes |
+| Identity for mentions and workgroup posts | the local member profile | the peer itself |
 
 For "a script on the private net wants to ask a profile", the device-token
 route is the right one. The rest of this doc covers it.
@@ -139,9 +139,12 @@ Frames (each is `{ "id": 1, "event": "...", ... }`):
 
 | `event` | Fields | Meaning |
 |---|---|---|
-| `session_start` | `session_id`, `model_used` | first frame; capture `session_id` to continue later |
+| `preparing` | — | the daemon is loading the session |
+| `session_start` | `session_id`, `model_used`, `run_id` | engine turn accepted, capture the session ID to resume |
 | `reasoning_delta` | `text` | extended-reasoning fragment |
-| `assistant_delta` | `text` | a chunk of the answer — concatenate |
+| `assistant_delta` | `text` | live preview, which may include narration before a tool |
+| `tool_calls_pending` | — | the preceding preview belongs to a tool step |
+| `interrupted` | — | the turn was stopped |
 | `tool_start` / `tool_state` / `tool_end` | `tool_id`, `name`, … | the agent ran a tool |
 | `auto_compact` | `text`, `tokens_before`, `tokens_after` | context was compacted, or old tool output trimmed |
 | `heartbeat` | — | keep-alive; every 2s while the session loads, 5s once the turn runs. Ignore it, but do use it to tell a slow turn from a dead socket |
@@ -156,7 +159,18 @@ failed; if it failed **during** the stream a `done` still follows, but a
 request rejected before the turn began (missing text or `request_id`, unknown
 session, or a turn already running on that session — the latter carries
 `code: "busy"`) ends with the error frame and no `done`. Treat either as
-terminal.
+terminal for error reporting. A clean socket close before `done` still leaves
+the result unconfirmed. Recover the turn before sending the same request again.
+
+A direct `@peer` message takes a shorter path. It can start with `tool_start`
+and return the session ID only at `reply` and `done`. It has no per-turn replay
+stream. Serialize sends to the same session when using mentions. An
+overlapping save can overwrite another turn. Send mentions as new messages
+because this path ignores `rewrite_from_turn`. If you need confirmation
+that a mention was saved, check `host.session.read` after `done`. A failed
+local save does not undo work at the peer. Avoid automatic retries.
+
+The recovery steps below describe regular engine turns.
 
 To continue a conversation, pass the `session_id` you got back as
 `params.session_id` on the next `host.chat.send`.
@@ -232,18 +246,22 @@ the turn may have run.
 
 ## Step 4 — talk to a profile (Node)
 
+The example uses a private address. For a TLS proxy, set `endpoint.url`
+to its `wss://` URL and keep certificate validation enabled.
+
 ```js
 import WebSocket from 'ws'; // npm i ws
+import { randomUUID } from 'node:crypto';
 
-let _id = 0;
-const nextId = () => ++_id; // never 0 — an empty request_id is rejected
+const nextId = () => randomUUID();
 
 export function chat(endpoint, { profile, text, sessionId, onDelta }) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://${endpoint.ip}:${endpoint.port}`);
+    const ws = new WebSocket(endpoint.url);
     const id = nextId();
-    let reply = '';
+    let reply = null;
     let session = sessionId || null;
+    const fail = error => reject(Object.assign(error, { sessionId: session, requestId: id }));
 
     ws.on('open', () => ws.send(JSON.stringify({
       id,
@@ -261,21 +279,28 @@ export function chat(endpoint, { profile, text, sessionId, onDelta }) {
       let f;
       try { f = JSON.parse(raw.toString()); } catch { return; }
       if (f.id !== id) return;
-      if (f.error) { ws.close(); return reject(new Error(`${f.error.code} ${f.error.message}`)); }
+      if (f.error) { ws.close(); return fail(new Error(`${f.error.code} ${f.error.message}`)); }
       switch (f.event) {
         case 'session_start': session = f.session_id; break;
-        case 'assistant_delta': reply += f.text; onDelta?.(f.text); break;
-        case 'reply': reply = f.text; session = f.session_id; break;
-        case 'error': ws.close(); return reject(new Error(f.text || 'stream error'));
-        case 'done': ws.close(); return resolve({ text: reply, sessionId: session });
+        case 'assistant_delta': onDelta?.(f.text); break;
+        case 'reply':
+          session = f.session_id ?? session;
+          reply = { text: f.text, sessionId: session, attachments: f.attachments ?? [] };
+          break;
+        case 'interrupted': ws.close(); return fail(new Error('turn interrupted'));
+        case 'error': ws.close(); return fail(new Error(f.text || 'stream error'));
+        case 'done':
+          ws.close();
+          return reply ? resolve(reply) : fail(new Error('missing reply'));
       }
     });
 
-    ws.on('error', reject);
+    ws.on('error', fail);
+    ws.on('close', () => fail(new Error('socket closed before done')));
   });
 }
 
-const endpoint = { ip: '100.64.50.234', port: 49200, token: process.env.ALPI_TOKEN };
+const endpoint = { url: 'ws://100.64.50.234:49200', token: process.env.ALPI_TOKEN };
 
 const first = await chat(endpoint, { profile: 'abby', text: 'Did the nightly deploy pass?' });
 console.log(first.text);
@@ -289,25 +314,36 @@ console.log(next.text);
 
 ### Surviving a dropped connection
 
-If the WebSocket dies mid-turn the daemon keeps running the turn and
-records every frame to a sidecar. Replay with `host.chat.events_since`
-(non-streaming): pass `{ profile, session_id, after_seq }` and it returns
-`{ events, next_seq, exists, in_flight }`. Track `next_seq` as your cursor
-and poll while `in_flight` is true. For a fire-and-forget integration you
-rarely need this; the apps use it for reconnect resilience.
+An engine turn can continue after a socket drops. The example attaches
+`requestId` and the last known `sessionId` to connection errors. Without
+a session ID, check recent sessions before resending. Even a received
+`done` only confirms that the stream ended. If persistence matters, check
+the saved turn with `host.session.read` using `{ profile, id: sessionId }`.
 
-From alpi 0.19.57 the stream `host.chat.follow` does the same without
-polling: pass `{ profile, session_id }` and it answers
-`follow_start { request_id }`, replays the running turn's frames and then
-sends each new one as it happens (every frame carries `seq` and `ts`)
-until `done`. It ends with `follow_end { in_flight }` when the session
-runs nothing or has started another turn. To resume after a drop pass
-`after_seq` together with `turn_request_id`, the `request_id` you were
-following: the cursor is ignored when the session is on a different
-turn, so you never skip the start of a new one. A daemon that answers
-`-32601` predates the verb.
+For `host.chat.events_since` send `{ profile, session_id, after_seq }`.
+Start at zero. Check each record's `request_id` against the original request
+before consuming its `frame` and advancing to `next_seq`. Drain full pages
+even when `in_flight` is false. Poll while work continues. The next engine
+turn replaces the replay file and resets the sequence. On a mismatch, a
+gap or a missing reply, check the saved session before deciding to retry.
+
+From alpi 0.19.57, `host.chat.follow` streams a **running** turn. Pass
+`{ profile, session_id }`. An idle session returns only
+`follow_end { in_flight: false }`. Use `host.chat.events_since` for the
+latest completed turn or `host.session.read` for saved history.
+
+On a running turn, check the `request_id` in `follow_start` against the
+request you want to recover. Stop on a mismatch. The daemon
+replays recorded frames, then streams new ones until `done`. Each replayable
+frame has `seq` and `ts`. Ignore heartbeats. If the stream ends with
+`follow_end` before `done`, check the session for a completed or newer turn.
+After a drop pass both `after_seq` and `turn_request_id`. The daemon ignores
+the cursor unless the request ID matches. Fall back to `host.chat.events_since`
+on `-32601`.
 
 ## Step 5 — talk to a workgroup (Node)
+
+This example reuses `WebSocket`, `nextId` and `endpoint` from step 4.
 
 A workgroup is a shared, encrypted transcript anchored at a hub. Your
 token acts **as a local member profile**: the daemon holds that profile's
@@ -318,7 +354,7 @@ and read task state; creating or administering a workgroup is admin-only.
 // one-shot unary RPC (no request_id needed for non-chat methods)
 function call(endpoint, method, params) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://${endpoint.ip}:${endpoint.port}`);
+    const ws = new WebSocket(endpoint.url);
     const id = nextId();
     ws.on('open', () => ws.send(JSON.stringify({
       id, method, params: { auth_token: endpoint.token, ...params },
@@ -331,6 +367,7 @@ function call(endpoint, method, params) {
       resolve(b.result);
     });
     ws.on('error', reject);
+    ws.on('close', () => reject(new Error('socket closed before response')));
   });
 }
 
@@ -390,11 +427,11 @@ and filters the rows it returns to what your connection may see:
 
 ## Stability
 
-`host.*` is the same surface the bundled apps use, and alpi takes clean
-breaks over compatibility shims (see [ARCHITECTURE.md](ARCHITECTURE.md)).
-Pin your client to a known daemon version and re-check this contract when
-you upgrade — method names, params and frame shapes can change between
-releases.
+The bundled apps use the same [host API](ARCHITECTURE.md). Test against
+the daemon versions you support. Ignore unknown frame kinds, tolerate
+missing optional fields and hide an unsupported action on `-32601`. A
+scoped device can also receive `forbidden` for an unavailable action.
+Check method names and payloads when upgrading.
 
 ## See also
 

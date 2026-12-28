@@ -26,21 +26,23 @@ are refused there: accounts change only through `host.email.add` / `remove`.
 
 ## What ships in the YAML
 
-On first install alpi only writes the sections you're likely to tweak
-— and where defaults are platform-dependent enough to deserve
-visibility:
+The default profile starts with this file.
 
 ```yaml
-model: ""            # empty on a fresh scaffold; pick it in `alpi setup`
+model: ""
 providers:
   ollama: []
 mcp:
   servers: {}
+email:
+  accounts: {}
+alp:
+  max_active_workgroups: 5
 ```
 
-Everything else (tool limits, TUI flags, workspace)
-falls back to the defaults below at load time. Add a key to the YAML
-only when you want to override it.
+A new named profile starts with the same model, provider, MCP and email
+sections. It inherits the workgroup threshold and gets a `tui` section with
+its own `shape` and `accent`. Other settings take their defaults at load time.
 
 A wizard or an app that changes a setting rewrites the file. The settings
 alpi models are written from their current values, and a value back at its
@@ -87,7 +89,7 @@ Three options:
 | Key | Default | Type | Takes effect |
 |---|---|---|---|
 | `model` | `""` (empty; pick via `alpi setup → Model` — see `docs/MODELS.md`) | string | next session |
-| `workspace` | `""` (cwd at launch) | string | next session |
+| `workspace` | `""` (cwd at launch) | string — set the project directory in `alpi setup` → Workspace | next session |
 | `tiers.fast.model` | `""` (use main) | string — cheap/fast model for routine work: compaction summaries, the memory reviewer, bio drafting, `research(depth=fast)`, and `delegate`/`schedule` runs that opt into `tier: fast`. Either tier written by hand as a plain string (`fast: <model>`) has no model until an app sets that tier, which rewrites it as a section that keeps the string as its model; any other non-section value is refused | next turn |
 | `tiers.fast.effort` | `""` | `low` \| `medium` \| `high` \| `xhigh` \| `max` — reasoning effort for the fast tier's own model (never inherits the profile effort) | next turn |
 | `tiers.deep.model` | `""` (use main) | string — stronger model for hard reasoning: `research(depth=deep)`, `delegate(tier=deep)`, and the escalation target when a turn accumulates 3 consecutive tool failures or an empty reply (once per turn, skipped past 80% of `budget.daily_usd`; never for a reply cut at the output limit before any text) | next turn |
@@ -96,7 +98,7 @@ Three options:
 | `providers.openrouter.models` | `[]` | list of OpenRouter model ids the user has picked | next session |
 | `providers.openrouter.ignore` | `[]` | OpenRouter provider slugs (lowercase, e.g. `together`) excluded from routing for every `openrouter/…` model of this profile, tiers included. An exclusion, not a pin: OpenRouter still picks freely among the rest, so `:nitro` sorting keeps working. Sent as `extra_body.provider.ignore` | next turn |
 | `public_bio` | `""` | string — one-line public tag-line broadcast to every workgroup this profile joins (source of truth for `Member.bio` on the hub), and the introduction both apps show under "Start a new thread" (3 lines at most on desktop, 5 on the phone). The default profile's system prompt lists every other profile on the machine with its bio and whether it is paused, so it can say who handles what. `alpi setup` keeps it to 200 characters; the apps save it as typed. Empty = don't publish; peers see name only. `AGENT.md` stays private. | next `workgroup.join`; the apps on their next summary read |
-| `paused` | `false` | bool — profile-level pause flag. Surfaced in the desktop / mobile profile summary so paired apps can show + respect the state; the daemon itself does not gate turns on this flag. Persisted only when `true`. | next host-plane read |
+| `paused` | `false` | bool — the apps disable chat and the scheduler stops starting due jobs and follow-ups for this profile. An active job can finish. Direct host chat does not check this flag. Persisted only when `true`. | next host-plane read |
 
 ### Tools
 
@@ -792,7 +794,7 @@ up instead of overwriting each other.
 
 | Key | Default | Notes |
 |---|---|---|
-| `budget.daily_usd` | unset | Hard daily USD cap. Exceeding it surfaces `budget-exceeded` (interactive) or JSON-RPC `-32005 budget-exceeded` (ALP). Unset = unlimited. Turns on a ChatGPT plan cost $0 in alpi's ledger, so the cap does not count them; limit those in ChatGPT's usage settings. |
+| `budget.daily_usd` | unset | Daily USD threshold for starting work. Once recorded spend reaches the limit, the next check returns `budget-exceeded` (interactive) or JSON-RPC `-32005 budget-exceeded` (ALP). Unset or zero means unlimited. There is no token cap. An in-flight call can take spend over the limit. Turns on a ChatGPT plan cost $0 in alpi's ledger, so the cap does not count them; limit those in ChatGPT's usage settings. |
 
 ```yaml
 budget:

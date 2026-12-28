@@ -7,18 +7,16 @@ profiles, workgroups, profile settings.
 Desktop (`/desktop`, Tauri) is the reference for behavior and visual
 language. Mobile is intentionally less dense — bottom sheets replace
 dropdowns, long forms become navigation screens — but the `host.*` verb
-contract is shared. No new daemon verbs were added; only an additive
-event (`wg.post`) so mobile can refresh transcripts without the
-filesystem watcher desktop relies on via Tauri.
+contract is shared. Mobile uses the event stream and reconnect history to
+refresh chats, workgroups and notifications.
 
 ## Setup
 
 ```bash
 cd mobile
 npm install
-npm start                  # then press i (iOS sim) or a (Android emulator),
-                           # or scan the QR with Expo Go on a physical device
-npm test                   # node tests + vitest run — 76 cases across rpc, store, events, watchdog, EndpointProvider, useChatStream
+npm start                  # open the development build on iOS or Android
+npm test                   # schedule notifications, RPC and Vitest suites
 npm run expo:doctor        # npx expo-doctor
 ```
 
@@ -46,9 +44,9 @@ is refused; a device token is accepted only as pasted pairing JSON.
 - **Inbox.** Profiles + workgroups sorted by recency (a profile with
   an unread reply shows its name in bold), pinned strip up top,
   long-press for pin/settings actions,
-  pull-to-refresh, FAB → ComposeSheet. A Needs you band above the
-  roster lists up to three approvals, questions and failed jobs.
-- **Activity.** Needs you, Running and Next up across profiles (admin:
+  pull-to-refresh and a composer. The band above the roster separates
+  **Needs you** (approvals and questions) from **To fix** (failed jobs).
+- **Activity.** Needs you, To fix, Running and Next up across profiles (admin:
   jobs by day, Run again on a failed one); every row opens its target.
 - **Schedule (admin).** Jobs grouped by need, with the last result,
   search and a running mark; the job page runs, pauses, deletes with a
@@ -64,30 +62,22 @@ is refused; a device token is accepted only as pasted pairing JSON.
   events; own-vs-others side via pubkey match; workgroup settings:
   pause/resume, briefing edit, budget edit, members list, add member,
   kick, leave/delete.
-- **Profile settings.** Overview, model picker (PickerRow), budget,
-  workspace and accent,
-  email, identity, peers, schedule, sandbox, voice,
-  MCP add/remove, providers (Ollama-first, then cloud keys),
-  brain (skills, memories, tools), storage breakdown, delete profile.
+- **Profile settings.** Overview, Abilities, Safety, Peers and Machine.
+  The available actions depend on the connection and daemon.
+- **Voice.** The composer records dictation with Expo Audio and sends it
+  to `host.transcribe` for editable text. Voice samples and Read aloud
+  play audio from `host.voice.preview`.
 - **Live events.** Single `host.events.subscribe` stream at app root
   (`EventsProvider`) with exponential-backoff reconnect and
   `host.events.history` backfill on each reconnect.
 
-## Known gaps
+## Notifications
 
-- **Voice messages.** The mic button in the composer is intentionally
-  inert (toast: "Voice messages coming soon"). Audio capture / STT is
-  not implemented; `RECORD_AUDIO` permission is NOT declared.
-- **Pending peer invites surface.** `host.peers.pending_list` exists in
-  the providers screen but inbound `peer.invite` toasts/banners aren't
-  surfaced yet on the inbox.
-- **Voice test button.** No `host.voice.test` verb. Desktop plays a
-  sample via local Tauri command; mobile would need a daemon verb that
-  streams synthesized audio.
-- **Connections section.** Self-pairing from mobile to add new devices —
-  not typical, deferred.
-- **Web export.** `npx expo export --platform web` fails (no `react-dom`
-  / `react-native-web`). Mobile is iOS + Android only.
+The phone raises local notifications from the daemon's event stream.
+While the app is in the background, the stream can still deliver events
+as long as the OS lets it run. A background task polls when the OS wakes
+the app. Delivery time while suspended is outside the app's control.
+There is no remote push service.
 
 ## Architecture
 
@@ -99,7 +89,7 @@ is refused; a device token is accepted only as pasted pairing JSON.
   - `profile/[id]/{settings,identity}.jsx`,
     `profile/[id]/{providers,peers,schedule,mcp,brain/*,email}/…`
   - `pair.jsx`, `paired.jsx`, `onboarding.jsx`, `biometric.jsx`
-- `src/lib/rpc.js` — pooled WebSocket per `(ip, port, token)` for unary
+- `src/lib/rpc.js` — pooled WebSocket per endpoint and credential for unary
   RPCs (one persistent socket multiplexes every `call`, IDs route the
   reply), plus a dedicated socket per `callStream`. Streams accept an
   optional `cancelMethod` so chat cancels via `host.chat.cancel` and
@@ -145,13 +135,10 @@ is refused; a device token is accepted only as pasted pairing JSON.
   stable `useCallback` handlers / `useMemo` data so token streaming
   doesn't re-render the whole list.
 - `useChatSend` buffers `assistant_delta` and flushes on
-  `requestAnimationFrame` — chat re-renders ≤60Hz regardless of token
-  rate.
+  `requestAnimationFrame` — pending deltas share a flush on the next frame.
 - `useDaemonData` dedupes in-flight requests by `(endpoint.id, method,
   params)` so a burst of mounts (inbox + ComposeSheet + chat opening at
   once) reuses a single WebSocket call.
-- Inbox FlatList uses `getItemLayout` (rows are constant 64.5px) for
-  zero-cost layout measurement on long lists.
 
 ## Coding rules specific to mobile
 

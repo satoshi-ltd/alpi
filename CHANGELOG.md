@@ -4,6 +4,12 @@ What each alpi version changes for the people who use and run it. This file cove
 [CHANGELOG-archive.md](CHANGELOG-archive.md). The apps have their own: [desktop](desktop/CHANGELOG.md) and
 [mobile](mobile/CHANGELOG.md).
 
+## v0.20.21 — 2026-12-28 — clearer answers about profiles, spending and chat
+
+- Asked about a paused profile, alpi explains which scheduled work waits and what happens to a job already running.
+- Setup guidance distinguishes the daily dollar limit from token counts and recommends profile names that work in the apps.
+- Integration guidance explains how to tell a final reply from streamed progress and what to do if the connection closes early.
+
 ## v0.20.20 — 2026-12-24 — health checks no longer fill the daemon's log
 
 - `service.log` leaves out connections that open and close without sending anything, such as a load balancer's health check, so real errors stay readable for longer.

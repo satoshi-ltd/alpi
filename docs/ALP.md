@@ -755,7 +755,7 @@ methods callable by pinned peers in the workgroup roster.
   workgroup's `current_key_version`, the plaintext briefing, and
   the full roster (each entry: `{pubkey, last_seen_at, bio}`). The
   optional `bio` param is the caller's self-published one-line
-  tag-line (capped at 200 bytes) — the hub stamps it on the
+  tag-line (capped at 200 characters) — the hub stamps it on the
   caller's member record and echoes it to every other member on
   their next `join`/`pull`. Idempotent — a second `join` returns
   the same sealed key and refreshes the bio if supplied.
@@ -1047,7 +1047,7 @@ Members supply the bio at join time; the hub stores it on the
 `join` and `pull`. Hub profiles plumb the same value onto their own
 member record at `workgroup.create` time (since the hub never calls
 `join` on itself). Re-joining refreshes the bio, so an edit
-propagates without a separate verb. Bios are capped at 200 bytes
+propagates without a separate verb. Bios are capped at 200 characters
 to bound the prompt-budget impact when many members are present.
 
 The bio is the source-of-truth for *role* in a workgroup: each peer

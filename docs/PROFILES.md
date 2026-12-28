@@ -16,13 +16,18 @@ service per team.
 - **Default profile:** `~/.alpi/`
 - **Named profile:** `~/.alpi/profiles/<name>/`
 
-The active profile is resolved in this order:
+For a CLI invocation outside a running turn, `get_home` checks the following in order.
 
-1. `ALPI_HOME` env var — absolute override, bypasses everything.
+1. `ALPI_HOME` env var — explicit home directory.
 2. `-p <name>` / `--profile <name>` CLI flag (propagates via
    `ALPI_PROFILE` env var to every subprocess).
 3. `ALPI_PROFILE` env var.
 4. Default (`~/.alpi/`).
+
+An active turn binds its home before these lookups. The daemon resolves a
+profile named in a request through `home_for` under its own root. Setting
+`ALPI_HOME` alone does not move that root. For isolated tests set both
+`HOME` and `ALPI_HOME` before importing alpi.
 
 `alpi profile list` shows all profiles with their model, size on
 disk, and active marker (the glyph of the profile's shape, `⍥` for Twin; a plain
@@ -44,10 +49,10 @@ Everything that represents state, identity, or cost:
 | Under `{home}/` | Isolated per profile | Why it matters |
 |---|---|---|
 | `config.yaml` | ✓ | Model, tool limits, MCP servers. |
-| `.env` | ✓ | API keys. A leak in one profile doesn't touch the other. |
+| `.env` | ✓ | API keys loaded for this profile. Credentials inherited from the process can be shared. |
 | `secrets/` | ✓ | Per-profile non-ALP credential files (OAuth tokens, Gmail tokens, etc.). Created `0o700` on bootstrap. The ALP keypair lives separately at `alp/secrets/alp_key.{pem,pub}`. |
 | `memories/` (USER.md, MEMORY.md, AGENT.md) | ✓ | Your identity and what alpi remembers. |
-| `sessions/<id>.json` | ✓ | Local human chat log (TUI / desktop / manual `chat --once`), each with a `_events_<id>.jsonl` sidecar used to replay a turn after a dropped connection. |
+| `sessions/<id>.json` | ✓ | Saved conversations and persistent job threads. Regular host turns write `_events_<id>.jsonl` for reconnects. A file can be absent from the apps’ chat list if the first message starts with `[` or contains only an attachment. |
 | `mentions/<sender>@<conversation>.json` | ✓ | `@`-mention threads per sender and originating conversation (capped at 20 turns); `<sender>.json` serves callers that send no conversation. Receiving side only. |
 | `skills/` | ✓ | Installed skills (live under this profile's allowlist). |
 | `recipes/` | ✓ | Saved workgroup recipes owned by this profile when it acts as hub. The YAML filename stem is the recipe id. |
@@ -62,7 +67,7 @@ Everything that represents state, identity, or cost:
 | `out/` | ✓ | Files the agent produces for you and the apps serve back; the system prompt names its absolute path as the place for them. Kept ~30 days, then offered by the cleanup wizard; excluded from `alpi backup`. |
 | `knowledge.sqlite` | ✓ | Derived sqlite-vec indexes for workspace knowledge, session recall, and workgroup recall. |
 | `logs/` | ✓ | `agent.log` (one line per engine turn, on every surface), `llm.log` (provider request breadcrumbs — the record of what a stalled turn was waiting on), `approval.log` (every non-safe `terminal` classification), plus `compaction.jsonl` and `runs.jsonl` telemetry read by `alpi digest`. The daemon's own `service.log` is root-only at `~/.alpi/logs/` — one per installation, and `alpi logs --source service` always reads it regardless of `-p`. |
-| `logs/ledger.json` | ✓ | Daily spending ledger — the profile's USD cap is enforced from here across every turn (interactive, scheduled, sub-agent, inbound ALP). Resets at UTC midnight. |
+| `logs/ledger.json` | ✓ | Daily spending and token counters. The budget check uses recorded USD spend. Daily counters reset at UTC midnight. |
 | `cache/` | ✓ | Audio cache — synthesised speech and inbound voice notes. Speech-to-text model weights are shared, not per profile. |
 
 **Permissions.** The directories alpi creates at bootstrap are mode `0700`
@@ -80,7 +85,10 @@ letters, digits, `.`, `_` and `-`; anything else (`../escape`, `a/b`, a
 leading dot, any name containing `..`) is rejected before any path is
 touched, as are the reserved names `default` and `alpi`. `alpi -p <name>`
 bootstraps a missing profile on first use; `alpi profile create <name>` does
-it explicitly. Quote names that contain shell-glob characters.
+it explicitly. For use with the apps, choose a lowercase name such as
+`ops-eu`. The creation form accepts `ops.eu`, but chat, sessions, usage and
+connection scopes currently reject the dot. Mobile also reserves `new` for
+a route.
 
 Not isolated (shared globally by design):
 

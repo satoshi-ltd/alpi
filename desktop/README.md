@@ -1,84 +1,45 @@
-# alpi · desktop
+# alpi desktop
 
-A read-only wizard over your local `~/.alpi/` profile. macOS first,
-Linux next. See [`PLAN.md`](./PLAN.md) for the full hito-by-hito plan.
+The Tauri app connects to a local daemon or to a paired remote daemon.
+Select a connection and a profile to chat, resume a session, review activity,
+answer requests, manage schedules and work with other profiles in a workgroup.
+Closing the main window hides it in the tray. Use Quit to end the app.
 
-The app is **not** an ALP peer. It reads the profile directory directly
-and never writes to `peers.yaml`. No pairing, no keypair, no setup
-beyond launching it.
+## Connect
 
-## Prerequisites
+- On macOS or Linux, choose **Install and start alpi** in the welcome screen
+  or follow the [installation guide](../docs/INSTALL.md). An existing local
+  daemon accepts same-user requests on its Unix socket without pairing.
+- For a remote daemon, set up a route and a connection on that machine,
+  then pair this device. See [Deployments](../docs/DEPLOYMENTS.md).
+  The Windows desktop build also works as a remote client.
 
-- Rust (stable) — `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
-- pnpm — bundled via Corepack on Node 24+, or `npm i -g pnpm`
-- An `alpi` install (the app reads `~/.alpi/`; the service does not need
-  to be running for the wizard to render).
+## Develop
 
-## Open the app
-
-From `desktop/`:
-
-```sh
-pnpm install              # first time only
-pnpm tauri dev            # launches the window in dev mode
-```
-
-`pnpm tauri dev` starts Vite + Tauri together. The window opens once
-the Rust binary finishes building (~15 s after the first big build).
-Hot-reload is on for both the React side and the Rust side — saving a
-file rebuilds and refreshes automatically.
-
-## Close the app
-
-Three equivalent ways:
-
-- **⌘Q** in the app window (or click the red traffic light) — quits
-  the window cleanly.
-- **Ctrl+C** in the terminal where you ran `pnpm tauri dev` — kills
-  Vite + the Tauri binary.
-- `pkill -f alpi-desktop` from any other terminal if it ever gets
-  stuck.
-
-## Pick a profile
-
-By default the app shows the profile at `~/.alpi/`. If you have other
-profiles under `~/.alpi/profiles/`, the header shows a dropdown to
-switch. To force a profile from the start, set the env var when you
-launch:
+Use stable Rust, Node 24 and the pnpm version pinned in `package.json`.
+From this directory, run
 
 ```sh
-ALPI_PROFILE=alice pnpm tauri dev
-ALPI_HOME=/custom/path pnpm tauri dev
+pnpm install --frozen-lockfile
+pnpm tauri dev
 ```
 
-These match `alpi/home.py` exactly, so what the CLI sees is what the
-app sees.
+The development command starts Vite and Tauri. Ctrl+C in that terminal
+stops the development process. The daemon has its own lifecycle.
 
-## What's wired (Hito 1)
+## Find the code
 
-- Tauri 2 shell, native window with overlay title bar, vibrancy in the
-  header, system fonts.
-- React 19 + Vite, plain JavaScript (no TypeScript).
-- CSS Modules + a `tokens.css` driven by system colors and fonts.
-- Filesystem-only reads. Rust deps: `serde`, `serde_json`, `dirs`. No
-  ALP, no Ed25519, no Tokio.
-- Tauri commands: `profiles`, `get_snapshot`, `workgroups`, `read_file`.
-- Wizard view: status pill (running / offline), service card (home,
-  pid, socket), stat cards (peers, workgroups, sessions, skills,
-  memory size), sheet view for raw `peers.yaml` and `AGENT.md`.
+- `src/` contains the React views, hooks and CSS Modules. Shared client
+  logic and visual tokens live in [common/](../common/).
+- `src-tauri/src/lib.rs` exposes the app commands. `host_client.rs` carries
+  `host.*` requests over the local socket or a remote WebSocket. Keep
+  blocking work off the main thread.
+- Profile data comes from the daemon. A local file change can trigger a
+  refresh. Only the daemon talks ALP to peers.
 
-## What's not yet
+Run `python3 scripts/validate.py` from the repository root before release.
+For a focused check here, run `pnpm test`, `pnpm build` and
+`cargo test --manifest-path src-tauri/Cargo.toml`.
 
-- Sidebar nav per section, tray icon — Hito 2.
-- Chat with peers, workgroup posts (this needs a Unix-socket bypass
-  on `alpi service`) — Hito 3.
-- Updater badge, settings, signed `.dmg` — Hito 4.
-- Linux `.AppImage` — Hito 5.
-
-## Production build
-
-Not for Hito 1. Once we get there:
-
-```sh
-pnpm tauri build          # produces .dmg under src-tauri/target/release/bundle/
-```
+See the [client contracts](../docs/ARCHITECTURE.md#contracts-clients-and-consumers-rely-on),
+[design kit](../design/README.md) and [release guide](RELEASING.md).

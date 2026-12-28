@@ -9,8 +9,8 @@ WebSocket on a private network (Tailscale/LAN) or through a
 certificate-validated WSS reverse proxy and authenticates with a
 device credential under a **connection**, calling the same `host.*` JSON-RPC methods. There is no
 public HTTP API and no cloud middleman. Use ALP only when you need a
-first-class peer identity (`@mention`, peer-level workgroup membership) or
-the network is untrusted.
+first-class peer identity. A host client can send a mention as the local
+profile. The client itself has no ALP identity.
 
 ## Routes
 
@@ -65,32 +65,42 @@ Frames are `{ "id", "event", ... }`:
 
 | `event` | Fields | Notes |
 |---|---|---|
-| `session_start` | `session_id`, `model_used` | first; capture `session_id` to continue |
-| `assistant_delta` | `text` | concatenate for the answer |
+| `preparing` | — | loading the session |
+| `session_start` | `session_id`, `model_used`, `run_id` | accepted engine turn, keep the session ID |
+| `assistant_delta` | `text` | preview only, use `reply` for the final text |
 | `reasoning_delta` | `text` | reasoning fragment |
 | `reasoning_done` | `seconds` | closes one reasoning span |
 | `tool_calls_pending` | — | the model started a tool call: the text streamed since the last tool is a step, not the answer |
 | `tool_start`/`tool_state`/`tool_end` | `tool_id`, `name`, `started_at` / `duration_s`, … | agent ran a tool |
 | `auto_compact` | `text`, `tokens_before`, `tokens_after` | context compacted, or old tool output trimmed |
-| `heartbeat` | — | every 5s; ignore |
+| `heartbeat` | — | every 2s while preparing and 5s during the engine turn |
 | `reply` | `text`, `session_id`, `attachments?` | final answer |
 | `done` | `session_id` | **terminal** |
 
 A JSON-RPC `error` (`-32000 auth-failed`, `-32001 forbidden`) rejects the
-request. A frame with `event:"error"` (`text`) means the turn failed
-mid-stream; it precedes `done`. Continue a conversation by passing the
-returned `session_id`. Reconnect/backfill: `host.chat.events_since`
-`{ profile, session_id, after_seq }` → `{ events, next_seq, exists,
-in_flight }`; track `next_seq`, poll while `in_flight`. Since alpi
-0.19.57 prefer the stream `host.chat.follow { profile, session_id,
-after_seq }`: it sends `follow_start { request_id }`, replays the
-running turn's frames after `after_seq` and then streams the new ones
-live (each with `seq` and `ts`, plus `heartbeat`s) until `done`, or ends
-with `follow_end { in_flight }` when the session runs nothing or has
-started another turn. After a drop reopen it with `after_seq` (the last
-`seq`) plus `turn_request_id` (the `request_id` being followed): the
-cursor is ignored when the session is on another turn. Fall back to
-`events_since` when it answers `-32601`.
+request. An `error` frame before acceptance can end the stream without `done`.
+A mid-turn error can be followed by `reply` and `done`. Treat `interrupted` as a
+stopped turn. On connection errors preserve the request ID and the last
+known session ID. Even `done` only confirms the end of the stream. Check
+`host.session.read { profile, id }` for a stored turn.
+A direct `@peer` mention can start with `tool_start` and return a session ID
+only in `reply` and `done`. It has no engine replay stream. Keep mentions
+sequential in the same session and send them as new messages. They ignore
+`rewrite_from_turn`. The peer may have acted already, so avoid automatic retries.
+
+For regular engine turns use `host.chat.events_since` with
+`{ profile, session_id, after_seq }`. Only accept records matching the
+original `request_id`. Consume `events[].frame`, advance to
+`next_seq`, drain full pages even when `in_flight` is false and poll while
+the turn runs. The sidecar resets on the next engine turn. Read the stored
+session before retrying if replay is missing or incomplete. For an active turn on alpi
+0.19.57 or later, use `host.chat.follow { profile, session_id }`. Save
+`follow_start.request_id` and each replayed or live frame's `seq`. If
+the request ID differs, stop and check saved history. Ignore
+heartbeats. To resume, send `after_seq` and `turn_request_id` together.
+The cursor only applies to that request. An idle session returns just
+`follow_end`. If you miss `done` or get `-32601`, check `events_since`
+or read the stored session before resending.
 
 An app passes values to skills with `variables` on `host.chat.send`
 (`{"level": "client", "domains": ["payments"]}`); the skill reads them from
@@ -141,7 +151,8 @@ keys and does the group crypto. `create`/`update`/`add_member`/`kick`/
 - Inbound text drives the target profile with its full tool set — scope
   the profile's tools (`tools.deny`, sandbox) to what the integration
   needs; treat it as reachable by whatever reaches the integration.
-- Pin the daemon version: `host.*` takes clean breaks across releases.
+- Test supported daemon versions. Ignore unknown frames, tolerate missing optional
+  fields and hide unsupported actions on `-32601` or a scope refusal.
 
 ## What not to promise
 

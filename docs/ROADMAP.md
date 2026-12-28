@@ -1,6 +1,6 @@
 # alpi roadmap
 
-Updated 2026-12-24. Current versions live in the changelogs. The Queue runs top to bottom; the creator
+Updated 2026-12-28. Current versions live in the changelogs. The Queue runs top to bottom; the creator
 approves the next tasks from Proposed.
 
 This is the task pool. [ARCHITECTURE.md](ARCHITECTURE.md) owns current state and
@@ -58,13 +58,12 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Release direction
 
-- **The roadmap was cut on 2026-12-02.** Every entry was checked against the code; what stayed is work that moves
-  the product or a fault a user or an operator meets. A task that shaves milliseconds, tidies code, hardens against
-  someone who already owns the machine or polishes what nobody notices goes to Discarded, not to Proposed.
-- **One line.** Every model family works as well as the one the fleet runs. The gate for outward actions and remote
-  MCP servers without Node left the roadmap on 2026-12-24, ALP for two owners on 2026-12-16; Discarded says what
-  brings each back. Nothing is approved by being listed; the creator moves each task to Queue.
-- **Faults ride along.** A fault a user meets goes ahead of a feature.
+- **Protect work already entrusted to alpi.** A lost turn, a conversation the apps cannot reopen or a profile
+  they cannot use takes priority over a feature. Reproduce the failure before adding a task.
+- **Model support.** Measure cost and tool-use quality on the same workload. Keep estimates separate from
+  measured results and local request tests separate from live provider checks.
+- **Keep the scope small.** Revisit a discarded item only on the evidence named there. A timing change needs
+  a measurement on a real workload. Changes to a screen can carry its minor polish.
 - **Chat platforms stay out of the core.** The decision of v0.10 stands. Code that talks to a profile from a chat
   service is a host-plane client with a member token ([INTEGRATIONS.md](INTEGRATIONS.md)), outside this repository.
 - **The clients keep their own versions.** Desktop and mobile release only when their shipped code changes. Any
@@ -74,17 +73,69 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-- **HARN.CACHE-MARKER** — On Claude, the conversation is cached and not only the system prompt
+- **HOST.MENTION-TURN** — A direct `@peer` message cannot overwrite a concurrent turn
+  `bug · alpi · agent · high`
+  note: [host/chat.py](../alpi/host/chat.py) branches to `_send_mention` before claiming the session.
+  With a fake peer, hold the first request, finish a second on the same session, then release the first.
+  Both send `done`, but only the first turn survives. The active mention also reads as `in_flight: false`.
+  accept: use a barrier in a fake peer stream. A competing mention or ordinary turn gets one `busy` error
+  without executing, and a mention respects an existing chat or deletion claim. Reads see the active turn.
+  On completion, failure or cancellation the claim is released. Retrying preserves every accepted turn once,
+  with the original connection and device ownership. Independent sessions can still run concurrently.
+
+- **HOST.MENTION-SAVE** — Report a failed local save after a peer has replied
+  `bug · alpi · agent · high`
+  note: `_send_mention` catches a save exception and sends the usual `reply` and `done`. A local write
+  failure is invisible even though the peer already handled the request.
+  accept: make `Session.save` raise after a stub peer responds. Keep the peer answer available, surface the
+  failed save through an existing client-visible channel and leave the previous transcript intact. Avoid
+  leaking paths or retrying the peer. Cover a new chat, a resumed chat and the successful save path.
+
+- **HOST.PROFILE-NAME** — A profile created with a dot works throughout the host API
+  `bug · alpi · agent · high`
+  note: `host.profile.create` accepts `ops.eu`. Session listing, chat, daily usage and connection scope
+  validation use narrower patterns than [home.py](../alpi/home.py) and reject it with `-32602`.
+  accept: create `ops.eu` through the host, read its detail, run a stubbed turn, list and reopen its session,
+  and read daily usage. A member scoped to it retains exactly that profile after reload. Cover `default`,
+  the ordinary `ops-eu` case and invalid names. Keep session, peer and workgroup ID rules unchanged.
+
+- **SESSION.CHAT-KIND** — Chats starting with an attachment or a JSON array remain in history
+  `bug · alpi · agent · high`
+  note: saving a turn with only an attachment gives it kind `empty` and starting with `[1,2,3]` gives it
+  `system`. Both app pickers filter on `chat`. The console also skips bracketed text on `-c`.
+  note: desktop's [command palette](../desktop/src/features/CommandPalette.jsx) also requires a
+  nonempty `first_user`. Check that an attachment-only summary passes both filters without changing
+  the stored user text or exposing a local path.
+  accept: save each example after an older chat. Listing, latest chat, a sliced read and `alpi -c` agree
+  on the new chat, including a warm index and a large transcript. Recognize actual internal turns separately
+  from punctuation. Keep empty records, job threads and workgroup dispatches out of chat and preserve scope.
+
+- **HOST.MENTION-EDIT** — Editing a message into a direct mention respects the local edit boundary
+  `bug · alpi · agent · normal`
+  note: both clients send `rewrite_from_turn` on edits. With three saved turns and an edit at index 1,
+  `@peer` leaves four turns on disk. A regular edit keeps the first turn and its replacement.
+  accept: a stubbed peer is called once. Reopening the local session shows the retained prefix and one
+  replacement. Cover index zero, a nonzero index, an edit of an existing mention and a plain append.
+  Leave the peer's independent history alone and keep the original file if the edit cannot be saved.
+
+- **HARN.WORKSPACE-HINT** — A profile without a workspace gets usable setup instructions
+  `bug · alpi · agent · normal`
+  note: `_env_block` suggests `/workspace <path>`, which the [TUI](../alpi/tui/commands.py) does not register.
+  The prompt also describes unrestricted absolute paths even when the profile limits reads or writes.
+  accept: render the prompt with and without a workspace, with each folder limit and with both. Point to
+  `alpi setup` → Workspace when unset. Describe the actual base and file-tool limits without promising
+  unrestricted access or implying those limits contain the shell. Keep the stable prefix tests green.
+
+- **HARN.CACHE-MARKER** — Extend Claude caching to the conversation prefix
   `feature · alpi · agent · normal`
-  note: `cache_kwargs_for_model` ([prompt_cache.py](../alpi/prompt_cache.py)) marks only `messages[0]`, so on
-  providers that need explicit markers (Anthropic, Bedrock, a gateway to them) every step of a turn pays the whole
-  history again at full price. Estimated from a real profile's token counts at Claude Sonnet prices: about 5 times
-  less input cost overall, 2.6 times on a turn of 8 steps, little on one of 3. Providers that cache by prefix on
-  their own keep getting no marker.
-  accept: with a fake provider, each step of a turn with tool calls carries the marker on `messages[0]` and on the
-  last message, never more than the four Anthropic allows; the bytes before the previous marker do not change
-  between two steps; OpenAI, Gemini and the ChatGPT plan send the same request as before; a live `pytest --llm` case
-  on Claude reads from the cache more than the system prompt from the second step on.
+  note: [prompt_cache.py](../alpi/prompt_cache.py) requests an explicit marker only at `messages[0]`.
+  The potential saving on long Claude turns is an estimate. A marker alone does not establish a cache hit.
+  accept: inspect fake outbound requests after provider conversion for Anthropic, Bedrock and supported
+  Claude gateways on a multi-step tool turn. Mark the stable
+  system prompt and the last eligible message, including a tool result. Keep the prior prefix byte-identical
+  across append-only steps, stay within four markers and leave stored messages unchanged. Cover the normal
+  loop and the final wrap-up. Unsupported routes, direct OpenAI and Gemini, and the ChatGPT plan keep their
+  existing payloads. Add an opt-in live test for HARN.CACHE-VERIFY.
 
 ## In progress
 
@@ -94,6 +145,14 @@ At most one agent task.
 
 ### Verification
 
+- **HARN.CACHE-VERIFY** — Measure conversation reuse on Claude
+  `verify · alpi · creator · normal`
+  depends: HARN.CACHE-MARKER
+  accept: on a credentialed Claude route, run the opt-in `pytest --llm` case on a fixed tool sequence long
+  enough to cache. Record input, cache writes, cache reads and total input cost per step against the
+  system-only baseline on the same model. Confirm cache reads exceed the system prefix from the second
+  step onward. Report missing usage as inconclusive and keep the result separate from the local test.
+
 - **MOB.CLIENT-VERIFY** — Streaming, reconnection and the app lock behave on a phone
   `verify · mobile · creator · normal`
   note: dropped frames seen here reopen MOB.PERF-STREAM (discarded on 2026-12-16 for lack of a measurement).
@@ -102,8 +161,9 @@ At most one agent task.
   accept: on an iOS and an Android build: a long answer streams without dropped frames in the header and composer;
   with the daemon stopped the banner stays put and returns to online when it is back; a turn interrupted by a
   network drop comes back whole; a notification action asks for the lock, and the app locks after five minutes
-  away; with the app in the background an approval notifies at once, and on return the inbox, the notifications
-  list and the open chat are current.
+  away; with a live background stream an approval notifies at once. Test OS suspension
+  separately. On the next wake or foreground refresh, pending requests appear once and answered ones stay
+  dismissed. On return the inbox, the notifications list and the open chat are current.
 
 - **MOB.MOTION-VERIFY** — The press, the springs and the lifted row menu feel right on a phone
   `verify · mobile · creator · normal`
@@ -132,42 +192,63 @@ At most one agent task.
 
 ## Proposed
 
-Parked on 2026-12-16: worth doing, not now. Each says what it waits for.
+- **HOST.CHAT-SAVE** — Report a failed final save on an ordinary chat turn
+  `bug · alpi · agent · high`
+  note: the regular engine path in [host/chat.py](../alpi/host/chat.py) catches a final save error
+  and sends `reply` and `done` as usual. This path is separate from HOST.MENTION-SAVE.
+  accept: make the final save fail after a stubbed model reply, both with and without a saved
+  in-flight turn. Preserve the answer and surface a clear warning without leaking paths or retrying
+  tool calls. Verify a successful final save after a failed early save raises no false warning.
 
-- **HARN.REASONING-FAMILIES** — The model's reasoning survives a tool call on Anthropic, Gemini and OpenAI
-  `feature · alpi · agent · low`
-  note: `engine.py` re-sends `reasoning_content` on the assistant message only for DeepSeek models. Anthropic
-  needs its signed thinking blocks returned with the tool call, Gemini its thought signatures (LiteLLM sends a
-  placeholder signature in their place) and OpenAI's Responses API its reasoning items, so on those families,
-  direct or through OpenRouter, the thinking between tool calls is dropped (lower quality on long turns, or a
-  400). A direct OpenAI reasoning turn also sends nothing while it thinks, because no reasoning summary is
-  requested, so only the first-token limit bounds it. Unverifiable without a live profile on one of those
-  families: every fleet profile runs DeepSeek today.
-  promote when: a profile is configured on an Anthropic, Gemini or OpenAI model.
-  Related (H10): on Gemini, system-role notes in the middle of the history are hoisted into the system instruction.
-  The cache marker is HARN.CACHE-MARKER.
-  accept: the blocks the provider returned are echoed unchanged on the assistant message for every family that
-  returned them; mid-history notes sent as `user` for those families;
-  a fake-provider test for each shape; a live `pytest --llm` case on the family that promoted it.
+- **HOST.MENTION-DISCONNECT** — Keep a peer answer when the client disconnects
+  `bug · alpi · agent · high`
+  note: in [host/chat.py](../alpi/host/chat.py), raising `BrokenPipeError` on `tool_end` after
+  a fake peer returns its final answer exits before `log_turn` or `save`. HOST.MENTION-SAVE
+  covers a different failure, when the write itself fails.
+  accept: disconnect on a streamed delta and on `tool_end` in separate tests. Finish the same
+  peer call once and reopen the saved answer under the original ownership. Release activity
+  and any session claim. Keep a connected client's frame order and explicit cancellation intact.
+
+- **HOST.MENTION-CANCEL** — Stop waiting for a direct peer reply
+  `bug · alpi · agent · normal`
+  note: while a fake peer is answering, `host.chat.cancel` returns `cancelled: false` for the
+  active request ID. The mention registers activity but has no entry in the cancellation lookup.
+  accept: hold a fake peer stream open and cancel from the originating client. Close the local
+  stream, clear activity and release the session without claiming remote actions were undone.
+  A different member, a disallowed device or profile and a finished request cannot cancel it.
+  Cover ordinary chat cancellation. Test both arrival orders of socket close and cancellation,
+  since [mobile](../mobile/src/lib/rpc.js) sends the RPC without waiting before it closes.
+  Detaching without a cancellation must let the peer finish.
 
 - **SECRET.REF** — The browser types a secret by name, on the site it belongs to
   `feature · alpi · agent · normal`
-  note: `browser(action="type")` takes the literal text, so a password passes through the model's context, the
-  provider and the session. `type` accepts `secret: <name>`; the harness fills the field from the profile's
-  secrets, only when the page's origin is the one stored with that secret, and masks it in snapshots and traces.
-  accept: the secret's value appears in no tool argument, result, snapshot, trace or session; typing it on another
-  origin is refused and says why.
+  promote when: a real workflow needs a sign-in that cannot use an existing browser session.
+  note: `browser(action="type")` takes literal text. A secret reference would let the harness fill a field
+  from a profile secret bound to the target origin, without asking the model for its value. Use
+  `secret: <name>` instead of literal text for that action.
+  accept: use a dummy credential and two local origins. Only the bound origin can receive the value. No tool
+  argument, result, snapshot, trace or session includes it. A mismatch fails before typing and explains why.
 
-- **MOB.SDK-58** — The phone moves from Expo SDK 55 to SDK 58
+- **MOB.SDK-58** — Move the phone from Expo SDK 55 to SDK 58
   `chore · mobile · agent · normal`
-  note: mobile 0.10.5 sits on the last SDK 55 patches (React Native 0.83.10, reanimated 4.2); SDK 58 ships React
-  Native
-  0.88, React 19.3, reanimated 4.7 with worklets 0.13 and svg 15.16. Step one SDK at a time (56, 57, 58) with
-  `npx expo install expo@^<n> --fix`, each step's upgrade guide, `expo-doctor` clean and the suite green; the native
-  modules and config plugins must survive `expo prebuild`. The device check is MOB.SDK-58-VERIFY.
-  accept: `mobile/package.json` on `expo ~58`, `npx -y expo-doctor@latest` passes every check, `npm ci --dry-run`
-  passes,
-  the mobile suite is green and `npx expo prebuild --clean --no-install` succeeds for iOS and Android.
+  promote when: the current SDK blocks a store submission, a required native fix or a supported build.
+  note: [package.json](../mobile/package.json) and its lock own the starting versions. Upgrade one SDK at a
+  time, checking the target's compatible packages at each step. The device check is MOB.SDK-58-VERIFY.
+  accept: Expo 58 in both manifest and lock, `npx -y expo-doctor@latest` and `npm ci --dry-run` pass,
+  both client suites pass and a clean prebuild in a disposable checkout preserves the native modules,
+  permissions and config plugins for iOS and Android.
+
+- **HARN.REASONING-FAMILIES** — Preserve provider reasoning across a tool call
+  `feature · alpi · agent · low`
+  promote when: a profile uses an Anthropic, Gemini or OpenAI reasoning model.
+  note: [engine.py](../alpi/engine.py) explicitly replays `reasoning_content` for DeepSeek. Inspect what
+  the transport actually returns and forwards on the first affected route. Anthropic thinking blocks,
+  Gemini thought signatures and OpenAI reasoning items use different representations. Check whether
+  conversion moves a mid-history system note into the initial instructions.
+  accept: capture a sanitized provider fixture for the affected family. A fake round trip through a tool
+  call preserves required provider state and the position of mid-history notes without changing unrelated
+  routes. Include an opt-in `pytest --llm` case for the originating family. Verify on the live profile
+  separately before claiming a quality improvement.
 
 ## Discarded — don't relitigate
 

@@ -459,7 +459,9 @@ for them.
   pinned to 26.2.1; changes to that pin require checking its age and advisories. Base images,
   OS/Node packages, GitHub Actions and uv itself are outside this cooldown; the release workflows
   pin every GitHub Action to a commit SHA instead. A release runs `pip-audit` on the runtime versions of `uv.lock`
-  and stops on a known advisory, except `filelock`, which litellm holds below 4. A user's own
+  and stops on an advisory except for `filelock` 3.x and the single `CVE-2026-137940` exception on Pillow 13.0.0.
+  The workflow checks both versions before applying those exceptions. Use its build job for the exact gate.
+  A user's own
   `pip install alpi-agent` or `uv tool install` resolves dependency ranges fresh without it;
   most dependencies have only minimum versions, with upper bounds on selected packages.
 - Enterprise audit: human-bound, tamper-evident trail with an external sink

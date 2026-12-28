@@ -45,7 +45,7 @@ Transport internals are implementation detail unless debugging ALP itself.
 | `link.cancel` | Cancel an in-flight peer task. Only the peer that started the active turn may cancel it. |
 | `link.put_blob` | Send an explicitly selected file in verified content-addressed chunks. |
 | `link.get_blob` | Retrieve a previously stored blob by SHA-256. |
-| `workgroup.*` | Group coordination and shared context. |
+| `workgroup.*` | Group coordination and shared context. A member bio is limited to 200 characters. |
 
 ## Asking a peer from a chat
 

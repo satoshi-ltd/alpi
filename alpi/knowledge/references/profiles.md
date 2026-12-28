@@ -16,9 +16,13 @@ ownerless sessions without a device restriction. Counts use the session list's o
 filter and cached bounded metadata; they do not reveal another connection's session total.
 Profile detail and settings snapshots do not carry a separate session count.
 
-## Active profile resolution (first match wins)
+## Active profile resolution
 
-1. `ALPI_HOME` env var — absolute override, bypasses everything.
+`get_home` prefers the home bound to the active turn. For CLI calls outside a turn the first match wins.
+The daemon's `home_for` resolves a named profile under its own root independently of `ALPI_HOME`.
+Set both `HOME` and `ALPI_HOME` before importing alpi in an isolated test.
+
+1. `ALPI_HOME` env var — explicit home directory.
 2. `-p <name>` / `--profile <name>` CLI flag (propagates as `ALPI_PROFILE` to every subprocess).
 3. `ALPI_PROFILE` env var.
 4. Default `~/.alpi/`.
@@ -28,10 +32,10 @@ Profile detail and settings snapshots do not carry a separate session count.
 | Path | Purpose |
 |---|---|
 | `config.yaml` | Model, tool limits, MCP servers, scheduler, workspace, budget. |
-| `.env` | Provider keys / static secrets. A leak in one profile doesn't touch another. |
+| `.env` | Provider keys / static secrets. Process environment credentials can be shared. |
 | `secrets/` | Per-profile non-ALP credential files (OAuth / Gmail tokens, etc.). `0o700`. The ALP keypair lives at `alp/secrets/alp_key.{pem,pub}`, not here. |
 | `memories/` (USER.md, MEMORY.md, AGENT.md) | Persistent user/project memory + identity. |
-| `sessions/<id>.json` | Local human chat log only (TUI / desktop / `chat --once`). Schedule, workgroup, system-prefixed turns stay out of resume/history. |
+| `sessions/<id>.json` | Chat logs and persisted job threads. The apps show rows classified as chat. A first message starting with `[` or with just an attachment can be omitted from that view even when saved. |
 | `mentions/<sender>@<conversation>.json` | `@`-mention threads per sender and originating conversation, capped 20 turns, receiving side only; `<sender>.json` is the legacy thread for callers that send no `conversation`. |
 | `skills/` | Installed/user skills, under this profile's allowlist. |
 | `recipes/` | Saved workgroup recipes owned by this profile when it acts as hub. The YAML filename stem is the recipe id. |
@@ -44,12 +48,12 @@ Profile detail and settings snapshots do not carry a separate session count.
 | `out/` | Files the agent generates for the user (documents, reports, exports, images): the system prompt names its absolute path, the apps download from it, and the storage cleanup offers files older than ~30 days for deletion. |
 | `outputs/outputs.jsonl` | Persistent inbox for proactive agent messages + schedule failures, capped 500 rows; served to paired apps via `host.outputs.*`. |
 | `logs/` | `agent.log` (one line per engine turn on every surface — TUI, schedule, workgroup, inbound ALP, sub-agents), `llm.log` (provider request lifecycle breadcrumbs for idle-kill attribution) and `approval.log` (non-SAFE terminal classifications) — the only per-profile `.log` files actually emitted today. Daemon-wide events (schedule, ALP, workgroup) land in the root `~/.alpi/logs/service.log` — ONE per installation, not duplicated per profile; `alpi logs --source service` always reads the root file regardless of `-p`. `alpi logs --source` still accepts `schedule` as a filter value for any standalone or legacy file on disk. |
-| `logs/ledger.json` | Daily USD/token spend cap, enforced across every turn (interactive, scheduled, sub-agent, inbound ALP). Resets at UTC midnight. |
+| `logs/ledger.json` | Daily spend and token counters reset at UTC midnight. Only the recorded USD amount is compared to the budget. |
 | `cache/` (tts, stt, inbound voice) | Audio cache. |
 
 Eager dirs at `ensure_home`: `memories/`, `secrets/`, `sessions/`, `skills/`, `recipes/`, `schedule/output/`, `logs/`, `host/`, `mentions/`, `outputs/` (all `0o700`). Lazy: `alp/`, `cache/`, `run/bg/`, `host/attachments/` and `knowledge.sqlite` (created on first use). `alpi audit` walks a fixed sensitive-path list and flags any group/other bits set (`st_mode & 0o077`) — fix is `chmod 700` for directories, `chmod 600` for files. The audited `secrets/` row is actually `alp/secrets/` (the ALP keypair directory) via `keys_mod.private_path(home).parent`; the profile-level OAuth `secrets/` is NOT audited today, and neither are the other lazy paths.
 
-`alpi -p <name>` auto-bootstraps any not-yet-existing profile on first use; `alpi profile create <name>` is the explicit pre-bootstrap. Both go through `home.validate_profile_name`: the name must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`, so `-p ../escape`, `-p .hidden`, `-p a/b`, `-p ..`, and any name containing `..` raise `InvalidProfileName` before the path is joined. `-p ""` is a no-op — empty falls through to the default profile (`~/.alpi/`), it does NOT resolve to `~/.alpi/profiles/`. Quote names containing zsh-glob characters (`*`, `?`, `[`); they're rejected by validation anyway but the shell expands them first.
+`alpi -p <name>` auto-bootstraps any not-yet-existing profile on first use; `alpi profile create <name>` is the explicit pre-bootstrap. Both go through `home.validate_profile_name`: the name must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`, so `-p ../escape`, `-p .hidden`, `-p a/b`, `-p ..`, and any name containing `..` raise `InvalidProfileName` before the path is joined. `-p ""` is a no-op — empty falls through to the default profile (`~/.alpi/`), it does NOT resolve to `~/.alpi/profiles/`. For connected apps suggest a lowercase name such as `ops-eu`. Avoid `new` (mobile route) and dots. Creation accepts dots but chat, session, usage and connection scope checks reject them.
 
 Shared globally (NOT isolated): the `alpi` binary (`~/.local/bin/alpi`), Whisper downloads (`~/.cache/huggingface/`), Playwright Chromium, the user's shell / git config / workspace contents. **Host-plane root state** — `~/.alpi/host/host.sock` (control-plane socket), `~/.alpi/host/connections.yaml` (connection identities and hashed device tokens), `~/.alpi/host/events.jsonl` (host event stream), and `~/.alpi/host/device_id` are root-only, ONE instance per installation. Named profiles still get their own `host/attachments/tmp/` (uploaded chat attachments), which IS per-profile and appears in the layout table above.
 

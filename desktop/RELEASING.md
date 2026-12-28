@@ -95,22 +95,12 @@ Minor (``0.2.0`` → ``0.3.0``) for user-visible new features. Major
 when something breaks the host-plane contract or the user has to
 re-pair.
 
-### 2. Bump the version in three places
+### 2. Bump the desktop version
 
-```bash
-# Edit by hand:
-desktop/package.json                  → "version": "X.Y.Z"
-desktop/src-tauri/tauri.conf.json     → "version": "X.Y.Z"
-desktop/src-tauri/Cargo.toml          → version = "X.Y.Z"
-```
-
-After editing ``Cargo.toml``:
-
-```bash
-cd desktop/src-tauri && cargo check
-```
-
-That refreshes ``Cargo.lock`` to the new version.
+From the repository root, run `python3 scripts/bump.py desktop` for a patch.
+Pass `minor` or `major` as the last argument for a larger change. This updates
+`package.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock` together.
+A change to shared client source also needs a mobile bump and changelog.
 
 ### 3. Write the changelog entry
 
@@ -144,15 +134,10 @@ catches obvious runtime regressions (missing capability, bad
 permission, broken IPC) the CI would also catch but locally is
 faster to debug.
 
-### 5. Commit and push
+### 5. Validate and publish
 
-```bash
-git add desktop/ .github/workflows/publish-desktop.yml
-git commit -m "desktop-vX.Y.Z — short tagline
-
-[body matching CHANGELOG.md entry]"
-git push origin main
-```
+From the repository root, run `python3 scripts/validate.py`. Follow the
+[repository workflow](../AGENTS.md#workflow) for review and publication.
 
 The push to main triggers the workflow. The workflow's
 ``check-version`` job reads ``tauri.conf.json``, derives the tag
@@ -169,9 +154,9 @@ same commit), use the workflow's manual dispatch:
 ### 6. Watch the build
 
 `https://github.com/satoshi-ltd/alpi/actions` — pick the
-``publish-desktop`` run. Two matrix jobs run in parallel
-(macos / ubuntu), then ``promote-latest`` rolls the
-``desktop-latest`` tag.
+``publish-desktop`` run. The matrix builds macOS, Linux and Windows
+one at a time. `publish-release` makes the draft public, then
+`promote-latest` updates the `desktop-latest` tag.
 
 Total wall-clock time: ~10–15 min.
 
@@ -183,7 +168,7 @@ A green run produces:
 - ``releases/download/desktop-latest/alpi-latest.dmg`` reachable for
   the landing page's direct macOS download button
 - ``releases/download/desktop-latest/desktop-release.json`` with the
-  current desktop version + stable download URLs for any external site
+  current desktop version and stable download URLs, including the Windows installer when available
 
 ### 7. Verify "Check for updates" works
 
@@ -226,11 +211,9 @@ Same flow as *lost the password*, plus:
 
 Common modes:
 
-- ``check-version`` job fails: tag and ``tauri.conf.json`` disagree.
-  Fix the file, amend the commit, force-push the tag (only safe
-  before the release is live).
-- ``secrets present`` fails: a required updater or Apple signing secret
-  is missing from GitHub Actions.
+- `check-version` fails if signing secrets are missing or the three
+  manifests disagree. Inspect its log and run `python3 scripts/check_release.py`
+  locally to include the lockfile in the check.
 - ``build`` matrix job fails on macOS: usually an invalid Apple
   certificate, signing identity, app-specific password, or team ID.
   Developer ID Application builds must be signed and notarized.

@@ -35,7 +35,7 @@ principles — not separate from them.
 - **Solid base.** Core loop, memory, tools, paths, scanner before surface features.
 - **User in control.** No destructive action without explicit OK. No silent migrations. Expression of **User Sovereignty**.
 - **Python stack.** No Go rewrite (loses LiteLLM, tests, no upside).
-- **No legacy code.** When a schema or layout changes, it's a clean break — no compat shims, no auto-migration. Anything from yesterday's iteration is cleaned by hand, not by `ensure_home`.
+- **Compatibility.** Apps can meet an older daemon. They ignore unknown frame kinds, tolerate missing optional fields and hide unsupported actions. Session readers normalize older records.
 - **Closed protocol, own transport.** ALP is not A2A / MCP-over-network / gRPC. Every verb we don't ship is an attack surface we don't own. Expression of **Privacy by Design** + **Security First**.
 
 ## Code conventions
@@ -45,7 +45,7 @@ every comment must carry a "why" — live in `AGENTS.md` at the repo root.
 
 ## CLI surface
 
-Stable verbs shared across groups so a user doesn't relearn per feature.
+Common entry points are listed below. Run `alpi --help` for the full command list and `alpi <group> --help` for its subcommands.
 
 ```
 alpi                           launch the TUI
@@ -85,7 +85,13 @@ alpi profile remove <name>     delete after safety checks + confirm
 
 alpi daemon install|uninstall                  register / unregister the service unit
 alpi daemon start|stop|restart|status          lifecycle of the single per-machine daemon
-alpi schedule run-once|fire <id>               manual cron tick / ad-hoc job fire
+alpi activity                  pending requests, failures, active work and scheduled jobs
+alpi runs list|show|follow|cancel              inspect or stop a run
+alpi outputs list|show|unread|read-all         inspect or mark inbox items
+alpi schedule list                             jobs for this profile
+alpi schedule run-once                         check for due jobs
+alpi schedule fire <id>                        run one job now
+alpi schedule waiting|answer                   inspect or answer a parked request
 
 alpi approvals list            what this profile runs without asking, and until when
 alpi approvals remove <entry>  ask again before it (refused in an agent's shell)
@@ -109,11 +115,11 @@ alpi workgroup kick <wg_id> <member-id|pubkey>     hub-only; rotates the group k
 
 **Shape rules:** containers (profile, peers, workgroups) get `list/create/remove` (or `add/remove`). The daemon gets `start/stop/restart/status/install/uninstall` under `alpi daemon`; the same lifecycle is also reachable from `alpi setup → Services → Daemon` (default profile only) so users have one canonical place. The first `alpi setup` auto-installs the daemon — no opt-in step. Scheduler, ALP, workgroups, and host are fixed daemon capabilities; their useful controls live with jobs, peers/workgroups, connections, and network settings. Interactive wizards live exclusively under `alpi setup`; never add a per-feature wizard command.
 
-**Command ordering** in `--help` is frequency-first, not alphabetical: `chat → setup → doctor → logs → profile → peers → workgroup → schedule → daemon`. See `_OrderedGroup` in `cli.py`.
+**Command ordering.** `cli.py::_OrderedGroup` puts its preferred commands first, beginning with `chat`, `setup` and `doctor`, then sorts the remaining commands alphabetically.
 
 **Start-up cost.** `cli.py` and the `alpi.tui` package import neither `alpi.engine` nor `litellm` at module level: `Engine` is imported inside `_run_once_with_authority`, the daemon imports it in `serve_all` before any thread starts (the CLI skips its background update check for `alpi daemon …`, and `serve_all` starts that check after the import), and `alpi.tui.AlpiApp` resolves on first access, so commands that only read files or call the daemon (`--version`, `runs list`, `schedule list`, `daemon status`, `profile list`) start in well under a second. `tests/core/test_cli_cold_start.py` fails if a top-level import brings them back.
 
-**`alpi/ui.py`** is the shared interactive layer. Raw `questionary.*` is forbidden outside it. Helpers: `banner`, `menu`, `text`, `password`, `confirm`, `row`, `ok/fail/warn/dim/saved/cancelled`. The close item is added automatically with value `None` (callers treat `None` as "out").
+**`alpi/ui.py`** is the shared interactive layer. It owns the prompt_toolkit menus and input prompts. Helpers: `banner`, `menu`, `text`, `password`, `confirm`, `row`, `ok/fail/warn/dim/saved/cancelled`. The close item is added automatically with value `None` (callers treat `None` as "out").
 
 **Menu close wording**: top-level (`alpi setup`) → `Exit`. Sub-menus (`Email:`, `MCP servers:`, `Manage saved keys`) → `← Back`. Wizard aborted mid-flow → `cancelled`. Mixing `Exit/Back/Cancel` in one context is a bug.
 
@@ -395,7 +401,16 @@ Host chat forwards `usage` with `context_tokens`; it is non-zero only for the
 main completion whose input becomes `Session.last_ctx_tokens`. Side-model usage
 still carries accounting fields but cannot move a client's conversation meter.
 
-**Cross-turn resume.** A chat is not a long-lived object: each turn spins up a fresh `Engine` and rehydrates the session from disk (`_hydrate_from_path` in `cli.py`, shared by TUI `--continue` and the host chat; the desktop "edit message" rewrite path mirrors it in `host/chat.py`). The model context is rebuilt from the prior **replayable** turns — those that ended in a final reply or produced a file; a turn aborted before its reply (no assistant text, no output files) is dropped, so a resumed session never re-answers a dangling request. Each replayed turn contributes its user text (plus an input-attachment marker `[attached: name (mime)]`) and assistant text (plus a produced-file marker `[produced this turn — reuse the absolute path…: name → /abs/path]`). Tool calls and tool results are deliberately **not** replayed — they would blow the context budget — so an agent does not remember what it searched, read, or analyzed last turn, only its final reply and the absolute paths of the files it produced. A multi-turn edit ("now relight it at sunset") reuses the produced path surfaced by the marker, not a remembered tool output; an agent that needs an earlier tool's result across turns must re-run the tool or rely on a produced file.
+**Cross-turn resume.** The TUI keeps its engine across messages. A regular host chat turn starts
+a fresh engine and a resumed `chat --once` also loads its history from disk. Both paths use
+`cli.py::_hydrate_from_path`, as does the TUI when a session is reopened. Editing an earlier
+message on the ordinary engine path rebuilds the kept turns in `host/chat.py`.
+
+A saved turn is replayable if it has an assistant reply, a produced file or a successful human
+clarification (`session.py::turn_replayable`). On resume the engine reconstructs the user message
+with its attachment names and saved host context, eligible question and answer pairs, then the
+assistant text with paths to produced files. Other tool results stay in the log. A follow-up edit
+can reuse a file path directly. To recover the contents the model has to read the file again.
 
 The system prompt for each turn is assembled in a fixed order (`PART_ORDER` in `alpi/prompt_cache.py`): `AGENT.md` (agent profile — voice, style, identity) → base prompt (`system_prompt.md`, rendered against the tools the profile's schema set holds: its first sentence names only the families present among files, shell, web and schedule, and the Memory, Recall, Web access, Deep research and Skills sections are each left out when none of the tools they name is there (Web access follows `web_search`, `web_fetch` and `web_extract`; Deep research follows `research`); "Working on code", at most 15 lines on reading before editing, checking with the smallest test and leaving git alone unless asked, is rendered only for a profile with both `edit_file` and `terminal` (`_SECTION_NEEDS_ALL`), the `### Running commands` rule (call `terminal` with the literal command) only with `terminal` and the `### Asking the user` guidance only with `ask_user` (`_SUBSECTION_TOOLS`, which drops a `### ` subsection inside a kept section); the prompt is built from the profile's own denies, so a peer or relay turn whose allowlist is narrower still reads the profile's sections; `_SECTION_TOOLS` maps heading to tools) → environment block (host Python and system, workspace, profile home, path rule, and for the workspace or, without one, the working directory: its git branch read from `.git/HEAD`, shown only when the name fits a short safe alphabet, and a fixed line pointing at `AGENTS.md` when that file exists and the profile has `read_file`, whose content is never loaded; the system line adds that `terminal` runs in a Linux container under the Docker backend; a branch switch changes the cached prefix once, and an engine that lives across turns, like the TUI's, keeps the branch it started with) → system time → **platform hint** (per-surface guidance when `ALPI_PLATFORM` is set: `cron`; empty for TUI and the apps) → turn guidance → the self-knowledge rule pointing the model at `alpi_knowledge` (dropped when that tool is denied) → **skills index** (dropped when `skill` is denied) → **profile roster** (default profile only: every other profile on the machine with its `public_bio` and paused state, only the profiles in a scoped member device's `profile_scope`, hand-made directories whose name is not a valid profile name skipped, at most 40, bios cut at 200 characters, scanned for injection like the memory files) → `USER.md` → `MEMORY.md`. A rule is stated once: the pronoun routing between `AGENT.md` and `USER.md` lives in the base prompt's Memory section (the `memory` description keeps the examples), and "persisted content is written in English" lives in the base prompt's Conversation section, not in the `memory`, `skill` or `schedule` descriptions. Providers that need an explicit marker (Anthropic, including through OpenRouter) get LiteLLM's `cache_control_injection_points` on `messages[0]` from `cache_kwargs_for_model`; an `openai`-prefixed model at OpenAI's own endpoint never does (the host is judged as LiteLLM judges it, from `api_base`, `litellm.api_base` or `OPENAI_BASE_URL`), because LiteLLM would turn the marker into OpenAI's explicit mode, which switches off its automatic prefix cache (and the `/v1/responses` bridge drops the breakpoint anyway), so an OpenAI model reads its cache with no marker at all; a gateway behind the same prefix keeps it.
 
@@ -1181,12 +1196,20 @@ Verb namespaces in current shape:
 - **`host.chat.send`** (stream), **`host.chat.cancel`**,
   **`host.chat.events_since`** — run an engine turn for a profile,
   stream tool / reasoning / assistant events back; cancel via a
-  separate connection that targets the in-flight `request_id`. Every
-  emitted frame is also appended to a per-turn JSONL sidecar under
+  separate connection that targets the in-flight `request_id`. During engine setup a client can
+  get `preparing` and a heartbeat every two seconds before `session_start`. From `session_start`
+  the daemon writes replay frames to a per-turn JSONL sidecar under
   `sessions/_events_<session_id>.jsonl`; `events_since(profile,
   session_id, after_seq)` lets a desktop client whose stream socket
   died mid-turn replay the missed frames and reconstruct the turn
-  without losing the model's reply. A 5-second `heartbeat` frame is
+  without losing the model's reply. A direct `@peer` mention follows a separate path. It
+  starts with a peer tool frame, returns its session ID in `reply` and `done`, and does not
+  populate this replay stream. The mention path loads a separate session snapshot, bypasses the
+  active-session claim and appends even when `rewrite_from_turn` is set. A direct mention
+  is absent from the `host.chat.cancel` lookup. A failed socket write on a peer delta or
+  `tool_end` exits before the daemon records the turn, even if the peer has replied. On both paths
+  `done` confirms stream completion even if saving the final transcript failed.
+  During an ordinary turn a 5-second `heartbeat` frame is
   woven into the same stream so a long-running tool with no deltas
   doesn't fool the client's stall watchdog. The daemon-side emit
   path catches `send_frame` failures, and gives up a frame the client has
@@ -1296,9 +1319,9 @@ Verb namespaces in current shape:
   foreground those four reads re-check every minute without showing the loading state; nothing
   runs in the background, and a return from the background reads at once (an inactive blip does
   not). Each read exposes `stale` (cached rows plus an error) and `updatedAt`. An auth failure
-  still clears the cached rows. The phone keeps its event stream open in the background so a
-  notifiable event (an approval, a question, an agent message) notifies at once; there is no
-  remote push. Only the notification listener receives events there: every screen listener gets
+  still clears the cached rows. The phone keeps its event stream open in the background. While the OS lets
+  it run, an approval, question or agent message can trigger a local notification at once.
+  A suspended app relies on its next background wake or foreground refresh. There is no remote push. Only the notification listener receives events there: every screen listener gets
   them, in order, when the app comes back (at most 500 are held; past that a repeat of the same
   event for the same subject replaces its earlier copy, and otherwise the
   oldest that is not a `*.request` or `*.resolved` is dropped and the screens get one
@@ -1926,7 +1949,7 @@ deterministic: a second run writes the same bytes.
 
 ## Dependencies
 
-Hard runtime deps are kept tight — every line in `pyproject.toml`'s `dependencies` is actually imported by `alpi/`. The audited set, with one-liner for why each earns its place:
+The runtime dependencies in `pyproject.toml` include direct imports and compatibility constraints for libraries used through other packages.
 
 - `litellm` — multi-provider LLM client; the one primitive the agent is built around.
 - `rich` — Text formatting primitives used across the CLI wizards, TUI rendering pipeline, and tool output.
@@ -1942,7 +1965,7 @@ Hard runtime deps are kept tight — every line in `pyproject.toml`'s `dependenc
 - `pillow` — image pre-processing for `read_image` (auto-resize).
 - `html2text` — strip HTML to markdown in `web_fetch` / `web_extract`.
 - `ddgs` — keyless search across public engines; `web_search` asks one engine at a time in a configured order (replaced `duckduckgo-search` when that package was deprecated).
-- `edge-tts` — TTS tool (local-first, no API key).
+- `edge-tts` — online speech synthesis without an API key. The MP3 is cached locally.
 - `faster-whisper` — STT tool (local-first, no API key).
 - `av` — PyAV, faster-whisper's audio decoder; held below 19, which drops the `metadata_errors` argument faster-whisper 1.2 still passes.
 - `cryptography` — ChaCha20-Poly1305 for encrypted backups.
@@ -1964,15 +1987,14 @@ uv resolution, Docker pip installs and CI, including twine and wheel smoke insta
 pip is pinned; user installs resolve the published dependency ranges without this cooldown.
 The policy and exclusions live in [SECURITY.md](SECURITY.md#policy).
 
-Security posture: `uv run --with pip-audit pip-audit` must run clean against the full lockfile before each release. Known-CVE deps are not allowed to accumulate — drop or upgrade.
+The build job audits the runtime lock before publication. [Third-party code](SECURITY.md#third-party-code) documents the version guards and exclusions.
 
 ## Testing
 
-`python3 scripts/validate.py` is the one command before claiming done: it runs the release check and every suite the working tree touches (see `AGENTS.md`). Directly, `uv run pytest -q` is the fast suite, `--integration` adds sockets and sandbox-exec, and `--llm` enables real-LLM tests (a few cents on free models).
+`python3 scripts/validate.py` is the one command before claiming done: it runs the release check and every suite the working tree touches (see `AGENTS.md`). Use `uv run pytest -q` for the fast suite. Add `--integration` for sockets, subprocesses and the OS sandbox. Opting into `--llm` makes real provider calls that can cost money.
 
-Key fixtures (`tests/conftest.py`):
-- `tmp_home_no_env` — isolated `~/.alpi/` rooted at a tmp dir, no `.env` (safe for unit tests).
-- `tmp_home` — same with the user's `.env` copied (for LLM tests).
+`tests/conftest.py` creates an isolated home without credentials for both `tmp_home` and
+`tmp_home_no_env`. Only `tmp_home_with_real_env` copies the user's `.env` for opted-in model tests.
 
 ## Contracts clients and consumers rely on
 
@@ -2239,7 +2261,7 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   again after its token was used opens the link-used state of `/pair`.
 
 - **A chat send is accepted when the stream starts.** The desktop keeps what
-  was typed until the first frame of `host.chat.send` (`session_start`); an
+  was typed until `session_start` on an engine turn. A preparatory heartbeat does not confirm acceptance. An
   `error` before `session_start` (a busy session, an unstaged attachment, a
   session that is not found) ends the stream, removes the pending turn and
   returns the text to the composer, while an `error` after it is the engine's

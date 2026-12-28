@@ -309,7 +309,7 @@ The choice is per-profile. `alpi -p work` can run Sonnet 5.5 while
 
 ## Keeping the catalog current
 
-Three files, three jobs:
+The picker combines curated lists and generated metadata.
 
 - `alpi/providers/openrouter_models.yaml` maps every OpenRouter id to a safe
   input limit.

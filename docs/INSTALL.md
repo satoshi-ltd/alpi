@@ -154,11 +154,11 @@ If you're contributing or hacking on alpi, install from source:
 ```bash
 git clone https://github.com/satoshi-ltd/alpi
 cd alpi
-uv sync
+uv sync --extra dev
 uv run alpi
 ```
 
-`uv sync` creates a venv from the lock file. Tests run with
+The `dev` extra installs pytest and the development tools. Tests run with
 `uv run pytest tests/`. Manual integration tests live under
 `tests/manual/` and are not collected by `pytest` — read
 `tests/manual/README.md` before running them.

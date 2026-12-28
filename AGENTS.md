@@ -58,11 +58,10 @@ and nowhere else, and update it in the same change as the code.
 
 ## Workflow
 
-The creator runs the project as an autonomous loop with the user-level
-`next-task` skill (usually `/loop /next-task`) and the `adversarial-reviewer`
-agent in `~/.claude/`. Each iteration takes one approved task, implements and
-tests it, bumps the version and changelog, has the reviewer try to break it,
-applies the findings, validates, commits, pushes and watches CI.
+Use one serial queue across coding agents. The creator's `next-task` and
+`adversarial-reviewer` in `~/.claude/` use this workflow. Agents without those
+files follow the same steps here, using an independent read-only subagent for
+review. The roadmap is the only task store.
 
 Project wiring for those tools:
 
@@ -104,6 +103,38 @@ Rules of the loop:
 - Anything needing an EAS build, a physical device, the fleet, credentials or
   a product choice becomes a `Needs creator` task.
 - Stop and report when Queue is empty or everything is blocked on the creator.
+
+### One iteration
+
+1. Check the branch, working tree, upstream and latest main CI. For a pending
+   task commit, resume at its SHA and check current authorization before any
+   push. If interrupted before commit, compare the staged and working roadmap
+   with HEAD and the approved scope. Recover any task removed for the pending
+   release into In progress before selecting work. Never mix unrelated changes.
+   Resume the task in In progress or move the first approved, unblocked agent
+   task there from Queue, preserving its ID.
+2. Reproduce the problem, add the failing test, implement the smallest fix and
+   update the owning docs, knowledge and any affected design boards. Run the
+   focused tests. Bump each affected product and write its changelog as above.
+   On resume, check the diff first so each product gets just one bump.
+3. Give a separate reviewer the task, acceptance criteria, change summary and
+   the checklist below. Have it inspect the actual diff and new files, trace
+   the failure paths and return ranked findings with evidence and locations.
+   The reviewer never edits, commits, pushes or touches live state.
+4. Fix confirmed defects with regression tests and resolve uncertain findings
+   with evidence. Send substantive fixes back for another pass. Remove only the
+   completed entry from the release diff, then validate the exact candidate.
+   If review or validation is blocked, retain the task in In progress. Recheck
+   any subsequent changes before committing.
+5. Under the authorization rules above, inspect the staged diff and make one
+   commit for this task. Run its relevant integration tests on that commit.
+   Push only on success. Watch direct runs by commit SHA. Match downstream
+   runs to their parent release and check the revision actually built, since
+   a `workflow_run` can show a newer main SHA. A missing result is unverified.
+   On interruption, avoid a second bump, duplicate commit or blind push.
+6. Report the task ID, product versions, review findings, local results, commit,
+   push and CI separately. In a loop, take the next task only after the current
+   result is known. A failed main workflow takes precedence over the next item.
 
 ### Review checklist
 

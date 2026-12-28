@@ -58,7 +58,7 @@ Type `hello` and press Enter. Useful commands inside the TUI:
 You can also ask alpi about itself, such as *"how do I configure the TUI
 theme?"*. It answers from its packaged docs.
 
-Leave with Ctrl-C or `/exit`.
+Leave with `/exit` or press Ctrl+C twice within two seconds while idle. A single Ctrl+C stops the current turn.
 
 ## 5. Resume where you left off
 

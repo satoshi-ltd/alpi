@@ -7,7 +7,7 @@ the meter. They are NOT collected by `pytest` (excluded via
 
 ## Why they exist
 
-The unit suite under `tests/` covers ~860 isolated cases but cannot
+The unit suite under `tests/` checks isolated cases but cannot
 prove the live system converges. Whether two alpis on different
 profiles can hold a workgroup conversation, react to each other,
 and close a `#task` with `#done` is an emergent behaviour that only

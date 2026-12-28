@@ -15,6 +15,7 @@
 - Default profile: `~/.alpi/config.yaml`
 - Named profile: `~/.alpi/profiles/<name>/config.yaml`
 - Static secrets: matching profile `.env`
+- Initial YAML has an empty model, Ollama list, MCP server map and email account map. The default profile seeds `alp.max_active_workgroups: 5`. A named profile inherits the threshold and seeds `tui.shape` and `tui.accent`.
 
 ## Core fields
 
@@ -22,8 +23,8 @@
 |---|---|
 | `model` | Primary LiteLLM model string. |
 | `tiers` | Optional `fast` / `deep` `{model, effort}` slots for dynamic routing; unconfigured tiers resolve to `model`. |
-| `workspace` | Default project root for file/terminal tools. |
-| `budget` | Daily spend limit (USD or tokens, mutually exclusive). |
+| `workspace` | Default project root for file and terminal tools. Set it in `alpi setup` → Workspace. The TUI has no `/workspace` command. |
+| `budget.daily_usd` | Positive daily USD threshold on recorded spend. Unset or zero means unlimited. In-flight calls can overshoot. Tokens are measured only. |
 | `providers` | Provider-specific saved endpoints/choices. |
 | `providers.openrouter.ignore` | OpenRouter provider slugs (lowercase, e.g. `together`) excluded from routing for every `openrouter/…` model of the profile — main model and tiers. An exclusion, not a pin: OpenRouter still picks freely among the rest, so `:nitro` sorting keeps working. Sent as `extra_body.provider.ignore`; re-read from disk each turn. |
 | `tools` | Sandbox, vision, TTS/STT, approvals, denylist, char budget. |
@@ -36,7 +37,7 @@
 | `memory` | Reviewer cadence. |
 | `model_reasoning.effort` | `"" \| low \| medium \| high \| xhigh \| max` reasoning hint passed alongside `cfg.model`. `host.profile.detail.reasoning_efforts` lists the accepted levels, which the apps' pickers show. `xhigh`/`max` exist only on some models: OpenRouter adapts the level itself; for a direct provider alpi steps it down (`max`→`xhigh`→`high`) to what LiteLLM declares for the model. Default model only; mid-chat overrides and tool sub-models ignore it. On a named Ollama endpoint it applies only when Ollama reports the `thinking` capability for the model. On a direct Gemini model (`gemini/...`, 2.5 and later) it sets the thinking level. |
 | `public_bio` | One-line public tag-line broadcast to every workgroup this profile joins (source of truth for `Member.bio`), and the introduction the desktop and phone show under "Start a new thread". The default profile's system prompt lists every other profile on the machine with its bio and whether it is paused, so it can say who handles what. `alpi setup` keeps it to 200 characters; keep it short enough to read in three lines. Empty = no publication. |
-| `paused` | Profile-level pause flag, surfaced to desktop / mobile via `host.device_state.profile_summary`. UI-only signal; the daemon does not gate turns on it. |
+| `paused` | Reported by `host.profile.summaries`. Apps disable chat and the scheduler holds due jobs and follow-ups. A running job can finish. Direct host chat does not enforce the pause. |
 | `tools.browser.allow_local` | Let the `browser` tool navigate **loopback** only (`127.0.0.1`, `::1`, `localhost`). RFC1918 / CGNAT / Tailscale stay blocked; the exemption is loopback-only (`_guards._is_loopback`). |
 | `tools.max_steps_per_turn` | Per-turn model-iteration ceiling (default 100) — a runaway-loop backstop, **not** the cost guard (`budget.daily_usd` is). Hitting it triggers one bounded finalization call: normal chats return a tools-off best-effort reply, while detached workgroup turns may call only `workgroup_post`. The configured value is literal for every provider and budget. |
 | `tools.web_search.max_per_turn` | Per-turn `web_search` ceiling (default 25) — a runaway-loop backstop, not search discipline (the "cap at 3 per question" rule lives in the tool description). Searches are serialized and spaced ~1.5s apart regardless: overlapping calls are what tips a shared IP into a rate limit that lasts ~17 minutes. |
@@ -115,11 +116,11 @@ providers:
 
 Config keys: `tools.tts.voice` (Edge TTS id), `tools.tts.rate`, `tools.tts.pitch` (prosody, config-only defaults), `tools.tts.auto_read` (bool; set via `host.voice.set_auto_read`).
 
-The `tts` tool only synthesizes and returns a cached MP3 path — the daemon never plays audio. Desktop/mobile play on demand from a per-message button, and when `tools.tts.auto_read` is on they auto-play each agent reply (synthesizing via `host.voice.preview`); your own messages are never read. Workgroups carry an analogous hub-local `auto_read` flag in the workgroup meta (`host.workgroup.update`), not replicated to members. To send synthesized audio to a third party, attach the cached MP3 to an `email` send.
+The `tts` tool sends text to the online Edge TTS service and returns a cached MP3 path — the daemon never plays audio. Desktop/mobile play on demand from a per-message button, and when `tools.tts.auto_read` is on they auto-play each agent reply (synthesizing via `host.voice.preview`); your own messages are never read. Workgroups carry an analogous hub-local `auto_read` flag in the workgroup meta (`host.workgroup.update`), not replicated to members. To send synthesized audio to a third party, attach the cached MP3 to an `email` send.
 
 ## STT
 
-`tools.stt.{model,language}` drive the `stt` tool (faster-whisper on CPU) for on-demand transcription of audio attachments.
+`tools.stt.{model,language}` drive the `stt` tool (faster-whisper on CPU) for on-demand transcription of audio attachments. Mobile dictation uses `host.transcribe` and puts the result in the composer for editing.
 
 ## `.env`
 

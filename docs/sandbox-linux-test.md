@@ -4,29 +4,13 @@ alpi's Phase-2 sandbox uses `bubblewrap` on Linux. If you don't have a
 Linux machine handy, a minimal Docker image lets you exercise the
 Linux code path from macOS.
 
-## Dockerfile
-
-```dockerfile
-# docs/sandbox-linux-test.Dockerfile
-FROM ubuntu:22.04
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    bubblewrap curl python3 python3-venv ca-certificates git && \
-    rm -rf /var/lib/apt/lists/*
-
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh
-ENV PATH=/root/.local/bin:$PATH
-
-WORKDIR /alpi
-```
-
 ## Build + run
 
 ```bash
 docker build -t alpi-linux-sandbox -f docs/sandbox-linux-test.Dockerfile .
 docker run --rm -it \
   --privileged \
-  -v "$PWD":/alpi \
+  -v "$PWD":/source:ro \
   alpi-linux-sandbox bash
 ```
 
@@ -38,8 +22,10 @@ bubblewrap on their host, no Docker needed.
 
 ```bash
 cd /alpi
-uv run --with pytest pytest -q tests/test_sandbox.py
-uv run --with pytest pytest -q tests/test_guards.py
+cp -R /source/alpi /source/tests /source/pyproject.toml /source/uv.lock /source/README.md /source/LICENSE .
+export HOME="$(mktemp -d)"
+export ALPI_HOME="$HOME/.alpi"
+uv run --python 3.12 --extra dev pytest -q --integration tests/tools/test_sandbox.py tests/core/test_guards.py
 ```
 
 The Linux-specific tests (`test_linux_builds_bwrap_command`,

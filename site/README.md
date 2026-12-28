@@ -133,13 +133,12 @@ GitHub configuration:
 
 Workflow: `.github/workflows/publish-site.yml`
 
-The workflow fires automatically via `workflow_run` after a successful
-`publish` (alpi PyPI release) or `publish-desktop` (desktop release), and
-on any push to `main` that touches `site/**`. It rebuilds the static
-site and direct-uploads it to Cloudflare Pages with Wrangler. Because
-the build reads `pyproject.toml` and `desktop/src-tauri/tauri.conf.json`
-straight from the commit that triggered it, the landing page can only
-advertise versions that already landed on PyPI / `desktop-latest`.
+After a successful `publish` or `publish-desktop` on `main`, the workflow
+tests and builds the site and uploads it to Cloudflare Pages with Wrangler.
+It also runs on manual dispatch and pushes to `main` touching `site/**`,
+`common/**`, `docs/**`, `README.md`, `QUICKSTART.md` or the workflow itself.
+The push job skips the upload when the last commit changes `pyproject.toml`
+or `desktop/src-tauri/tauri.conf.json`, leaving it to the release workflow.
 
 Cloudflare Pages build settings are only used if you intentionally run a
 Cloudflare-side build:

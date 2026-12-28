@@ -10,7 +10,7 @@ tests/
 ├── alp/                     # ALP transport, workgroups, keys, mention, TCP
 ├── core/                    # config, home, logs, sessions, CLI, engine, status
 ├── eval/                    # harness battery: real-model task runs scored per model (see eval/README.md)
-├── gateway/                 # Telegram / IMAP / Gmail gateway flows
+├── host/                    # host RPCs, connections, streams, sessions and device scope
 ├── llm/                     # real model probes, skipped unless --llm is set
 ├── mail/                    # mail auth/setup helpers
 ├── mcp/                     # MCP client and registry
@@ -44,10 +44,10 @@ ALPI_LLM=1 $PY -m pytest tests/llm --llm -q
 $PY -m tests.eval --model <model-id> --baseline HEAD
 
 # A specific file
-$PY -m pytest tests/core/test_memory.py -v
+$PY -m pytest tests/tools/test_memory.py -v
 
 # A specific test
-$PY -m pytest tests/core/test_memory.py::test_add_rejects_exact_duplicate -v
+$PY -m pytest tests/tools/test_memory.py::test_add_reinforces_exact_duplicate -v
 ```
 
 ## Fixtures
@@ -82,11 +82,11 @@ def test_my_helper(tmp_home_no_env: Path) -> None:
     ...
 ```
 
-## CI checklist
+## Validation
 
-Before shipping a change:
+From the repository root, run the validation plan for your change.
 
 ```bash
-$PY -m pytest -q          # all fast tests must pass
-$PY -m pytest tests/llm --llm -q  # manual probe for prompt/tool-routing changes
+python3 scripts/validate.py --dry-run
+python3 scripts/validate.py
 ```
