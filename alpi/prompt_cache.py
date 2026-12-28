@@ -114,7 +114,7 @@ CHART_LINE = (
 )
 
 
-def _env_block(home: Path, workspace, *, containerised: bool = False, can_read: bool = True) -> str:
+def _env_block(home: Path, workspace, *, containerised: bool = False, can_read: bool = True, tools=None) -> str:
     parts = ["# ENVIRONMENT", CHART_LINE]
     parts.append(
         f"- **host Python**: `{sys.version_info.major}.{sys.version_info.minor}` — a scripted "
@@ -124,29 +124,24 @@ def _env_block(home: Path, workspace, *, containerised: bool = False, can_read: 
     )
     if workspace is not None:
         parts.append(f"- **workspace** (default root for relative paths): `{workspace}`")
-        parts.append(f"- **profile home** (memory/skills/config): `{home}`")
-        parts.append(_generated_files_line(home))
-        parts.append(
-            "- **Path rule**: relative paths (`foo/`, `my-project`) "
-            f"resolve from the workspace (`{workspace}/foo/`). Absolute "
-            "paths work anywhere the OS lets you read/write — including "
-            "`~/Documents`, `/tmp`, other project dirs — except sensitive "
-            "system locations (`/etc`, SSH keys, credentials) which are "
-            "denied. Prefer the workspace for the user's main context and "
-            "the generated-files folder for files you make for the user; "
-            "reach outside both only when they ask for a specific path."
-        )
     else:
-        cwd = os.getcwd()
         parts.append(
-            f"- **workspace**: NOT SET — falling back to your current "
-            f"working directory: `{cwd}`. Relative paths resolve from "
-            "there. Absolute paths work anywhere except sensitive "
-            "system locations. Suggest `/workspace <path>` to the user "
-            "if they want a stable root."
+            f"- **workspace**: NOT SET. Relative paths resolve from the current working directory `{os.getcwd()}`. "
+            "Use `alpi setup` → Workspace to set a stable base."
         )
-        parts.append(f"- **profile home** (memory/skills/config): `{home}`")
-        parts.append(_generated_files_line(home))
+    parts.append(f"- **profile home** (memory/skills/config): `{home}`")
+    parts.append(_generated_files_line(home))
+    parts.append("- **Path rule**: file tools check sensitive paths and folder limits even for absolute paths.")
+    if tools is not None and (tools.read_paths != [] or tools.write_paths != []):
+        for action in ("read", "write"):
+            key = f"{action}_paths"
+            folders = getattr(tools, key)
+            if folders is None:
+                parts.append(f"- Invalid `tools.{key}` blocks {action} operations by file tools.")
+            elif folders:
+                extra = " and current-turn attachments" if action == "read" else ""
+                parts.append(f"- `tools.{key}` limits file-tool {action}s to configured folders{extra}.")
+        parts.append("- Folder limits do not sandbox the shell. Never use it to bypass them.")
     parts.insert(2, f"- **host system**: {_host_system(containerised)}")
     parts.extend(_project_lines(Path(workspace) if workspace is not None else Path(os.getcwd()), can_read))
     return "\n".join(parts)
@@ -367,7 +362,7 @@ def build_parts(home: Path, cfg, profile_scope: tuple[str, ...] = ()) -> dict[st
         resources.files("alpi.prompts").joinpath("system_prompt.md").read_text(), available,
     )
     parts["env"] = _env_block(
-        home, cfg.workspace_path,
+        home, cfg.workspace_path, tools=cfg.tools,
         containerised=cfg.tools.execution.backend == "docker", can_read="read_file" in available,
     )
     parts["system_time"] = clock.system_time_section()

@@ -56,6 +56,8 @@ live at `{home}/skills/<category>/<name>/`.
 
 ## Engine contracts
 
+The environment names the workspace or current directory and flags file-tool folder limits. These do not sandbox shell commands.
+
 - `Engine.run_turn()` owns one turn: append input, call model, execute tools, record usage, save session.
 - `assistant_done` may be pre-tool narration or final output. Consumers delivering a canonical reply must filter `final=True`.
 - Chat history lives in `sessions/`. A file carries `redaction`, the revision of the redaction rules it was written under; a save reuses the stored rows of finished turns when it matches and redacts the whole file again when it does not. New files use `schema_version: 3`: large user/assistant/reasoning/tool payloads are stored as bounded previews plus byte/hash metadata, not raw unbounded blobs. Scheduler/workgroup/system turns must not appear as ordinary profile chats.

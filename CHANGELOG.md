@@ -4,6 +4,10 @@ What each alpi version changes for the people who use and run it. This file cove
 [CHANGELOG-archive.md](CHANGELOG-archive.md). The apps have their own: [desktop](desktop/CHANGELOG.md) and
 [mobile](mobile/CHANGELOG.md).
 
+## v0.20.27 — 2026-12-28 — workspace guidance follows profile settings
+
+- When no workspace is set, alpi points to the Workspace section in setup and explains how file permissions apply to absolute paths.
+
 ## v0.20.26 — 2026-12-28 — editing a chat message into a mention
 
 - Editing a message into a direct mention replaces the selected turn and later messages in your chat. The peer keeps its own history.

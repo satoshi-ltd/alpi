@@ -856,3 +856,27 @@ def test_the_code_section_stays_short_and_says_the_three_rules() -> None:
 
     assert len(section.splitlines()) <= 15 and max(map(len, section.splitlines())) <= 80
     assert "Read before you edit" in section and "smallest test" in section and "No git unless asked" in section
+
+
+@pytest.mark.parametrize("configured", [True, False])
+@pytest.mark.parametrize("read,write", [([], []), (["in"], []), ([], ["out"]), (["in"], ["out"]), (None, None)])
+def test_environment_describes_workspace_and_folder_limits(tmp_path, monkeypatch, configured, read, write):
+    monkeypatch.chdir(tmp_path)
+    cfg = _make_cfg(tmp_path)
+    cfg.workspace = str(tmp_path / "project") if configured else ""
+    cfg.tools.read_paths, cfg.tools.write_paths = read, write
+    parts = pc.build_parts(tmp_path, cfg)
+    env = parts["env"]
+    assert f"`{cfg.workspace_path or tmp_path}`" in env
+    assert (("`alpi setup` → Workspace" in env) == (not configured))
+    assert "/workspace <path>" not in env
+    assert "work anywhere" not in env
+    assert "are fine to" not in parts["base_prompt"]
+    for action, paths in (("read", read), ("write", write)):
+        assert (f"tools.{action}_paths" in env) == (paths != [])
+        if paths is None:
+            assert f"blocks {action}" in env
+    assert ("current-turn attachments" in env) == bool(read)
+    if read or write:
+        assert "shell" in env
+    assert env == pc.build_parts(tmp_path, cfg)["env"]

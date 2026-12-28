@@ -1805,7 +1805,7 @@ The host uses `home.validate_profile_name` for named profiles and accepts `defau
 
 ### Workspace
 
-`cfg.workspace` (or `cwd` fallback if unset) is the **default root for relative paths** — not a wall. File tools and terminal can reach absolute paths anywhere except the sensitive denylist. Real workspace-only isolation is the opt-in OS sandbox (Layer 2). Configure it via `alpi setup → Workspace`; the TUI top bar read-outs the resolved path but does not edit it.
+`cfg.workspace` (or `cwd` fallback if unset) is the **default root for relative paths** — not a wall. The environment prompt directs an unset profile to `alpi setup` → Workspace. File tools enforce sensitive-path checks and the configured `tools.read_paths` and `tools.write_paths` on absolute paths too. These folder limits do not constrain the shell. Real workspace-only isolation is the opt-in OS sandbox (Layer 2). Configure it via `alpi setup → Workspace`; the TUI top bar read-outs the resolved path but does not edit it.
 
 ### Marks (`common/agentMarks.mjs`, `common/workgroupMark.mjs`)
 

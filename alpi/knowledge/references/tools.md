@@ -6,7 +6,7 @@
   `knowledge`/`search` over `terminal grep`, `write_file` / `edit_file` over
   `terminal sed/perl -i`.
 - The workspace is the default root for relative paths, not a sandbox.
-  Absolute paths can work, but sensitive paths are denied.
+  Use `alpi setup` → Workspace to change it. Even absolute paths must pass sensitive-path checks and the profile's file-tool read and write limits. Never bypass these with a shell.
 - `edit_file` refuses an edit that would make a parsing `.py`/`.json`/`.yaml`/`.toml`
   file unparseable; a file that already failed to parse can be edited. A missed
   `old_string` comes back with the closest line and its number.

@@ -26,7 +26,7 @@ alpi --version
 - **Profile**: isolation unit — one config, memory, sessions, skills, ALP identity, logs, service state. Default `~/.alpi/`; named `~/.alpi/profiles/<name>/`.
 - **Memory**: plain Markdown written inline via `memory` tool, no post-session reflection. `USER.md` (user facts), `MEMORY.md` (env/operational), `AGENT.md` (response shaping).
 - **Skills**: reusable workflows under `~/.alpi/skills/<category>/<name>/`, user-owned; mutations pass validation + security scanner; secrets in `.env` or per-skill `secrets/`. see skills
-- **Workspace**: default root for relative paths, not a security wall. Absolute paths allowed except a sensitive-path denylist; real isolation is the opt-in OS sandbox.
+- **Workspace**: default root for relative paths, not a security wall. Set the base with `alpi setup` → Workspace. Absolute paths still face sensitive-path and configured file-tool checks. Shell isolation uses the OS sandbox.
 - **Email**: on-demand `email` tool over IMAP/Gmail (list/search/read/send/reply/forward/move/delete); nothing polls the inbox.
 - **Schedule**: cron + one-shot jobs through the same agent loop.
 

@@ -73,14 +73,6 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-- **HARN.WORKSPACE-HINT** — A profile without a workspace gets usable setup instructions
-  `bug · alpi · agent · normal`
-  note: `_env_block` suggests `/workspace <path>`, which the [TUI](../alpi/tui/commands.py) does not register.
-  The prompt also describes unrestricted absolute paths even when the profile limits reads or writes.
-  accept: render the prompt with and without a workspace, with each folder limit and with both. Point to
-  `alpi setup` → Workspace when unset. Describe the actual base and file-tool limits without promising
-  unrestricted access or implying those limits contain the shell. Keep the stable prefix tests green.
-
 - **HOST.CHAT-SAVE** — Report a failed final save on an ordinary chat turn
   `bug · alpi · agent · high`
   note: the regular engine path in [host/chat.py](../alpi/host/chat.py) catches a final save error
