@@ -73,14 +73,6 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-- **HOST.PROFILE-NAME** — A profile created with a dot works throughout the host API
-  `bug · alpi · agent · high`
-  note: `host.profile.create` accepts `ops.eu`. Session listing, chat, daily usage and connection scope
-  validation use narrower patterns than [home.py](../alpi/home.py) and reject it with `-32602`.
-  accept: create `ops.eu` through the host, read its detail, run a stubbed turn, list and reopen its session,
-  and read daily usage. A member scoped to it retains exactly that profile after reload. Cover `default`,
-  the ordinary `ops-eu` case and invalid names. Keep session, peer and workgroup ID rules unchanged.
-
 - **SESSION.CHAT-KIND** — Chats starting with an attachment or a JSON array remain in history
   `bug · alpi · agent · high`
   note: saving a turn with only an attachment gives it kind `empty` and starting with `[1,2,3]` gives it

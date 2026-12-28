@@ -8,6 +8,7 @@ from typing import Any
 
 from alpi import home as home_mod
 from alpi.host import server as host_server
+from alpi.host.handlers import _resolve_home
 
 USAGE_SPAN_DAYS = 14
 _DEFAULT_PRICE_OUT = 0.6 / 1e6
@@ -19,19 +20,6 @@ def register(server: host_server.Server) -> None:
     server.register("host.usage.workgroup.daily", _workgroup_usage_daily)
     server.register("host.connections.summary", _connections_summary)
     server.register("host.connections.usage_daily", _connection_usage_daily)
-
-
-def _resolve_home(profile: str) -> Path:
-    if not profile or not _SAFE_ID.match(profile):
-        raise host_server.HandlerError(
-            -32602, "invalid-params", data={"detail": "profile fails [A-Za-z0-9_-]+"},
-        )
-    home = home_mod.home_for(profile)
-    if profile != "default" and not home.is_dir():
-        raise host_server.HandlerError(
-            -32004, "not-found", data={"detail": f"no profile {profile!r}"},
-        )
-    return home
 
 
 def _utc_today() -> date:

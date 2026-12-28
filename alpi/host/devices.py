@@ -3,7 +3,6 @@ from __future__ import annotations
 import contextlib
 import hmac
 import os
-import re
 import secrets
 import sys
 import threading
@@ -13,6 +12,7 @@ from typing import Any
 
 import yaml
 
+from alpi.home import is_profile_name
 from alpi.host import server as host_server
 
 if sys.platform == "win32":
@@ -35,7 +35,6 @@ def _tokens_match(stored: str, presented: str) -> bool:
 
 
 _VALID_ROLES = frozenset({"member", "admin"})
-_SAFE_PROFILE = re.compile(r"^[A-Za-z0-9_-]+$")
 # Sentinel for corrupt on-disk scope: matches no real profile (regex rejects `<>`), so the gate denies every call.
 _CORRUPT_SCOPE = "<corrupt>"
 
@@ -51,8 +50,8 @@ def _normalise_profile_scope(value: Any) -> list[str]:
     had_input = False
     for entry in value:
         had_input = True
-        name = str(entry or "").strip()
-        if not name or not _SAFE_PROFILE.match(name) or name in seen:
+        name = entry.strip() if isinstance(entry, str) else ""
+        if not name or not is_profile_name(name) or name in seen:
             continue
         seen.add(name)
         out.append(name)
@@ -77,7 +76,7 @@ def _validate_profile_scope_rpc(value: Any) -> list[str]:
                 data={"detail": f"profile name must be a string, got {type(entry).__name__}"},
             )
         name = entry.strip()
-        if not name or not _SAFE_PROFILE.match(name):
+        if not name or not is_profile_name(name):
             raise host_server.HandlerError(
                 -32602, "invalid-params",
                 data={"detail": f"invalid profile name: {entry!r}"},

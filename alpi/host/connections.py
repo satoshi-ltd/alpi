@@ -19,6 +19,7 @@ from typing import Any
 
 import yaml
 
+from alpi.home import is_profile_name
 from alpi import variables as variables_mod
 from alpi.host import server as host_server
 from alpi.host.connection_context import ConnectionContext
@@ -39,7 +40,6 @@ _VALID_ROLES = frozenset({"member", "admin"})
 _VALID_STATUSES = frozenset({"active", "disabled", "deleted"})
 _VALID_CLIENTS = frozenset({"desktop", "mobile", "web", "unknown"})
 _VALID_SESSION_SCOPES = frozenset({"connection", "device"})
-_SAFE_PROFILE = re.compile(r"^[A-Za-z0-9_-]+$")
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
 DEVICE_NAME_MAX = 128
 DEVICE_VERSION_MAX = 64
@@ -280,8 +280,8 @@ def _scope(value: Any) -> list[str]:
         return [_CORRUPT_SCOPE]
     out: list[str] = []
     for entry in value:
-        name = str(entry or "").strip()
-        if name and _SAFE_PROFILE.match(name) and name not in out:
+        name = entry.strip() if isinstance(entry, str) else ""
+        if name and is_profile_name(name) and name not in out:
             out.append(name)
     if value and not out:
         return [_CORRUPT_SCOPE]
@@ -295,7 +295,7 @@ def validate_profiles(value: Any) -> list[str]:
         )
     out: list[str] = []
     for entry in value:
-        if not isinstance(entry, str) or not entry.strip() or not _SAFE_PROFILE.match(entry.strip()):
+        if not isinstance(entry, str) or not entry.strip() or not is_profile_name(entry.strip()):
             raise host_server.HandlerError(
                 -32602, "invalid-params", data={"detail": f"invalid profile name: {entry!r}"},
             )

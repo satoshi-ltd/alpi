@@ -85,10 +85,8 @@ letters, digits, `.`, `_` and `-`; anything else (`../escape`, `a/b`, a
 leading dot, any name containing `..`) is rejected before any path is
 touched, as are the reserved names `default` and `alpi`. `alpi -p <name>`
 bootstraps a missing profile on first use; `alpi profile create <name>` does
-it explicitly. For use with the apps, choose a lowercase name such as
-`ops-eu`. The creation form accepts `ops.eu`, but chat, sessions, usage and
-connection scopes currently reject the dot. Mobile also reserves `new` for
-a route.
+it explicitly. Chat, sessions, usage and connection scopes accept the same
+profile names, including `ops.eu` and `ops-eu`. Mobile reserves `new` for a route.
 
 Not isolated (shared globally by design):
 

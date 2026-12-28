@@ -397,3 +397,53 @@ async def test_the_owner_reads_only_the_file_attached_to_a_chat_with_variables(r
             assert not ReadFile().run(path=paths[1]).ok
     finally:
         _state.reset_turn_attachments()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("profile", ["ops.eu", "ops-eu", "default"])
+async def test_profile_name_survives_host_chat_and_scope_reload(root, turns, profile):
+    from alpi.host import config, device_state, devices, usage
+
+    server = Server(root)
+    config.register(server)
+    if profile != "default":
+        result = await server._dispatch({"id": 1, "method": "host.profile.create", "params": {"name": profile}})
+        assert result["result"]["ok"]
+    params = {"profile": profile}
+    assert await device_state._profile_detail(params, server)
+    sid = _session_id(await _send(root, profile=profile))
+    rows = await handlers._sessions_list(params, server)
+    assert [row["id"] for row in rows["sessions"]] == [sid]
+    row = await handlers._session_read({**params, "id": sid}, server)
+    assert row["session"]["turns"][0]["assistant"] == "ok"
+    assert await usage._usage_daily(params, server)
+    scope = connections.validate_profiles([profile])
+    member, _ = connections.create_connection("app", profile_scope=scope)
+    connections.invalidate_cache()
+    saved = next(c for c in connections.list_connections() if c["id"] == member["id"])
+    assert saved["profile_scope"] == [profile]
+    assert devices._normalise_profile_scope(devices._validate_profile_scope_rpc(scope)) == [profile]
+
+
+@pytest.mark.parametrize("name", [".hidden", "a..b", "a/b", "-x", "alpi"])
+def test_invalid_profile_not_accepted_as_scope_or_home(root, name):
+    from alpi.host import devices
+
+    for check, value in [(handlers._resolve_home, name), (connections.validate_profiles, [name]),
+                         (devices._validate_profile_scope_rpc, [name])]:
+        with pytest.raises(HandlerError) as error:
+            check(value)
+        assert error.value.code == -32602
+    assert connections._scope([name]) == [connections._CORRUPT_SCOPE]
+    with pytest.raises(HandlerError):
+        handlers._check_id("ops.eu", "session_id")
+
+
+def test_numeric_scope_does_not_grant_a_dotted_profile():
+    from alpi.host import devices
+
+    assert connections._scope([1.2]) == [connections._CORRUPT_SCOPE]
+    assert devices._normalise_profile_scope([1.2]) == [devices._CORRUPT_SCOPE]
+    for normalise in (connections._scope, devices._normalise_profile_scope):
+        assert normalise(["1.2"]) == ["1.2"]
+        assert normalise(["ops.eu", 1.2]) == ["ops.eu"]

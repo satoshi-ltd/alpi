@@ -99,6 +99,8 @@ live at `{home}/skills/<category>/<name>/`.
 
 ## Host API
 
+Use `default` for the root. Pass dotted profile names unchanged in chat, usage, session and scope requests. Session IDs follow separate rules.
+
 Transport (see `deployments`):
 
 - Unix socket `~/.alpi/host/host.sock` — local same-user clients, no token.

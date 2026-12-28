@@ -1799,6 +1799,8 @@ Threat model: prompt injection via email/web content, LLM-issued tool calls on t
 
 ### Profiles
 
+The host uses `home.validate_profile_name` for named profiles and accepts `default` for the root. Connection and device scopes preserve dots in names and reject malformed entries.
+
 `alpi -p <name>` resolves home to `~/.alpi/profiles/<name>/`. `ALPI_PROFILE` env var is the same. No sticky "current profile" file — resolution is fully explicit. The single daemon (`com.alpi.daemon` / `alpi-daemon.service`) supervises every profile from one process; tasks are namespaced `<profile>/<service>` so they stay distinguishable in logs and `asyncio.all_tasks()`. Inside a turn, `home.set_active_home(home)` binds the per-thread contextvar consulted by `home.get_home()` so tools resolve to the right profile even though every concurrent turn shares the daemon's env.
 
 ### Workspace

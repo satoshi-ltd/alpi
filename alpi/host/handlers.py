@@ -31,8 +31,13 @@ def _check_id(name: str, kind: str) -> None:
         )
 
 
+def _check_profile(profile: str) -> None:
+    if not home_mod.is_profile_name(profile):
+        raise host_server.HandlerError(-32602, "invalid-params", data={"detail": "invalid profile name"})
+
+
 def _resolve_home(profile: str) -> Path:
-    _check_id(profile, "profile")
+    _check_profile(profile)
     home = home_mod.home_for(profile)
     if profile != "default" and not home.is_dir():
         raise host_server.HandlerError(

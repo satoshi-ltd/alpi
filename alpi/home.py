@@ -32,6 +32,16 @@ def validate_profile_name(name: str) -> str:
     return name
 
 
+def is_profile_name(name: str) -> bool:
+    if name == "default":
+        return True
+    try:
+        validate_profile_name(name)
+    except InvalidProfileName:
+        return False
+    return True
+
+
 # Active-home context for concurrent daemon turns.
 _HOME_CTX: ContextVar[Optional[Path]] = ContextVar(
     "alpi_active_home", default=None,

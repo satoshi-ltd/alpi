@@ -75,9 +75,9 @@ async def _data_chat_delegate(
         raise host_server.HandlerError(-32001, "forbidden", data={"detail": "method is local-only"})
     connection_id = str((params or {}).get("connection_id") or "").strip()
     profile = str((params or {}).get("profile") or "").strip()
-    from alpi.host.handlers import _check_id
+    from alpi.host.handlers import _check_id, _check_profile
     _check_id(connection_id, "connection_id")
-    _check_id(profile, "profile")
+    _check_profile(profile)
 
     from alpi.host import connections
     rows = await asyncio.to_thread(connections.list_connections)
