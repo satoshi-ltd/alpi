@@ -136,7 +136,7 @@ async def test_failed_mention_save_preserves_answer(peer, monkeypatch, resume):
         raise OSError("/private/path")
 
     monkeypatch.setattr(Session, "save", fail)
-    frames = await send("@bob second", sid)
+    frames = await send("@bob second", sid, rewrite_from_turn=0)
     delta, reply, error, done = frames[-4:]
     assert delta == {"event": "assistant_delta", "text": "pong"}
     assert reply["event"] == "reply" and reply["text"] == "pong"
@@ -146,3 +146,32 @@ async def test_failed_mention_save_preserves_answer(peer, monkeypatch, resume):
     assert calls == ["second"]
     if resume:
         assert await read(sid) == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("index", [0, 1, None])
+async def test_edit_into_mention_keeps_only_local_prefix(peer, index):
+    calls, _, _ = peer
+    sid = (await send("@bob first"))[-1]["session_id"]
+    for word in ("middle", "last"):
+        await send("@bob " + word, sid)
+    calls.clear()
+    await send("@bob replacement", sid, rewrite_from_turn=index)
+    assert calls == ["replacement"]
+    row = await read(sid)
+    assert [turn["user"] for turn in row["session"]["turns"]] == [
+        *["@bob first", "@bob middle", "@bob last"][:index], "@bob replacement",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_edit_plain_message_into_mention(peer, monkeypatch):
+    from alpi.engine import Engine
+
+    def run(engine, text, **kwargs):
+        engine.session.log_turn(user=text, assistant="ok", tools=[])
+
+    monkeypatch.setattr(Engine, "run_turn", run)
+    sid = (await send("ordinary"))[-1]["session_id"]
+    await send("@bob replacement", sid, rewrite_from_turn=0)
+    assert [turn["user"] for turn in (await read(sid))["session"]["turns"]] == ["@bob replacement"]

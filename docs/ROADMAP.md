@@ -73,14 +73,6 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-- **HOST.MENTION-EDIT** — Editing a message into a direct mention respects the local edit boundary
-  `bug · alpi · agent · normal`
-  note: both clients send `rewrite_from_turn` on edits. With three saved turns and an edit at index 1,
-  `@peer` leaves four turns on disk. A regular edit keeps the first turn and its replacement.
-  accept: a stubbed peer is called once. Reopening the local session shows the retained prefix and one
-  replacement. Cover index zero, a nonzero index, an edit of an existing mention and a plain append.
-  Leave the peer's independent history alone and keep the original file if the edit cannot be saved.
-
 - **HARN.WORKSPACE-HINT** — A profile without a workspace gets usable setup instructions
   `bug · alpi · agent · normal`
   note: `_env_block` suggests `/workspace <path>`, which the [TUI](../alpi/tui/commands.py) does not register.

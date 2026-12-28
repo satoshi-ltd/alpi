@@ -164,8 +164,8 @@ the result unconfirmed. Recover the turn before sending the same request again.
 
 A direct `@peer` message takes a shorter path. It can start with `tool_start`
 and return the session ID only at `reply` and `done`. It has no per-turn replay
-stream. A competing send to the same session gets `busy` while the peer answers. Send mentions as new messages
-because this path ignores `rewrite_from_turn`. If you need confirmation
+stream. A competing send to the same session gets `busy` while the peer answers. An edit with
+`rewrite_from_turn` replaces the local suffix only. The peer keeps its own history. If you need confirmation
 that a mention was saved, check `host.session.read` after `done`. A failed
 local save sends an `error` with `code: "save_failed"` after `reply` and before `done`.
 Keep the answer. The peer may already have acted. Avoid automatic retries.

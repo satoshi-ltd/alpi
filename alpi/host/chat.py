@@ -243,7 +243,10 @@ async def _data_chat_send(
                 "text": "attachments aren't supported with @mentions",
             })
             return
-        await _send_mention(home, parsed, request_id, session_id, send_frame, sent, owner_turn, profile=profile)
+        await _send_mention(
+            home, parsed, request_id, session_id, send_frame, sent, owner_turn,
+            profile=profile, rewrite_from_turn=rewrite_from_turn,
+        )
         return
 
     from alpi.engine import AgentEvent
@@ -575,7 +578,8 @@ def _close_crashed_turn(engine: Any, profile: str) -> None:
 
 async def _send_mention(
     home: Path, parsed, request_id: str, session_id, send_frame,
-    sent: dict[str, Any] | None = None, owner_turn: bool = True, *, profile: str = "",
+    sent: dict[str, Any] | None = None, owner_turn: bool = True,
+    *, profile: str = "", rewrite_from_turn: Any = None,
 ) -> None:
     """Execute an @-mention via ALP and persist the turn."""
     from alpi import cli, config, variables
@@ -601,6 +605,8 @@ async def _send_mention(
         except variables.VariablesError as exc:
             await send_frame({"event": "error", "text": str(exc), "code": exc.code})
             return
+        if resume and rewrite_from_turn is not None:
+            _truncate_hydrated_session(engine, rewrite_from_turn)
         await _run_mention(home, parsed, request_id, send_frame, engine, run_profile)
 
 
