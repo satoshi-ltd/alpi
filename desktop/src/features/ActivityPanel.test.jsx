@@ -241,9 +241,16 @@ describe("ActivityPanel empty states", () => {
     expect(props.onReview).toHaveBeenCalledWith(parked);
   });
 
-  it("says nothing needs you and names the next run when only running and upcoming remain", () => {
-    mount({ activity: { needs_you: [], running: [ACTIVITY.running[0]], scheduled: [ACTIVITY.scheduled[0]] } });
-    expect(screen.getByText(/^Nothing needs you · next daily brief, today /)).toBeInTheDocument();
+  it.each([[10, "today"], [23, "tomorrow"]])("names the next run two hours after %i:00 as %s", (hour, day) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 0, 15, hour));
+      const scheduled = [{ ...ACTIVITY.scheduled[0], next_fire: future(7200) }];
+      mount({ activity: { needs_you: [], running: [ACTIVITY.running[0]], scheduled } });
+      expect(screen.getByText(new RegExp(`^Nothing needs you · next daily brief, ${day} `))).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says only that nothing needs you when no run is upcoming", () => {
