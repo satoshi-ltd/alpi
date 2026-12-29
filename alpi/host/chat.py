@@ -5,7 +5,7 @@ import threading
 import time
 import uuid
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import aclosing, contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -351,9 +351,10 @@ async def _data_chat_send(
             skey = session_key(profile, effective_sid)
         with _active_lock:
             prev = _session_active.get(skey)
-            if prev is not None and prev is not _CLAIMING and prev is not engine:
+            if request_id in _active or (prev is not None and prev is not _CLAIMING and prev is not engine):
                 busy = True
             else:
+                engine.active_profile = profile
                 engine.active_run_id = run_id
                 _active[request_id] = engine
                 _active_runs[(run_profile, run_id)] = engine
@@ -561,7 +562,8 @@ async def _data_chat_send(
                     pass
             await task
         with _active_lock:
-            _active.pop(request_id, None)
+            if _active.get(request_id) is engine:
+                _active.pop(request_id, None)
             _active_runs.pop((run_profile, run_id), None)
             if skey is not None and _session_active.get(skey) in (_CLAIMING, engine):
                 _session_active.pop(skey, None)
@@ -622,7 +624,27 @@ async def _send_mention(
             return
         if resume and rewrite_from_turn is not None:
             _truncate_hydrated_session(engine, rewrite_from_turn)
-        await _run_mention(home, parsed, request_id, send_frame, engine, run_profile)
+        with _active_lock:
+            busy = request_id in _active
+            if not busy:
+                engine.active_profile = run_profile
+                _active[request_id] = engine
+        if busy:
+            await send_frame({"event": "error", "text": "request already running", "code": "busy"})
+            return
+        try:
+            engine.mention_task = asyncio.create_task(
+                _run_mention(home, parsed, request_id, send_frame, engine, run_profile)
+            )
+            await engine.mention_task
+        except asyncio.CancelledError:
+            if asyncio.current_task().cancelling():
+                raise
+            if await _send_live(send_frame, {"event": "interrupted"}):
+                await _send_live(send_frame, {"event": "done", "session_id": engine.session.id})
+        finally:
+            with _active_lock:
+                _active.pop(request_id, None)
 
 
 async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile):
@@ -660,22 +682,26 @@ async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile
         final_payload: dict = {}
         ok = True
         error_text = ""
-        async for frame in alp_mention.execute_stream(
+        stream = alp_mention.execute_stream(
             home, parsed.peer_id, parsed.prompt, source_session=engine.session.id,
-        ):
-            kind = frame.get("kind")
-            if kind == "chunk":
-                delta = str(frame.get("text") or "")
-                if delta:
-                    parts.append(delta)
-                    await emit({"event": "assistant_delta", "text": delta})
-            elif kind == "final":
-                final_payload = frame
-            elif kind == "error":
-                ok = False
-                error_text = str(frame.get("text") or "unknown")
-                break
+        )
+        async with aclosing(stream):
+            async for frame in stream:
+                kind = frame.get("kind")
+                if kind == "chunk":
+                    delta = str(frame.get("text") or "")
+                    if delta:
+                        parts.append(delta)
+                        await emit({"event": "assistant_delta", "text": delta})
+                elif kind == "final":
+                    final_payload = frame
+                    break
+                elif kind == "error":
+                    ok = False
+                    error_text = str(frame.get("text") or "unknown")
+                    break
 
+            engine.mention_task = None
         if ok:
             reply = alp_mention.reply_text(parsed.peer_id, final_payload, parts)
         else:
@@ -865,12 +891,18 @@ async def _data_chat_cancel(
         engine = _active.get(request_id)
     if engine is None:
         return {"cancelled": False}
-    from alpi.host.connection_context import owns_session
+    from alpi.host.connection_context import current, owns_session
+    caller = current()
+    if caller.role != "admin" and caller.profile_scope and engine.active_profile not in caller.profile_scope:
+        return {"cancelled": False}
     if not owns_session(
         getattr(engine.session, "connection_id", "host"),
         getattr(engine.session, "device_id", ""),
     ):
         return {"cancelled": False}
+    if hasattr(engine, "mention_task"):
+        task = engine.mention_task
+        return {"cancelled": task is not None and not task.cancelling() and task.cancel()}
     engine.request_interrupt("cancel-rpc")
     return {"cancelled": True}
 

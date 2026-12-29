@@ -172,6 +172,9 @@ that a mention was saved, check `host.session.read` after `done`. A failed
 local save sends an `error` with `code: "save_failed"` after `reply` and before `done`.
 Keep the answer. After dispatch, a lost socket leaves the peer call running. Reopen the
 conversation to check for the saved turn before retrying. The peer may already have acted.
+To stop waiting, use `host.chat.cancel` with the original `request_id` on a separate connection
+using the same credentials. A successful cancellation interrupts the pending stream. It cannot
+undo remote actions. Once the peer has finished, cancellation returns `cancelled: false`.
 
 The recovery steps below describe regular engine turns.
 

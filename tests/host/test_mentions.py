@@ -39,7 +39,7 @@ async def send(text, sid=None, **options):
         frames.append(frame)
 
     await chat._data_chat_send(dict(profile="default", session_id=sid, text=text,
-                                    request_id=str(id(frames)), **options), None, collect)
+                                    request_id=options.pop("request_id", str(id(frames))), **options), None, collect)
     return frames
 
 
@@ -221,3 +221,93 @@ async def test_lost_socket_before_dispatch_does_not_contact_peer(peer):
     params = {"profile": "default", "request_id": "closed", "text": "@bob next"}
     await chat._data_chat_send(params, None, disconnected)
     assert not calls
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("disconnect", ["before", "after", None])
+async def test_cancel_pending_mention_checks_owner_and_closes_peer(peer, tmp_path, monkeypatch, disconnect):
+    import json
+    from alpi.host import activity, server
+
+    sid = (await send("@bob first"))[-1]["session_id"]
+    waiting, closed = asyncio.Event(), asyncio.Event()
+    frames = []
+
+    async def stream(*args, **kwargs):
+        try:
+            yield {"kind": "chunk", "text": "partial"}
+            waiting.set()
+            await asyncio.Event().wait()
+        finally:
+            closed.set()
+
+    async def collect(frame):
+        if (disconnect == "before" and frame["event"] == "assistant_delta") or (
+            disconnect == "after" and closed.is_set()
+        ):
+            raise BrokenPipeError()
+        frames.append(frame)
+
+    monkeypatch.setattr(mention, "execute_stream", stream)
+    srv = server.Server(tmp_path)
+    chat.register(srv)
+    params = {"profile": "default", "request_id": "stop", "session_id": sid, "text": "@bob wait"}
+    task = asyncio.create_task(chat._data_chat_send(params, srv, collect))
+    cancel = {"request_id": "stop"}
+    try:
+        await asyncio.wait_for(waiting.wait(), 3)
+        for caller in (
+            ConnectionContext("other", "dev", "remote", "member"),
+            ConnectionContext("app", "sibling", "remote", "member", session_scope="device"),
+            ConnectionContext("app", "dev", "remote", "member", profile_scope=("other",)),
+        ):
+            with use(caller):
+                assert await chat._data_chat_cancel({**cancel, "profile": "other"}, srv) == {"cancelled": False}
+        assert not closed.is_set()
+        for text in ("@bob conflict", "ordinary"):
+            duplicate = (await send(text, request_id="stop"))[-1]
+            assert duplicate["code"] == "busy"
+        replies = []
+
+        async def receive(reply):
+            replies.append(reply)
+
+        auth = server.AuthMeta(True, "member", ["default"], "app", "dev", session_scope="device")
+        body = {"id": 2, "method": "host.chat.cancel", "params": cancel}
+        await srv._handle_request(json.dumps(body), receive, require_token=True, authenticated=auth)
+        assert replies[0].get("result") == {"cancelled": True}, replies
+        await asyncio.wait_for(task, 3)
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+    assert closed.is_set()
+    if not disconnect:
+        assert any(f["event"] == "interrupted" for f in frames)
+    assert ("default", "mention:stop") not in activity._runs
+    assert not (await read(sid))["in_flight"]
+    assert await chat._data_chat_cancel(cancel, srv) == {"cancelled": False}
+
+
+@pytest.mark.asyncio
+async def test_stop_after_final_does_not_discard_peer_answer(peer, monkeypatch):
+    closing, release = asyncio.Event(), asyncio.Event()
+
+    async def stream(*args, **kwargs):
+        try:
+            yield {"kind": "final", "text": "finished"}
+        finally:
+            closing.set()
+            await release.wait()
+
+    monkeypatch.setattr(mention, "execute_stream", stream)
+    task = asyncio.create_task(send("@bob hello", request_id="late"))
+    try:
+        await asyncio.wait_for(closing.wait(), 3)
+        result = await chat._data_chat_cancel({"request_id": "late"}, None)
+    finally:
+        release.set()
+        frames = await task
+    assert result == {"cancelled": False}
+    assert frames[-2]["text"] == "finished"
+    assert (await read(frames[-1]["session_id"]))["session"]["turns"][0]["assistant"] == "finished"

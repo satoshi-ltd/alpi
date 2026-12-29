@@ -1205,8 +1205,9 @@ Verb namespaces in current shape:
   without losing the model's reply. A direct `@peer` mention follows a separate path. It
   starts with a peer tool frame, returns its session ID in `reply` and `done`, and does not
   populate this replay stream. Mentions claim the session before loading its history. A competing
-  send gets `busy` and reads report `in_flight`. Mentions apply `rewrite_from_turn` to the local chat only. A direct mention
-  is absent from the `host.chat.cancel` lookup. After the initial tool frame, a socket failure or send timeout
+  send gets `busy` and reads report `in_flight`. Mentions apply `rewrite_from_turn` to the local chat only.
+  `host.chat.cancel` checks the active request's profile and session ownership. For a pending
+  mention it stops the local wait and closes the peer stream. Completed remote actions remain in effect. After the initial tool frame, a socket failure or send timeout
   stops delivery while the daemon finishes the same peer call and saves its answer. On both paths
   `done` confirms stream completion even if saving the final transcript failed.
   On either path a failed final save sends `reply`, a `save_failed` error and `done` in order. Ordinary turns replay the warning too.

@@ -4,6 +4,10 @@ What each alpi version changes for the people who use and run it. This file cove
 [CHANGELOG-archive.md](CHANGELOG-archive.md). The apps have their own: [desktop](desktop/CHANGELOG.md) and
 [mobile](mobile/CHANGELOG.md).
 
+## v0.20.30 — 2026-12-29 — stop waiting for direct peer replies
+
+- Stop now closes a pending direct mention. Losing the connection still lets the request finish. Stopping cannot undo actions the peer already took.
+
 ## v0.20.29 — 2026-12-29 — keep peer answers when the connection drops
 
 - If you lose the connection after a direct mention starts, the daemon finishes the request and saves the answer for you to reopen.

@@ -256,6 +256,7 @@ _SCOPE_FREE_METHODS = frozenset({
     "host.clarification.pending",
     "host.activity.list",
     "host.approval.respond",
+    "host.chat.cancel",  # The handler checks the active request’s profile, never a caller-supplied one.
     "host.connections.register_device",
     "host.connections.add_device",
     "host.connections.pairing_status",

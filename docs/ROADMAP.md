@@ -73,17 +73,6 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-- **HOST.MENTION-CANCEL** — Stop waiting for a direct peer reply
-  `bug · alpi · agent · normal`
-  note: while a fake peer is answering, `host.chat.cancel` returns `cancelled: false` for the
-  active request ID. The mention registers activity but has no entry in the cancellation lookup.
-  accept: hold a fake peer stream open and cancel from the originating client. Close the local
-  stream, clear activity and release the session without claiming remote actions were undone.
-  A different member, a disallowed device or profile and a finished request cannot cancel it.
-  Cover ordinary chat cancellation. Test both arrival orders of socket close and cancellation,
-  since [mobile](../mobile/src/lib/rpc.js) sends the RPC without waiting before it closes.
-  Detaching without a cancellation must let the peer finish.
-
 - **HARN.CACHE-MARKER** — Extend Claude caching to the conversation prefix
   `feature · alpi · agent · normal`
   note: [prompt_cache.py](../alpi/prompt_cache.py) requests an explicit marker only at `messages[0]`.
