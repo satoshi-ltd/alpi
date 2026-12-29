@@ -175,3 +175,49 @@ async def test_edit_plain_message_into_mention(peer, monkeypatch):
     sid = (await send("ordinary"))[-1]["session_id"]
     await send("@bob replacement", sid, rewrite_from_turn=0)
     assert [turn["user"] for turn in (await read(sid))["session"]["turns"]] == ["@bob replacement"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("disconnect", ["assistant_delta", "tool_end", "stall", None])
+async def test_peer_answer_survives_disconnect(peer, tmp_path, monkeypatch, disconnect):
+    from alpi.host import activity
+
+    sid = (await send("@bob first"))[-1]["session_id"]
+    events, calls = [], []
+
+    async def stream(home, peer_id, prompt, **kwargs):
+        calls.append(prompt)
+        yield {"kind": "chunk", "text": "par"}
+        yield {"kind": "final", "text": "complete"}
+
+    async def collect(frame):
+        events.append(frame["event"])
+        if disconnect == frame["event"]:
+            raise BrokenPipeError()
+        if disconnect == "stall" and frame["event"] == "assistant_delta":
+            await asyncio.Event().wait()
+
+    monkeypatch.setattr(mention, "execute_stream", stream)
+    monkeypatch.setattr(chat, "SEND_FRAME_TIMEOUT_SECONDS", 0.1)
+    params = {"profile": "default", "request_id": "drop", "session_id": sid, "text": "@bob next"}
+    await asyncio.wait_for(chat._data_chat_send(params, None, collect), 3)
+    assert calls == ["next"]
+    order = ["tool_start", "assistant_delta", "tool_end", "reply", "done"]
+    assert events == order[:{None: 5, "tool_end": 3}.get(disconnect, 2)]
+    row = await read(sid)
+    assert [turn["assistant"] for turn in row["session"]["turns"]] == ["pong", "complete"]
+    assert not row["in_flight"]
+    assert sessions.session_owner(tmp_path, sid) == ("app", "dev")
+    assert ("default", "mention:drop") not in activity._runs
+
+
+@pytest.mark.asyncio
+async def test_lost_socket_before_dispatch_does_not_contact_peer(peer):
+    calls, _, _ = peer
+
+    async def disconnected(frame):
+        raise BrokenPipeError()
+
+    params = {"profile": "default", "request_id": "closed", "text": "@bob next"}
+    await chat._data_chat_send(params, None, disconnected)
+    assert not calls

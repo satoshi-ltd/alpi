@@ -1206,8 +1206,8 @@ Verb namespaces in current shape:
   starts with a peer tool frame, returns its session ID in `reply` and `done`, and does not
   populate this replay stream. Mentions claim the session before loading its history. A competing
   send gets `busy` and reads report `in_flight`. Mentions apply `rewrite_from_turn` to the local chat only. A direct mention
-  is absent from the `host.chat.cancel` lookup. A failed socket write on a peer delta or
-  `tool_end` exits before the daemon records the turn, even if the peer has replied. On both paths
+  is absent from the `host.chat.cancel` lookup. After the initial tool frame, a socket failure or send timeout
+  stops delivery while the daemon finishes the same peer call and saves its answer. On both paths
   `done` confirms stream completion even if saving the final transcript failed.
   On either path a failed final save sends `reply`, a `save_failed` error and `done` in order. Ordinary turns replay the warning too.
   The phone keeps this answer and its warning even on replay, ignoring records tagged with a different request ID.

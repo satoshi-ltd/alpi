@@ -4,6 +4,10 @@ What each alpi version changes for the people who use and run it. This file cove
 [CHANGELOG-archive.md](CHANGELOG-archive.md). The apps have their own: [desktop](desktop/CHANGELOG.md) and
 [mobile](mobile/CHANGELOG.md).
 
+## v0.20.29 — 2026-12-29 — keep peer answers when the connection drops
+
+- If you lose the connection after a direct mention starts, the daemon finishes the request and saves the answer for you to reopen.
+
 ## v0.20.28 — 2026-12-29 — chat warns when the last save fails
 
 - When a chat answer cannot be saved, you still receive it with a warning. Reconnecting clients can retrieve that warning alongside the answer.

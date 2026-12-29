@@ -73,15 +73,6 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-- **HOST.MENTION-DISCONNECT** — Keep a peer answer when the client disconnects
-  `bug · alpi · agent · high`
-  note: in [host/chat.py](../alpi/host/chat.py), raising `BrokenPipeError` on `tool_end` after
-  a fake peer returns its final answer exits before `log_turn` or `save`. HOST.MENTION-SAVE
-  covers a different failure, when the write itself fails.
-  accept: disconnect on a streamed delta and on `tool_end` in separate tests. Finish the same
-  peer call once and reopen the saved answer under the original ownership. Release activity
-  and any session claim. Keep a connected client's frame order and explicit cancellation intact.
-
 - **HOST.MENTION-CANCEL** — Stop waiting for a direct peer reply
   `bug · alpi · agent · normal`
   note: while a fake peer is answering, `host.chat.cancel` returns `cancelled: false` for the

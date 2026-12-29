@@ -170,7 +170,8 @@ stream. A competing send to the same session gets `busy` while the peer answers.
 `rewrite_from_turn` replaces the local suffix only. The peer keeps its own history. If you need confirmation
 that a mention was saved, check `host.session.read` after `done`. A failed
 local save sends an `error` with `code: "save_failed"` after `reply` and before `done`.
-Keep the answer. The peer may already have acted. Avoid automatic retries.
+Keep the answer. After dispatch, a lost socket leaves the peer call running. Reopen the
+conversation to check for the saved turn before retrying. The peer may already have acted.
 
 The recovery steps below describe regular engine turns.
 

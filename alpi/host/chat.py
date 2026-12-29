@@ -164,6 +164,14 @@ def _unstaged_attachment(home: Path, attachments: Any) -> str | None:
     return None
 
 
+async def _send_live(send_frame, frame: dict[str, Any]) -> bool:
+    try:
+        await asyncio.wait_for(send_frame(frame), timeout=SEND_FRAME_TIMEOUT_SECONDS)
+    except Exception:
+        return False
+    return True
+
+
 async def _data_chat_send(
     params: dict[str, Any],
     server: host_server.Server,
@@ -380,12 +388,7 @@ async def _data_chat_send(
                 )
             except Exception:  # noqa: BLE001
                 pass
-            if not stream_alive:
-                return
-            try:
-                # Bounded so a client that stopped reading cannot pin the session lock.
-                await asyncio.wait_for(send_frame(frame), timeout=SEND_FRAME_TIMEOUT_SECONDS)
-            except Exception:  # noqa: BLE001
+            if stream_alive and not await _send_live(send_frame, frame):
                 stream_alive = False
 
         await emit({
@@ -639,11 +642,19 @@ async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile
         tool_id = f"mention-{parsed.peer_id}-{request_id}"
         args = {"peer_id": parsed.peer_id, "prompt": parsed.prompt}
         started = _time.time()
-        await send_frame({
+        stream_alive = await _send_live(send_frame, {
             "event": "tool_start", "tool_id": tool_id, "name": "peer",
             "preview": f"peer_id={parsed.peer_id}", "args": args,
             "started_at": started,
         })
+
+        if not stream_alive:
+            return
+
+        async def emit(frame):
+            nonlocal stream_alive
+            if stream_alive:
+                stream_alive = await _send_live(send_frame, frame)
 
         parts: list[str] = []
         final_payload: dict = {}
@@ -657,7 +668,7 @@ async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile
                 delta = str(frame.get("text") or "")
                 if delta:
                     parts.append(delta)
-                    await send_frame({"event": "assistant_delta", "text": delta})
+                    await emit({"event": "assistant_delta", "text": delta})
             elif kind == "final":
                 final_payload = frame
             elif kind == "error":
@@ -669,7 +680,7 @@ async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile
             reply = alp_mention.reply_text(parsed.peer_id, final_payload, parts)
         else:
             reply = f"error: {error_text}"
-        await send_frame({
+        await emit({
             "event": "tool_end", "tool_id": tool_id, "name": "peer",
             "ok": ok, "output": _truncate(reply, 4000),
             "duration_s": round(_time.time() - started, 1),
@@ -700,14 +711,14 @@ async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile
         sid = engine.session.id
         failed = save.exception() is not None
         if failed and not parts:
-            await send_frame({"event": "assistant_delta", "text": reply})
-        await send_frame({"event": "reply", "text": reply, "session_id": sid})
+            await emit({"event": "assistant_delta", "text": reply})
+        await emit({"event": "reply", "text": reply, "session_id": sid})
         if failed:
-            await send_frame({
+            await emit({
                 "event": "error", "code": "save_failed",
                 "text": "This turn was not saved locally. Check with the peer before retrying.",
             })
-        await send_frame({"event": "done", "session_id": sid})
+        await emit({"event": "done", "session_id": sid})
     finally:
         activity.end_run(run_profile, run_key)
 
