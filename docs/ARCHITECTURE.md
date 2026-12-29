@@ -1208,7 +1208,10 @@ Verb namespaces in current shape:
   populate this replay stream. Mentions claim the session before loading its history. A competing
   send gets `busy` and reads report `in_flight`. Mentions apply `rewrite_from_turn` to the local chat only.
   `host.chat.cancel` checks the active request's profile and session ownership. For a pending
-  mention it stops the local wait and closes the peer stream. Completed remote actions remain in effect. After the initial tool frame, a socket failure or send timeout
+  mention it stops the local wait and closes the peer stream. The daemon saves the user message
+  and any partial reply with `interrupted: true` before sending `interrupted` and `done`. A new
+  chat also gets `session_start` after saving, before `interrupted`. If saving fails, the daemon
+  sends `save_failed` and `done` without advertising a session ID. Completed remote actions remain in effect. After the initial tool frame, a socket failure or send timeout
   stops delivery while the daemon finishes the same peer call and saves its answer. On both paths
   `done` confirms stream completion even if saving the final transcript failed.
   On either path a failed final save sends `reply`, a `save_failed` error and `done` in order. Ordinary turns replay the warning too.

@@ -84,7 +84,7 @@ stopped turn. On connection errors preserve the request ID and the last
 known session ID. Even `done` only confirms the end of the stream. Check
 `host.session.read { profile, id }` for a stored turn.
 A direct `@peer` mention can start with `tool_start` and return a session ID
-only in `reply` and `done`. It has no engine replay stream. Overlapping sends to that
+in `reply` and `done`. On stopping a new mention, take the ID from `session_start` before `interrupted`. A failed interrupted save returns no ID. It has no engine replay stream. Overlapping sends to that
 session get `busy`. A mention with `rewrite_from_turn` replaces local turns from that index.
 The peer still has its own history. The delegated CLI prints the warning on stderr in plain mode. Keep any reply followed by `save_failed`, including during replay. After a socket loss the daemon continues the peer call. Send `host.chat.cancel` with its `request_id` to stop waiting. The daemon checks the actual profile, connection and device scope. Check the session before retrying.
 

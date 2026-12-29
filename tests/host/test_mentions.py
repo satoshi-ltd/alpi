@@ -341,3 +341,61 @@ async def test_two_connections_can_use_one_request_number(peer, monkeypatch, sec
         release.set()
         frames = await task
     assert any(frame["event"] == "interrupted" for frame in frames)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("resume", [False, True])
+@pytest.mark.parametrize("partial", ["", "part"])
+async def test_stopped_mention_is_saved_before_done(peer, tmp_path, monkeypatch, resume, partial):
+    sid = (await send("@bob first"))[-1]["session_id"] if resume else None
+    entered = asyncio.Event()
+    calls = []
+
+    async def stream(home, peer_id, prompt, **kwargs):
+        calls.append(prompt)
+        if prompt == "wait":
+            if partial:
+                yield {"kind": "chunk", "text": partial}
+            entered.set()
+            await asyncio.Event().wait()
+        yield {"kind": "final", "text": "finished"}
+
+    monkeypatch.setattr(mention, "execute_stream", stream)
+    task = asyncio.create_task(send("@bob wait", sid, request_id="cancel-me"))
+    await asyncio.wait_for(entered.wait(), 3)
+    assert await chat._data_chat_cancel({"request_id": "cancel-me"}, None) == {"cancelled": True}
+    frames = await asyncio.wait_for(task, 3)
+    assert [f["event"] for f in frames[-2:]] == ["interrupted", "done"]
+    saved_id = frames[-1]["session_id"]
+    if resume:
+        assert saved_id == sid
+    else:
+        assert frames[-3] == {"event": "session_start", "session_id": saved_id}
+    turns = (await read(saved_id))["session"]["turns"]
+    assert len(turns) == 1 + resume
+    assert turns[-1]["interrupted"] and turns[-1]["user"] == "@bob wait"
+    assert turns[-1]["assistant"] == partial
+    assert sessions.session_owner(tmp_path, saved_id) == ("app", "dev")
+    assert (await send("@bob next", saved_id))[-1]["session_id"] == saved_id
+    assert calls == ["wait", "next"]
+    assert len((await read(saved_id))["session"]["turns"]) == len(turns) + 1
+
+
+@pytest.mark.asyncio
+async def test_failed_stop_save_never_advertises_missing_session(peer, monkeypatch):
+    from alpi.session import Session
+
+    calls, entered, _ = peer
+
+    def fail(session):
+        raise OSError("/private/path")
+
+    monkeypatch.setattr(Session, "save", fail)
+    task = asyncio.create_task(send("@bob hold", request_id="save-stop"))
+    await asyncio.wait_for(entered.wait(), 3)
+    await chat._data_chat_cancel({"request_id": "save-stop"}, None)
+    frames = await asyncio.wait_for(task, 3)
+    assert any(frame.get("code") == "save_failed" for frame in frames)
+    assert not any(frame.get("session_id") for frame in frames)
+    assert "/private/path" not in str(frames)
+    assert calls == ["hold"]

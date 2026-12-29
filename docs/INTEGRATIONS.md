@@ -168,7 +168,7 @@ A clean socket close before `done` still leaves
 the result unconfirmed. Recover the turn before sending the same request again.
 
 A direct `@peer` message takes a shorter path. It can start with `tool_start`
-and return the session ID only at `reply` and `done`. It has no per-turn replay
+and normally returns the session ID at `reply` and `done`. It has no per-turn replay
 stream. A competing send to the same session gets `busy` while the peer answers. An edit with
 `rewrite_from_turn` replaces the local suffix only. The peer keeps its own history. If you need confirmation
 that a mention was saved, check `host.session.read` after `done`. A failed
@@ -177,7 +177,10 @@ Keep the answer. After dispatch, a lost socket leaves the peer call running. Reo
 conversation to check for the saved turn before retrying. The peer may already have acted.
 To stop waiting, use `host.chat.cancel` with the original `request_id` on a separate connection
 using the same credentials. A successful cancellation interrupts the pending stream. It cannot
-undo remote actions. Once the peer has finished, cancellation returns `cancelled: false`.
+undo remote actions. The saved turn keeps the message and any partial answer with
+`interrupted: true`. For a new chat, keep the `session_id` from `session_start` just before
+`interrupted`. If the interrupted turn cannot be saved, `save_failed` and `done` carry no ID.
+Once the peer has finished, cancellation returns `cancelled: false`.
 
 The recovery steps below describe regular engine turns.
 

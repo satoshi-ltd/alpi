@@ -73,12 +73,6 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-- **HOST.MENTION-INTERRUPTED** — Keep a stopped mention in local history
-  `bug · alpi · agent · high`
-  accept: stopping a pending mention records one interrupted user turn in new and resumed chats.
-  The ID in `done` reopens and accepts a follow-up. Preserve ownership and partial text, report a
-  failed save and never retry the peer or imply its actions were undone.
-
 - **SESSION.LARGE-OPENER** — Keep a large first message in recent chat history
   `bug · alpi · agent · low`
   accept: a transcript above 2 MiB with a first user message above 512 KiB appears as the latest

@@ -4,6 +4,10 @@ What each alpi version changes for the people who use and run it. This file cove
 [CHANGELOG-archive.md](CHANGELOG-archive.md). The apps have their own: [desktop](desktop/CHANGELOG.md) and
 [mobile](mobile/CHANGELOG.md).
 
+## v0.20.32 — 2026-12-29 — keep stopped mentions in history
+
+- Stopping a direct mention preserves your message and any partial answer as interrupted. You can reopen the chat and continue, even from the first message.
+
 ## v0.20.31 — 2026-12-29 — independent chat request IDs
 
 - Two connections can use the same request ID in different chats at once. Stopping one request leaves the other running.

@@ -639,22 +639,53 @@ async def _send_mention(
         if busy:
             await send_frame({"event": "error", "text": "request already running", "code": "busy"})
             return
+        parts: list[str] = []
+        started = time.time()
         try:
             engine.mention_task = asyncio.create_task(
-                _run_mention(home, parsed, request_id, send_frame, engine, run_profile)
+                _run_mention(home, parsed, request_id, send_frame, engine, run_profile, parts, started)
             )
             await engine.mention_task
         except asyncio.CancelledError:
             if asyncio.current_task().cancelling():
                 raise
+            session = engine.session
+            session.log_turn(
+                user=f"@{parsed.peer_id} {parsed.prompt}", assistant="".join(parts),
+                tools=[], started_at=started, interrupted=True,
+            )
+            if not await _save_mention(engine.save_session):
+                if await _send_live(send_frame, {
+                    "event": "error", "code": "save_failed",
+                    "text": "The interrupted turn was not saved. Check with the peer before retrying.",
+                }):
+                    await _send_live(send_frame, {"event": "done"})
+                return
+            if not resume and not await _send_live(send_frame, {"event": "session_start", "session_id": session.id}):
+                return
             if await _send_live(send_frame, {"event": "interrupted"}):
-                await _send_live(send_frame, {"event": "done", "session_id": engine.session.id})
+                await _send_live(send_frame, {"event": "done", "session_id": session.id})
         finally:
             with _active_lock:
                 _active.pop(request_key, None)
 
 
-async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile):
+async def _save_mention(save_session) -> bool:
+    save = asyncio.create_task(asyncio.to_thread(save_session))
+    cancelled = None
+    while not save.done():
+        try:
+            await asyncio.shield(save)
+        except asyncio.CancelledError as exc:
+            cancelled = exc
+        except Exception:
+            break
+    if cancelled is not None:
+        raise cancelled
+    return save.exception() is None
+
+
+async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile, parts, started):
     import time as _time
     from alpi import session as sess
     from alpi.alp import mention as alp_mention
@@ -670,7 +701,6 @@ async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile
     try:
         tool_id = f"mention-{parsed.peer_id}-{request_id}"
         args = {"peer_id": parsed.peer_id, "prompt": parsed.prompt}
-        started = _time.time()
         stream_alive = await _send_live(send_frame, {
             "event": "tool_start", "tool_id": tool_id, "name": "peer",
             "preview": f"peer_id={parsed.peer_id}", "args": args,
@@ -685,7 +715,6 @@ async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile
             if stream_alive:
                 stream_alive = await _send_live(send_frame, frame)
 
-        parts: list[str] = []
         final_payload: dict = {}
         ok = True
         error_text = ""
@@ -729,20 +758,8 @@ async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile
             )],
             started_at=started,
         )
-        save = asyncio.create_task(asyncio.to_thread(engine.session.save))
-        cancelled = None
-        while not save.done():
-            try:
-                await asyncio.shield(save)
-            except asyncio.CancelledError as exc:
-                cancelled = exc
-            except Exception:
-                break
-        if cancelled is not None:
-            raise cancelled
-
+        failed = not await _save_mention(engine.session.save)
         sid = engine.session.id
-        failed = save.exception() is not None
         if failed and not parts:
             await emit({"event": "assistant_delta", "text": reply})
         await emit({"event": "reply", "text": reply, "session_id": sid})
