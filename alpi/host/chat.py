@@ -14,7 +14,7 @@ from alpi.host import server as host_server
 
 
 _active_lock = threading.Lock()
-_active: dict[str, Any] = {}  # request_id -> Engine
+_active: dict[tuple[str, str], Any] = {}  # (connection_id, request_id) -> Engine
 _active_runs: dict[tuple[str, str], Any] = {}  # (profile, run_id) -> Engine
 _session_active: dict[tuple[str, str], Any] = {}  # (profile, session_id) -> Engine
 _session_locks: dict[tuple[str, str], asyncio.Lock] = {}
@@ -22,6 +22,11 @@ _HEARTBEAT_PERIOD_S = 5.0
 _PRE_HEARTBEAT_PERIOD_S = 2.0
 SEND_FRAME_TIMEOUT_SECONDS = 20.0
 _CLAIMING = object()  # placeholder in _session_active while an existing session's turn is being prepared
+
+
+def _request_key(request_id: str) -> tuple[str, str]:
+    from alpi.host.connection_context import current
+    return current().connection_id, request_id
 
 
 def session_key(profile: str, session_id: str) -> tuple[str, str]:
@@ -265,14 +270,16 @@ async def _data_chat_send(
         _check_id(session_id, "session_id")
 
     from alpi import _timing
-    _timing.mark(request_id, "received")
+    request_key = _request_key(request_id)
+    run_id = uuid.uuid4().hex
+    _timing.mark(run_id, "received")
 
     def _prepare():
         import alpi.cli as cli_mod
         import alpi.engine as engine_mod
         from alpi import config as cfg_mod
 
-        _timing.set_current(request_id)
+        _timing.set_current(run_id)
         try:
             cfg = cfg_mod.load(home)
             if isinstance(model_override, str) and model_override:
@@ -301,14 +308,13 @@ async def _data_chat_send(
             else:
                 _session_active[skey] = _CLAIMING
     if busy:
-        _timing.done(request_id)
+        _timing.done(run_id)
         await send_frame({"event": "error", "text": "session already has a running turn", "code": "busy"})
         return
 
     engine = None
     cfg = None
     persisted_sid = ""
-    run_id = uuid.uuid4().hex
     session_lock: asyncio.Lock | None = None
     task = None
     heartbeat_task: asyncio.Task | None = None
@@ -338,7 +344,7 @@ async def _data_chat_send(
         except (asyncio.CancelledError, Exception):  # noqa: BLE001
             pass
         pre_hb_task = None
-        _timing.mark(request_id, "prepared")
+        _timing.mark(run_id, "prepared")
 
         if engine is None:
             await send_frame({"event": "error", "text": f"session not found: {session_id}"})
@@ -351,12 +357,12 @@ async def _data_chat_send(
             skey = session_key(profile, effective_sid)
         with _active_lock:
             prev = _session_active.get(skey)
-            if request_id in _active or (prev is not None and prev is not _CLAIMING and prev is not engine):
+            if request_key in _active or (prev is not None and prev is not _CLAIMING and prev is not engine):
                 busy = True
             else:
                 engine.active_profile = profile
                 engine.active_run_id = run_id
-                _active[request_id] = engine
+                _active[request_key] = engine
                 _active_runs[(run_profile, run_id)] = engine
                 _session_active[skey] = engine
         if busy:
@@ -435,7 +441,7 @@ async def _data_chat_send(
 
         task = workers.submit("turn", run_engine)
         heartbeat_task = loop.create_task(_heartbeat_loop())
-        _timing.mark(request_id, "stream_open")
+        _timing.mark(run_id, "stream_open")
 
         first_signal = False
         tool_started: dict[str, float] = {}
@@ -446,7 +452,7 @@ async def _data_chat_send(
                 break
             ev: AgentEvent = item
             if not first_signal and ev.kind in ("reasoning_delta", "assistant_delta", "tool_start"):
-                _timing.mark(request_id, "first_delta")
+                _timing.mark(run_id, "first_delta")
                 first_signal = True
             if ev.kind in ("tool_start", "assistant_delta"):
                 tool_call_announced = False
@@ -562,14 +568,14 @@ async def _data_chat_send(
                     pass
             await task
         with _active_lock:
-            if _active.get(request_id) is engine:
-                _active.pop(request_id, None)
+            if _active.get(request_key) is engine:
+                _active.pop(request_key, None)
             _active_runs.pop((run_profile, run_id), None)
             if skey is not None and _session_active.get(skey) in (_CLAIMING, engine):
                 _session_active.pop(skey, None)
         if lock_acquired and session_lock is not None:
             session_lock.release()
-        _timing.done(request_id)
+        _timing.done(run_id)
 
 
 def _close_crashed_turn(engine: Any, profile: str) -> None:
@@ -624,11 +630,12 @@ async def _send_mention(
             return
         if resume and rewrite_from_turn is not None:
             _truncate_hydrated_session(engine, rewrite_from_turn)
+        request_key = _request_key(request_id)
         with _active_lock:
-            busy = request_id in _active
+            busy = request_key in _active
             if not busy:
                 engine.active_profile = run_profile
-                _active[request_id] = engine
+                _active[request_key] = engine
         if busy:
             await send_frame({"event": "error", "text": "request already running", "code": "busy"})
             return
@@ -644,7 +651,7 @@ async def _send_mention(
                 await _send_live(send_frame, {"event": "done", "session_id": engine.session.id})
         finally:
             with _active_lock:
-                _active.pop(request_id, None)
+                _active.pop(request_key, None)
 
 
 async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile):
@@ -653,7 +660,7 @@ async def _run_mention(home, parsed, request_id, send_frame, engine, run_profile
     from alpi.alp import mention as alp_mention
     from alpi.engine import _result_for_log
     from alpi.host import activity
-    run_key = f"mention:{request_id}"
+    run_key = f"mention:{engine.session.id}"
     activity.start_run(
         run_profile, run_key, session_id=engine.session.id,
         title=activity.title_of(f"@{parsed.peer_id} {parsed.prompt}"), source="peer",
@@ -776,7 +783,7 @@ def _running_request(key: tuple[str, str]) -> tuple[bool, str]:
         holder = _session_active.get(key)
         if holder is None:
             return False, ""
-        for request_id, engine in _active.items():
+        for (_, request_id), engine in _active.items():
             if engine is holder:
                 return True, request_id
     return True, ""
@@ -888,7 +895,7 @@ async def _data_chat_cancel(
     if not request_id:
         return {"cancelled": False}
     with _active_lock:
-        engine = _active.get(request_id)
+        engine = _active.get(_request_key(request_id))
     if engine is None:
         return {"cancelled": False}
     from alpi.host.connection_context import current, owns_session

@@ -57,7 +57,7 @@ Request `params`: `auth_token`, `profile`, `text` (or `attachments`),
 `request_id` (required, non-empty), optional `session_id`, `model` (admin
 connections only; a member's override is answered with an `error` frame,
 `code: forbidden`, and the turn does not start), `attachments`. The top-level JSON-RPC `id` is echoed on every frame —
-demux on it; set it equal to `request_id`. For file input, stage with
+demux on it. Use a fresh UUID for both IDs. Separate authenticated connections may reuse a number. Sockets sharing credentials must avoid simultaneous reuse. For file input, stage with
 `host.attachments.stage` and pass the returned metadata as
 `params.attachments`.
 

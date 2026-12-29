@@ -1654,3 +1654,52 @@ async def test_final_chat_save_warning(monkeypatch, tmp_path, early, fail_final)
         assert [f["text"] for f in stream if f["event"] == "reply"] == ["answer"]
         errors = [f["code"] for f in stream if f["event"] == "error"]
         assert errors == (["save_failed"] if fail_final else [])
+
+
+@pytest.mark.asyncio
+async def test_numeric_request_ids_are_local_to_each_connection(tmp_path, monkeypatch):
+    import threading
+    from alpi import home
+    from alpi.engine import Engine, AgentEvent
+    from alpi.host import chat
+    from alpi.host.connection_context import ConnectionContext, use
+
+    monkeypatch.setattr(home, "_ROOT", tmp_path)
+    started = {name: threading.Event() for name in ("left", "right")}
+    release = threading.Event()
+    stopped = []
+
+    def run(engine, text, emit, **kwargs):
+        started[text].set()
+        assert release.wait(5)
+        engine.session.log_turn(user=text, assistant=text, tools=[])
+        emit(AgentEvent(kind="assistant_done", text=text, final=True))
+
+    def stop(engine, reason):
+        stopped.append(engine.session.connection_id)
+
+    monkeypatch.setattr(Engine, "run_turn", run)
+    monkeypatch.setattr(Engine, "request_interrupt", stop)
+
+    async def send(name):
+        frames = []
+
+        async def collect(frame):
+            frames.append(frame)
+
+        with use(ConnectionContext(name, "device", "remote", "member")):
+            await chat._data_chat_send({"profile": "default", "text": name, "request_id": 1}, None, collect)
+        return frames
+
+    tasks = [asyncio.create_task(send(name)) for name in started]
+    try:
+        for event in started.values():
+            assert await asyncio.to_thread(event.wait, 3)
+        with use(ConnectionContext("right", "device", "remote", "member")):
+            assert await chat._data_chat_cancel({"request_id": 1}, None) == {"cancelled": True}
+        assert stopped == ["right"]
+    finally:
+        release.set()
+        streams = await asyncio.gather(*tasks)
+    assert [stream[-2]["text"] for stream in streams] == ["left", "right"]
+    assert streams[0][-1]["session_id"] != streams[1][-1]["session_id"]

@@ -4,6 +4,10 @@ What each alpi version changes for the people who use and run it. This file cove
 [CHANGELOG-archive.md](CHANGELOG-archive.md). The apps have their own: [desktop](desktop/CHANGELOG.md) and
 [mobile](mobile/CHANGELOG.md).
 
+## v0.20.31 — 2026-12-29 — independent chat request IDs
+
+- Two connections can use the same request ID in different chats at once. Stopping one request leaves the other running.
+
 ## v0.20.30 — 2026-12-29 — stop waiting for direct peer replies
 
 - Stop now closes a pending direct mention. Losing the connection still lets the request finish. Stopping cannot undo actions the peer already took.

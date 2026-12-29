@@ -117,7 +117,10 @@ One WebSocket message is one JSON object. Every request carries
 `auth_token` in `params`. There are two ids and they should match:
 the top-level JSON-RPC `id` (the daemon echoes it on every frame, so you
 can demux) and `params.request_id` (the turn identity used by cancel and
-backfill). `request_id` must be a non-empty value.
+backfill). Use a fresh non-empty string per turn, such as a UUID. Separate
+authenticated connections can reuse the same number. Clients sharing one
+connection must use distinct IDs for simultaneous turns, even on separate
+WebSockets. Cancellation looks up the ID in that connection.
 
 `host.chat.send` is a **streaming** method — it answers with a sequence
 of frames, not one reply. There is no non-streaming chat method.
@@ -125,9 +128,9 @@ of frames, not one reply. There is no non-streaming chat method.
 Request:
 
 ```json
-{ "id": 1, "method": "host.chat.send",
+{ "id": "deploy-status-42", "method": "host.chat.send",
   "params": { "auth_token": "<TOKEN>", "profile": "abby",
-              "text": "status of the deploy?", "request_id": 1,
+              "text": "status of the deploy?", "request_id": "deploy-status-42",
               "session_id": "<optional, to continue a conversation>" } }
 ```
 
@@ -188,8 +191,8 @@ fills in nor can change: who is asking, which level they may see, a hotel, a
 language. Your server decides them; nobody has to write them in the text.
 
 ```json
-{ "id": 1, "method": "host.chat.send",
-  "params": { "auth_token": "<TOKEN>", "profile": "abby", "request_id": 1,
+{ "id": "refunds-17", "method": "host.chat.send",
+  "params": { "auth_token": "<TOKEN>", "profile": "abby", "request_id": "refunds-17",
               "text": "how do refunds work?",
               "variables": { "level": "client", "domains": ["payments", "bookings"] } } }
 ```

@@ -51,14 +51,14 @@ def _run(monkeypatch, home: Path, session_id: str, request_id: str) -> object:
     monkeypatch.setattr(data_chat, "_resolve_home", lambda profile: home)
     engine = object()
     with data_chat._active_lock:
-        data_chat._active[request_id] = engine
+        data_chat._active[("host", request_id)] = engine
         data_chat._session_active[data_chat.session_key("default", session_id)] = engine
     return engine
 
 
 def _finish(session_id: str, request_id: str) -> None:
     with data_chat._active_lock:
-        data_chat._active.pop(request_id, None)
+        data_chat._active.pop(("host", request_id), None)
         data_chat._session_active.pop(data_chat.session_key("default", session_id), None)
 
 

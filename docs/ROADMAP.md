@@ -1,6 +1,6 @@
 # alpi roadmap
 
-Updated 2026-12-28. Current versions live in the changelogs. The Queue runs top to bottom; the creator
+Updated 2026-12-29. Current versions live in the changelogs. The Queue runs top to bottom; the creator
 approves the next tasks from Proposed.
 
 This is the task pool. [ARCHITECTURE.md](ARCHITECTURE.md) owns current state and
@@ -72,6 +72,17 @@ defect, so a helper is extracted only when it removes evidenced duplication.
   belong in Needs creator.
 
 ## Queue
+
+- **HOST.MENTION-INTERRUPTED** — Keep a stopped mention in local history
+  `bug · alpi · agent · high`
+  accept: stopping a pending mention records one interrupted user turn in new and resumed chats.
+  The ID in `done` reopens and accepts a follow-up. Preserve ownership and partial text, report a
+  failed save and never retry the peer or imply its actions were undone.
+
+- **SESSION.LARGE-OPENER** — Keep a large first message in recent chat history
+  `bug · alpi · agent · low`
+  accept: a transcript above 2 MiB with a first user message above 512 KiB appears as the latest
+  chat on cold and warm listings. Preserve bounded previews and skip empty and internal records.
 
 - **HARN.CACHE-MARKER** — Extend Claude caching to the conversation prefix
   `feature · alpi · agent · normal`

@@ -208,7 +208,7 @@ async def test_peer_answer_survives_disconnect(peer, tmp_path, monkeypatch, disc
     assert [turn["assistant"] for turn in row["session"]["turns"]] == ["pong", "complete"]
     assert not row["in_flight"]
     assert sessions.session_owner(tmp_path, sid) == ("app", "dev")
-    assert ("default", "mention:drop") not in activity._runs
+    assert ("default", f"mention:{sid}") not in activity._runs
 
 
 @pytest.mark.asyncio
@@ -284,7 +284,7 @@ async def test_cancel_pending_mention_checks_owner_and_closes_peer(peer, tmp_pat
     assert closed.is_set()
     if not disconnect:
         assert any(f["event"] == "interrupted" for f in frames)
-    assert ("default", "mention:stop") not in activity._runs
+    assert ("default", f"mention:{sid}") not in activity._runs
     assert not (await read(sid))["in_flight"]
     assert await chat._data_chat_cancel(cancel, srv) == {"cancelled": False}
 
@@ -311,3 +311,33 @@ async def test_stop_after_final_does_not_discard_peer_answer(peer, monkeypatch):
     assert result == {"cancelled": False}
     assert frames[-2]["text"] == "finished"
     assert (await read(frames[-1]["session_id"]))["session"]["turns"][0]["assistant"] == "finished"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("second", ["ordinary", "@bob other"])
+async def test_two_connections_can_use_one_request_number(peer, monkeypatch, second):
+    from alpi.engine import Engine, AgentEvent
+    from alpi.host import activity
+
+    _, entered, release = peer
+    other = ConnectionContext("other", "dev2", "remote", "member")
+
+    def run(engine, text, emit, **kwargs):
+        engine.session.log_turn(user=text, assistant="answer", tools=[])
+        emit(AgentEvent(kind="assistant_done", text="answer", final=True))
+
+    monkeypatch.setattr(Engine, "run_turn", run)
+    task = asyncio.create_task(send("@bob hold", request_id=1))
+    try:
+        await asyncio.wait_for(entered.wait(), 3)
+        with use(other):
+            result = await send(second, request_id=1)
+            assert result[-1]["event"] == "done", result
+            assert (await read(result[-1]["session_id"]))["session"]["turns"][0]["user"] == second
+            assert await chat._data_chat_cancel({"request_id": 1}, None) == {"cancelled": False}
+        assert any(row["connection_id"] == "app" for row in activity._runs.values())
+        assert await chat._data_chat_cancel({"request_id": 1}, None) == {"cancelled": True}
+    finally:
+        release.set()
+        frames = await task
+    assert any(frame["event"] == "interrupted" for frame in frames)

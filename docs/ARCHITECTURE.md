@@ -1196,7 +1196,8 @@ Verb namespaces in current shape:
 - **`host.chat.send`** (stream), **`host.chat.cancel`**,
   **`host.chat.events_since`** — run an engine turn for a profile,
   stream tool / reasoning / assistant events back; cancel via a
-  separate connection that targets the in-flight `request_id`. During engine setup a client can
+  separate socket using the same authenticated connection. The active key is
+  `(connection_id, request_id)`. Session exclusion is independent of request IDs. During engine setup a client can
   get `preparing` and a heartbeat every two seconds before `session_start`. From `session_start`
   the daemon writes replay frames to a per-turn JSONL sidecar under
   `sessions/_events_<session_id>.jsonl`; `events_since(profile,

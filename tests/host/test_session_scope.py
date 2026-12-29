@@ -131,7 +131,7 @@ async def test_device_scope_blocks_cancelling_a_sibling_turn(root: Path, monkeyp
             self.reason = reason
 
     engine = FakeEngine()
-    monkeypatch.setitem(chat._active, "req-a", engine)
+    monkeypatch.setitem(chat._active, ("conn", "req-a"), engine)
     server = Server(root)
     with use(_ctx("dev_b")):
         assert await chat._data_chat_cancel({"request_id": "req-a"}, server) == {"cancelled": False}
