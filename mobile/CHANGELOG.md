@@ -4,6 +4,11 @@ What each version of the mobile app changes for the people who use it. This file
 [CHANGELOG-archive.md](CHANGELOG-archive.md). Each entry ends with the alpi version it needs; alpi has its own
 [changelog](../CHANGELOG.md).
 
+## v0.10.41 — 2026-12-30 — readable chat details on small screens
+
+- Tap the profile name to read long model names, context and daily spending in full. Details scroll in landscape and with larger text.
+- Needs alpi ≥ 0.20.28.
+
 ## v0.10.40 — 2026-12-29 — keep save warnings after reconnecting
 
 - A recovered chat keeps the answer and its save warning visible. A replay belonging to another request cannot replace it.

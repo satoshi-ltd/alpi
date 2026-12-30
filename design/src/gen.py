@@ -463,9 +463,12 @@ def m_confirm_dialog(title, body, confirm, typed="", tone="danger", ready=False,
             f'<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px">{m_button(confirm, "danger" if danger else "primary", "lg", disabled=not ok).replace("border-radius: 999px", "border-radius: 999px; width: 100%")}{m_button(alternate, "secondary", "lg").replace("border-radius: 999px", "border-radius: 999px; width: 100%") if alternate else ""}{m_button(cancel, "ghost", "lg").replace("border-radius: 999px", "border-radius: 999px; width: 100%")}</div></div>')
 
 
-def meter(value, tail, pct, color=DOC_ACCENT, percent=True):
-    p = f'<span style="font-family: {MONO}; font-size: 12px; color: #6b6b6b">{round(pct * 100)}%</span>' if percent else ""
-    return f"""<span style="display: inline-flex; align-items: center; gap: 8px"><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #454545">{value}<span style="color: #6b6b6b">{tail}</span></span><span role="progressbar" aria-label="{value}{tail}" style="width: 56px; height: 5px; border-radius: 999px; background: rgba(20,20,20,0.14); overflow: hidden; display: inline-block"><span style="display: block; width: {pct * 100}%; height: 100%; background: {color}"></span></span>{p}</span>"""
+def meter(value, tail, pct, color=DOC_ACCENT, percent=True, label="", detail_size=None):
+    size = detail_size or 12
+    p = f'<span style="font-family: {MONO}; font-size: {size}px; color: #6b6b6b">{round(pct * 100)}%</span>' if percent else ""
+    track = "flex: 1; min-width: 24px" if detail_size else "width: 56px"
+    value_attr = f' aria-valuenow="{round(pct * 100)}"' if label else ""
+    return f"""<span style="display: inline-flex; align-items: center; gap: 8px"><span style="font-family: {MONO}; font-size: {size}px; color: #454545">{value}<span style="color: #6b6b6b">{tail}</span></span><span role="progressbar" aria-label="{label or value + tail}"{value_attr} style="{track}; height: 5px; border-radius: 999px; background: rgba(20,20,20,0.14); overflow: hidden; display: inline-block"><span style="display: block; width: {pct * 100}%; height: 100%; background: {color}"></span></span>{p}</span>"""
 
 
 DAYS = [("W", 0.22, 0.02), ("T", 0.30, 0.02), ("F", 0.10, 0.01), ("S", 0.24, 0.02), ("S", 0.78, 0.05), ("M", 0.14, 0.01),
@@ -676,24 +679,41 @@ def m_sidebar(h, selected="doc", badge="1", conn_selected=False, wg_selected=Fal
 </div>"""
 
 
-def m_chat_details():
-    row = lambda label, body: (f'<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px">'
-                               f'<span style="flex-shrink: 0; font-size: 15px; font-weight: 500; color: #454545; white-space: nowrap">{label}</span>{body}</div>')
-    value = lambda text: f'<span style="min-width: 0; font-family: {MONO}; font-size: 12px; color: #454545; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{text}</span>'
-    return (f'<div role="dialog" aria-label="doc details" style="position: absolute; z-index: 3; left: 15px; top: 100px; width: 360px; box-sizing: border-box; padding: 12px 20px 16px; border-radius: {R_SURFACE}px; background: #ffffff; {FLOAT_EDGE}; display: flex; flex-direction: column; gap: 4px">'
-            f'{row("Model", value("deepseek-v4.1-flash"))}{row("Provider", value("OpenRouter"))}{row("Context", meter("36K", "/1.0M", 0.04))}{row("Cost today", meter("$0.07", "/$1.00", 0.07))}</div>')
+def m_chat_details(long=False, large=False):
+    size, mono = (20, 15) if large else (15, 12)
+    if long:
+        model, provider = "studio-archive-instruct-32b-q4_k_m-2026-09-10", "Ollama"
+        context, cost = ("123K", "/128K", 0.96), ("$82.15", "/$100.00", 0.8215)
+    else:
+        model, provider = "deepseek-v4.1-flash", "OpenRouter"
+        context, cost = ("36K", "/1.0M", 0.04), ("$0.07", "/$1.00", 0.07)
+
+    def row(label, body, inline=False):
+        layout = ("flex-wrap: wrap; align-content: center; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px" if inline else
+                  "flex-direction: column; gap: 8px; padding: 8px 0")
+        return (f'<div style="display: flex; {layout}"><span style="flex-shrink: 0; font-size: {size}px; font-weight: 500; '
+                f'color: #454545">{label}</span>{body}</div>')
+
+    value = lambda text: f'<span style="font-family: {MONO}; font-size: {mono}px; color: #454545">{text}</span>'
+    return (f'<div role="dialog" aria-label="doc details" style="max-width: 360px; box-sizing: border-box; padding: 12px 16px 16px; '
+            f'border-radius: {R_SURFACE}px; background: var(--bg-elev, #ffffff); {FLOAT_EDGE}; overflow-wrap: anywhere; overflow-y: auto">'
+            f'{row("Model", value(model))}{row("Provider", value(provider), inline=True)}'
+            f'{row("Context", meter(*context, label="Context window", detail_size=mono))}'
+            f'{row("Cost today", meter(*cost, label="Daily budget", detail_size=mono))}</div>')
 
 
-def m_chat_header(title, accent, meta_html, two_pane=False, back=True, meta_items=None, details_open=False):
+def m_chat_header(title, accent, meta_items=(), two_pane=False, back=True, details_open=False):
     from brand_boards import app_name
-    fade = '<div style="position: absolute; left: 0; right: 0; top: 100%; height: 16px; background: linear-gradient(#ffffff, transparent); pointer-events: none"></div>'
     more = f'<button aria-label="More" class="m-chrome">{mi("more", 20, "#141414")}</button>'
-    if two_pane:
-        return (f'<div style="position: relative; z-index: 2; height: 56px; flex-shrink: 0; display: flex; align-items: center; padding: 0 12px 0 14px; background: #ffffff">'
-                f'<span style="display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px 0 6px; border-radius: 999px">{identity_glyph(title, accent, 28)}{app_name(title, 20, accent, "#ffffff")}{mi("chev-d", 16, "#6b6b6b")}</span>'
-                f'<span style="flex: 1"></span><button aria-label="Sessions" class="m-chrome">{mi("history", 20, "#454545")}</button>{more}{fade}</div>')
     sessions = f'<button aria-label="Sessions" class="m-chrome">{mi("history", 20, "#454545")}</button>'
-    return m_phone_header(identity_glyph(title, accent, 40), app_name(title, 16, accent, "#f2f2f2"), sessions + more, f"{title}, profile details", back, m_chat_details() if details_open else "", details_open)
+    if two_pane:
+        sep = '<span style="flex: none; width: 1px; height: 10px; background: rgba(20,20,20,0.14)"></span>'
+        return (f'<div style="flex: none; padding: 8px 16px; background: #ffffff">'
+                f'<div style="display: flex; align-items: center; gap: 12px">{identity_glyph(title, accent, 28)}'
+                f'<span style="flex: 1">{app_name(title, 20, accent, "#ffffff")}</span><div style="display: flex">{sessions}{more}</div></div>'
+                f'<div style="display: flex; align-items: center; gap: 16px; white-space: nowrap; overflow-x: auto; scrollbar-width: none">{sep.join(meta_items)}</div></div>')
+    popover = f'<div style="position: absolute; z-index: 3; top: 86px; width: 360px; max-width: calc(100% - 16px)">{m_chat_details()}</div>' if details_open else ""
+    return m_phone_header(identity_glyph(title, accent, 40), app_name(title, 16, accent, "#f2f2f2"), sessions + more, f"{title}, profile details", back, popover, details_open)
 
 
 def m_phone_header(mark_html, name_html, actions_html, label, back=True, popover="", open_=False, pill_extra="", compact=False, side=88):
@@ -730,7 +750,7 @@ def m_composer(name="doc"):
 
 def phone_chat():
     body = f"""<div style="display: flex; flex-direction: column; height: 100%">
-{m_chat_header("doc", DOC_ACCENT, "")}
+{m_chat_header("doc", DOC_ACCENT)}
 {m_thread(DOC_ACCENT)}
 {m_composer()}
 </div>
@@ -740,7 +760,7 @@ def phone_chat():
 
 def phone_chat_details():
     body = f"""<div style="display: flex; flex-direction: column; height: 100%">
-{m_chat_header("doc", DOC_ACCENT, "", details_open=True)}
+{m_chat_header("doc", DOC_ACCENT, details_open=True)}
 {m_thread(DOC_ACCENT)}
 {m_composer()}
 </div>
@@ -749,14 +769,12 @@ def phone_chat_details():
 
 
 def fold_chat():
-    meta = (f'<span style="font-family: {MONO}; font-size: 12px; color: #454545">deepseek-v4.1-flash</span>'
-            f'{meter("24K", "/1.0M", 0.024)}{meter("$0.00", "/$1.00", 0)}')
-    items = [f'<span style="font-family: {MONO}; font-size: 12px; color: #454545">deepseek-v4.1-flash</span>',
-             meter("24K", "/1.0M", 0.024), meter("$0.00", "/$1.00", 0)]
+    items = [f'<span style="font-family: {MONO}; font-size: 13px; color: #454545">deepseek-v4.1-flash</span>',
+             meter("24K", "/1.0M", 0.024, label="Context window"), meter("$0.00", "/$1.00", 0, label="Daily budget")]
     body = f"""<div style="display: flex; height: 100%">
 {m_sidebar(884)}
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: #ffffff">
-{m_chat_header("doc", DOC_ACCENT, meta, two_pane=True, back=False, meta_items=items)}
+{m_chat_header("doc", DOC_ACCENT, items, two_pane=True, back=False)}
 <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; max-width: 720px; width: 100%; align-self: center; box-sizing: border-box">{m_thread(DOC_ACCENT, pane=True)}</div>
 <div style="max-width: 720px; width: 100%; align-self: center; box-sizing: border-box">{m_composer()}</div>
 </div>

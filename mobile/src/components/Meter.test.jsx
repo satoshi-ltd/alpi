@@ -71,6 +71,19 @@ describe('clampFraction', () => {
 });
 
 describe('Meter fill', () => {
+  it('lets long amounts wrap before squeezing the track or percentage, only in details', () => {
+    const meter = <Meter label="Daily budget" value="$1234567.89" tail="/$2000000.00" pct={0.62} />;
+    const { rerender } = render(meter);
+    const style = (node) => JSON.parse(node.getAttribute('data-style'));
+    expect(style(track()).width).toBe(56);
+    rerender(React.cloneElement(meter, { stretch: true }));
+    expect(style(screen.getByText('$1234567.89')).flexShrink).toBe(1);
+    expect(style(track()).minWidth).toBeGreaterThan(0);
+    expect(style(track()).flex).toBe(1);
+    expect(style(screen.getByText('62%')).flexShrink).toBeFalsy();
+    expect(track().getAttribute('aria-valuenow')).toBe('62');
+  });
+
   it('draws the bar proportional to the fraction', () => {
     render(<Meter label="Context window" value="12K" tail="/200K" pct={0.06} color="#abc123" />);
     expect(fillStyle().width).toBe('6%');

@@ -76,7 +76,7 @@
    "x": 1360,
    "y": 10660,
    "w": 1280,
-   "h": 3230,
+   "h": 3680,
    "title": "Mobile \u00b7 conversation",
    "page": "system"
   },
@@ -735,6 +735,54 @@
    "h": 590,
    "title": "Brand \u00b7 gate",
    "page": "brand"
+  },
+  "Proposals-DESK.STREAM-POSITION.dc.html": {
+   "x": 0,
+   "y": 240,
+   "w": 1280,
+   "h": 1020,
+   "title": "Proposals \u00b7 desk.stream-position \u00b7 keep the same columns in view as the answer grows",
+   "page": "proposals"
+  },
+  "Proposals-DESK.AUDIT-FIT.dc.html": {
+   "x": 0,
+   "y": 1500,
+   "w": 1280,
+   "h": 1375,
+   "title": "Proposals \u00b7 desk.audit-fit \u00b7 keep audit log within reach and show how each action ended",
+   "page": "proposals"
+  },
+  "Proposals-FOLD.READER-WIDTH.dc.html": {
+   "x": 0,
+   "y": 3115,
+   "w": 1280,
+   "h": 1920,
+   "title": "Proposals \u00b7 fold.reader-width \u00b7 wait for room before splitting the view",
+   "page": "proposals"
+  },
+  "Proposals-WG.LIST-FIT.dc.html": {
+   "x": 0,
+   "y": 5275,
+   "w": 1280,
+   "h": 1455,
+   "title": "Proposals \u00b7 wg.list-fit \u00b7 keep every filter count and the last update in view",
+   "page": "proposals"
+  },
+  "Proposals-CHAT.WORK-FIT.dc.html": {
+   "x": 0,
+   "y": 6970,
+   "w": 1280,
+   "h": 905,
+   "title": "Proposals \u00b7 chat.work-fit \u00b7 keep failures and the step count together",
+   "page": "proposals"
+  },
+  "Proposals-CHAT.COPY-REPLY.dc.html": {
+   "x": 0,
+   "y": 8115,
+   "w": 1280,
+   "h": 1025,
+   "title": "Proposals \u00b7 chat.copy-reply \u00b7 put copy answer next to the warning",
+   "page": "proposals"
   }
  },
  "order": [
@@ -825,7 +873,13 @@
   "Brand-Motion.dc.html",
   "Brand-Names.dc.html",
   "Brand-Workgroups.dc.html",
-  "Brand-Gate.dc.html"
+  "Brand-Gate.dc.html",
+  "Proposals-DESK.STREAM-POSITION.dc.html",
+  "Proposals-DESK.AUDIT-FIT.dc.html",
+  "Proposals-FOLD.READER-WIDTH.dc.html",
+  "Proposals-WG.LIST-FIT.dc.html",
+  "Proposals-CHAT.WORK-FIT.dc.html",
+  "Proposals-CHAT.COPY-REPLY.dc.html"
  ],
  "notes": {
   "s-Foundations": {
@@ -1211,6 +1265,54 @@
    "kind": "title1",
    "maxW": 2600,
    "page": "brand"
+  },
+  "p-DESK.STREAM-POSITION \u00b7 Keep the same columns in view as the answer grows": {
+   "x": 0,
+   "y": 17,
+   "text": "DESK.STREAM-POSITION \u00b7 Keep the same columns in view as the answer grows",
+   "kind": "title1",
+   "maxW": 2600,
+   "page": "proposals"
+  },
+  "p-DESK.AUDIT-FIT \u00b7 Keep Audit log within reach and show how each action ended": {
+   "x": 0,
+   "y": 1277,
+   "text": "DESK.AUDIT-FIT \u00b7 Keep Audit log within reach and show how each action ended",
+   "kind": "title1",
+   "maxW": 2600,
+   "page": "proposals"
+  },
+  "p-FOLD.READER-WIDTH \u00b7 Wait for room before splitting the view": {
+   "x": 0,
+   "y": 2892,
+   "text": "FOLD.READER-WIDTH \u00b7 Wait for room before splitting the view",
+   "kind": "title1",
+   "maxW": 2600,
+   "page": "proposals"
+  },
+  "p-WG.LIST-FIT \u00b7 Keep every filter count and the last update in view": {
+   "x": 0,
+   "y": 5052,
+   "text": "WG.LIST-FIT \u00b7 Keep every filter count and the last update in view",
+   "kind": "title1",
+   "maxW": 2600,
+   "page": "proposals"
+  },
+  "p-CHAT.WORK-FIT \u00b7 Keep failures and the step count together": {
+   "x": 0,
+   "y": 6747,
+   "text": "CHAT.WORK-FIT \u00b7 Keep failures and the step count together",
+   "kind": "title1",
+   "maxW": 2600,
+   "page": "proposals"
+  },
+  "p-CHAT.COPY-REPLY \u00b7 Put Copy answer next to the warning": {
+   "x": 0,
+   "y": 7892,
+   "text": "CHAT.COPY-REPLY \u00b7 Put Copy answer next to the warning",
+   "kind": "title1",
+   "maxW": 2600,
+   "page": "proposals"
   }
  },
  "designSystems": []

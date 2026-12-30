@@ -2660,11 +2660,12 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   most recent of the rest and ends in an All workgroups row with the full count; with five or fewer, or a search, it lists them all
   in roster order. All workgroups opens `/workgroups`, a page the fold's detail pane holds like Activity: search, the four desktop filters as a
   `Segmented` with the whole set's count on each (a zero segment disabled unless on), and in All the rows under Needs you, To fix, Working,
-  Queued, Idle and Paused with their counts, two-line rows even on the fold; the chat header of a ready profile
-  is one 56 pt row: Back at the left, the profile chip centred between two 88 pt side columns (the mark at 28, the name at 20
-  and a chevron, 44 pt high, pill radius), Sessions and More at the right (a read-aloud wave sits beside the chip), and no model line; a tap on the chip opens a popover
-  with Model (mono, the full id beneath), Context and Cost today meters (a row is left out when the daemon sent no value, and with none the chip has no popover), closed by a tap outside or Back, and the profile
-  menu's subtitle carries model, context and cost; the composer is the 56 px pill with + (attach, mention, model and effort, the effort sheet being the same slider as the desktop model picker with the level's caption under it; the menu floats in a modal layer and a tap
+  Queued, Idle and Paused with their counts, two-line rows even on the fold. On the phone, a ready profile's chat details
+  (`features/chat/ProfileDetails.jsx`) show the full model name below Model and the provider on its own row. Both wrap.
+  Context, Cost today and a workgroup's Budget put the amounts, flexible bar and percentage below the label.
+  The popover stays within the safe area up to 360 pt wide and scrolls vertically when needed. A tap outside, Back
+  or the accessibility escape gesture closes it. Missing values have no row and a profile without values has no popover. Two panes keep the meters inline
+  in the header. The profile menu's subtitle carries model, context and cost. The composer is the 56 px pill with + (attach, mention, model and effort, the effort sheet being the same slider as the desktop model picker with the level's caption under it; the menu floats in a modal layer and a tap
   outside closes it) and a round send; two panes
   (the Fold) keep the 24 px sidebar rows. Settings rows on both clients are a 15 px label over a 14 px sans description
   with the control on the right, at least 56 px tall; phone groups are one `fill` card at `surface`. **Floating**: menus,

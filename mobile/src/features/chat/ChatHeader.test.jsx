@@ -22,11 +22,12 @@ vi.mock('expo-router', () => ({
 }));
 
 vi.mock('react-native', () => {
-  const View = ({ children, style, accessibilityLabel, onLayout, ...p }) =>
+  const View = ({ children, style, accessibilityLabel, onLayout, onAccessibilityEscape, ...p }) =>
     React.createElement(
       'div',
       {
         ...p,
+        onKeyDown: onAccessibilityEscape ? (e) => e.key === 'Escape' && onAccessibilityEscape() : undefined,
         ...(onLayout ? { onCopy: () => onLayout({ nativeEvent: { layout: { width: 120 } } }) } : {}),
         ...(accessibilityLabel ? { 'aria-label': accessibilityLabel } : {}),
         'data-style': JSON.stringify(h.flatStyle(style)),
@@ -34,7 +35,7 @@ vi.mock('react-native', () => {
       children,
     );
   const Text = ({ children, style, numberOfLines, ...p }) =>
-    React.createElement('span', { ...p, 'data-style': JSON.stringify(h.flatStyle(style)) }, children);
+    React.createElement('span', { ...p, 'data-lines': numberOfLines, 'data-style': JSON.stringify(h.flatStyle(style)) }, children);
   const Pressable = ({ children, onPress, hitSlop, style, accessibilityLabel, accessibilityState, ...p }) => {
     const body = children instanceof Function ? children({ pressed: false }) : children;
     const resolved = style instanceof Function ? style({ pressed: false }) : style;
@@ -65,11 +66,13 @@ vi.mock('react-native', () => {
       },
       children,
     );
-  const Modal = ({ children, visible, onRequestClose }) => (visible ? React.createElement('div', { 'data-modal': 'open', onKeyDown: onRequestClose }, children) : null);
-  return { View, Text, Pressable, ScrollView, Modal, useWindowDimensions: () => ({ width: 390, height: 800 }) };
+  const Modal = ({ children, visible, onRequestClose }) => (visible ? React.createElement('div', {
+    'data-modal': 'open', onKeyDown: (e) => e.target === e.currentTarget && onRequestClose(),
+  }, children) : null);
+  return { View, Text, Pressable, ScrollView, Modal, useWindowDimensions: () => h.window };
 });
 
-vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => h.insets }));
 
 vi.mock('../../theme/ThemeContext', () => ({
   useTheme: () => ({
@@ -82,7 +85,7 @@ vi.mock('../../theme/ThemeContext', () => ({
       mono: 'mono',
       monoMedium: 'monoMedium',
     },
-    fontSizes: { xs: 12, sm: 14, md: 15, lg: 16, xl: 20, display: 28 },
+    fontSizes: h.fontSizes ?? { xs: 12, sm: 14, md: 15, lg: 16, xl: 20, display: 28 },
     textScale: 1.15,
     shadow: { popover: { shadowOpacity: 0.1 } },
   }),
@@ -98,6 +101,7 @@ import { MARK_SIZES } from '../../../../common/agentMarks.mjs';
 import { nameTone } from '../../../../common/name.mjs';
 import { CAPSULE_MAX_W, ChatHeader, HEADER_FADE, HERO_GAP, HERO_MARK, headerMenuActions, PILL_H, ROW_MARK } from './ChatHeader';
 import { A11Y_TEXT, compactHeader } from '../../hooks/useCompactHeader';
+import { MAX_TEXT_SCALE, scaleFontSizes } from '../../theme/textScale';
 import { spaceMicro } from '../../../../common/tokens.mjs';
 
 function inTwoPane(node) {
@@ -117,6 +121,9 @@ function labels(actions) {
 }
 
 beforeEach(() => {
+  h.window = { width: 390, height: 800 };
+  h.insets = { top: 0, bottom: 0, left: 0, right: 0 };
+  h.fontSizes = null;
   h.compact = false;
   h.reduceMotion = false;
   h.pathname = '/wg/alpha';
@@ -372,6 +379,7 @@ describe('ChatHeader phone anatomy', () => {
     expect(screen.getByText('running · #qa')).toBeTruthy();
     expect(screen.getByTestId('hub-mark')).toBeTruthy();
     expect(screen.getByLabelText('Workgroup budget')).toBeTruthy();
+    expect(styleOf(screen.getByLabelText('Workgroup budget')).flex).toBe(1);
     expect(screen.queryByText('Model')).toBeNull();
   });
 
@@ -407,12 +415,66 @@ describe('ChatHeader phone anatomy', () => {
     expect(document.querySelector('[data-modal="open"]')).toBeNull();
   });
 
+  it('dismisses the popover with the accessibility escape gesture from the details', () => {
+    render(<ChatHeader kind="profile" title="doc" details={DETAILS} />);
+    const chip = screen.getByLabelText('doc, profile details');
+    fireEvent.click(chip);
+    fireEvent.keyDown(screen.getByText('Cost today'), { key: 'Escape' });
+    expect(chip.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByLabelText('doc details')).toBeNull();
+  });
+
   it('omits the rows the profile has no data for', () => {
     render(<ChatHeader kind="profile" named accent="#3899e2" title="doc" details={{ model: 'm', provider: null, context: null, cost: null }} />);
     fireEvent.click(screen.getByLabelText('doc, profile details'));
     expect(screen.queryByText('Context')).toBeNull();
     expect(screen.queryByText('Cost today')).toBeNull();
     expect(screen.queryByText('Provider')).toBeNull();
+  });
+
+  it.each([[320, 1], [390, MAX_TEXT_SCALE]])('wraps full names and gives each meter the row below its label at %i pt', (width, scale) => {
+    h.window = { width, height: 640 };
+    h.fontSizes = scaleFontSizes(scale);
+    const model = 'studio-archive-instruct-32b-q4_k_m-2026-09-10';
+    const details = { ...DETAILS, model, cost: { value: '$82.15', tail: '/$100.00', pct: 0.8215 } };
+    render(<ChatHeader kind="profile" title="doc" details={details} />);
+    fireEvent.click(screen.getByLabelText('doc, profile details'));
+    expect(screen.getByText(model).hasAttribute('data-lines')).toBe(false);
+    expect(screen.getByText('OpenRouter').hasAttribute('data-lines')).toBe(false);
+    for (const label of ['Model', 'Context', 'Cost today']) {
+      expect(styleOf(screen.getByText(label).parentElement).flexDirection).not.toBe('row');
+    }
+    for (const label of ['Context window', 'Daily budget']) {
+      expect(styleOf(screen.getByLabelText(label)).flex).toBe(1);
+    }
+    expect(screen.getByText('$82.15').textContent).toBe('$82.15/$100.00');
+    expect(screen.getByText('82%')).toBeTruthy();
+  });
+
+  it('lets the last meter scroll into view inside the safe area after rotation', () => {
+    const header = <ChatHeader kind="profile" title="doc" details={DETAILS} />;
+    const { rerender } = render(header);
+    fireEvent.click(screen.getByLabelText('doc, profile details'));
+    h.window = { width: 480, height: 260 };
+    h.insets = { left: 64, right: 52, top: 20, bottom: 32 };
+    rerender(React.cloneElement(header));
+    const box = styleOf(screen.getByLabelText('doc details'));
+    expect(box.left).toBeGreaterThan(h.insets.left);
+    expect(box.left + box.width).toBeLessThan(h.window.width - h.insets.right);
+    expect(box.top).toBeGreaterThan(h.insets.top);
+    expect(box.top + box.maxHeight).toBeLessThan(h.window.height - h.insets.bottom);
+    expect(screen.getByLabelText('Daily budget').closest('[data-scroll="vertical"]')).toBeTruthy();
+  });
+
+  it('lets the provider move below its label when large system text fills the row', () => {
+    h.window = { width: 296, height: 640, fontScale: 3.1 };
+    h.fontSizes = scaleFontSizes(MAX_TEXT_SCALE);
+    const provider = 'a-very-long-provider-name-in-the-gateway.example.io';
+    render(<ChatHeader kind="profile" title="doc" details={{ ...DETAILS, provider }} />);
+    fireEvent.click(screen.getByLabelText('doc, profile details'));
+    const value = screen.getByText(provider);
+    expect(styleOf(value.parentElement).flexWrap).toBe('wrap');
+    expect(value.hasAttribute('data-lines')).toBe(false);
   });
 
   it('keeps the meters off the phone header', () => {
@@ -801,11 +863,21 @@ describe('profile details sheet width', () => {
   it('is 360 pt where the screen allows it, and keeps its edges on the narrowest phones', async () => {
     const { DETAILS_W, detailsPosition } = await import('./ProfileDetails');
     expect(DETAILS_W).toBe(360);
-    expect(detailsPosition({ x: 0, y: 40, width: 120, height: 32 }, 430).width).toBe(360);
-    const narrow = detailsPosition({ x: 0, y: 40, width: 120, height: 32 }, 320);
+    const anchor = { x: 0, y: 40, width: 120, height: 32 };
+    expect(detailsPosition(anchor, { width: 430, height: 900 }, h.insets).width).toBe(360);
+    const narrow = detailsPosition(anchor, { width: 320, height: 568 }, h.insets);
+    expect(narrow.top).toBe(80);
     expect(narrow.width).toBeLessThan(320);
     expect(narrow.left).toBeGreaterThan(0);
     expect(narrow.left + narrow.width).toBeLessThan(320);
+  });
+
+  it('keeps a stale anchor from pushing the scroll area off a short window', async () => {
+    const { detailsPosition } = await import('./ProfileDetails');
+    const box = detailsPosition({ x: 800, y: 388, width: 90, height: 44 }, { width: 390, height: 244 }, h.insets);
+    expect(box.maxHeight).toBeGreaterThanOrEqual(2 * mobile.tap);
+    expect(box.top + box.maxHeight).toBeLessThan(244);
+    expect(box.left + box.width).toBeLessThan(390);
   });
 });
 

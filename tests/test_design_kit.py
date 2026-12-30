@@ -138,7 +138,16 @@ def test_design_kit_draws_what_desktop_0_7_and_mobile_0_6_shipped(tmp_path):
     assert "Select text" in read("Phone-SelectText.dc.html")
     assert "deepseek-v4.1-flash" not in read("Phone-Chat.dc.html")
     details = read("Phone-ChatDetails.dc.html")
-    assert all(text in details for text in ("deepseek-v4.1-flash", "Context", "Cost today"))
+    assert all(text in details for text in ("deepseek-v4.1-flash", "Provider", "OpenRouter", "Context", "Cost today"))
+    assert re.search(r'role="dialog" aria-label="doc details"[^>]+background: var\(--bg-elev', details)
+    for label in ("Context window", "Daily budget"):
+        assert f'role="progressbar" aria-label="{label}"' in details
+    phone = read("System-MobileConversation.dc.html")
+    assert "studio-archive-instruct-32b-q4_k_m" in phone and "$100.00" in phone
+    for board in ("Fold-Chat.dc.html", "Fold-ActionPopover.dc.html"):
+        fold = read(board)
+        assert "deepseek-v4.1-flash" in fold and 'aria-label="doc details"' not in fold
+        assert fold.count('role="progressbar"') == 2 and "overflow-x: auto" in fold
 
 
 ROADMAP = REPO / "docs" / "ROADMAP.md"

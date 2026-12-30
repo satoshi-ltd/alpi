@@ -13,7 +13,7 @@ export function clampFraction(pct) {
   return Math.max(0, Math.min(1, n));
 }
 
-export function Meter({ label, value, tail, pct = 0, color, showPercent = true, compactText = null }) {
+export function Meter({ label, value, tail, pct = 0, color, showPercent = true, compactText = null, stretch = false }) {
   const { colors, fonts, fontSizes } = useTheme();
   const fraction = clampFraction(pct);
   const percent = Math.round(fraction * 100);
@@ -30,7 +30,7 @@ export function Meter({ label, value, tail, pct = 0, color, showPercent = true, 
   }
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s3 }}>
-      <Text style={{ ...code(fonts, fontSizes.xs), color: colors.ink2 }}>
+      <Text style={{ ...code(fonts, fontSizes.xs), color: colors.ink2, flexShrink: stretch ? 1 : 0 }}>
         {value}
         {tail ? <Text style={{ color: colors.ink3 }}>{tail}</Text> : null}
       </Text>
@@ -39,7 +39,7 @@ export function Meter({ label, value, tail, pct = 0, color, showPercent = true, 
         accessibilityLabel={label}
         accessibilityValue={{ min: 0, max: 100, now: percent }}
         style={{
-          width: TRACK_W,
+          ...(stretch ? { flex: 1, minWidth: space.s8 } : { width: TRACK_W }),
           height: TRACK_H,
           borderRadius: radii.pill,
           backgroundColor: colors.line2,

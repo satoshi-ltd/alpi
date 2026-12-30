@@ -154,9 +154,8 @@ def _inject(html, extra):
 
 
 def chat_backdrop():
-    from gen import m_chat_header, m_composer, m_thread, meter
-    meta = f'<span style="font-family: {MONO}; font-size: 12px; color: {INK2}">deepseek-v4.1-flash</span>{meter("24K", "/1.0M", 0.024, DOC_ACCENT, False)}'
-    return f'<div style="display: flex; flex-direction: column; height: 100%">{m_chat_header("doc", DOC_ACCENT, meta)}{m_thread(DOC_ACCENT)}{m_composer()}</div>'
+    from gen import m_chat_header, m_composer, m_thread
+    return f'<div style="display: flex; flex-direction: column; height: 100%">{m_chat_header("doc", DOC_ACCENT)}{m_thread(DOC_ACCENT)}{m_composer()}</div>'
 
 
 def tool_block(label, text, tag="", danger=False):

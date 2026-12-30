@@ -581,9 +581,13 @@ def m_chat_states():
 
 
 def mobile_conversation():
+    from gen import m_chat_details
+    narrow = m_chat_details(long=True)
+    large = m_chat_details(long=True, large=True)
     body = f"""<div style="padding: 40px 48px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box">
 {h1("Conversation · phone and Fold", "The phone draws the same conversation with touch rules: bubbles at radius 4, chat text at 16, actions behind a long press (with Select text), steps that open into a sheet, and a composer where Return adds a line and the model chip sits beside attach.")}
 {row(spec("Chat header · profile: Back in a disc, Sessions and More in one capsule, the 40 pt mark over the name pill, one button for details", m_header("profile"), 420, 0), spec("Chat header · while the keyboard is up, in landscape and at accessibility text sizes: one 44 pt row, the 28 pt mark inside the name pill", m_header("profile", compact=True), 420, 0), spec("Chat header · workgroup: the tasks button joins the capsule; hub, members, status and budget open from the pill", m_header("workgroup"), 420, 0), spec("Chat header · workgroup while typing: the pill takes the span between Back and the capsule", m_header("workgroup", compact=True), 420, 0), spec("Empty thread · bio up to five lines and Continue into the latest chat session, each only when there is one", m_empty(), 300))}
+{row(spec("Profile details · 320 pt phone, full model name", narrow, 322, 8), spec("Profile details · 390 pt phone, largest text", large, 392, 15))}
 {row(spec("User message · neutral selected tone, radius 4, long press for actions", phone(m_user("Can you summarize yesterday’s deploy logs?")), 420, 16), spec("Alpi message · rich text: heading, quote, list, code, routed model", phone(m_assistant()), 420, 16))}
 {row(spec("Work line · one 36 pt line with the 24 pt mark; a tap opens the steps in place and a step still opens its sheet", phone(work_line("done", secs="34s", steps=5, failed=1, open_=True, phone=True) + work_steps(m_reasoning(secs="3s"), m_tool("read_file", "deploy.log · 200 lines"), m_tool("shell", "npm run lint", "failed"), m_reasoning(True, "2s"), phone=True) + work_line("running", action="Reading deploy.log", secs="6s", phone=True)), 420, 16), spec("Attachments · composer and message", m_attachment("deploy-report.pdf", "1.2 MB") + m_attachment("chart.png", "png · 240 KB", "message"), 420))}
 {row(spec("Work line · the sentence alpi writes before its next tool call is the running step, never an answer", phone(m_user("How many force reviews in the last 30 days?") + work_line("running", action="Sweeping Bitbucket now", secs="1m 54s", phone=True)), 420, 16))}
@@ -595,7 +599,7 @@ def mobile_conversation():
 {row(spec("Mention · 44 pt rows on the composer’s 16 pt edge, scrolls past four", phone(m_mention_popover((("mira", AMBER, True, "deepseek-v4.1"), ("morpheus", BUILDER, False, "sonnet-4"), ("maya", DOC_ACCENT, False, "gpt-5")), "m") + m_composer(workgroup=True, text="@m", mention=True)), 420, 0), spec("Mention · no match says so", phone(m_mention_popover() + m_composer(workgroup=True, text="@zz", mention=True)), 420, 0))}
 {row(spec("Banners and failures · paused is the warning banner with Resume; each failure is one row: icon, sentence, Retry", m_chat_states(), 420, 0), spec("Last agent message · the visible ‘…’ opens the same actions as a long press", phone(m_agent_text("Triglycerides moved most: <strong>142 → 88 mg/dL</strong> since March.", more=True)), 420, 16))}
 </div>"""
-    return page("System · mobile conversation", 1280, 3230, body)
+    return page("System · mobile conversation", 1280, 3680, body)
 
 
 def m_post(name, color, text, seq, side="left"):
