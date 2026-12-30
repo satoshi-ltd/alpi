@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useEndpoint } from '../lib/EndpointContext';
 import { describeError } from '../lib/rpc.js';
-import { MAX_STREAMED_CHARS, MAX_TOOL_FIELD_CHARS, MAX_TURN_TOOLS } from '../features/chat/turnFrames';
+import { applyTurnFrame, MAX_STREAMED_CHARS, MAX_TOOL_FIELD_CHARS, MAX_TURN_TOOLS } from '../features/chat/turnFrames';
 
 let _seq = 0;
 function nextRequestId() {
@@ -50,22 +50,11 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
   // Last frame timestamp (live or recovered) — watchdog pivot.
   const lastFrameAtRef = useRef(0);
   const watchdogTimerRef = useRef(null);
-  const replayInFlightRef = useRef(false);
 
   const onCompletedRef = useRef(onCompleted);
   useEffect(() => {
     onCompletedRef.current = onCompleted;
   }, [onCompleted]);
-
-  useEffect(
-    () => () => {
-      // detach() not cancel() — unmount must NOT interrupt long-running daemon tools.
-      handleRef.current?.detach?.();
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      if (watchdogTimerRef.current) clearInterval(watchdogTimerRef.current);
-    },
-    [],
-  );
 
   // turnRef leads the state: a continuation resumed after an await must read who owns the slot NOW, which a React updater argument cannot tell it.
   const writeTurn = useCallback((next) => {
@@ -104,9 +93,8 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
     });
   }, [writeTurn]);
 
-  const cancel = useCallback(() => {
-    const active = activeRef.current;
-    handleRef.current?.cancel?.();
+  const releaseStream = useCallback(() => {
+    const handle = handleRef.current;
     handleRef.current = null;
     requestIdRef.current = null;
     activeRef.current = null;
@@ -120,6 +108,20 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
       clearInterval(watchdogTimerRef.current);
       watchdogTimerRef.current = null;
     }
+    return handle;
+  }, []);
+
+  const detach = useCallback(() => { releaseStream()?.detach?.(); }, [releaseStream]);
+  useEffect(() => detach, [detach]);
+
+  const leaveSession = () => {
+    detach();
+    writeTurn(null);
+  };
+
+  const cancel = useCallback(() => {
+    const active = activeRef.current;
+    releaseStream()?.cancel?.();
     if (!active) return;
     writeTurn((cur) => (cur ? { ...cur, pending: false, cancelled: true } : cur));
     let ret;
@@ -133,26 +135,19 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
       });
     } catch { /* */ }
     Promise.resolve(ret).catch(() => {}).then(() => settleTurn(active.req));
-  }, [settleTurn, writeTurn]);
+  }, [releaseStream, settleTurn, writeTurn]);
 
   const send = useCallback(
     (text, options = {}) => {
       const trimmed = (text ?? '').trim();
       const attachments = options.attachments?.length ? options.attachments : null;
       if ((!trimmed && !attachments) || !profile) return null;
-      handleRef.current?.cancel?.();
-      deltaBufRef.current = '';
-      reasoningBufRef.current = '';
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
+      releaseStream()?.cancel?.();
       const requestId = nextRequestId();
       const baseline = options.baseline ?? null;
       requestIdRef.current = requestId;
       activeRef.current = { req: requestId, sessionId: sessionId ?? null, userText: trimmed, baseline };
       lastFrameAtRef.current = Date.now();
-      if (watchdogTimerRef.current) clearInterval(watchdogTimerRef.current);
       writeTurn({
         req: requestId,
         baseline,
@@ -181,7 +176,7 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
       // Daemon mints session_id for new threads — surface via onCompleted so caller pins it before next send.
       let streamSessionId = sessionId ?? null;
 
-      const applyFrame = (frame, ts) => {
+      const applyFrame = (frame, ts, replay = false) => {
         const event = frame?.event;
         if (!event) return;
         lastFrameAtRef.current = Date.now();
@@ -275,9 +270,12 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
             reasoningOpen: false,
           }));
         } else if (event === 'reply') {
+          const tail = deltaBufRef.current;
           deltaBufRef.current = '';
           reasoningBufRef.current = '';
-          writeTurn((cur) => ({ ...cur, assistant: typeof frame.text === 'string' ? clip(frame.text, MAX_STREAMED_CHARS) : cur.assistant ?? '' }));
+          writeTurn((cur) => replay
+            ? applyTurnFrame({ ...cur, sessionId: streamSessionId, assistant: capped(cur.assistant ?? '', tail) }, frame)
+            : { ...cur, sessionId: streamSessionId, assistant: typeof frame.text === 'string' ? clip(frame.text, MAX_STREAMED_CHARS) : cur.assistant ?? '' });
         }
       };
 
@@ -312,21 +310,14 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
           let sawDone = false;
           for (const rec of records) {
             const f = rec?.frame ?? rec;
-            applyFrame(f, rec?.ts);
+            applyFrame(f, rec?.ts, true);
             if (f?.event === 'error' && f.code === 'save_failed') saveError = new Error(f.text);
             if (f?.event === 'done') sawDone = true;
           }
           flushDeltas();
           if (!sawDone && !saveError) return false;
-          if (watchdogTimerRef.current) {
-            clearInterval(watchdogTimerRef.current);
-            watchdogTimerRef.current = null;
-          }
-          handleRef.current?.cancel?.();
-          requestIdRef.current = null;
-          if (activeRef.current?.req === requestId) activeRef.current = null;
-          handleRef.current = null;
-          writeTurn((cur) => ({ ...cur, pending: false, error: saveError?.message ?? null }));
+          detach();
+          writeTurn((cur) => ({ ...cur, sessionId: streamSessionId, pending: false, error: saveError?.message ?? null }));
           try {
             await onCompletedRef.current?.({
               ok: !saveError,
@@ -344,23 +335,16 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
         }
       };
 
+      let replayInFlight = false;
       watchdogTimerRef.current = setInterval(() => {
-        if (requestIdRef.current !== requestId) return;
-        if (replayInFlightRef.current) return;
+        if (requestIdRef.current !== requestId || replayInFlight) return;
         const silent = Date.now() - (lastFrameAtRef.current || 0);
         if (silent < STALL_THRESHOLD_MS) return;
-        replayInFlightRef.current = true;
-        tryRecoverFromSidecar()
-          .then((recovered) => {
-            if (recovered && watchdogTimerRef.current) {
-              clearInterval(watchdogTimerRef.current);
-              watchdogTimerRef.current = null;
-            }
-          })
-          .finally(() => {
-            replayInFlightRef.current = false;
-            if (requestIdRef.current === requestId) lastFrameAtRef.current = Date.now();  // back off the watchdog after one attempt
-          });
+        replayInFlight = true;
+        tryRecoverFromSidecar().finally(() => {
+          replayInFlight = false;
+          if (requestIdRef.current === requestId) lastFrameAtRef.current = Date.now();
+        });
       }, STALL_POLL_INTERVAL_MS);
 
       const handle = callStream(params.method ?? 'host.chat.send', params, {
@@ -372,18 +356,9 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
         },
         onDone: async () => {
           if (requestIdRef.current !== requestId) return;
-          if (rafRef.current) {
-            cancelAnimationFrame(rafRef.current);
-            rafRef.current = null;
-          }
+          if (rafRef.current) cancelAnimationFrame(rafRef.current);
           flushDeltas();
-          if (watchdogTimerRef.current) {
-            clearInterval(watchdogTimerRef.current);
-            watchdogTimerRef.current = null;
-          }
-          requestIdRef.current = null;
-          if (activeRef.current?.req === requestId) activeRef.current = null;
-          handleRef.current = null;
+          releaseStream();
           writeTurn((cur) => ({ ...cur, pending: false }));
           try {
             await onCompletedRef.current?.({
@@ -399,19 +374,10 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
           if (requestIdRef.current !== requestId) return;
           const recovered = err?.data?.code !== 'save_failed' && await tryRecoverFromSidecar();
           if (recovered || requestIdRef.current !== requestId) return;
-          if (rafRef.current) {
-            cancelAnimationFrame(rafRef.current);
-            rafRef.current = null;
-          }
-          if (watchdogTimerRef.current) {
-            clearInterval(watchdogTimerRef.current);
-            watchdogTimerRef.current = null;
-          }
+          if (rafRef.current) cancelAnimationFrame(rafRef.current);
           flushDeltas();
-          requestIdRef.current = null;
-          if (activeRef.current?.req === requestId) activeRef.current = null;
-          handleRef.current = null;
-          writeTurn((cur) => ({ ...cur, error: describeError(err), pending: false }));
+          releaseStream();
+          writeTurn((cur) => ({ ...cur, sessionId: streamSessionId, error: describeError(err), pending: false }));
           try {
             const ret = onCompletedRef.current?.({
               ok: false,
@@ -427,7 +393,7 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
       handleRef.current = handle;
       return requestId;
     },
-    [call, callStream, profile, sessionId, flushDeltas, settleTurn, writeTurn],
+    [call, callStream, profile, sessionId, detach, flushDeltas, releaseStream, settleTurn, writeTurn],
   );
 
   const isSending = useCallback(() => !!turnRef.current?.pending, []);
@@ -436,6 +402,7 @@ export function useChatSend({ profile, sessionId, onCompleted }) {
     send,
     cancel,
     isSending,
+    leaveSession,
     pendingTurn,
     isStreaming: !!pendingTurn?.pending,
   };

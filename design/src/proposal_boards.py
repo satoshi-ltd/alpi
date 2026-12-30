@@ -2,7 +2,7 @@ import re
 
 from conversation_boards import spec
 from desktop_boards import INK3, MONO
-from proposal_chat import reply, stream, work
+from proposal_chat import stream, work
 from proposal_lists import audit, compact_groups, filters, reader, workgroups
 
 
@@ -111,17 +111,5 @@ PROPOSALS = [
                "Finish with 12 steps and two failures. Duration, count and failures remain visible in one disclosure "
                "with a single spoken label and a 44 pt mobile target. Keep the wide layout and the open state.",
         h=905,
-    ),
-    dict(
-        id="CHAT.COPY-REPLY", client="mobile · desktop", area="Chat · Answer with an error",
-        title="Put Copy answer next to the warning",
-        why="A reply can arrive even when saving fails. The phone puts Copy in the message menu and the desktop preview lacks its usual footer. "
-            "Pair the existing warning with a direct way to keep the visible answer before leaving the chat.",
-        rows=("Phone · 390 pt · recovered reply", "Desktop · end of the turn"),
-        mobile=compare(390, reply, True), desktop=compare(532, reply, False),
-        accept="For a finished turn with visible answer text and an error, keep the full warning and offer Copy answer once beside it. "
-               "Copy only that answer, including after mobile recovery. Keep the warning after copying. "
-               "No automatic copy, resend or extra storage. A turn without an answer has no copy action.",
-        h=1025,
     ),
 ]

@@ -201,6 +201,25 @@ describe("useChatStream live frames", () => {
     expect(turnOf(result).ended).toBe(true);
   });
 
+  it("keeps the last answer fragment when a save fails before the next paint", async () => {
+    const { result } = mount();
+    await waitForListen();
+    seedTurn(result, { sessionId: "s1" });
+    seedTurn(result, { requestId: "other", sessionId: "s2" });
+    emit({ kind: "assistant_delta", text: "The job is " });
+    await settle(120);
+    emit({ kind: "assistant_delta", request_id: "other", text: "Unrelated" });
+    emit({ kind: "assistant_delta", text: "paused." });
+    emit({ kind: "error", text: "The final turn was not saved." });
+    emit({ kind: "reply", text: "The job is paused.", session_id: "s1" });
+    emit({ kind: "done", session_id: "s1" });
+    expect(turnOf(result).assistantPreview).toBe("The job is paused.");
+    expect(turnOf(result, "other").assistantPreview).toBe("");
+    await settle(120);
+    expect(turnOf(result)).toMatchObject({ ended: true, assistantPreview: "The job is paused." });
+    expect(turnOf(result, "other").assistantPreview).toBe("Unrelated");
+  });
+
   it("marks a turn the user cancelled as interrupted so it never reads as done", async () => {
     const { result } = mount();
     await waitForListen();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { safeUnlisten } from "../lib/tauri-listen.js";
@@ -24,14 +24,18 @@ function pollsOnly(connKey) {
   return false;
 }
 
-export function useSidecarTail({ profile, sessionId, connectionId = null, active, onDone }) {
-  const [live, setLive] = useState(null);
+export function useSidecarTail({ profile, sessionId, connectionId = null, stub, active, onDone }) {
+  const owner = useMemo(() => ({}), [profile, sessionId, connectionId, stub?.at, stub?.user]);
+  const [snapshot, setSnapshot] = useState(null);
   const onDoneRef = useRef(onDone);
   useEffect(() => { onDoneRef.current = onDone; }, [onDone]);
 
   useEffect(() => {
-    setLive(null);
-    if (!active || !profile || !sessionId) return undefined;
+    if (!active || !profile || !sessionId) {
+      setSnapshot((prev) => prev?.owner === owner && prev.turn.sawDone && prev.turn.error && prev.turn.assistant?.trim() ? prev : null);
+      return undefined;
+    }
+    setSnapshot(null);
     const connKey = connectionId || "local";
     let cancelled = false;
     let events = [];
@@ -48,7 +52,7 @@ export function useSidecarTail({ profile, sessionId, connectionId = null, active
     const publish = () => {
       publishTimer = null;
       if (cancelled) return;
-      setLive({ ...reconstructFromEvents(events), requestId });
+      setSnapshot({ owner, turn: { ...reconstructFromEvents(events), requestId, sawDone: done } });
     };
     const schedule = () => {
       if (publishTimer == null) publishTimer = setTimeout(publish, PUBLISH_MS);
@@ -56,6 +60,8 @@ export function useSidecarTail({ profile, sessionId, connectionId = null, active
     const finish = () => {
       if (done) return;
       done = true;
+      clearTimeout(publishTimer);
+      publish();
       onDoneRef.current?.();
     };
     const absorb = (records) => {
@@ -177,7 +183,7 @@ export function useSidecarTail({ profile, sessionId, connectionId = null, active
       if (followId) Promise.resolve(invoke("chat_follow_stop", { followId })).catch(() => {});
       if (unlisten) safeUnlisten(unlisten);
     };
-  }, [profile, sessionId, connectionId, active]);
+  }, [profile, sessionId, connectionId, active, owner]);
 
-  return live;
+  return snapshot?.owner === owner ? snapshot.turn : null;
 }

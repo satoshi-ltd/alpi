@@ -4,6 +4,12 @@ What each version of the mobile app changes for the people who use it. This file
 [CHANGELOG-archive.md](CHANGELOG-archive.md). Each entry ends with the alpi version it needs; alpi has its own
 [changelog](../CHANGELOG.md).
 
+## v0.10.42 — 2026-12-30 — copy an answer beside its warning
+
+- Tap Copy answer below a chat error to copy just the reply, even after reconnecting. The warning stays visible.
+- Switching chats leaves the previous request running. A late save warning can no longer pull you back or block recovery in the new chat.
+- Needs alpi ≥ 0.20.28.
+
 ## v0.10.41 — 2026-12-30 — readable chat details on small screens
 
 - Tap the profile name to read long model names, context and daily spending in full. Details scroll in landscape and with larger text.

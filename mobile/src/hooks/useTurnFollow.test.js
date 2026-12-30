@@ -59,6 +59,53 @@ describe('useTurnFollow', () => {
     expect(mockCall).not.toHaveBeenCalled();
   });
 
+  it('retains a failed answer on the same unfinished stub without leaving Stop active', async () => {
+    const { result, rerender } = mount();
+    const { handlers } = streams[0];
+    act(() => {
+      handlers.onFrame({ event: 'follow_start', request_id: 'r' });
+      handlers.onFrame({ event: 'reply', text: 'Recovered answer' });
+      handlers.onError({ code: -32003, message: 'Not saved', data: { code: 'save_failed' } });
+    });
+    expect(result.current.turn).toMatchObject({ assistant: 'Recovered answer', error: 'Not saved', pending: false });
+    expect(result.current.cancel()).toBe(false);
+    await tick(2000);
+    expect(streams).toHaveLength(1);
+    const idle = { profile: 'doc', sessionId: 's1', active: false, stub: { ...STUB, unfinished: true } };
+    rerender(idle);
+    expect(result.current.turn?.assistant).toBe('Recovered answer');
+    rerender({ ...idle, stub: { ...STUB, at: 9 } });
+    expect(result.current.turn).toBeNull();
+    rerender(idle);
+    expect(result.current.turn).toBeNull();
+  });
+
+  it('starts fresh if the next prompt arrives before the session goes idle', () => {
+    const { result, rerender } = mount();
+    const { handlers } = streams[0];
+    act(() => {
+      handlers.onFrame({ event: 'reply', text: 'First answer' });
+      handlers.onError({ code: -32003, message: 'Not saved', data: { code: 'save_failed' } });
+    });
+    const next = { user: 'Next question', at: 9 };
+    rerender({ profile: 'doc', sessionId: 's1', active: true, stub: next });
+    expect(result.current.turn).toMatchObject({ ...next, assistant: '', pending: true });
+    expect(result.current.turn.error).toBeFalsy();
+    expect(streams).toHaveLength(2);
+  });
+
+  it('drops a failed answer when another connection has an identical stub', () => {
+    const { result, rerender } = mount();
+    const { handlers } = streams[0];
+    act(() => {
+      handlers.onFrame({ event: 'reply', text: 'Private answer' });
+      handlers.onError({ code: -32003, message: 'Not saved', data: { code: 'save_failed' } });
+    });
+    endpoint = { id: 'e2' };
+    rerender({ profile: 'doc', sessionId: 's1', active: false, stub: STUB });
+    expect(result.current.turn).toBeNull();
+  });
+
   it('refreshes the session once when the turn is done, and stops there', async () => {
     const onDone = vi.fn();
     mount({ onDone });

@@ -68,10 +68,14 @@ def vsep():
 
 
 
-def d_user(text, accent=AMBER):
+def d_user(text, accent=AMBER, pending=False):
+    footer = "" if pending else (
+        f'<div data-foot="right" style="display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: {INK3}">'
+        f'<span style="opacity: 0.4; display: inline-flex">{iconbtn("pencil", 32, 16)}{iconbtn("copy", 32, 16)}</span>'
+        f'<span style="font-size: 12px; padding-left: 4px">2m</span></div>')
     return (f'<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px">'
             f'<div style="max-width: 76%; padding: 8px 16px; box-sizing: border-box; border-radius: {R_SURFACE}px; background: #f2f2f2; font-size: 16px; line-height: 1.6; color: {INK}">{text}</div>'
-            f'<div data-foot="right" style="display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: {INK3}"><span style="opacity: 0.4; display: inline-flex">{iconbtn("pencil", 32, 16)}{iconbtn("copy", 32, 16)}</span><span style="font-size: 12px; padding-left: 4px">2m</span></div></div>')
+            f'{footer}</div>')
 
 
 def d_assistant(body, meta=True, hover=True):
@@ -305,6 +309,29 @@ def process(*rows, gap=2):
     return f'<div style="display: flex; flex-direction: column; gap: {gap}px; margin-left: -12px">{"".join(rows)}</div>'
 
 
+def answer_with_warning(mobile=False):
+    from desktop_boards import button
+    from gen import banner_surface
+    answer = "I paused the weekly digest. The other three schedules are still active."
+    warning = "The final turn was not saved. Check completed actions before retrying."
+    if mobile:
+        message = m_agent_text(answer, more=True)
+        layout = "flex-direction: column; padding: 12px 16px 4px"
+        lead = "line-height: 20px"
+        copy = (f'<button style="display: flex; align-items: center; gap: 8px; margin-left: 24px; min-height: 44px; '
+                f'padding: 0; border: 0; background: transparent; color: {INK}; font: inherit; font-size: 14px; font-weight: 600">'
+                f'{mi("copy", 16, INK)}Copy answer</button>')
+    else:
+        message = d_assistant(answer, meta=False)
+        layout = "flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px"
+        lead = "flex: 1 1 16rem; align-items: baseline; line-height: 1.5"
+        copy = button("Copy answer", "ghost", "sm", "copy")
+    banner = (f'<div style="display: flex; {layout}; background: {banner_surface("danger")}">'
+              f'<div role="alert" style="display: flex; min-width: 0; gap: 8px; font-size: 14px; font-weight: 500; '
+              f'color: {INK2}; overflow-wrap: anywhere; {lead}">{ic("alert", 16, DANGER)}<span>{warning}</span></div>{copy}</div>')
+    return stack_(work_line(secs="5s", steps=2, phone=mobile), message, banner, gap=12 if mobile else 8)
+
+
 def desktop_conversation():
     from approval_parts import inline_approval
     body = f"""<div style="padding: 40px 48px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box">
@@ -315,7 +342,7 @@ def desktop_conversation():
 {spec("Alpi message · markdown body, actions flush with the left edge then the faint time, on hover or focus within and at rest on the last message, usage in a tooltip on the time", d_assistant("<strong>Deploy summary</strong>: 14 jobs ran; 2 failed.<ul style='margin: 8px 0; padding-left: 22px'><li>" + code_inline("api-migrate") + " timed out after 300s</li><li>" + code_inline("web-build") + " hit a lint error</li></ul>" + d_code_block("bash", "alpi logs api-migrate --tail 50") + d_table() + "Want me to open a fix?"), 1184)}
 {row(spec("Work line · after the answer: the profile’s mark at the 24 px row size, how long the turn worked, its steps and any failures, one chevron after the label", process(work_line("done", secs="34s", steps=6, failed=1)), 380), spec("Work line · while it works: the mark working, the newest step in plain words, a clock at the right (still under reduced motion)", process(work_line("running", action="Fetching status.example.com", secs="8s")), 380), spec("Work line · opened: every step in the order it happened, indented under the mark, each still closed", process(work_line("done", secs="34s", steps=4, open_=True), work_steps(d_thought(secs="3s"), d_step("read_file", "deploy.log · first 200 lines", "0.2s"), d_thought(secs="2s"), d_step("grep", "3 matches for exit=1", "0.1s"))), 380))}
 {row(spec("Work line · a step opens to its arguments and output", process(work_line("done", secs="34s", steps=6, failed=1, open_=True), work_steps(d_step("shell", "npm run lint", "4.1s", "failed", step_body(["$ npm run lint", '<span style="color: #c14545">src/app.ts:14  no-unused-vars</span>', "1 error, 0 warnings"])), d_step("grep", "3 matches for exit=1", "0.1s"))), 580), spec("Inline approval · the open chat asks in the flow: who, the command, its folder and why, then Deny and Allow once; Stop asking opens a menu with Until alpi restarts and From now on; a question uses the same card", inline_approval() + inline_ask(), 580))}
-{row(spec("Work line · a sentence alpi writes before its next tool call is the running step, never an answer; it joins the steps when the tool starts", stack_(d_user("How many force reviews in the last 30 days, by user and project?"), process(work_line("running", action="Sweeping Bitbucket now", secs="1m 54s"))), 580))}
+{row(spec("Work line · a sentence alpi writes before its next tool call is the running step, never an answer; it joins the steps when the tool starts", stack_(d_user("How many force reviews in the last 30 days, by user and project?"), process(work_line("running", action="Sweeping Bitbucket now", secs="1m 54s"))), 580), spec("Unsaved answer · the warning stays after copying", answer_with_warning(), 580))}
 {row(spec("Load skeleton · after 450 ms", d_skeleton(), 580), spec("Empty thread · the profile’s bio, three lines at most with the full text on hover, and Continue into its latest chat session; each only when there is one", d_empty(), 580))}
 {row(spec("Attachments · composer and message variants", d_attachment("deploy-report.pdf", "1.2 MB") + d_attachment("chart.png", "png · 240 KB", "message"), 380), spec("Produced images · 2-column grid, 4:3", d_images(), 380), spec("Ask user · answered and unanswered", d_ask_answered() + d_ask_missing(), 380))}
 {row(spec("Composer · idle", d_composer(), 580), spec("Composer · ready to send", d_composer("Open a fix for the lint error", "ready"), 580))}
@@ -326,7 +353,7 @@ def desktop_conversation():
 {row(spec("Composer · landed: the field returns and the new words sit under the selected fill, which fades out in about a second, the caret after them; never sent", _dictation("desktop_landed"), 580))}
 {row(spec("Composer · offline: the placeholder stays normal, the reason line is the only offline text", d_composer(name="doc", dim=True, reason="Daemon offline — sending paused"), 580), spec("Mention popover · empty rows: no peers, no match", d_mention(empty="No peers yet. Add one in Connections.") + d_mention(empty="No peer matches @zz"), 580))}
 </div>"""
-    return page("System · desktop conversation", 1280, 4060, body)
+    return page("System · desktop conversation", 1280, 4160, body)
 
 
 
@@ -590,7 +617,7 @@ def mobile_conversation():
 {row(spec("Profile details · 320 pt phone, full model name", narrow, 322, 8), spec("Profile details · 390 pt phone, largest text", large, 392, 15))}
 {row(spec("User message · neutral selected tone, radius 4, long press for actions", phone(m_user("Can you summarize yesterday’s deploy logs?")), 420, 16), spec("Alpi message · rich text: heading, quote, list, code, routed model", phone(m_assistant()), 420, 16))}
 {row(spec("Work line · one 36 pt line with the 24 pt mark; a tap opens the steps in place and a step still opens its sheet", phone(work_line("done", secs="34s", steps=5, failed=1, open_=True, phone=True) + work_steps(m_reasoning(secs="3s"), m_tool("read_file", "deploy.log · 200 lines"), m_tool("shell", "npm run lint", "failed"), m_reasoning(True, "2s"), phone=True) + work_line("running", action="Reading deploy.log", secs="6s", phone=True)), 420, 16), spec("Attachments · composer and message", m_attachment("deploy-report.pdf", "1.2 MB") + m_attachment("chart.png", "png · 240 KB", "message"), 420))}
-{row(spec("Work line · the sentence alpi writes before its next tool call is the running step, never an answer", phone(m_user("How many force reviews in the last 30 days?") + work_line("running", action="Sweeping Bitbucket now", secs="1m 54s", phone=True)), 420, 16))}
+{row(spec("Work line · the sentence alpi writes before its next tool call is the running step, never an answer", phone(m_user("How many force reviews in the last 30 days?") + work_line("running", action="Sweeping Bitbucket now", secs="1m 54s", phone=True)), 420, 16), spec("Recovered answer · the warning stays after copying", answer_with_warning(mobile=True), 392, 0))}
 {row(spec("Composer · idle", phone(m_composer()), 420, 0), spec("Composer · ready", phone(m_composer("Open a fix", "ready")), 420, 0))}
 {row(spec("Composer · busy (Stop on the accent): the edge lights while a turn runs", phone(m_composer("Open a fix", "busy")), 420, 0), spec("Composer · a question or approval waits: the edge holds orange", phone(m_composer(needs=True)), 420, 0))}
 {row(spec("Jump to latest · floating, edged in the edge ink", m_jump(), 300))}
@@ -599,7 +626,7 @@ def mobile_conversation():
 {row(spec("Mention · 44 pt rows on the composer’s 16 pt edge, scrolls past four", phone(m_mention_popover((("mira", AMBER, True, "deepseek-v4.1"), ("morpheus", BUILDER, False, "sonnet-4"), ("maya", DOC_ACCENT, False, "gpt-5")), "m") + m_composer(workgroup=True, text="@m", mention=True)), 420, 0), spec("Mention · no match says so", phone(m_mention_popover() + m_composer(workgroup=True, text="@zz", mention=True)), 420, 0))}
 {row(spec("Banners and failures · paused is the warning banner with Resume; each failure is one row: icon, sentence, Retry", m_chat_states(), 420, 0), spec("Last agent message · the visible ‘…’ opens the same actions as a long press", phone(m_agent_text("Triglycerides moved most: <strong>142 → 88 mg/dL</strong> since March.", more=True)), 420, 16))}
 </div>"""
-    return page("System · mobile conversation", 1280, 3680, body)
+    return page("System · mobile conversation", 1280, 3800, body)
 
 
 def m_post(name, color, text, seq, side="left"):

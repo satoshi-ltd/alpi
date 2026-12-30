@@ -364,8 +364,8 @@ def chat_actions():
     return button("Sessions", "ghost", "sm", "history") + iconbtn("role:activity", "Activity") + iconbtn("more", "More")
 
 
-def desktop_chat():
-    from conversation_boards import d_assistant, d_composer, d_step, d_user, process, d_thought, work_line
+def desktop_chat(warning=False):
+    from conversation_boards import answer_with_warning, d_assistant, d_composer, d_user, process, work_line
     from approval_parts import LABS, inline_approval
     header = d_hero(h1("doc", identity_glyph("doc", DOC_ACCENT, 28), DOC_ACCENT), "", chat_actions(), DOC_ACCENT)
     turn = lambda *parts: f'<div style="display: flex; flex-direction: column; gap: 12px">{"".join(parts)}</div>'
@@ -374,18 +374,19 @@ def desktop_chat():
         process(work_line("done", secs="5s", steps=3)),
         d_assistant("Triglycerides moved most: <strong>142 → 88 mg/dL</strong> since March. LDL-P eased to 1,180 nmol/L; HDL held at 68.", hover=False),
     )
-    second = turn(
+    second = turn(d_user("Pause the weekly digest.", pending=True), answer_with_warning()) if warning else turn(
         d_user("Delete last year’s exports, they are in the archive.", DOC_ACCENT),
         inline_approval(**LABS),
     )
+    composer = d_composer(state="idle" if warning else "busy", needs=not warning, name="doc", model_name="deepseek-v4.1-flash", accent=DOC_ACCENT)
     body = f"""<div style="display: flex; height: 100%">
 {d_sidebar(800)}
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: {PANE}">
-{header}{stream_shell(first + second, d_composer(state="busy", needs=True, name="doc", model_name="deepseek-v4.1-flash", accent=DOC_ACCENT))}
+{header}{stream_shell(first + second, composer)}
 </div>
 </div>
 """
-    return page("Desktop · chat", 1280, 800, body, bg=PANE)
+    return page("Desktop · chat, unsaved answer" if warning else "Desktop · chat", 1280, 800, body, bg=PANE)
 
 
 COST_DAYS = [("W", 0.16, 0.02), ("T", 0.22, 0.02), ("F", 0.08, 0.01), ("S", 0.18, 0.02), ("S", 0.96, 0.06), ("M", 0.10, 0.01),
@@ -676,6 +677,7 @@ def desktop_app_settings():
 
 DESKTOP = {
     "chat": desktop_chat(),
+    "chat-warning": desktop_chat(warning=True),
     "profile": desktop_profile_settings(),
     "wg": desktop_wg_settings(),
     "workgroups": desktop_workgroups(),

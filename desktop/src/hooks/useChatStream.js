@@ -555,6 +555,10 @@ export function useChatStream({
           ?? (turn && sid && !turn.error && isActiveConnection(turn)
             ? loadFinishedTurn(turn, sid)
             : null);
+        const tail = deltaBufferRef.current[rid]?.assistant;
+        if (turn?.error && tail) {
+          updateTurn(rid, (prev) => ({ ...prev, assistantPreview: (prev.assistantPreview ?? "") + tail }));
+        }
         delete turnMetaRef.current[rid];
         delete deltaBufferRef.current[rid];
         dropTurnTimers(rid);

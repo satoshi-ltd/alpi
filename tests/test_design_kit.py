@@ -148,6 +148,11 @@ def test_design_kit_draws_what_desktop_0_7_and_mobile_0_6_shipped(tmp_path):
         fold = read(board)
         assert "deepseek-v4.1-flash" in fold and 'aria-label="doc details"' not in fold
         assert fold.count('role="progressbar"') == 2 and "overflow-x: auto" in fold
+    for board in ("System-DesktopConversation", "System-MobileConversation", "Desktop-ChatWarning", "Phone-ChatWarning", "Fold-ChatWarning"):
+        warning = read(f"{board}.dc.html")
+        assert warning.count("Copy answer") == 1
+        assert "The final turn was not saved. Check completed actions before retrying." in warning
+        assert 'role="alert"' in warning
 
 
 ROADMAP = REPO / "docs" / "ROADMAP.md"

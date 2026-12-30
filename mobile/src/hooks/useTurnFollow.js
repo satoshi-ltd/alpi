@@ -30,7 +30,7 @@ function pollsOnly(endpointId) {
 
 export function useTurnFollow({ profile, sessionId, stub, active, onDone }) {
   const { endpoint, call, callStream } = useEndpoint();
-  const [turn, setTurn] = useState(null);
+  const [snapshot, setSnapshot] = useState(null);
   const requestRef = useRef(null);
   const onDoneRef = useRef(onDone);
   useEffect(() => {
@@ -41,11 +41,17 @@ export function useTurnFollow({ profile, sessionId, stub, active, onDone }) {
   const streamRef = useRef(callStream);
   streamRef.current = callStream;
   const endpointId = endpoint?.id ?? null;
+  const owner = useMemo(() => ({}), [profile, sessionId, endpointId]);
+  const stubRef = useRef(stub);
+  stubRef.current = stub;
+  const turn = snapshot?.owner === owner ? snapshot.turn : null;
+  const retained = !!stub && !!turn && !turn.pending && turn.at === stub.at && turn.user === stub.user
+    && (active || (!!turn.error && !!turn.assistant?.trim()));
 
   useEffect(() => {
     requestRef.current = null;
-    if (!active || !profile || !sessionId || !endpointId) {
-      setTurn(null);
+    if (!active || retained || !profile || !sessionId || !endpointId) {
+      if (!retained) setSnapshot(null);
       return undefined;
     }
     let cancelled = false;
@@ -60,11 +66,11 @@ export function useTurnFollow({ profile, sessionId, stub, active, onDone }) {
     let retryTimer = null;
     let pollTimer = null;
     let publishTimer = null;
-    setTurn(current);
+    setSnapshot({ owner, turn: current });
 
     const publish = () => {
       publishTimer = null;
-      if (!cancelled) setTurn(current);
+      if (!cancelled) setSnapshot({ owner, turn: current });
     };
     const schedule = () => {
       if (publishTimer == null) publishTimer = setTimeout(publish, PUBLISH_MS);
@@ -72,6 +78,10 @@ export function useTurnFollow({ profile, sessionId, stub, active, onDone }) {
     const finish = () => {
       if (done) return;
       done = true;
+      requestRef.current = null;
+      clearTimeout(publishTimer);
+      current = { ...current, pending: false, user: stubRef.current?.user, at: stubRef.current?.at };
+      publish();
       onDoneRef.current?.();
     };
     const absorb = (frame, ts) => {
@@ -188,6 +198,10 @@ export function useTurnFollow({ profile, sessionId, stub, active, onDone }) {
             const seq = Number(err?.data?.seq) || 0;
             if (seq > lastSeq) lastSeq = seq;
             current = { ...current, error: err.message || 'The turn failed' };
+            if (err.data?.code === 'save_failed') {
+              finish();
+              return;
+            }
             schedule();
             failures = 0;
             retry();
@@ -225,7 +239,7 @@ export function useTurnFollow({ profile, sessionId, stub, active, onDone }) {
       clearTimeout(publishTimer);
       handle?.detach?.();
     };
-  }, [active, profile, sessionId, endpointId]);
+  }, [active, profile, sessionId, endpointId, owner, retained]);
 
   const cancel = useCallback(() => {
     const requestId = requestRef.current;
@@ -235,8 +249,8 @@ export function useTurnFollow({ profile, sessionId, stub, active, onDone }) {
   }, []);
 
   const shown = useMemo(
-    () => (active && turn ? { ...turn, user: stub?.user ?? '', at: stub?.at, attachments: stub?.attachments } : null),
-    [active, turn, stub],
+    () => ((active && turn?.pending) || retained ? { ...turn, user: stub?.user ?? '', at: stub?.at, attachments: stub?.attachments } : null),
+    [active, retained, turn, stub],
   );
 
   return { turn: shown, cancel };

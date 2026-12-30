@@ -734,12 +734,18 @@ def m_phone_header(mark_html, name_html, actions_html, label, back=True, popover
             f'{hero}{back_html}{disc(actions_html, "right")}{fade}{popover}</div>')
 
 
-def m_thread(accent, pane=False):
-    from conversation_boards import m_agent_text, m_user, work_line
+def m_thread(accent, pane=False, warning=False):
+    from conversation_boards import answer_with_warning, m_agent_text, m_user, work_line
+    if warning:
+        thread = m_user("Pause the weekly digest.", accent, pane) + answer_with_warning(mobile=True)
+    else:
+        thread = "\n".join((
+            m_user("Pull my last three lipid panels and tell me what moved.", accent, pane),
+            work_line("done", secs="5s", steps=3, phone=True),
+            m_agent_text("Triglycerides moved most: <strong>142 → 88 mg/dL</strong> since March. LDL-P eased to 1,180 nmol/L; HDL held at 68.", more=True),
+        ))
     return f"""<div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding-bottom: 12px">
-{m_user("Pull my last three lipid panels and tell me what moved.", accent, pane)}
-{work_line("done", secs="5s", steps=3, phone=True)}
-{m_agent_text("Triglycerides moved most: <strong>142 → 88 mg/dL</strong> since March. LDL-P eased to 1,180 nmol/L; HDL held at 68.", more=True)}
+{thread}
 </div>"""
 
 
@@ -748,14 +754,14 @@ def m_composer(name="doc"):
     return composer(name=name, chip="", accent=DOC_ACCENT)
 
 
-def phone_chat():
+def phone_chat(warning=False):
     body = f"""<div style="display: flex; flex-direction: column; height: 100%">
 {m_chat_header("doc", DOC_ACCENT)}
-{m_thread(DOC_ACCENT)}
+{m_thread(DOC_ACCENT, warning=warning)}
 {m_composer()}
 </div>
 """
-    return page("Phone · chat", 390, 844, body)
+    return page("Phone · chat, unsaved answer" if warning else "Phone · chat", 390, 844, body)
 
 
 def phone_chat_details():
@@ -768,19 +774,19 @@ def phone_chat_details():
     return page("Phone · chat, profile details", 390, 844, body)
 
 
-def fold_chat():
+def fold_chat(warning=False):
     items = [f'<span style="font-family: {MONO}; font-size: 13px; color: #454545">deepseek-v4.1-flash</span>',
              meter("24K", "/1.0M", 0.024, label="Context window"), meter("$0.00", "/$1.00", 0, label="Daily budget")]
     body = f"""<div style="display: flex; height: 100%">
 {m_sidebar(884)}
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: #ffffff">
 {m_chat_header("doc", DOC_ACCENT, items, two_pane=True, back=False)}
-<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; max-width: 720px; width: 100%; align-self: center; box-sizing: border-box">{m_thread(DOC_ACCENT, pane=True)}</div>
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; max-width: 720px; width: 100%; align-self: center; box-sizing: border-box">{m_thread(DOC_ACCENT, pane=True, warning=warning)}</div>
 <div style="max-width: 720px; width: 100%; align-self: center; box-sizing: border-box">{m_composer()}</div>
 </div>
 </div>
 """
-    return page("Fold · chat, two panes", 852, 884, body)
+    return page("Fold · chat, unsaved answer" if warning else "Fold · chat, two panes", 852, 884, body)
 
 
 def m_activity_row(icon, title, sub, tone="quiet", action="", when="", separate=False):
@@ -1374,6 +1380,7 @@ def build(desktop_boards):
     y = 0
     for name, html, h, label in (
         ("Desktop-Chat.dc.html", desktop_boards["chat"], 800, "Chat"),
+        ("Desktop-ChatWarning.dc.html", desktop_boards["chat-warning"], 800, "Chat, unsaved answer"),
         ("Desktop-ProfileSettings.dc.html", desktop_boards["profile"], 2520, "Profile settings"),
         ("Desktop-WorkgroupSettings.dc.html", desktop_boards["wg"], 2510, "Workgroup settings"),
         ("Desktop-ProfilePanels.dc.html", desktop_panels_board(), PANELS_DESKTOP_H, "Profile panels"),
@@ -1407,6 +1414,7 @@ def build(desktop_boards):
         ("First profile", [("Fold-FirstProfile.dc.html", first_run["fold_profile"], X_FOLD, 852, 884, "Fold · first profile, list and pane"), ("Phone-FirstProfile.dc.html", first_run["first_profile"], X_PHONE, 390, 844, "Phone · first profile"), ("Phone-NothingShared.dc.html", first_run["member"], X_PHONE + 470, 390, 844, "Phone · member with nothing shared")]),
         ("First profile, list folded", [("Fold-FirstProfileFolded.dc.html", first_run["fold_profile_folded"], X_FOLD, 852, 884, "Fold · first profile, list folded")]),
         ("Chat", [("Fold-Chat.dc.html", fold_chat(), X_FOLD, 852, 884, "Fold · chat"), ("Phone-Chat.dc.html", phone_chat(), X_PHONE, 390, 844, "Phone · chat"), ("Phone-ChatDetails.dc.html", phone_chat_details(), X_PHONE + 470, 390, 844, "Phone · chat, profile details")]),
+        ("Chat, unsaved answer", [("Fold-ChatWarning.dc.html", fold_chat(warning=True), X_FOLD, 852, 884, "Fold · chat, unsaved answer"), ("Phone-ChatWarning.dc.html", phone_chat(warning=True), X_PHONE, 390, 844, "Phone · chat, unsaved answer")]),
         ("Home", [("Fold-Home.dc.html", fold_home(), X_FOLD, 852, 884, "Fold · nothing selected")]),
         ("Profile settings", [("Fold-ProfileSettings.dc.html", fold_profile_settings(), X_FOLD, 852, 2000, "Fold · profile settings"), ("Phone-ProfileSettings.dc.html", phone_profile_settings(), X_PHONE, 390, 2360, "Phone · profile settings")]),
         ("Workgroup settings", [("Fold-WorkgroupSettings.dc.html", fold_wg_settings(), X_FOLD, 852, 2400, "Fold · workgroup settings"), ("Phone-WorkgroupSettings.dc.html", phone_wg_settings(), X_PHONE, 390, 2960, "Phone · workgroup settings")]),

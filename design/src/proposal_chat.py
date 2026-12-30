@@ -1,6 +1,6 @@
-from conversation_boards import d_assistant, d_code_block, m_agent_text, work_line, work_mark
-from desktop_boards import HOVER, INK, INK2, INK3, button
-from gen import DANGER, R_SURFACE, banner_surface, di
+from conversation_boards import d_code_block, work_line, work_mark
+from desktop_boards import HOVER, INK, INK2, INK3
+from gen import DANGER, R_SURFACE, di
 from notif_studies import flex, spacer, stack
 from panel_kit import span
 
@@ -60,26 +60,3 @@ def work(width, proposed, mobile):
     body = stack(running("59s"), running("1m 1s"), done, gap=12, extra=padding)
     return body, ("The clock ends at the same edge. The finished row keeps one tap target." if proposed else
                   "The chevron moves as the clock grows. At the end the step count loses space.")
-
-
-def reply(width, proposed, mobile):
-    answer = "I paused the weekly digest. The other three schedules are still active."
-    warning = "The final turn was not saved. Check completed actions before retrying."
-    message = m_agent_text(answer, more=True) if mobile else d_assistant(answer, meta=False)
-    if proposed:
-        lead = flex(di("alert", 16, DANGER), span(warning, 14, INK2, 500, lh=20), align="baseline")
-        copy = flex(di("copy", 16, INK), span("Copy answer", 14, INK, 600),
-                    extra="min-height: 44px; padding-left: 24px") if mobile else button("Copy answer", "ghost", "sm", "copy")
-        inner = stack(lead, copy, gap=0) if mobile else flex(lead, copy, gap=12)
-        error = f'<div role="alert" style="background: {banner_surface("danger")}; padding: 12px 16px {4 if mobile else 12}px">{inner}</div>'
-    elif mobile:
-        error = span(warning, 14, DANGER, lh=20, extra="padding: 0 16px")
-    else:
-        error = span(warning, 12, DANGER, lh=18, extra=f"padding: 8px 12px; background: {banner_surface('danger')}; "
-                     f"border: 0.5px solid color-mix(in srgb, {DANGER} 24%, transparent); border-radius: {R_SURFACE}px")
-    body = stack(work_line(secs="5s", steps=2, phone=mobile), message, error, gap=12)
-    if mobile:
-        return body, ("Copy is available without opening More. The warning remains in the thread." if proposed else
-                      "The warning sits below the answer. Copy shares a menu with Ask again.")
-    return body, ("One explicit action keeps the answer without repeating the request." if proposed else
-                  "The answer is still in the preview. Its usual Copy button is missing.")

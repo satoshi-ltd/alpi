@@ -176,7 +176,7 @@ vi.mock('../src/hooks/useDaemonData', () => ({
 vi.mock('../src/hooks/useDebouncedCallback', () => ({ useDebouncedCallback: (fn) => fn }));
 vi.mock('../src/hooks/useEvents', () => ({ useEventEffect: () => {} }));
 vi.mock('../src/hooks/useTurnFollow', () => ({
-  useTurnFollow: (props) => (h.followProps = props, { turn: props.active ? h.followTurn : null, cancel: h.followCancel }),
+  useTurnFollow: (props) => (h.followProps = props, { turn: props.stub ? h.followTurn : null, cancel: h.followCancel }),
 }));
 vi.mock('../src/hooks/useSessionTranscript', () => ({
   isMissingSession: () => false,
@@ -762,6 +762,16 @@ describe('a turn still running when the chat is opened', () => {
     expect(screen.queryByText('Still working…')).toBeNull();
   });
 
+  it('leaves the composer free after following an answer that could not be saved', () => {
+    h.params = { id: 'doc', sid: 's1' };
+    h.turns = [{ ...stub, unfinished: true }];
+    h.followTurn = { ...stub, req: 'follow:s1', assistant: 'Recovered answer', error: 'Not saved', pending: false };
+    render(<ProfileChat />);
+    expect(h.followProps.active).toBe(false);
+    expect(h.followProps.stub).toEqual(h.turns[0]);
+    expect(document.querySelector('[data-composer]').getAttribute('data-busy')).toBe('false');
+  });
+
   it('does not follow a finished session, an interrupted turn or a turn this screen is streaming itself', () => {
     h.params = { id: 'doc', sid: 's1' };
     h.turns = [stub];
@@ -788,7 +798,7 @@ describe('a turn still running when the chat is opened', () => {
     h.params = { id: 'doc', sid: 's1' };
     h.turns = [stub];
     h.inFlight = true;
-    h.stream = { pendingTurn: { req: 'm-1', user: stub.user, pending: false, error: 'connection closed before done', tools: [] }, isStreaming: false, cancel: vi.fn() };
+    h.stream = { pendingTurn: { req: 'm-1', sessionId: 's1', user: stub.user, pending: false, error: 'connection closed before done', tools: [] }, isStreaming: false, cancel: vi.fn() };
     h.followTurn = { req: 'follow:s1', user: stub.user, at: 3, assistant: '', reasoning: '', tools: [], pending: true };
     render(<ProfileChat />);
     expect(h.followProps.active).toBe(true);

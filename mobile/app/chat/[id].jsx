@@ -4,15 +4,19 @@ import { DeadEnd } from '../../src/components/DeadEnd';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { KeyboardPane } from '../../src/components/KeyboardPane';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { radii, space, typography } from '../../src/theme/tokens';
+import { mobile, radii, space, typeLeading, typography } from '../../src/theme/tokens';
 
 import { ActionSheet } from '../../src/components/ActionSheet';
 import { MARK_SIZES } from '../../../common/agentMarks.mjs';
 import { Button } from '../../src/components/Button';
 import { Banner } from '../../src/components/Banner';
+import { bannerTones } from '../../src/components/bannerTones';
 import { DaemonBanner, isDaemonDown } from '../../src/components/DaemonBanner';
+import { Icon } from '../../src/components/Icon';
 import { Meter } from '../../src/components/Meter';
+import { Pressable } from '../../src/components/Pressable';
 import { useToast } from '../../src/components/Toast';
+import { copyText } from '../../src/lib/clipboard';
 import { ProfileAssistantMessage, ProfileUserMessage } from '../../src/features/chat/Bubble';
 import { ProcessBlock } from '../../src/features/chat/ProcessBlock';
 import { TURN_GAP } from '../../src/features/chat/processRow';
@@ -35,7 +39,7 @@ import { compactProducedTool } from '../../../common/producedAttachments.mjs';
 import { modelLabel, modelProvider } from '../../src/lib/modelLabel';
 import { isBorn } from '../../../common/bornProfiles.mjs';
 import { profileLabel } from '../../src/lib/profileName';
-import { mergeStreamingTurn, isInterruptedTurn, followableStub, liveTurnFor, consumeAutoRead, routedModelFor, baselineModelFor, turnFrontier, turnLandedSince, reasoningStreams } from '../../src/features/chat/chatTurns';
+import { mergeStreamingTurn, isInterruptedTurn, isUnfinishedStub, followableStub, liveTurnFor, consumeAutoRead, routedModelFor, baselineModelFor, turnFrontier, turnLandedSince, reasoningStreams } from '../../src/features/chat/chatTurns';
 import { ChatSkeleton } from '../../src/features/chat/ChatSkeleton';
 import { EmptyThread } from '../../src/features/chat/EmptyThread';
 import { introBio, introSession } from '../../../common/threadIntro.mjs';
@@ -101,6 +105,38 @@ function PaneColumn({ children }) {
   return <View style={twoPane ? TURN_STYLES.contentColumn : undefined}>{children}</View>;
 }
 
+function AnswerWarning({ error, answer }) {
+  const { colors, fonts, fontSizes, mode } = useTheme();
+  const toast = useToast();
+  const { surface, lead } = bannerTones('danger', colors, mode);
+  const copy = async () => {
+    const ok = await copyText(answer);
+    toast(ok ? { title: 'Copied', kind: 'success' } : { title: 'Couldn’t copy', kind: 'danger' });
+  };
+  return (
+    <View style={{ backgroundColor: surface, paddingHorizontal: PANE_PAD_X, paddingTop: space.s4, paddingBottom: space.s1 }}>
+      <View style={{ flexDirection: 'row', gap: space.s2 }}>
+        <Icon name="triangle-alert" size="xs" color={lead} />
+        <Text
+          accessibilityRole="alert"
+          style={{ flex: 1, color: colors.ink2, fontFamily: fonts.sans.medium, fontSize: fontSizes.sm, lineHeight: Math.round(fontSizes.sm * typeLeading.small) }}
+        >
+          {error}
+        </Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Copy answer"
+        onPress={copy}
+        style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', gap: space.s2, marginLeft: space.s8, minHeight: mobile.tap }}
+      >
+        <Icon name="copy" size="xs" color={colors.ink} />
+        <Text style={{ flexShrink: 1, color: colors.ink, fontFamily: fonts.sans.semibold, fontSize: fontSizes.sm }}>Copy answer</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const TurnBlock = memo(function TurnBlock({ turn, turnIndex, profileName, profileModel, accent, shape, colors, fonts, fontSizes, onActionTarget, last = false }) {
   const ts = turn.at ? relativeTime(turn.at * 1000) : '';
   const answeredTs = turn.ended_at ? relativeTime(turn.ended_at * 1000) : ts;
@@ -109,6 +145,9 @@ const TurnBlock = memo(function TurnBlock({ turn, turnIndex, profileName, profil
   // Suppress only on exact echo; useful commentary after cancel/timeout/no-handler stays visible.
   const assistantEchoesAsk = lastAnswer && turn.assistant?.trim() === lastAnswer;
   const showAssistant = (!!turn.assistant || turn.output_attachments?.length > 0) && !assistantEchoesAsk;
+  const copyable = turn.error && !turn.pending && showAssistant
+    ? stripProducedImageMarkdown(turn.assistant, turn.output_attachments)
+    : null;
   const routedModel = routedModelFor(turn, profileModel);
   const active = turn.pending && !showAssistant;
   const reasoningLive = reasoningStreams(turn, parts.reasoning, showAssistant);
@@ -175,7 +214,9 @@ const TurnBlock = memo(function TurnBlock({ turn, turnIndex, profileName, profil
           Interrupted before final reply
         </Text>
       ) : null}
-      {turn.error ? (
+      {copyable?.trim() ? (
+        <AnswerWarning error={turn.error} answer={copyable} />
+      ) : turn.error ? (
         <Text style={[TURN_STYLES.error, { color: colors.dangerText, fontFamily: fonts.sans.regular, fontSize: fontSizes.sm }]}>
           {turn.error}
         </Text>
@@ -493,7 +534,7 @@ function ProfileChatInner() {
   const sessionRefresh = useSessionRefresh({ sessionId, refreshList: sessionsList.refresh, refreshSession: session.refresh });
   const refreshSession = sessionRefresh.refresh;
 
-  const { send: streamSend, cancel: streamCancel, isSending, pendingTurn, isStreaming } = useChatSend({
+  const { send: streamSend, cancel: streamCancel, isSending, leaveSession, pendingTurn: sentTurn, isStreaming } = useChatSend({
     profile: id,
     sessionId,
     onCompleted: async ({ ok, sessionId: streamSid, baseline } = {}) => {
@@ -505,10 +546,11 @@ function ProfileChatInner() {
       (sessionsList.invalidate ?? sessionsList.refresh)();
       const snap = await session.refresh(streamSid || sessionId);
       if (turnLandedSince(snap, baseline)) return true;
-      toast({ title: 'Answer saved, not shown', hint: 'The transcript didn’t load: refresh from the ··· menu', kind: 'warning' });
+      if (ok) toast({ title: 'Answer saved, not shown', hint: 'The transcript didn’t load: refresh from the ··· menu', kind: 'warning' });
       return false;
     },
   });
+  const pendingTurn = sentTurn?.error && (sentTurn.sessionId ?? null) !== (sessionId ?? null) ? null : sentTurn;
 
   const { states: activityStates } = useActivity();
   const headerMark = useSessionMark({
@@ -531,7 +573,11 @@ function ProfileChatInner() {
     () => (sessionId && !daemonDown ? followableStub(sessionData?.turns, { pendingTurn, sessionInFlight }) : null),
     [pendingTurn, sessionId, sessionData, sessionInFlight, daemonDown],
   );
-  const follow = useTurnFollow({ profile: id, sessionId, stub: followStub, active: !!followStub, onDone: refreshSession });
+  const last = sessionData?.turns?.at(-1);
+  const follow = useTurnFollow({
+    profile: id, sessionId, active: !!followStub, onDone: refreshSession,
+    stub: !pendingTurn?.pending && isUnfinishedStub(last) ? last : null,
+  });
   const liveTurn = liveTurnFor({ pendingTurn, followTurn: follow.turn, snap: { data: sessionData, turnsOffset: turnsBase, totalTurns } });
 
   const [voiceCfg, setVoiceCfg] = useState({ voiceId: null, autoRead: false });
@@ -557,6 +603,11 @@ function ProfileChatInner() {
   const lastPreviewRef = useRef('');
   // fire only on the pendingTurn truthy→null edge, never on history load
   useEffect(() => {
+    if (pendingTurn?.error) {
+      prevPendingRef.current = false;
+      lastPreviewRef.current = '';
+      return;
+    }
     if (pendingTurn?.assistant) lastPreviewRef.current = pendingTurn.assistant;
     const was = prevPendingRef.current;
     const now = !!pendingTurn;
@@ -577,6 +628,16 @@ function ProfileChatInner() {
       });
     }
   }, [pendingTurn, voiceCfg, sessionData, turnsBase, call, id, accent]);
+
+  const pickSession = (sid) => {
+    if (sentTurn && (!sid || sid !== (sentTurn.sessionId ?? sessionId))) {
+      prevPendingRef.current = false;
+      lastPreviewRef.current = '';
+      leaveSession();
+    }
+    setSessionPicked(true);
+    setSessionId(sid);
+  };
 
   const sendMessage = (text, options) => {
     if (profile?.paused || daemonDown || isSending()) return;
@@ -826,10 +887,7 @@ function ProfileChatInner() {
             shape={profile.shape}
             markState={headerMark}
             intro={intro}
-            onContinue={(sid) => {
-              setSessionPicked(true);
-              setSessionId(sid);
-            }}
+            onContinue={pickSession}
             onActionTarget={setActionTarget}
             colors={colors}
             fonts={fonts}
@@ -846,7 +904,7 @@ function ProfileChatInner() {
               accent={accent}
               disabled={paused || daemonDown}
               offline={daemonDown}
-              busy={isStreaming || !!follow.turn}
+              busy={isStreaming || !!follow.turn?.pending}
               onStop={isStreaming ? streamCancel : follow.cancel}
               onSend={onComposerSend}
               dictation={dictation}
@@ -891,14 +949,8 @@ function ProfileChatInner() {
         profile={profile.name}
         accent={accent}
         activeSessionId={sessionId}
-        onPick={(sid) => {
-          setSessionPicked(true);
-          setSessionId(sid);
-        }}
-        onNew={() => {
-          setSessionPicked(true);
-          setSessionId(null);
-        }}
+        onPick={pickSession}
+        onNew={() => pickSession(null)}
       />
     </SafeAreaView>
   );

@@ -62,7 +62,7 @@ import {
   stripProducedImageMarkdown,
 } from "../lib/producedAttachments.js";
 import { rewriteCut } from "../lib/rewriteCut.js";
-import { dropInflightStub, isLastTurnInFlight } from "../lib/transcriptTurns.js";
+import { dropInflightStub, isEmptyStubTurn, isLastTurnInFlight } from "../lib/transcriptTurns.js";
 import { useCopyFeedback } from "../hooks/useCopyFeedback.js";
 import { pickEffectiveModel } from "../lib/effectiveModel.js";
 import { toastFailed } from "../../../common/toastSpec.mjs";
@@ -570,15 +570,18 @@ const Transcript = memo(function Transcript({
   const cut = rewriteCut({ pendingTurn, rewriteDraft, profileName, sessionId });
   const cutTurns = cut != null ? allTurns.slice(0, Math.max(0, cut - turnBase)) : allTurns;
   const turns = dropInflightStub(cutTurns, pendingTurn);
-  const lastTurnInFlight = isLastTurnInFlight(turns, data?.in_flight) && !turns[turns.length - 1].unfinished;
+  const last = turns[turns.length - 1];
+  const lastTurnInFlight = isLastTurnInFlight(turns, data?.in_flight) && !last.unfinished;
+  const candidate = !pendingTurn && !last?.ended_at && isEmptyStubTurn(last) ? last : null;
   const liveTail = useSidecarTail({
     profile: profileName,
     sessionId,
     connectionId,
-    active: lastTurnInFlight && !pendingTurn,
+    stub: candidate,
+    active: lastTurnInFlight && !!candidate,
     onDone: onRefreshSession,
   });
-  const stub = lastTurnInFlight && !pendingTurn ? turns[turns.length - 1] : null;
+  const stub = lastTurnInFlight || (liveTail?.sawDone && liveTail.error) ? candidate : null;
   const tailTurn = useMemo(() => (stub
     ? {
         requestId: `follow:${sessionId}`,
@@ -592,9 +595,10 @@ const Transcript = memo(function Transcript({
         reasoned_s: liveTail?.reasonedSeconds ?? undefined,
         reasoningDone: liveTail?.reasoningDone ?? false,
         error: liveTail?.error ?? null,
+        ended: liveTail?.sawDone ?? false,
       }
     : null), [stub, liveTail, sessionId]);
-  const followRequestId = stub ? liveTail?.requestId ?? null : null;
+  const followRequestId = stub && !liveTail?.sawDone ? liveTail?.requestId ?? null : null;
   useEffect(() => {
     onFollowTurn?.(followRequestId);
     return () => onFollowTurn?.(null);
@@ -1120,6 +1124,28 @@ function turnMeta(turn, baseModel) {
   );
 }
 
+function AnswerWarning({ error, answer }) {
+  const notify = useNotify();
+  const [copied, copy] = useCopyFeedback(() => notify({ title: "Couldn’t copy", kind: "danger" }));
+  return (
+    <div className={`banner is-danger ${styles.answerWarning}`}>
+      <div role="alert" className={styles.warningText}>
+        <Icon name="triangle-alert" size="sm" color="var(--c-danger-text)" />
+        <span>{error}</span>
+      </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={<MorphIcon name={copied ? "check" : "copy"} size="sm" />}
+        aria-label={copied ? "Copied" : undefined}
+        onClick={() => copy("answer", answer)}
+      >
+        Copy answer
+      </Button>
+    </div>
+  );
+}
+
 function PendingTurn({ turn, accent, shape, profiles, fresh = false, inline = null, memoryScope = {} }) {
   const allTools = turn.tools ?? [];
   const parts = turnParts({
@@ -1172,7 +1198,9 @@ function PendingTurn({ turn, accent, shape, profiles, fresh = false, inline = nu
         </ProfileMessage>
       )}
       {turn.error && (
-        <div className={styles.toolError}>{turn.error}</div>
+        (turn.ended || turn.settling) && turn.assistantPreview?.trim()
+          ? <AnswerWarning error={turn.error} answer={turn.assistantPreview} />
+          : <div className={styles.toolError}>{turn.error}</div>
       )}
       {inline}
     </div>

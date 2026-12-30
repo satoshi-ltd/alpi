@@ -1,4 +1,4 @@
-function isEmptyStubTurn(turn) {
+export function isEmptyStubTurn(turn) {
   return !!turn && !(turn.assistant && turn.assistant.trim()) && (turn.tools?.length ?? 0) === 0;
 }
 

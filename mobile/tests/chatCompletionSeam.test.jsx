@@ -1,12 +1,15 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { RpcError } from '../src/lib/rpc';
 
 afterEach(cleanup);
 
 const h = vi.hoisted(() => ({
   call: vi.fn(),
   callStream: vi.fn(),
+  clipboard: vi.fn(),
+  readAloud: vi.fn(),
   handlers: null,
   reads: [],
   refreshSummaries: vi.fn(async () => {}),
@@ -16,6 +19,7 @@ const h = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
+vi.mock('expo-clipboard', () => ({ setStringAsync: h.clipboard }));
 vi.mock('../src/features/sheets/ConnectionSheet', () => ({ ConnectionSheet: () => null }));
 vi.mock('../src/hooks/useAttention', () => ({ useAttention: () => ({ att: null, refresh: () => {} }) }));
 vi.mock('react-native', () => {
@@ -26,11 +30,11 @@ vi.mock('react-native', () => {
       children,
     );
   const Text = ({ children, style, numberOfLines, accessibilityRole, ...p }) =>
-    React.createElement('span', p, children);
+    React.createElement('span', { ...p, role: accessibilityRole }, children);
   const Pressable = ({ children, onPress, onLongPress, style, hitSlop, accessibilityLabel, android_ripple, ...p }) =>
     React.createElement(
       'button',
-      { type: 'button', onClick: onPress, onContextMenu: onLongPress, 'aria-label': accessibilityLabel, ...p },
+      { type: 'button', onClick: onPress, onContextMenu: onLongPress, 'aria-label': accessibilityLabel, 'data-style': JSON.stringify(style), ...p },
       children instanceof Function ? children({ pressed: false }) : children,
     );
   return {
@@ -135,7 +139,7 @@ vi.mock('../src/features/chat/ModelEffortSheets', () => ({ ModelEffortSheets: ()
 vi.mock('../src/features/chat/Reasoning', () => ({ Reasoning: () => null }));
 vi.mock('../src/features/chat/SoundWave', () => ({ SoundWave: () => null }));
 vi.mock('../src/features/chat/ToolCallRow', () => ({ ToolModule: () => null }));
-vi.mock('../src/features/sheets/SessionsSheet', () => ({ SessionsSheet: () => null }));
+vi.mock('../src/features/sheets/SessionsSheet', () => ({ SessionsSheet: (props) => { h.sessions = props; return null; } }));
 vi.mock('../src/features/aln/deeplink', () => ({ isForeignConnection: () => false }));
 
 vi.mock('../src/hooks/useActiveRole', () => ({ useCanAdminEarly: () => true }));
@@ -157,7 +161,7 @@ vi.mock('../src/lib/EndpointContext', () => ({
     probeState: new Map([['c1', 'online']]),
   }),
 }));
-vi.mock('../src/lib/readAloud', () => ({ enqueueReadAloud: vi.fn() }));
+vi.mock('../src/lib/readAloud', () => ({ enqueueReadAloud: h.readAloud }));
 vi.mock('../src/lib/readState', () => ({ markProfileRead: vi.fn() }));
 
 import ProfileChat from '../app/chat/[id].jsx';
@@ -233,6 +237,8 @@ beforeEach(() => {
   h.text = 'hola';
   h.profile = { ...READY };
   h.toast.mockClear();
+  h.clipboard.mockReset().mockResolvedValue(true);
+  h.readAloud.mockClear();
   h.refreshSummaries.mockClear();
   h.refreshSessions.mockClear();
   h.call.mockReset().mockImplementation((method, params) => {
@@ -431,6 +437,162 @@ describe('a turn is identified by the transcript frontier, not by its text', () 
     expect(readParams().length).toBeGreaterThan(before);
     await waitFor(() => expect(assistantTexts()).toEqual(['partial']));
     expect(userTexts()).toEqual(['hola']);
+  });
+});
+
+describe('answer with a save warning', () => {
+  const warning = 'The final turn was not saved. Check completed actions before retrying.';
+  const answer = 'I **paused** the job.\n\nThe other schedules are active.';
+  const action = () => screen.queryByRole('button', { name: 'Copy answer' });
+
+  async function failSave(text, { replay = false, echo = false, chunks = [] } = {}) {
+    const start = { event: 'session_start', session_id: 'sess-9' };
+    const reply = { event: 'reply', text, session_id: 'sess-9' };
+    if (replay) {
+      const frames = [start, ...chunks.map((text) => ({ event: 'assistant_delta', text })), reply,
+        { event: 'error', text: warning, code: 'save_failed' }, { event: 'done' }];
+      h.call.mockImplementation(async (m) => m === 'host.chat.events_since' ? { events: frames.map((frame) => ({ frame })) } : {});
+    }
+    render(<ProfileChat />);
+    await act(async () => { send(); });
+    act(() => {
+      h.handlers.onFrame(start);
+      if (echo) {
+        h.handlers.onFrame({ event: 'tool_start', name: 'ask_user', tool_id: 'ask', args: { question: 'Which day?' } });
+        h.handlers.onFrame({ event: 'tool_end', tool_id: 'ask', output: text });
+      }
+      h.handlers.onFrame(replay ? { event: 'assistant_delta', text: 'partial' } : reply);
+    });
+    expect(action()).toBeNull();
+    const error = replay ? new Error('socket closed') : new RpcError(-32003, warning, { code: 'save_failed' });
+    await act(async () => { await h.handlers.onError(error); });
+    expect(screen.getByText(warning)).toBeTruthy();
+  }
+
+  it.each([false, true])('copies just the visible reply on tap, including after recovery (%s)', async (replay) => {
+    scriptReads(() => []);
+    await failSave(answer, { replay });
+    expect(assistantTexts()).toEqual([answer]);
+    expect(JSON.parse(action().dataset.style)).toMatchObject({ minHeight: 44, alignSelf: 'stretch' });
+    expect(h.clipboard).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(action()); });
+    expect(h.clipboard).toHaveBeenCalledExactlyOnceWith(answer);
+    expect(h.toast).toHaveBeenCalledWith({ title: 'Copied', kind: 'success' });
+    expect(screen.getByRole('alert').textContent).toBe(warning);
+    expect(h.callStream).toHaveBeenCalledTimes(1);
+    expect(h.toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'Answer saved, not shown' }));
+  });
+
+  it('keeps the complete recovered text when the replay shortened the final frame', async () => {
+    const first = 'a'.repeat(8189);
+    const chunks = [first, 'b'.repeat(25000), ' last words'];
+    await failSave(first + '…', { replay: true, chunks });
+    await act(async () => { fireEvent.click(action()); });
+    expect(h.clipboard.mock.calls[0][0]).toHaveLength(chunks.join('').length);
+    expect(h.clipboard).toHaveBeenCalledExactlyOnceWith(chunks.join(''));
+  });
+
+  it('keeps the followed reply when the refresh only finds an unfinished stub', async () => {
+    h.profile.latest_session = { kind: 'chat', id: 'sess-9' };
+    const stub = { at: 7, user: 'Pause the job', assistant: '', tools: [] };
+    let active = true;
+    h.call.mockImplementation(async (m, params) => m === 'host.session.read'
+      ? { ...sliceFor(params, [{ ...stub, unfinished: !active }]), in_flight: active }
+      : {});
+    render(<ProfileChat />);
+    await waitFor(() => expect(h.callStream).toHaveBeenCalledWith('host.chat.follow', expect.anything(), expect.anything()));
+    active = false;
+    await act(async () => {
+      h.handlers.onFrame({ event: 'reply', text: answer });
+      h.handlers.onError(new RpcError(-32003, warning, { code: 'save_failed' }));
+    });
+    await waitFor(() => expect(readParams().length).toBeGreaterThan(1));
+    expect(assistantTexts()).toEqual([answer]);
+    expect(screen.getByRole('alert').textContent).toBe(warning);
+    expect(document.querySelector('[data-send]').dataset.busy).toBe('false');
+    await act(async () => { fireEvent.click(action()); });
+    expect(h.clipboard).toHaveBeenCalledExactlyOnceWith(answer);
+    act(() => { h.sessions.onNew(); });
+    expect(action()).toBeNull();
+  });
+
+  it.each([null, 'another'])('keeps a failed preview out of a different chat (%s)', async (next) => {
+    h.call.mockImplementation(async (m) => m === 'host.profile.detail' ? { voice_auto_read: true } : {});
+    await failSave(answer);
+    expect(action()).toBeTruthy();
+    act(() => { if (next) h.sessions.onPick(next); else h.sessions.onNew(); });
+    expect(assistantTexts()).not.toContain(answer);
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(action()).toBeNull();
+    expect(h.readAloud).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('keeps the stream when picking its new session (session_start: %s)', async (started) => {
+    scriptReads(() => []);
+    render(<ProfileChat />);
+    await act(async () => { send(); });
+    const stream = h.handlers;
+    act(() => {
+      if (started) stream.onFrame({ event: 'session_start', session_id: 'sess-9' });
+      stream.onFrame({ event: 'reply', text: answer, session_id: 'sess-9' });
+    });
+    await act(async () => { h.sessions.onPick('sess-9'); });
+    expect(h.callStream.mock.results[0].value.detach).not.toHaveBeenCalled();
+    await act(async () => { await stream.onError(new RpcError(-32003, warning, { code: 'save_failed' })); });
+    expect(assistantTexts()).toEqual([answer]);
+    await act(async () => { fireEvent.click(action()); });
+    expect(h.clipboard).toHaveBeenCalledExactlyOnceWith(answer);
+  });
+
+  it.each([null, 'another'])('ignores a late save warning after switching chats (%s)', async (next) => {
+    h.profile.latest_session = { kind: 'chat', id: 'sess-9' };
+    h.call.mockImplementation(async (m, p) => {
+      if (m === 'host.session.read') return sliceFor(p, p.id === 'another' ? [PREV] : []);
+      return m === 'host.profile.detail' ? { voice_auto_read: true } : {};
+    });
+    render(<ProfileChat />);
+    await act(async () => { send(); });
+    const stream = h.handlers;
+    const handle = h.callStream.mock.results[0].value;
+    act(() => { stream.onFrame({ event: 'reply', text: answer, session_id: 'sess-9' }); });
+    expect(assistantTexts()).toEqual([answer]);
+    act(() => { h.sessions.onPick('sess-9'); });
+    expect(handle.detach).not.toHaveBeenCalled();
+    await act(async () => { if (next) h.sessions.onPick(next); else h.sessions.onNew(); });
+    expect(assistantTexts()).not.toContain(answer);
+    expect(handle.detach).toHaveBeenCalledTimes(1);
+    expect(handle.cancel).not.toHaveBeenCalled();
+    await act(async () => { await stream.onError(new RpcError(-32003, warning, { code: 'save_failed' })); });
+    expect(h.sessions.activeSessionId).toBe(next);
+    expect(action()).toBeNull();
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(h.readAloud).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-send]').dataset.busy).toBe('false');
+  });
+
+  it('clears a failed first answer on New session even when no session id arrived', async () => {
+    render(<ProfileChat />);
+    await act(async () => { send(); });
+    act(() => { h.handlers.onFrame({ event: 'reply', text: answer }); });
+    await act(async () => { await h.handlers.onError(new RpcError(-32003, warning, { code: 'save_failed' })); });
+    expect(action()).toBeTruthy();
+    act(() => { h.sessions.onNew(); });
+    expect(action()).toBeNull();
+  });
+
+  it('keeps the warning and allows another attempt when the clipboard refuses', async () => {
+    h.clipboard.mockResolvedValueOnce(false);
+    await failSave(answer);
+    await act(async () => { fireEvent.click(action()); });
+    expect(h.toast).toHaveBeenCalledWith({ title: 'Couldn’t copy', kind: 'danger' });
+    expect(screen.getByText(warning)).toBeTruthy();
+    expect(action()).toBeTruthy();
+  });
+
+  it.each(['', '  \n  ', 'Tuesday'])('offers no copy for blank text or a hidden question echo (%j)', async (text) => {
+    await failSave(text, { echo: text === 'Tuesday' });
+    expect(action()).toBeNull();
+    expect(h.clipboard).not.toHaveBeenCalled();
   });
 });
 

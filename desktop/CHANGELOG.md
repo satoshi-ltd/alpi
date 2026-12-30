@@ -4,6 +4,11 @@ What each version of the desktop app changes for the people who use it. This fil
 [CHANGELOG-archive.md](CHANGELOG-archive.md). Each entry ends with the alpi version it needs; alpi has its own
 [changelog](../CHANGELOG.md).
 
+## v0.10.47 — 2026-12-30 — copy an answer beside its warning
+
+- When a chat ends with an error, Copy answer copies the entire visible reply. The warning stays in place and the request never repeats.
+- Needs alpi ≥ 0.20.28.
+
 ## v0.10.46 — 2026-12-23 — pick a look beside your other profiles
 
 - The appearance picker shows the shape and colour you are choosing in its place among the profiles of the connection, in sidebar order.

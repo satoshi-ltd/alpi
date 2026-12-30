@@ -85,6 +85,32 @@ describe("useChatSend watchdog", () => {
     expect(result.current.pendingTurn).toBeNull();
   });
 
+  it.each([true, false])("a previous save warning cannot block the next chat's recovery (refresh settled: %s)", async (settled) => {
+    let finish;
+    const onCompleted = vi.fn().mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    mockCall.mockImplementation(async (_, { session_id }) => ({ events: [
+      { frame: { event: "reply", text: `Answer for ${session_id}` } },
+      { frame: { event: "error", code: "save_failed", text: "Not saved" } },
+      { frame: { event: "done" } },
+    ] }));
+    lastStreamHandle = { cancel: vi.fn(), detach: vi.fn() };
+    const { result, rerender } = renderHook((sessionId) => useChatSend({ profile: "doc", sessionId, onCompleted }), { initialProps: "s1" });
+    act(() => result.current.send("first"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(16000); });
+    expect(result.current.pendingTurn).toMatchObject({ assistant: "Answer for s1", error: "Not saved" });
+    act(() => result.current.leaveSession());
+    rerender("s2");
+    act(() => result.current.send("second"));
+    await act(async () => {
+      if (settled) finish();
+      await vi.advanceTimersByTimeAsync(16000);
+      if (!settled) finish();
+    });
+    expect(result.current.pendingTurn).toMatchObject({ assistant: "Answer for s2", error: "Not saved", pending: false });
+    expect(lastStreamHandle.cancel).not.toHaveBeenCalled();
+    expect(lastStreamHandle.detach).toHaveBeenCalledTimes(2);
+  });
+
   it("if sidecar replay has no done frame, keeps pendingTurn (no spurious clear)", async () => {
     mockCall.mockImplementation(async (method) => {
       if (method === "host.chat.events_since") {

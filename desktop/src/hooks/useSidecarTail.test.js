@@ -74,6 +74,27 @@ describe("useSidecarTail", () => {
     expect(followCalls()).toHaveLength(1);
   });
 
+  it.each([{ connectionId: "local" }, { sessionId: "s2" }, { profile: "b" }, { stub: { at: 8, user: "hello" } }])(
+    "publishes the unsaved answer before refresh and scopes it to its stub %o", async (change) => {
+      const stub = { at: 7, user: "hello" };
+      const { result, rerender } = mount({ stub });
+      await act(async () => { await vi.advanceTimersByTimeAsync(5); });
+      const [{ followId }] = followCalls();
+      act(() => {
+        for (const body of [
+          { event: "assistant_delta", text: "The answer" }, { event: "reply", text: "The answer" },
+          { event: "error", text: "Not saved", code: "save_failed" }, { event: "done" },
+        ]) for (const handler of handlers) handler({ payload: frame(followId, body) });
+      });
+      expect(result.current).toMatchObject({ assistant: "The answer", error: "Not saved", sawDone: true });
+      const idle = { profile: "a", sessionId: "s1", connectionId: "remote-b", active: false, stub: { ...stub, unfinished: true } };
+      rerender(idle);
+      expect(result.current?.assistant).toBe("The answer");
+      rerender({ ...idle, ...change });
+      expect(result.current).toBeNull();
+    },
+  );
+
   it("refreshes when the daemon says the turn is over without a done frame", async () => {
     const onDone = vi.fn();
     mount({ onDone });

@@ -6,7 +6,7 @@ const tail = vi.hoisted(() => ({ live: null, props: null }));
 vi.mock("../hooks/useSidecarTail.js", () => ({
   useSidecarTail: (props) => {
     tail.props = props;
-    return props.active ? tail.live : null;
+    return props.active || props.stub ? tail.live : null;
   },
 }));
 vi.mock("../primitives/Notification.jsx", () => ({ useNotify: () => vi.fn() }));
@@ -46,6 +46,23 @@ describe("ChatPane — a turn followed after coming back to its chat", () => {
     expect(tail.props).toMatchObject({ profile: "doc", sessionId: "s1", connectionId: "remote-b", active: true });
     expect(screen.getByText("Halfway there")).toBeTruthy();
     expect(screen.getAllByText("do a long research")).toHaveLength(1);
+  });
+
+  it("offers Copy answer on a followed turn only once done arrives", () => {
+    tail.live = { requestId: "rid-1", assistant: "Finished", error: "Not saved", sawDone: false };
+    const view = render(pane());
+    expect(screen.queryByRole("button", { name: "Copy answer" })).toBeNull();
+    tail.live = { ...tail.live, sawDone: true };
+    view.rerender(pane());
+    expect(screen.getByRole("button", { name: "Copy answer" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    view.rerender(pane({ sessionData: { turns: [{ ...stub, unfinished: true }], in_flight: false } }));
+    expect(tail.props.active).toBe(false);
+    expect(screen.getByText("Not saved")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy answer" })).toBeTruthy();
+    view.rerender(pane({ sessionData: { turns: [{ ...stub, assistant: "Landed" }], in_flight: false } }));
+    expect(screen.queryByRole("button", { name: "Copy answer" })).toBeNull();
+    expect(screen.getByText("Landed")).toBeTruthy();
   });
 
   it("stops the followed turn by its request id, on its own connection, not through the local stream", async () => {

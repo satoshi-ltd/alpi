@@ -1216,6 +1216,12 @@ Verb namespaces in current shape:
   `done` confirms stream completion even if saving the final transcript failed.
   On either path a failed final save sends `reply`, a `save_failed` error and `done` in order. Ordinary turns replay the warning too.
   The phone keeps this answer and its warning even on replay, ignoring records tagged with a different request ID.
+  When a turn finishes with an error and visible answer text, both apps show **Copy answer** with the warning.
+  Desktop includes the last buffered text. On replay, mobile keeps a longer streamed reply when the final
+  frame is a clipped prefix of it. When following a turn, the apps keep its unsaved answer with the matching
+  unfinished prompt in that session and connection. A press copies only the reply, leaves the warning in place
+  and neither retries the request nor saves a transcript. Selecting another chat or starting a new one on the
+  phone detaches the old stream without cancelling the request. Late replies and recovery stay with their turn.
   During an ordinary turn a 5-second `heartbeat` frame is
   woven into the same stream so a long-running tool with no deltas
   doesn't fool the client's stall watchdog. The daemon-side emit

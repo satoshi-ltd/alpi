@@ -73,10 +73,6 @@ defect, so a helper is extracted only when it removes evidenced duplication.
 
 ## Queue
 
-- **CHAT.COPY-REPLY** — Keep the copy action with an answer that ends with a warning
-  `ui · mobile, desktop · agent · normal`
-  accept: board CHAT.COPY-REPLY.
-
 - **SESSION.LARGE-OPENER** — Keep a large first message in recent chat history
   `bug · alpi · agent · low`
   accept: a transcript above 2 MiB with a first user message above 512 KiB appears as the latest

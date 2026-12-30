@@ -77,6 +77,46 @@ describe("ChatPane copy feedback", () => {
   });
 });
 
+describe("ChatPane answer with a warning", () => {
+  const pendingTurn = {
+    requestId: "r1", profile: "a", sessionId: "s1", user: "Pause the job",
+    assistantPreview: "I **paused** the job.\n\nThe other schedules are active.",
+    error: "The final turn was not saved. Check completed actions before retrying.", ended: true,
+  };
+
+  it("copies only the answer on demand and keeps the full warning", async () => {
+    const onSend = vi.fn();
+    const onRetryMessage = vi.fn();
+    render(pane({ pendingTurn, onSend, onRetryMessage }));
+    const action = screen.getByRole("button", { name: "Copy answer" });
+    expect(copyText).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(action); });
+    expect(copyText).toHaveBeenCalledExactlyOnceWith(pendingTurn.assistantPreview);
+    expect(action).toHaveAccessibleName("Copied");
+    expect(screen.getByRole("alert")).toHaveTextContent(pendingTurn.error);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onRetryMessage).not.toHaveBeenCalled();
+  });
+
+  it("keeps the action and warning if the clipboard refuses a finished reply during refresh", async () => {
+    copyText.mockResolvedValueOnce(false);
+    render(<NotificationProvider>{pane({ pendingTurn: { ...pendingTurn, ended: false, settling: true } })}</NotificationProvider>);
+    const action = screen.getByRole("button", { name: "Copy answer" });
+    await act(async () => { fireEvent.click(action); });
+    expect(screen.getByRole("region", { name: "Notifications" })).toHaveTextContent("Couldn’t copy");
+    expect(screen.getByText(pendingTurn.error)).toBeInTheDocument();
+    expect(action).toHaveAccessibleName("Copy answer");
+  });
+
+  it.each([{ ended: false }, { error: null }, { assistantPreview: "  \n " }, { assistantPreview: "" }])(
+    "omits Copy answer without a finished answer and warning %o", (overrides) => {
+      render(pane({ pendingTurn: { ...pendingTurn, ...overrides } }));
+      expect(screen.queryByRole("button", { name: "Copy answer" })).toBeNull();
+      if (overrides.error !== null) expect(screen.getByText(pendingTurn.error)).toBeInTheDocument();
+    },
+  );
+});
+
 describe("ChatPane actions at rest", () => {
   it("shows the last turn's actions at rest and leaves earlier turns on hover", () => {
     render(pane());

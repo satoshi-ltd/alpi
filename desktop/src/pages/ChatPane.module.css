@@ -266,6 +266,7 @@
 }
 
 .toolError {
+  overflow-wrap: anywhere;
   padding: var(--sp-8) var(--sp-12);
   border-radius: var(--r-surface);
   background: color-mix(in srgb, var(--c-danger) 10%, transparent);
@@ -275,6 +276,25 @@
   font-family: var(--font-sans);
   align-self: flex-start;
   max-width: 100%;
+}
+
+.answerWarning:global(.banner) {
+  flex-wrap: wrap;
+  padding-inline: var(--sp-16);
+  gap: var(--sp-12);
+}
+
+.warningText {
+  display: flex;
+  flex: 1 1 16rem;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--sp-8);
+  color: var(--ink-2);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .spinner {
