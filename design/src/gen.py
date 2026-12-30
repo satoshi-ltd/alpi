@@ -764,6 +764,24 @@ def phone_chat(warning=False):
     return page("Phone · chat, unsaved answer" if warning else "Phone · chat", 390, 844, body)
 
 
+def phone_reading():
+    from conversation_boards import m_agent_text, m_jump, m_reading_header, m_user, m_wide_draft
+    thread = (m_agent_text("The preview keeps all existing conversations and their attachments. "
+                           "You can open an older chat and pick up where you left off.<br><br>"
+                           "<strong>Before rollout</strong><br>Save a draft, switch profiles and come back. Check that the cursor stays in place.")
+              + m_user("How do I keep my notes?", ALPI_ACCENT, False)
+              + m_agent_text("Open the conversation on your phone. The notes stay with the original thread.<br><br>"
+                             "You can also select a passage and copy it to a new message.", more=True)
+              + m_user("Check the tablet too.", ALPI_ACCENT, False))
+    body = (f'<div style="display: flex; flex-direction: column; height: 100%">'
+            f'<div style="position: relative; flex: 1; min-height: 0; overflow: hidden">'
+            f'<div style="display: flex; flex-direction: column; gap: 16px; padding-top: 12px; '
+            f'mask-image: linear-gradient(transparent, rgba(0,0,0,0.12) 38px, black 60px)">{thread}</div>'
+            f'<div style="position: absolute; inset: 0 0 auto">{m_reading_header()}</div>'
+            f'<div style="position: absolute; bottom: 16px; left: calc(50% - 22px)">{m_jump()}</div></div>{m_wide_draft()}</div>')
+    return page("Phone · reading history", 390, 844, body)
+
+
 def phone_chat_details():
     body = f"""<div style="display: flex; flex-direction: column; height: 100%">
 {m_chat_header("doc", DOC_ACCENT, details_open=True)}
@@ -1413,7 +1431,7 @@ def build(desktop_boards):
         ("Paired", [("Fold-Paired.dc.html", first_run["fold_paired"], X_FOLD, 852, 884, "Fold · paired"), ("Phone-Paired.dc.html", first_run["paired"], X_PHONE, 390, 844, "Phone · paired, two optional rows"), ("Phone-PairedDone.dc.html", first_run["paired_done"], X_PHONE + 470, 390, 844, "Phone · paired, both on"), ("Phone-PairedDenied.dc.html", first_run["paired_denied"], X_PHONE + 940, 390, 844, "Phone · paired, alerts denied")]),
         ("First profile", [("Fold-FirstProfile.dc.html", first_run["fold_profile"], X_FOLD, 852, 884, "Fold · first profile, list and pane"), ("Phone-FirstProfile.dc.html", first_run["first_profile"], X_PHONE, 390, 844, "Phone · first profile"), ("Phone-NothingShared.dc.html", first_run["member"], X_PHONE + 470, 390, 844, "Phone · member with nothing shared")]),
         ("First profile, list folded", [("Fold-FirstProfileFolded.dc.html", first_run["fold_profile_folded"], X_FOLD, 852, 884, "Fold · first profile, list folded")]),
-        ("Chat", [("Fold-Chat.dc.html", fold_chat(), X_FOLD, 852, 884, "Fold · chat"), ("Phone-Chat.dc.html", phone_chat(), X_PHONE, 390, 844, "Phone · chat"), ("Phone-ChatDetails.dc.html", phone_chat_details(), X_PHONE + 470, 390, 844, "Phone · chat, profile details")]),
+        ("Chat", [("Fold-Chat.dc.html", fold_chat(), X_FOLD, 852, 884, "Fold · chat"), ("Phone-Chat.dc.html", phone_chat(), X_PHONE, 390, 844, "Phone · chat"), ("Phone-ChatDetails.dc.html", phone_chat_details(), X_PHONE + 470, 390, 844, "Phone · chat, profile details"), ("Phone-ChatReading.dc.html", phone_reading(), X_PHONE + 940, 390, 844, "Phone · reading history and drafting")]),
         ("Chat, unsaved answer", [("Fold-ChatWarning.dc.html", fold_chat(warning=True), X_FOLD, 852, 884, "Fold · chat, unsaved answer"), ("Phone-ChatWarning.dc.html", phone_chat(warning=True), X_PHONE, 390, 844, "Phone · chat, unsaved answer")]),
         ("Home", [("Fold-Home.dc.html", fold_home(), X_FOLD, 852, 884, "Fold · nothing selected")]),
         ("Profile settings", [("Fold-ProfileSettings.dc.html", fold_profile_settings(), X_FOLD, 852, 2000, "Fold · profile settings"), ("Phone-ProfileSettings.dc.html", phone_profile_settings(), X_PHONE, 390, 2360, "Phone · profile settings")]),

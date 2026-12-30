@@ -27,6 +27,7 @@ vi.mock('react-native', () => {
   const TextInput = ({ style }) =>
     React.createElement('input', { 'data-input': 'true', 'data-style': flat(style), readOnly: true });
   return {
+    useWindowDimensions: () => ({ width: 390, height: 844 }),
     View,
     Text,
     Pressable,

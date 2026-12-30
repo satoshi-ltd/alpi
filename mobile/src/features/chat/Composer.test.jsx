@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
 vi.mock('react-native', () => {
   const resolve = (style) => h.flat(style instanceof Function ? style({ pressed: false }) : style);
   const View = ({ children, style }) => React.createElement('div', { 'data-style': JSON.stringify(resolve(style)) }, children);
-  const Text = ({ children, style }) => React.createElement('span', { 'data-size': resolve(style).fontSize, 'data-shrink': resolve(style).flexShrink }, children);
+  const Text = ({ children, style, onTextLayout }) => React.createElement('span', { ...(onTextLayout ? { 'data-testid': 'measure', onCopy: () => onTextLayout({ nativeEvent: { lines: Array(h.lines) } }) } : {}), 'data-size': resolve(style).fontSize, 'data-shrink': resolve(style).flexShrink }, children);
   const Pressable = ({ children, style, hitSlop, accessibilityLabel, onPress, disabled, onFocus, onBlur, testID }) =>
     React.createElement(
       'button',
@@ -23,7 +23,7 @@ vi.mock('react-native', () => {
   const TextInput = ({ value, onChangeText, onFocus, onBlur, submitBehavior, onSubmitEditing, returnKeyType, style, placeholderTextColor }) =>
     React.createElement('textarea', {
       value,
-      'data-submit': submitBehavior,
+      'data-submit': submitBehavior, 'data-wide': String(resolve(style).width === '100%'), 'data-max': resolve(style).maxHeight,
       'data-return': returnKeyType ?? '',
       'data-placeholder-color': placeholderTextColor,
       'data-size': resolve(style).fontSize,
@@ -39,7 +39,7 @@ vi.mock('react-native', () => {
     Pressable,
     TextInput,
     Modal,
-    useWindowDimensions: () => ({ height: 852, width: 393 }),
+    useWindowDimensions: () => h.window ?? ({ height: 852, width: 393 }),
     AppState: { addEventListener: () => ({ remove: () => {} }), currentState: 'active' },
     Platform: { OS: 'ios', select: (s) => s?.ios ?? s?.default },
     Dimensions: { get: () => ({ height: 852, width: 393 }), addEventListener: () => ({ remove: () => {} }) },
@@ -337,4 +337,32 @@ describe('composer light', () => {
     rerender(<Composer onSend={() => {}} light={null} />);
     expect(overlay()).toBeNull();
   });
+});
+
+it('expands at three narrow lines and keeps the same field until one line fits', () => {
+  render(<Composer initialText="A longer draft" dictation={{ available: true, state: 'idle' }} onSend={() => {}} onPickAttachment={() => {}} />);
+  const input = field();
+  for (const [lines, wide] of [[2, false], [3, true], [2, true], [1, false], [3, true]]) {
+    h.lines = lines;
+    fireEvent.copy(screen.getByTestId('measure'));
+    expect(field()).toBe(input);
+    expect(input.dataset.wide).toBe(String(wide));
+    if (wide) {
+      const box = (label) => JSON.parse(screen.getByLabelText(label).dataset.style);
+      expect(box('Dictate')).toMatchObject({ position: 'absolute', bottom: box('Send').bottom });
+      expect(box('Dictate').right - box('Send').right).toBeGreaterThanOrEqual(44);
+    }
+  }
+  fireEvent.change(input, { target: { value: '' } });
+  expect(input.dataset.wide).toBe('false');
+});
+
+it.each([1, 2])('keeps one scaled landscape line at %sx', (fontScale) => {
+  h.window = { height: 320, width: 568, fontScale };
+  try {
+    render(<Composer initialText="One\nTwo\nThree" onSend={() => {}} />);
+    expect(Number(field().dataset.max)).toBe(26 * fontScale);
+  } finally {
+    h.window = null;
+  }
 });

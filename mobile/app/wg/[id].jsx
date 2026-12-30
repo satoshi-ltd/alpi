@@ -27,7 +27,7 @@ import { FALLBACK_ACCENT, WORKGROUP_SHAPE } from '../../../common/shapes.mjs';
 import { EmptyThread } from '../../src/features/chat/EmptyThread';
 import { KeyboardDismissArea } from '../../src/components/KeyboardDismissArea';
 import { useDismissKeyboard } from '../../src/hooks/useDismissKeyboard';
-import { JumpToLatest, JUMP_THRESHOLD } from '../../src/features/chat/JumpToLatest';
+import { JumpToLatest, useHistoryScroll } from '../../src/features/chat/JumpToLatest';
 import { LoadFailed } from '../../src/components/LoadFailed';
 import { MarkerCard } from '../../src/features/chat/MarkerCard';
 import { MessageActionsSheet } from '../../src/features/chat/MessageActionsSheet';
@@ -191,7 +191,7 @@ const WgList = forwardRef(function WgList(
   const reduceMotion = useReduceMotion();
   const seqs = useMemo(() => messages.map((m) => m.seq), [messages]);
   const { isFresh, markSeen } = useSeenIds(seqs, !hydrating);
-  const [farFromLatest, setFarFromLatest] = useState(false);
+  const history = useHistoryScroll();
   const [pageSize, setPageSize] = useState(INITIAL_PAGE);
   const { twoPane } = usePane();
   const visible = useMemo(() => messages.slice(-pageSize).slice().reverse(), [messages, pageSize]);
@@ -269,8 +269,7 @@ const WgList = forwardRef(function WgList(
       data={visible}
       keyExtractor={(m, idx) => String(m.seq ?? `i-${idx}`)}
       renderItem={renderItem}
-      onScroll={(e) => setFarFromLatest(e.nativeEvent.contentOffset.y > JUMP_THRESHOLD)}
-      scrollEventThrottle={200}
+      {...history.events}
       keyboardDismissMode={listDismissMode()}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={twoPane ? [WG_STYLES.listContent, WG_STYLES.contentColumn] : WG_STYLES.listContent}
@@ -291,7 +290,7 @@ const WgList = forwardRef(function WgList(
         ) : null
       }
     />
-    <JumpToLatest visible={farFromLatest} onPress={() => listRef.current?.scrollToOffset?.({ offset: 0, animated: true })} />
+    <JumpToLatest visible={history.visible} onPress={() => listRef.current?.scrollToOffset?.({ offset: 0, animated: !reduceMotion })} />
     </View>
   );
 });
@@ -712,6 +711,7 @@ function WorkgroupChatInner() {
       />
       <KeyboardPane>
         <WgList
+          key={id}
           ref={listApiRef}
           messages={messages}
           hubPubkey={hubPubkey}

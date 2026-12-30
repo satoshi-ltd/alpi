@@ -25,7 +25,7 @@ function Bar({ accent, delay, still }) {
   return <Animated.View style={[styles.bar, { height: h, backgroundColor: accent }]} />;
 }
 
-export function SoundWave({ accent }) {
+export function SoundWave({ accent, floating = false }) {
   const [state, setState] = useState(null);
   const still = useReduceMotion();
   useEffect(
@@ -36,7 +36,7 @@ export function SoundWave({ accent }) {
   if (!state) return null;
   const c = state.accent || accent;
   return (
-    <Pressable onPress={clearReadAloud} hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel="Silence read-aloud" style={styles.wave}>
+    <Pressable onPress={clearReadAloud} hitSlop={floating ? 0 : { top: 13, bottom: 13, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel="Silence read-aloud" style={[styles.wave, floating && { width: 44, height: 44, justifyContent: 'center' }]}>
       <Bar accent={c} delay={0} still={still} />
       <Bar accent={c} delay={150} still={still} />
       <Bar accent={c} delay={300} still={still} />

@@ -540,7 +540,32 @@ def m_header(kind="profile", compact=False):
 
 
 def m_jump():
-    return f'<span style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: {R_CONTROL}px; background: var(--bg-elev, #ffffff); {FLOAT_EDGE}; font-size: 14px; font-weight: 500; color: {INK2}">{mi("chev-d", 14, INK2)}Latest</span>'
+    return (f'<span role="button" aria-label="Jump to latest" style="display: inline-flex; align-items: center; justify-content: center; '
+            f'width: 44px; height: 44px; border-radius: 999px; background: var(--bg-elev, #ffffff); {FLOAT_EDGE}">{mi("chev-d", 16, INK2)}</span>')
+
+
+def m_reading_header():
+    from brand_boards import app_name
+    pill = "display: flex; align-items: center; border-radius: 999px; background: #f2f2f2"
+    button = lambda icon, label: f'<button class="m-chrome" aria-label="{label}">{mi(icon, 20, INK2)}</button>'
+    return (f'<div style="position: relative; display: flex; justify-content: space-between; padding: 2px 16px">'
+            f'<div style="{pill}">{button("back", "Back")}</div>'
+            f'<div role="button" aria-label="alpi, profile details" style="{pill}; position: absolute; left: 50%; transform: translateX(-50%); '
+            f'top: 8px; padding: 0 4px; height: 32px; gap: 4px">{app_name("alpi", 16, None, "#f2f2f2")}'
+            f'<span aria-label="Working" style="width: 8px; height: 8px; border-radius: 50%; background: {INK}"></span></div>'
+            f'<div style="{pill}">{button("history", "Sessions")}{button("more", "More")}</div></div>')
+
+
+def m_wide_draft():
+    def control(icon):
+        return (f'<span style="display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; '
+                f'background: {INK if icon == "up" else "transparent"}">{mi(icon, 20, "#ffffff" if icon == "up" else INK2)}</span>')
+
+    return (f'<div style="margin: 8px 16px; padding: 8px; border-radius: {R_SHEET}px; background: #f2f2f2">'
+            f'<div style="padding: 0 8px 8px; font-size: 16px; line-height: 26px; color: {INK}">'
+            'Compare both versions and keep my notes. Flag any changes to the saved drafts.</div>'
+            f'<div style="display: flex; align-items: center; gap: 8px">{control("plus")}<span style="flex: 1"></span>'
+            f'{control("mic")}{control("up")}</div></div>')
 
 
 EMPTY_BIO = "Keeps the team’s knowledge base current and answers from it, with sources."
@@ -620,7 +645,7 @@ def mobile_conversation():
 {row(spec("Work line · the sentence alpi writes before its next tool call is the running step, never an answer", phone(m_user("How many force reviews in the last 30 days?") + work_line("running", action="Sweeping Bitbucket now", secs="1m 54s", phone=True)), 420, 16), spec("Recovered answer · the warning stays after copying", answer_with_warning(mobile=True), 392, 0))}
 {row(spec("Composer · idle", phone(m_composer()), 420, 0), spec("Composer · ready", phone(m_composer("Open a fix", "ready")), 420, 0))}
 {row(spec("Composer · busy (Stop on the accent): the edge lights while a turn runs", phone(m_composer("Open a fix", "busy")), 420, 0), spec("Composer · a question or approval waits: the edge holds orange", phone(m_composer(needs=True)), 420, 0))}
-{row(spec("Jump to latest · floating, edged in the edge ink", m_jump(), 300))}
+{row(spec("Jump to latest · centered after one screen", m_jump(), 300), spec("Reading history · working", m_reading_header(), 390, 0), spec("Composer · multiline draft", m_wide_draft(), 390, 0))}
 {row(spec("Composer · dictating (the mic shows only when the daemon can transcribe)", phone(_dictation("phone_listening")), 420, 0), spec("Composer · transcribing: the recorded wave dims under a moving band; Send steps away; after 5 s the recording’s length", phone(_dictation("phone_transcribing")), 420, 0))}
 {row(spec("Composer · daemon unreachable (controls dim, the reason stays readable on an edged well)", phone(m_composer(state="offline")), 420, 0), spec("Composer · paused (no Resume here; the banner above is the one place that offers it)", phone(m_composer(state="paused")), 420, 0))}
 {row(spec("Mention · 44 pt rows on the composer’s 16 pt edge, scrolls past four", phone(m_mention_popover((("mira", AMBER, True, "deepseek-v4.1"), ("morpheus", BUILDER, False, "sonnet-4"), ("maya", DOC_ACCENT, False, "gpt-5")), "m") + m_composer(workgroup=True, text="@m", mention=True)), 420, 0), spec("Mention · no match says so", phone(m_mention_popover() + m_composer(workgroup=True, text="@zz", mention=True)), 420, 0))}

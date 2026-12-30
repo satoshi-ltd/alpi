@@ -408,6 +408,14 @@
    "title": "Phone \u00b7 chat, profile details",
    "page": "mobile"
   },
+  "Phone-ChatReading.dc.html": {
+   "x": 1872,
+   "y": 7988,
+   "w": 390,
+   "h": 844,
+   "title": "Phone \u00b7 reading history and drafting",
+   "page": "mobile"
+  },
   "Fold-ChatWarning.dc.html": {
    "x": 0,
    "y": 9112,
@@ -760,9 +768,17 @@
    "title": "Brand \u00b7 gate",
    "page": "brand"
   },
-  "Proposals-DESK.STREAM-POSITION.dc.html": {
+  "Proposals-FOLD.CHAT-LIMITS.dc.html": {
    "x": 0,
    "y": 240,
+   "w": 1280,
+   "h": 1250,
+   "title": "Proposals \u00b7 fold.chat-limits \u00b7 show the limit that needs attention first",
+   "page": "proposals"
+  },
+  "Proposals-DESK.STREAM-POSITION.dc.html": {
+   "x": 0,
+   "y": 1730,
    "w": 1280,
    "h": 1020,
    "title": "Proposals \u00b7 desk.stream-position \u00b7 keep the same columns in view as the answer grows",
@@ -770,7 +786,7 @@
   },
   "Proposals-DESK.AUDIT-FIT.dc.html": {
    "x": 0,
-   "y": 1500,
+   "y": 2990,
    "w": 1280,
    "h": 1375,
    "title": "Proposals \u00b7 desk.audit-fit \u00b7 keep audit log within reach and show how each action ended",
@@ -778,7 +794,7 @@
   },
   "Proposals-FOLD.READER-WIDTH.dc.html": {
    "x": 0,
-   "y": 3115,
+   "y": 4605,
    "w": 1280,
    "h": 1920,
    "title": "Proposals \u00b7 fold.reader-width \u00b7 wait for room before splitting the view",
@@ -786,7 +802,7 @@
   },
   "Proposals-WG.LIST-FIT.dc.html": {
    "x": 0,
-   "y": 5275,
+   "y": 6765,
    "w": 1280,
    "h": 1455,
    "title": "Proposals \u00b7 wg.list-fit \u00b7 keep every filter count and the last update in view",
@@ -794,7 +810,7 @@
   },
   "Proposals-CHAT.WORK-FIT.dc.html": {
    "x": 0,
-   "y": 6970,
+   "y": 8460,
    "w": 1280,
    "h": 905,
    "title": "Proposals \u00b7 chat.work-fit \u00b7 keep failures and the step count together",
@@ -849,6 +865,7 @@
   "Fold-Chat.dc.html",
   "Phone-Chat.dc.html",
   "Phone-ChatDetails.dc.html",
+  "Phone-ChatReading.dc.html",
   "Fold-ChatWarning.dc.html",
   "Phone-ChatWarning.dc.html",
   "Fold-Home.dc.html",
@@ -893,6 +910,7 @@
   "Brand-Names.dc.html",
   "Brand-Workgroups.dc.html",
   "Brand-Gate.dc.html",
+  "Proposals-FOLD.CHAT-LIMITS.dc.html",
   "Proposals-DESK.STREAM-POSITION.dc.html",
   "Proposals-DESK.AUDIT-FIT.dc.html",
   "Proposals-FOLD.READER-WIDTH.dc.html",
@@ -1300,9 +1318,17 @@
    "maxW": 2600,
    "page": "brand"
   },
-  "p-DESK.STREAM-POSITION \u00b7 Keep the same columns in view as the answer grows": {
+  "p-FOLD.CHAT-LIMITS \u00b7 Show the limit that needs attention first": {
    "x": 0,
    "y": 17,
+   "text": "FOLD.CHAT-LIMITS \u00b7 Show the limit that needs attention first",
+   "kind": "title1",
+   "maxW": 2600,
+   "page": "proposals"
+  },
+  "p-DESK.STREAM-POSITION \u00b7 Keep the same columns in view as the answer grows": {
+   "x": 0,
+   "y": 1507,
    "text": "DESK.STREAM-POSITION \u00b7 Keep the same columns in view as the answer grows",
    "kind": "title1",
    "maxW": 2600,
@@ -1310,7 +1336,7 @@
   },
   "p-DESK.AUDIT-FIT \u00b7 Keep Audit log within reach and show how each action ended": {
    "x": 0,
-   "y": 1277,
+   "y": 2767,
    "text": "DESK.AUDIT-FIT \u00b7 Keep Audit log within reach and show how each action ended",
    "kind": "title1",
    "maxW": 2600,
@@ -1318,7 +1344,7 @@
   },
   "p-FOLD.READER-WIDTH \u00b7 Wait for room before splitting the view": {
    "x": 0,
-   "y": 2892,
+   "y": 4382,
    "text": "FOLD.READER-WIDTH \u00b7 Wait for room before splitting the view",
    "kind": "title1",
    "maxW": 2600,
@@ -1326,7 +1352,7 @@
   },
   "p-WG.LIST-FIT \u00b7 Keep every filter count and the last update in view": {
    "x": 0,
-   "y": 5052,
+   "y": 6542,
    "text": "WG.LIST-FIT \u00b7 Keep every filter count and the last update in view",
    "kind": "title1",
    "maxW": 2600,
@@ -1334,7 +1360,7 @@
   },
   "p-CHAT.WORK-FIT \u00b7 Keep failures and the step count together": {
    "x": 0,
-   "y": 6747,
+   "y": 8237,
    "text": "CHAT.WORK-FIT \u00b7 Keep failures and the step count together",
    "kind": "title1",
    "maxW": 2600,

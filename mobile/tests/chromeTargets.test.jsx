@@ -18,9 +18,9 @@ vi.mock('../src/theme/ThemeContext', () => ({
 import { JumpToLatest } from '../src/features/chat/JumpToLatest';
 
 describe('fixed-height chrome', () => {
-  it('stands the Latest pill one touch target tall and caps its label at the chrome scale', () => {
+  it('keeps the icon-only jump button accessible and one target tall', () => {
     render(<JumpToLatest visible onPress={() => {}} />);
     expect(Number(screen.getByLabelText('Jump to latest').getAttribute('data-h'))).toBe(44);
-    expect(screen.getByText('Latest').getAttribute('data-cap')).toBe('1.3');
+    expect(screen.queryByText('Latest')).toBeNull();
   });
 });

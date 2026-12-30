@@ -988,3 +988,28 @@ describe('ChatHeader fits its space', () => {
     expect(compactHeader(input)).toBe(expected);
   });
 });
+
+it('floats above history without changing list bounds and keeps the working signal', () => {
+  const head = (reading) => <ChatHeader kind="profile" title="alpi" floating reading={reading} mark={{ state: 'working' }} details={{}} onMore={() => {}} />;
+  const { container, rerender } = render(head(false));
+  const before = headerStyle(container);
+  expect(before.backgroundColor).toBe('transparent');
+  expect(before.marginBottom).toBe(-82);
+  rerender(head(true));
+  expect(headerStyle(container).marginBottom).toBe(before.marginBottom);
+  expect(screen.getByLabelText('Working')).toBeTruthy();
+  expect(screen.getByLabelText('alpi, profile details')).toBeTruthy();
+  rerender(head(false));
+  expect(screen.queryByLabelText('Working')).toBeNull();
+});
+
+it('reserves the name target alongside voice and prioritizes a warning over the working dot', () => {
+  const { container } = render(<ChatHeader floating reading kind="profile" title="Studio" details={{}} onBack={() => {}}
+    mark={{ state: 'working' }} flag={{ label: 'High usage', tone: 'warning' }} right={<button>Voice</button>}
+    onMore={() => {}} onPickSession={() => {}} />);
+  expect(screen.getByLabelText('High usage')).toBeTruthy();
+  expect(screen.queryByLabelText('Working')).toBeNull();
+  expect(styleOf(screen.getByLabelText('Studio, profile details'))).toMatchObject({ minWidth: 44, minHeight: 44 });
+  expect(styleOf(container.querySelector('[testid="header-pill"]')).minHeight).toBe(44);
+  expect(styleOf(container.querySelector('[testid="header-centre"]')).marginLeft).toBe(52);
+});

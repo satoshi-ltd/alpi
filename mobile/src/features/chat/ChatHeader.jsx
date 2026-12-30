@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import Animated, { LinearTransition } from 'react-native-reanimated';
+import Animated, { LinearTransition, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { Pressable } from '../../components/Pressable';
 import { MARK_SIZES } from '../../../../common/agentMarks.mjs';
 import { spaceMicro } from '../../../../common/tokens.mjs';
@@ -28,6 +28,8 @@ export const ROW_MARK = MARK_SIZES.header;
 export const HERO_GAP = spaceMicro.tight;
 const HEADER_MOVE = LinearTransition.duration(motion.duration.base);
 export const PILL_H = space.s10;
+export const HERO_HEIGHT = space.s1 * 2 + HERO_MARK + HERO_GAP + PILL_H;
+const LIFT = HERO_MARK / 2 + HERO_GAP + PILL_H / 2;
 export const HEADER_FADE = space.s6;
 export const CAPSULE_MAX_W = '36%';
 
@@ -185,29 +187,33 @@ function Disc({ children }) {
   );
 }
 
-function NamePill({ pressed = false, height = PILL_H, lead = false, children }) {
+function NamePill({ floating = false, lifted = false, pressed = false, height = PILL_H, lead = false, children }) {
   const { colors } = useTheme();
+  const fill = pressed ? colors.pressed : colors.fill;
+  const inset = (CHROME_BTN - PILL_H) / 2;
   return (
     <View
       testID="header-pill"
       style={{
-        minHeight: height,
+        minHeight: floating ? CHROME_BTN : height,
+        marginVertical: floating ? -inset : 0,
         maxWidth: '100%',
         flexDirection: 'row',
         alignItems: 'center',
-        gap: space.s2,
-        paddingLeft: lead ? space.s2 : space.s5,
-        paddingRight: space.s5,
+        gap: lifted ? space.s1 : space.s2,
+        paddingLeft: lifted ? space.s1 : lead ? space.s2 : space.s5,
+        paddingRight: lifted ? space.s1 : space.s5,
         borderRadius: radii.pill,
-        backgroundColor: pressed ? colors.pressed : colors.fill,
+        backgroundColor: floating ? 'transparent' : fill,
       }}
     >
+      {floating ? <View pointerEvents="none" style={{ position: 'absolute', top: inset, bottom: inset, left: 0, right: 0, borderRadius: radii.pill, backgroundColor: fill }} /> : null}
       {children}
     </View>
   );
 }
 
-function Hero({ kind, title, open, onPress, mark, name, extras, tail = false, compact = false, onFrame }) {
+function Hero({ floating, lifted, markStyle, pillStyle, kind, title, open, onPress, mark, name, extras, tail = false, compact = false, onFrame }) {
   const ref = useRef(null);
   const [pressed, setPressed] = useState(false);
   const height = compact ? CHROME_BTN : PILL_H;
@@ -245,7 +251,7 @@ function Hero({ kind, title, open, onPress, mark, name, extras, tail = false, co
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${kind === 'workgroup' ? 'workgroup' : 'profile'} details`}
       accessibilityState={{ expanded: open }}
-      style={{ flexShrink: 1, minWidth: 0, minHeight: height, justifyContent: 'center' }}
+      style={{ flexShrink: 1, minWidth: floating ? CHROME_BTN : 0, minHeight: floating ? CHROME_BTN : height, alignItems: 'center', justifyContent: 'center' }}
     >
       {name}
     </Pressable>
@@ -257,18 +263,16 @@ function Hero({ kind, title, open, onPress, mark, name, extras, tail = false, co
       </View>
     );
   }
+  const pill = <NamePill floating={floating} lifted={lifted} pressed={pressed || open}>{nameButton}{extras}</NamePill>;
   return (
-    <View ref={ref} collapsable={false} onLayout={onFrame} style={column}>
-      {markButton}
-      <NamePill pressed={pressed || open}>
-        {nameButton}
-        {extras}
-      </NamePill>
+    <View ref={ref} collapsable={false} onLayout={onFrame} pointerEvents="box-none" style={column}>
+      {floating ? <Animated.View pointerEvents={lifted ? 'none' : 'box-none'} style={markStyle}>{markButton}</Animated.View> : markButton}
+      {floating ? <Animated.View pointerEvents="box-none" style={[{ maxWidth: '100%' }, pillStyle]}>{pill}</Animated.View> : pill}
     </View>
   );
 }
 
-export function ChatHeader({ kind, accent, shape, named = false, paused = false, mark = null, markColor = null, title, meta, details = null, flag = null, onBack, onMore, onPickSession, right, tasks = null, failedJobs = 0 }) {
+export function ChatHeader({ floating = false, reading = false, onInset, kind, accent, shape, named = false, paused = false, mark = null, markColor = null, title, meta, details = null, flag = null, onBack, onMore, onPickSession, right, tasks = null, failedJobs = 0 }) {
   const { colors, fontSizes, textScale = 1 } = useTheme();
   const { twoPane, sidebarOpen, toggleSidebar } = usePane();
   const compact = useCompactHeader(textScale);
@@ -289,8 +293,16 @@ export function ChatHeader({ kind, accent, shape, named = false, paused = false,
   const showSidebarToggle = twoPane && !sidebarOpen;
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsAnchor, setDetailsAnchor] = useState(null);
+  const [barWidth, setBarWidth] = useState(0);
   const [sideW, setSideW] = useState(0);
   const [heroFrame, setHeroFrame] = useState(null);
+
+  const overlay = floating && !twoPane && !compact;
+  const lifted = overlay && reading;
+  useEffect(() => { onInset?.(overlay ? HERO_HEIGHT : 0); }, [onInset, overlay]);
+  const duration = reduceMotion ? 0 : motion.duration.base;
+  const markStyle = useAnimatedStyle(() => ({ opacity: withTiming(lifted ? 0 : 1, { duration }) }));
+  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateY: withTiming(lifted ? -LIFT : 0, { duration }) }] }));
 
   const markNode = <Fold shape={kind === 'profile' ? shape : WORKGROUP_SHAPE} color={(kind !== 'profile' && markColor) || accent} size={MARK_SIZES.header} seed={title} {...mark} state={paused ? 'paused' : mark?.state} />;
   const backNode = showBack ? (
@@ -343,14 +355,34 @@ export function ChatHeader({ kind, accent, shape, named = false, paused = false,
     const heroMark = <Fold shape={kind === 'profile' ? shape : WORKGROUP_SHAPE} color={(kind !== 'profile' && markColor) || accent} size={heroSize} seed={title} {...mark} state={paused ? 'paused' : mark?.state} />;
     const controlsTop = compact ? space.s1 : space.s1 + (HERO_MARK - CHROME_BTN) / 2;
     const hasActions = !!(tasks || onPickSession || onMore);
+    const rightRoom = (hasActions ? sideW : 0) + space.s2;
+    const leftRoom = (backNode ? CHROME_BTN : 0) + space.s2;
+    const tight = barWidth - 2 * (space.s6 + rightRoom) < 144;
+    const margins = lifted || compact ? {
+      alignSelf: 'stretch',
+      marginLeft: lifted && !tight ? rightRoom : leftRoom,
+      marginRight: rightRoom,
+    } : null;
     return (
       <Animated.View
         testID="chat-header"
+        onLayout={overlay ? (e) => setBarWidth(e.nativeEvent.layout.width) : undefined}
+        pointerEvents={overlay ? 'box-none' : 'auto'}
         layout={(flipped || moving) && !reduceMotion ? HEADER_MOVE : undefined}
-        style={{ alignItems: 'center', paddingHorizontal: space.s6, paddingTop: space.s1, paddingBottom: space.s1, backgroundColor: colors.bg, zIndex: 2 }}
+        style={{ alignItems: 'center', paddingHorizontal: space.s6, paddingTop: space.s1, paddingBottom: space.s1, backgroundColor: overlay ? 'transparent' : colors.bg, marginBottom: overlay ? -HERO_HEIGHT : 0, zIndex: 2 }}
       >
-        <View testID="header-centre" style={{ maxWidth: '100%', alignItems: 'center', gap: space.s1, ...(compact ? { alignSelf: 'stretch', marginLeft: (backNode ? CHROME_BTN : 0) + space.s2, marginRight: (hasActions ? sideW : 0) + space.s2 } : null) }}>
+        {overlay ? (
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0 }, pillStyle]}>
+            <View style={{ height: HERO_HEIGHT - space.s3, backgroundColor: colors.bg, opacity: 0.9 }} />
+            <View><EdgeFade side="top" color={colors.bg} size={HEADER_FADE} /></View>
+          </Animated.View>
+        ) : null}
+        <View pointerEvents="box-none" testID="header-centre" style={{ maxWidth: '100%', alignItems: 'center', gap: space.s1, ...margins }}>
           <Hero
+            floating={overlay}
+            lifted={lifted}
+            markStyle={markStyle}
+            pillStyle={pillStyle}
             kind={kind}
             title={title}
             open={detailsOpen}
@@ -360,7 +392,9 @@ export function ChatHeader({ kind, accent, shape, named = false, paused = false,
               setDetailsOpen(true);
             } : null}
             name={<HeaderName kind={kind} accent={accent} paused={paused} showName={showName} title={title} size={fontSizes.lg} ground={colors.fill} />}
-            extras={<><HeaderFlag flag={flag} />{right}</>}
+            extras={<><HeaderFlag flag={flag} />{lifted && !flag && mark?.state === 'working' ? (
+              <View accessible accessibilityLabel="Working" style={{ ...dotShape('md'), backgroundColor: colors.ink }} />
+            ) : null}{right}</>}
             tail={!!(flag || right)}
             compact={compact}
             onFrame={(e) => {
@@ -376,9 +410,9 @@ export function ChatHeader({ kind, accent, shape, named = false, paused = false,
             <Disc>{tasks ? <View testID="header-tasks" style={{ flexShrink: 1, minWidth: 0 }}>{tasks}</View> : null}{actionsRow(false)}</Disc>
           </View>
         ) : null}
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: '100%', height: HEADER_FADE }}>
+        {!overlay ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: '100%', height: HEADER_FADE }}>
           <EdgeFade side="top" color={colors.bg} size={HEADER_FADE} />
-        </View>
+        </View> : null}
         <ProfileDetails open={detailsOpen} anchor={detailsAnchor} onClose={() => setDetailsOpen(false)} name={title} accent={accent} details={details} />
       </Animated.View>
     );

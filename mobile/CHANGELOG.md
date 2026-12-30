@@ -4,6 +4,12 @@ What each version of the mobile app changes for the people who use it. This file
 [CHANGELOG-archive.md](CHANGELOG-archive.md). Each entry ends with the alpi version it needs; alpi has its own
 [changelog](../CHANGELOG.md).
 
+## v0.10.43 — 2026-12-30 — more room to read and write
+
+- The profile header floats over the conversation. Scroll into history to keep just the name between the controls.
+- Longer drafts use the full width. In chats and workgroups, a centered arrow takes you back after one screen of scrolling.
+- Needs alpi ≥ 0.20.28.
+
 ## v0.10.42 — 2026-12-30 — copy an answer beside its warning
 
 - Tap Copy answer below a chat error to copy just the reply, even after reconnecting. The warning stays visible.

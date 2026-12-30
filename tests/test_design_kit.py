@@ -137,6 +137,10 @@ def test_design_kit_draws_what_desktop_0_7_and_mobile_0_6_shipped(tmp_path):
     assert "Arguments" in tool and "Output" in tool and "Copy output" in tool
     assert "Select text" in read("Phone-SelectText.dc.html")
     assert "deepseek-v4.1-flash" not in read("Phone-Chat.dc.html")
+    for board in ("Phone-ChatReading.dc.html", "System-MobileConversation.dc.html"):
+        reading = read(board)
+        assert 'aria-label="Jump to latest"' in reading and 'aria-label="Working"' in reading
+        assert 'Compare both versions' in reading
     details = read("Phone-ChatDetails.dc.html")
     assert all(text in details for text in ("deepseek-v4.1-flash", "Provider", "OpenRouter", "Context", "Cost today"))
     assert re.search(r'role="dialog" aria-label="doc details"[^>]+background: var\(--bg-elev', details)

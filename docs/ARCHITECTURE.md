@@ -2549,10 +2549,15 @@ Breaking one of these breaks a client, a gateway or a peer. Change the contract,
   (Sessions and More; a workgroup's tasks button and More), both on the composer's `fill`; the agent's mark leads at
   `MARK_SIZES.list` (40), `spaceMicro.tight` over its name in a 32 pt pill at the read size, with the flag and the
   read-aloud wave inside it, and a tap on the mark or the name opens the details (a workgroup's hub, members, status and
-  budget live there, not in a meta line); the read-aloud wave and the flag stay outside that button. While the keyboard is
+  budget live there, not in a meta line); the read-aloud wave and the flag stay outside that button. An active profile thread without a banner
+  floats these controls over the list. After a 64 pt drag into history the mark fades and the name rises between the controls,
+  with a dot while working. Within 12 pt of the end the mark returns. The list keeps its bounds throughout the 180 ms transition.
+  In both chat lists the centered 44 pt Jump to latest arrow appears one visible viewport away and hides below half a viewport.
+  Portrait drafts use the full row above the controls from three narrow lines until one fits again.
+  While the keyboard is
   up, in landscape and above a 1.35 text scale (the system's times the app's; `useCompactHeader`) the header condenses into
   one 44 pt row level with the discs, the mark at `MARK_SIZES.header` inside the pill, which takes the span between Back and
-  the measured capsule, and grows back when none holds; only that change animates, instant under reduce motion, and a landed
+  the measured capsule, and grows back when none holds; header transitions are instant under reduce motion, and a landed
   handoff re-measures the mark so the back flight leaves from where it now rests. A profile that is not ready keeps its meta
   line under the pill in both forms. Two panes keep the row header. **Type**: six sizes (`typeLadder`, `--text-*`): meta 12 (times, counts, hints: the floor, nothing smaller
   ships), small 14 (descriptions, previews, section labels, chips), ui 15 (rows, buttons, menus, fields, settings labels),

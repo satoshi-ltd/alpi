@@ -3,6 +3,7 @@ import re
 from conversation_boards import spec
 from desktop_boards import INK3, MONO
 from proposal_chat import stream, work
+from proposal_mobile import fold_details
 from proposal_lists import audit, compact_groups, filters, reader, workgroups
 
 
@@ -49,6 +50,18 @@ def narrow_groups():
 
 
 PROPOSALS = [
+    dict(
+        id="FOLD.CHAT-LIMITS", client="mobile", area="Profile chat · Two panes",
+        title="Show the limit that needs attention first",
+        why="A long model name pushes spending and context off the right edge. On a constrained pane keep the fuller meter "
+            "in sight and let the profile name open the same details as on the phone.",
+        rows=("800 pt tablet · 520 pt pane · context nearly full", "852 pt Fold · 572 pt pane · checking spend"),
+        mobile=compare(520, fold_details, False), desktop=compare(572, fold_details, True),
+        accept="Use the full strip when it fits. Compare only known limits, prefer context on ties and keep urgent flags visible. "
+               "If neither meter fits, keep the flag and details trigger. Check large text, sidebar transitions and rotation. "
+               "Dismiss to the same reading position. Preserve workgroup controls.",
+        h=1250,
+    ),
     dict(
         id="DESK.STREAM-POSITION", client="desktop", area="Chat · Streaming Markdown",
         title="Keep the same columns in view as the answer grows",

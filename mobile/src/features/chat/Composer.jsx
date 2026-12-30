@@ -29,7 +29,7 @@ export const COMPOSER_BTN = 40;
 export const STREAM_FADE = 28;
 const DIMMED = alpha.disabled;
 
-function RoundButton({ label, onPress, disabled, dimmed = disabled, fill, children }) {
+function RoundButton({ dock, label, onPress, disabled, dimmed = disabled, fill, children }) {
   const { colors } = useTheme();
   const [focused, focusHandlers] = useFocusRing();
   return (
@@ -42,6 +42,7 @@ function RoundButton({ label, onPress, disabled, dimmed = disabled, fill, childr
       accessibilityState={{ disabled: !!disabled }}
       {...focusHandlers}
       style={({ pressed }) => ({
+        ...(dock ? { position: 'absolute', bottom: space.s3, ...dock } : null),
         width: COMPOSER_BTN,
         height: COMPOSER_BTN,
         borderRadius: radii.pill,
@@ -214,6 +215,14 @@ export function Composer({
   const menu = composerMenuActions({ onPickAttachment, onMention, modelChip });
   const plus = menu.length === 0 ? null : menu.length === 1 && onPickAttachment ? onPickAttachment : toggleMenu;
 
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => { if (!text) setExpanded(false); }, [text]);
+  const { width, height, fontScale = 1 } = useWindowDimensions();
+  const wide = expanded && !!text && !recording && height >= width;
+  const lineHeight = Math.round(chatSize * typeLeading.read);
+  const oneLine = Math.ceil(lineHeight * fontScale);
+  const maxHeight = height < width ? Math.max(oneLine, height < 360 ? 0 : lineHeight * 2) : Math.max(120, oneLine);
+  const stride = COMPOSER_BTN + space.s2;
   const actionBg = accent ?? colors.accent;
 
   return (
@@ -270,17 +279,36 @@ export function Composer({
             gap: space.s2,
             minHeight: COMPOSER_H,
             padding: space.s3,
+            paddingBottom: wide ? space.s3 + stride : space.s3,
             borderRadius: radii.sheet,
             backgroundColor: colors.fill,
           }}
         >
+          {text && !recording ? (
+            <Text
+              pointerEvents="none"
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              numberOfLines={3}
+              onTextLayout={({ nativeEvent: { lines } }) => {
+                if (lines.length !== 2) setExpanded(lines.length >= 3);
+              }}
+              style={{
+                position: 'absolute', opacity: 0, top: space.s3,
+                left: space.s3 + (plus ? stride : space.s3),
+                right: space.s3 + stride * (dictation?.available ? 2 : 1),
+                fontFamily: fonts.sans.regular, fontSize: chatSize, lineHeight, includeFontPadding: false,
+              }}
+            >{text}</Text>
+          ) : null}
           {light ? <ComposerLight light={light} accent={accent} /> : null}
           {recording ? (
             <RoundButton label={dictation.state === 'transcribing' ? 'Cancel transcription' : 'Discard recording'} onPress={dictation.cancel} fill={colors.pressed}>
               <Icon name="x" size="md" color={colors.ink} />
             </RoundButton>
           ) : plus ? (
-            <RoundButton label={menu.length === 1 && onPickAttachment ? 'Attach file' : 'Add'} onPress={plus} disabled={disabled}>
+            <RoundButton dock={wide && { left: space.s3 }} label={menu.length === 1 && onPickAttachment ? 'Attach file' : 'Add'} onPress={plus} disabled={disabled}>
               <Icon name="plus" size="md" color={colors.ink2} />
             </RoundButton>
           ) : null}
@@ -299,15 +327,15 @@ export function Composer({
             includeFontPadding={false}
             submitBehavior="newline"
             style={{
-              flex: 1,
+              ...(wide ? { width: '100%' } : { flex: 1 }),
               minWidth: 0,
               alignSelf: 'center',
               fontFamily: fonts.sans.regular,
               fontSize: chatSize,
-              lineHeight: Math.round(chatSize * typeLeading.read),
+              lineHeight,
               color: colors.ink,
-              maxHeight: 120,
-              paddingHorizontal: plus ? 0 : space.s3,
+              maxHeight,
+              paddingHorizontal: wide || !plus ? space.s3 : 0,
               paddingVertical: 0,
             }}
           />
@@ -323,12 +351,13 @@ export function Composer({
               <MorphIcon name={listening ? 'square' : 'spinner'} size="md" color={listening ? colors.ink : colors.ink3} />
             </RoundButton>
           ) : dictation?.available ? (
-            <RoundButton label="Dictate" onPress={() => dictation.toggle((heard) => setText((t) => appendDictated(t, heard)))} disabled={!!disabled}>
+            <RoundButton dock={wide && { right: space.s3 + stride }} label="Dictate" onPress={() => dictation.toggle((heard) => setText((t) => appendDictated(t, heard)))} disabled={!!disabled}>
               <MorphIcon name="mic" size="md" color={colors.ink2} />
             </RoundButton>
           ) : null}
           {dictation?.state === 'transcribing' && !stoppable ? null : (
           <RoundButton
+            dock={wide && { right: space.s3 }}
             label={stoppable ? 'Stop' : 'Send'}
             onPress={stoppable ? stop : canSend && !recording ? submit : undefined}
             disabled={!stoppable && (!canSend || recording)}

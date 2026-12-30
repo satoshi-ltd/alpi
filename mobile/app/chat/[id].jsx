@@ -45,7 +45,7 @@ import { EmptyThread } from '../../src/features/chat/EmptyThread';
 import { introBio, introSession } from '../../../common/threadIntro.mjs';
 import { KeyboardDismissArea } from '../../src/components/KeyboardDismissArea';
 import { useDismissKeyboard } from '../../src/hooks/useDismissKeyboard';
-import { JumpToLatest, JUMP_THRESHOLD } from '../../src/features/chat/JumpToLatest';
+import { JumpToLatest, useHistoryScroll } from '../../src/features/chat/JumpToLatest';
 import { LoadFailed } from '../../src/components/LoadFailed';
 import { askUserNoAnswerTag } from '../../src/features/chat/askUserAnswer';
 import { Fold } from '../../src/components/Fold';
@@ -268,9 +268,9 @@ function AskUserAnswer({ result, question, accent, shape, colors, fonts, fontSiz
   );
 }
 
-function ChatList({ turns, pendingTurn, hydrating, profileName, model, accent, shape, markState, intro = null, onContinue = null, onActionTarget, colors, fonts, fontSizes, turnsBase = 0, hasMoreRemote = false, onLoadOlder, loadError = null, onRetryLoad }) {
+function ChatList({ inset, reading, onReading, turns, pendingTurn, hydrating, profileName, model, accent, shape, markState, intro = null, onContinue = null, onActionTarget, colors, fonts, fontSizes, turnsBase = 0, hasMoreRemote = false, onLoadOlder, loadError = null, onRetryLoad }) {
   const [pageSize, setPageSize] = useState(INITIAL_PAGE);
-  const [farFromLatest, setFarFromLatest] = useState(false);
+  const history = useHistoryScroll(onReading, reading && inset ? mobile.tap + space.s1 : inset);
   const listRef = useRef(null);
   const { twoPane } = usePane();
   const reduceMotion = useReduceMotion();
@@ -342,11 +342,10 @@ function ChatList({ turns, pendingTurn, hydrating, profileName, model, accent, s
       data={visible}
       keyExtractor={(item) => String(item.turnIndex)}
       renderItem={renderItem}
-      onScroll={(e) => setFarFromLatest(e.nativeEvent.contentOffset.y > JUMP_THRESHOLD)}
-      scrollEventThrottle={200}
+      {...history.events}
       keyboardDismissMode={listDismissMode()}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={twoPane ? [TURN_STYLES.listContent, TURN_STYLES.contentColumn] : TURN_STYLES.listContent}
+      contentContainerStyle={twoPane ? [TURN_STYLES.listContent, TURN_STYLES.contentColumn] : [TURN_STYLES.listContent, inset ? { paddingBottom: inset + space.s6 } : null]}
       onEndReached={hasMore ? () => {
         if (full.length <= pageSize && hasMoreRemote) onLoadOlder?.();
         setPageSize((n) => n + PAGE_STEP);
@@ -355,14 +354,14 @@ function ChatList({ turns, pendingTurn, hydrating, profileName, model, accent, s
       initialNumToRender={12}
       maxToRenderPerBatch={10}
       windowSize={9}
-      removeClippedSubviews
+      removeClippedSubviews={!reading}
       ListFooterComponent={
         hasMore ? (
           <Busy size={18} label="Earlier messages" style={{ padding: space.s5, justifyContent: 'center' }} />
-        ) : null
+        ) : <View style={{ height: space.s1 }} />
       }
     />
-    <JumpToLatest visible={farFromLatest} onPress={() => listRef.current?.scrollToOffset?.({ offset: 0, animated: true })} />
+    <JumpToLatest visible={history.visible} onPress={() => listRef.current?.scrollToOffset?.({ offset: 0, animated: !reduceMotion })} />
     </View>
   );
 }
@@ -629,7 +628,14 @@ function ProfileChatInner() {
     }
   }, [pendingTurn, voiceCfg, sessionData, turnsBase, call, id, accent]);
 
+  const [reading, setReading] = useState(false);
+  const [headerInset, setHeaderInset] = useState(0);
+  const [listKey, setListKey] = useState(0);
   const pickSession = (sid) => {
+    if (sid !== sessionId || !sid) {
+      setReading(false);
+      setListKey((n) => n + 1);
+    }
     if (sentTurn && (!sid || sid !== (sentTurn.sessionId ?? sessionId))) {
       prevPendingRef.current = false;
       lastPreviewRef.current = '';
@@ -798,6 +804,7 @@ function ProfileChatInner() {
     budgetCap > 0 ? `$${budgetUsed.toFixed(2)} of $${budgetCap.toFixed(2)} today` : null,
   ].filter(Boolean).join(' · ');
   const turns = sessionData?.turns ?? [];
+  const floating = !twoPane && !profile.paused && !daemonDown && emptyState === 'ready' && !!(turns.length || liveTurn);
   const paused = !!profile.paused;
   const chipLabel = canAdmin ? modelChipLabel(profile.model, detail?.model_reasoning_effort) : '';
   const chipParts = canAdmin ? modelChipParts(profile.model, detail?.model_reasoning_effort) : null;
@@ -842,6 +849,9 @@ function ProfileChatInner() {
         kind="profile"
         accent={accent}
         named
+        floating={floating}
+        reading={reading}
+        onInset={setHeaderInset}
         paused={!!paused}
         mark={{ state: headerMark }}
         shape={profile.shape}
@@ -856,7 +866,7 @@ function ProfileChatInner() {
         }}
         onPickSession={() => setSessionsOpen(true)}
         failedJobs={failedJobs}
-        right={<SoundWave accent={accent} />}
+        right={<SoundWave accent={accent} floating={floating && !!headerInset} />}
       />
       <DaemonBanner status={daemonStatus} paired={!!endpoint} onRetry={() => session.refresh()} />
       {paused ? (
@@ -878,6 +888,10 @@ function ProfileChatInner() {
       ) : (
         <KeyboardPane>
           <ChatList
+            key={listKey}
+            inset={floating ? headerInset : 0}
+            reading={reading}
+            onReading={setReading}
             turns={turns}
             pendingTurn={liveTurn}
             hydrating={hydrating}
