@@ -204,6 +204,8 @@ def _suites(paths: list[str]) -> list[str]:
         (["mobile/package.json"], ["release", "desktop", "desktop-build", "tauri", "mobile", "mobile-lock", "design", "design-kit"]),
         (["mobile/src/screens/Chat.jsx"], ["release", "desktop", "desktop-build", "tauri", "mobile", "design", "design-kit"]),
         (["common/tokens.mjs"], ["release", "alpi", "desktop", "desktop-build", "tauri", "mobile", "design", "design-kit", "site"]),
+        (["speech/src/lib.rs"], ["release", "alpi", "speech", "desktop", "desktop-build", "tauri", "mobile"]),
+        (["mobile/modules/alpi-speech/index.js"], ["release", "alpi", "desktop", "desktop-build", "tauri", "mobile"]),
         (["site/templates/landing.html"], ["release", "site"]),
         ([".github/workflows/publish-site.yml"], ["release", "alpi", "site"]),
         (["design/src/gen.py"], ["release", "design", "design-kit"]),
@@ -222,6 +224,7 @@ def test_validate_all_runs_every_suite() -> None:
     assert suites == [
         "release",
         "alpi",
+        "speech",
         "knowledge",
         "desktop",
         "desktop-build",

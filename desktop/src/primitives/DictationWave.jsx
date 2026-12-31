@@ -19,7 +19,7 @@ export function barHeight(level) {
   return Math.max(BAR_PX, Math.round(Math.min(1, Math.max(0, level)) * MAX_PX));
 }
 
-export const ANNOUNCE = { starting: "Starting the microphone", listening: "Recording", transcribing: "Transcribing…" };
+export const ANNOUNCE = { preparing: "Downloading the speech model", starting: "Starting the microphone", listening: "Recording", transcribing: "Transcribing…" };
 
 export function timeLeft(seconds, limit = LIMIT_S) {
   const left = limit - seconds;
@@ -29,7 +29,7 @@ export function timeLeft(seconds, limit = LIMIT_S) {
 export const SLOW_MS = 5000;
 const MAX_HISTORY = 600;
 
-export default function DictationWave({ level, seconds = 0, state = "listening" }) {
+export default function DictationWave({ level, seconds = 0, state = "listening", progress = 0, compact = false }) {
   const box = useRef(null);
   const bars = useRef([]);
   const [count, setCount] = useState(FALLBACK_BARS);
@@ -91,9 +91,9 @@ export default function DictationWave({ level, seconds = 0, state = "listening" 
 
   const clock = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
   const left = sampling ? timeLeft(seconds) : null;
-  const note = working ? (slow ? "Still transcribing · " + clock + " of audio" : null) : left ?? (reduced ? clock : null);
+  const note = state === "preparing" ? `Downloading speech model · ${Math.round(progress * 100)}%` : working ? (slow ? "Still transcribing · " + clock + " of audio" : null) : left ?? (reduced ? clock : null);
   return (
-    <div className={styles.wave} data-state={state}>
+    <div className={styles.wave} data-state={state} data-compact={compact || undefined}>
       <span className={styles.announce} role="status" aria-live="polite">{ANNOUNCE[state] ?? ""}</span>
       <span ref={box} className={styles.bars} aria-hidden="true" data-sweep={working || undefined} style={{ "--n": count }}>
         {Array.from({ length: count }, (_, i) => <span key={i} ref={(el) => { bars.current[i] = el; }} className={styles.bar} style={{ "--i": i }} />)}

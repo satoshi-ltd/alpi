@@ -91,8 +91,8 @@ profile names, including `ops.eu` and `ops-eu`. Mobile reserves `new` for a rout
 Not isolated (shared globally by design):
 
 - The `alpi` binary itself (`~/.local/bin/alpi`).
-- Whisper model downloads (`~/.cache/huggingface/`) and the embedding
-  models and update-check cache under `~/.alpi/cache/`.
+- Speech and embedding models and the update-check cache under
+  `~/.alpi/cache/`.
 - Chromium for the `browser` tool (Playwright's own cache).
 - The user's shell, git config, workspace contents.
 - **Host-plane root state.** The control-plane socket, `connections.yaml` (connection identities and hashed device tokens), the host event stream and the device id live once under `~/.alpi/host/`. Paired apps always talk to the root and reach sibling profiles through the `profile` parameter on each call.

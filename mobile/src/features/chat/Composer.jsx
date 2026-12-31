@@ -10,6 +10,7 @@ import { alpha, iconSizes, mobile, radii, space, typeLeading, typography } from 
 
 import { Icon } from '../../components/Icon';
 import { MorphIcon } from '../../components/MorphIcon';
+import { DictationText } from './DictationText';
 import { DictationWave } from './DictationWave';
 import { appendDictated } from '../../lib/dictation';
 import { COMPOSER_PAD_Y, PANE_PAD_X, tapSlop } from '../../lib/panes';
@@ -123,6 +124,9 @@ export function composerPlaceholder({ offline = false, disabled = false, placeho
   return placeholder;
 }
 
+const CANCEL_LABEL = { transcribing: 'Cancel transcription', preparing: 'Cancel download' };
+const STOP_LABEL = { listening: 'Finish dictation', starting: 'Starting…', preparing: 'Downloading…', transcribing: 'Transcribing…' };
+
 export function Composer({
   placeholder = 'Message…',
   accent,
@@ -201,6 +205,7 @@ export function Composer({
   };
   const recording = !!dictation && dictation.state !== 'idle';
   const listening = dictation?.state === 'listening';
+  const spoken = recording && !!(dictation.live?.final || dictation.live?.open);
   useEffect(() => {
     if (disabled && recording) dictation.cancel?.();
   }, [disabled, recording, dictation]);
@@ -304,7 +309,7 @@ export function Composer({
           ) : null}
           {light ? <ComposerLight light={light} accent={accent} /> : null}
           {recording ? (
-            <RoundButton label={dictation.state === 'transcribing' ? 'Cancel transcription' : 'Discard recording'} onPress={dictation.cancel} fill={colors.pressed}>
+            <RoundButton label={CANCEL_LABEL[dictation.state] ?? 'Discard recording'} onPress={dictation.cancel} fill={colors.pressed}>
               <Icon name="x" size="md" color={colors.ink} />
             </RoundButton>
           ) : plus ? (
@@ -313,7 +318,10 @@ export function Composer({
             </RoundButton>
           ) : null}
           {recording ? (
-            <DictationWave recorder={dictation.recorder} state={dictation.state} level={dictation.level} seconds={dictation.seconds} />
+            <View style={{ flex: 1, minWidth: 0, alignSelf: 'center', flexDirection: spoken ? 'column' : 'row', gap: space.s2 }}>
+              {spoken ? <DictationText draft={text} live={dictation.live} size={chatSize} lineHeight={lineHeight} maxHeight={maxHeight} /> : null}
+              <DictationWave recorder={dictation.recorder} state={dictation.state} level={dictation.level} seconds={dictation.seconds} progress={dictation.progress} compact={spoken} />
+            </View>
           ) : (
           <TextInput
             value={text}
@@ -342,7 +350,7 @@ export function Composer({
           )}
           {recording ? (
             <RoundButton
-              label={listening ? 'Stop and transcribe' : dictation.state === 'starting' ? 'Starting…' : 'Transcribing…'}
+              label={STOP_LABEL[dictation.state]}
               onPress={listening ? () => dictation.toggle() : undefined}
               disabled={!listening}
               dimmed={false}

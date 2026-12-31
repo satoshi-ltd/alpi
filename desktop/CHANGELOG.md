@@ -4,6 +4,12 @@ What each version of the desktop app changes for the people who use it. This fil
 [CHANGELOG-archive.md](CHANGELOG-archive.md). Each entry ends with the alpi version it needs; alpi has its own
 [changelog](../CHANGELOG.md).
 
+## v0.10.48 — 2026-12-31 — see your words as you dictate
+
+- Words appear in the composer while you speak, then land ready to edit. Your voice never leaves this computer.
+- The first dictation downloads a speech model (about 38 MB). It understands 73 languages, but not Catalan, Basque or Galician.
+- Needs alpi ≥ 0.20.28.
+
 ## v0.10.47 — 2026-12-30 — copy an answer beside its warning
 
 - When a chat ends with an error, Copy answer copies the entire visible reply. The warning stays in place and the request never repeats.

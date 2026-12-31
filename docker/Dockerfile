@@ -35,7 +35,7 @@ COPY alpi ./alpi
 # The image runs exactly the versions uv.lock records, hash-checked, and builds alpi with the locked setuptools; --no-cache keeps root out of $HOME (/data), which useradd below must create.
 RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     pip install --upgrade "pip==26.2.1" \
-    && uv export --no-cache --frozen --no-dev --no-emit-project --format requirements-txt -o /tmp/locked.txt \
+    && uv export --no-cache --frozen --no-dev --group build --no-emit-project --format requirements-txt -o /tmp/locked.txt \
     && pip install --uploaded-prior-to P7D --require-hashes --no-deps -r /tmp/locked.txt \
     && pip install --uploaded-prior-to P7D --no-deps --no-build-isolation . \
     && pip check \

@@ -2,6 +2,7 @@ import { platformKeys } from "../lib/platform.js";
 import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, Fold, SendButton } from "./index.js";
 import ComposerLight from "./ComposerLight.jsx";
+import DictationText from "./DictationText.jsx";
 import DictationWave from "./DictationWave.jsx";
 import MorphIcon from "./MorphIcon.jsx";
 import Tip from "./Tip.jsx";
@@ -37,6 +38,7 @@ export default function Composer({
 }) {
   const recording = !!dictation && dictation.state !== "idle";
   const dictState = dictation?.state ?? "idle";
+  const spoken = recording && !!(dictation.live?.final || dictation.live?.open);
   const textareaRef = useRef(null);
   const stopRingRef = useRef(null);
   const wasRecording = useRef(false);
@@ -248,7 +250,7 @@ export default function Composer({
         <div className={styles.line}>
         {recording ? (
           <div className={styles.leading}>
-            <DictationRing label={dictation.state === "transcribing" ? "Cancel transcription" : "Discard recording"} icon="x" onClick={dictation.cancel} />
+            <DictationRing label={CANCEL_LABEL[dictation.state] ?? "Discard recording"} icon="x" onClick={dictation.cancel} />
           </div>
         ) : leading && <div className={styles.leading}>{leading}</div>}
         {isPopoverShown && (
@@ -304,7 +306,10 @@ export default function Composer({
           </div>
         )}
         {recording ? (
-          <DictationWave level={dictation.level} seconds={dictation.seconds} state={dictation.state} />
+          <>
+            {spoken ? <DictationText draft={value} live={dictation.live} /> : null}
+            <DictationWave level={dictation.level} seconds={dictation.seconds} state={dictation.state} progress={dictation.progress} compact={spoken} />
+          </>
         ) : null}
         <div className={styles.field} hidden={recording}>
         {showLanded ? (
@@ -348,7 +353,7 @@ export default function Composer({
           {recording ? (
             <DictationRing
               ref={stopRingRef}
-              label={dictation.state === "listening" ? "Stop and transcribe" : dictation.state === "starting" ? "Starting…" : "Transcribing…"}
+              label={STOP_LABEL[dictation.state]}
               icon={dictation.state === "listening" ? "square" : "spinner"}
               onClick={dictation.state === "listening" ? dictation.toggle : undefined}
               busy={dictation.state !== "listening"}
@@ -393,6 +398,8 @@ export default function Composer({
 }
 
 export const LANDED_MS = 1300;
+const CANCEL_LABEL = { transcribing: "Cancel transcription", preparing: "Cancel download" };
+const STOP_LABEL = { listening: "Finish dictation", starting: "Starting…", preparing: "Downloading…", transcribing: "Transcribing…" };
 
 export function landedRange(before, after) {
   const base = before.replace(/\s+$/, "");

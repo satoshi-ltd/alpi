@@ -64,8 +64,9 @@ is refused; a device token is accepted only as pasted pairing JSON.
   kick, leave/delete.
 - **Profile settings.** Overview, Abilities, Safety, Peers and Machine.
   The available actions depend on the connection and daemon.
-- **Voice.** The composer records dictation with Expo Audio and sends it
-  to `host.transcribe` for editable text. Voice samples and Read aloud
+- **Voice.** The composer turns speech into editable text on the phone,
+  while you speak, through the local Expo module in
+  `modules/alpi-speech` (the engine is the repo's `speech/` crate). Voice samples and Read aloud
   play audio from `host.voice.preview`.
 - **Live events.** Single `host.events.subscribe` stream at app root
   (`EventsProvider`) with exponential-backoff reconnect and

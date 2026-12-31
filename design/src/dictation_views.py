@@ -27,8 +27,42 @@ def pill(middle, right, phone=False, left=None):
             f'{left}<span style="flex: 1; min-width: 0; display: flex; align-items: center">{middle}</span>{right}</div>')
 
 
+def meter(h=24, bars=8):
+    peaks = LEVELS[24:24 + bars]
+    drawn = "".join(f'<span style="width: 2px; height: {max(2, round(h * v))}px; border-radius: 999px; background: {INK3}; flex-shrink: 0"></span>' for v in peaks)
+    return f'<span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; height: {h}px; flex-shrink: 0">{drawn}</span>'
+
+
+def live(phone=False):
+    words = f'<span style="font-size: 16px; line-height: 1.5; color: {INK}">Check the weekly report and summarise the three <span style="color: {INK3}">biggest iss</span></span>'
+    if phone:
+        return f'<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">{words}{meter(14, 24)}</span>'
+    return f'<span style="flex: 1; min-width: 0; padding: 0 4px">{words}</span><span style="padding: 0 8px; display: inline-flex">{meter()}</span>'
+
+
+def downloading(phone=False):
+    note = f'<span style="flex: 1; min-width: 0; text-align: {"left" if phone else "right"}; font-size: 12px; color: {INK3}; padding: 0 12px; white-space: nowrap">Downloading speech model · 42%</span>'
+    return pill(note, ring("spinner", "Downloading…", phone, colour=INK3) + d_send("idle"), phone, left=ring("x", "Cancel download", phone))
+
+
+def desktop_live(accent=None):
+    return lit(pill(live(), ring("square", "Finish dictation") + d_send("idle")), accent, "listening")
+
+
+def phone_live(accent=None):
+    return lit(pill(live(True), ring("square", "Finish dictation", True) + d_send("idle"), True), accent, "listening")
+
+
+def desktop_downloading():
+    return downloading()
+
+
+def phone_downloading():
+    return downloading(True)
+
+
 def desktop_listening(accent=None):
-    return lit(pill(wave(), ring("square", "Stop and transcribe") + d_send("idle")), accent, "listening")
+    return lit(pill(wave(), ring("square", "Finish dictation") + d_send("idle")), accent, "listening")
 
 
 def frozen_wave(h=24):
@@ -68,4 +102,4 @@ def phone_transcribing():
 
 
 def phone_listening(accent=None):
-    return lit(pill(wave(), ring("square", "Stop and transcribe", True) + d_send("idle"), True), accent, "listening")
+    return lit(pill(wave(), ring("square", "Finish dictation", True) + d_send("idle"), True), accent, "listening")

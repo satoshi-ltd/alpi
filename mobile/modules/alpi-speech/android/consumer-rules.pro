@@ -1,0 +1,1 @@
+-keepclasseswithmembernames class expo.modules.alpispeech.SpeechCore { native <methods>; }

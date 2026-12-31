@@ -1,0 +1,16 @@
+.text {
+  flex: 1;
+  min-width: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: var(--sp-8) 0 var(--sp-8) var(--space-tight);
+  font-size: var(--text-read);
+  line-height: var(--lh-read);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.open {
+  color: var(--ink-3);
+}

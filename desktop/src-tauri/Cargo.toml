@@ -1,6 +1,6 @@
 [package]
 name = "alpi-desktop"
-version = "0.10.47"
+version = "0.10.48"
 description = "alpi desktop — filesystem-level wizard for the local alpi profile"
 authors = ["@soyjavi"]
 edition = "2021"
@@ -18,11 +18,12 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+alpi-speech = { path = "../../speech" }
 tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 dirs = "5"
-ureq = { version = "2", default-features = false, features = ["json"] }
+ureq = { version = "2", default-features = false, features = ["json", "tls"] }
 notify = "6"
 notify-debouncer-mini = "0.4"
 tauri-plugin-updater = "2"
@@ -45,3 +46,6 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 libc = "0.2"
 sha1 = "0.10"
 tauri-plugin-window-state = "2.4.1"
+
+[profile.dev.package.tinyasr]
+opt-level = 3

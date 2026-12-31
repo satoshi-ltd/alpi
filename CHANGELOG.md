@@ -4,6 +4,12 @@ What each alpi version changes for the people who use and run it. This file cove
 [CHANGELOG-archive.md](CHANGELOG-archive.md). The apps have their own: [desktop](desktop/CHANGELOG.md) and
 [mobile](mobile/CHANGELOG.md).
 
+## v0.20.33 — 2026-12-31 — a lighter, more accurate speech engine
+
+- Breaking: dictation now runs on your phone or computer, so older apps lose the mic until updated to desktop 0.10.48 or mobile 0.10.44.
+- Audio files become text faster and with fewer mistakes, in 73 languages. Catalan, Basque and Galician no longer work.
+- `tools.stt.model` is ignored: there is one engine, downloaded on first use (about 38 MB). `tools.stt.language` still fixes the language.
+
 ## v0.20.32 — 2026-12-29 — keep stopped mentions in history
 
 - Stopping a direct mention preserves your message and any partial answer as interrupted. You can reopen the chat and continue, even from the first message.

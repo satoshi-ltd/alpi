@@ -67,13 +67,13 @@ def test_tools_section_counts_unavailable_via_availability_report(
             ("read_file", True, ""),
             ("browser", False, "playwright not installed"),
             ("memory", True, ""),
-            ("stt", False, "faster-whisper not installed"),
+            ("stt", False, "no speech engine for linux riscv64"),
         ],
     )
     report = ops_digest.run_digest(home, now=1_700_000_000.0)
     assert report.tools.total == 4
     assert ("browser", "playwright not installed") in report.tools.unavailable
-    assert ("stt", "faster-whisper not installed") in report.tools.unavailable
+    assert ("stt", "no speech engine for linux riscv64") in report.tools.unavailable
     assert len(report.tools.unavailable) == 2
 
 

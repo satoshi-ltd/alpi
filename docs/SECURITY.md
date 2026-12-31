@@ -752,7 +752,8 @@ Risk profile of the runtime set:
 | `playwright` | Medium-high | Runs a Chromium headless shell. The browser tool also checks navigation and request destinations. Used only by the `browser` tool. |
 | `playwright-stealth` | Low | Small patch set on `navigator.webdriver` and friends. Reverse-engineered detection bypass; breaks occasionally when detection vendors tighten. |
 | `pillow` | Medium | Image parsers have a long history of CVEs. Keep on the latest minor; `pip-audit` catches known issues. |
-| `faster-whisper` | Low | Bundles CTranslate2 native code. Models are downloaded from HuggingFace on first use — inspect the model hash if paranoia calls for it. |
+| `av` | Medium | PyAV bundles FFmpeg, whose decoders have a long history of CVEs. Runs in the speech worker, a child process, never in the daemon. |
+| Speech engine (`speech/`, vendored tinyasr) | Low | Rust built from the source in the repository; the shipped binaries' hashes are recorded and tested. Models come from a pinned Hugging Face revision and are refused unless their SHA-256 matches. |
 | `edge-tts` | Low | Reverse-engineered unofficial Microsoft Edge TTS endpoint. Small code, but the endpoint can change; have a plan B (`say` on macOS, `espeak` on Linux) ready. |
 | `textual` | Low | Pure Python, active, stable API surface we pin to. |
 | `litellm`'s transitive tree (openai SDK, anthropic SDK, etc.) | Low-medium | Flows through. `pip-audit` covers. |

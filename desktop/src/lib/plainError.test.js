@@ -33,10 +33,9 @@ describe("plainError limits", () => {
     );
   });
 
-  it("words the transcription errors and never shows the daemon's worker line", () => {
-    expect(plainError("alp -32011: transcription-failed — cannot decode <audio>/audio.m4a")).toBe("The daemon couldn’t turn the recording into text.");
-    expect(plainError("transcription-failed")).toBe("The daemon couldn’t turn the recording into text.");
-    expect(plainError("alp -32012: busy — another transcription is running")).toBe("Another transcription is running on this daemon. Try again in a moment.");
-    expect(plainError("unavailable")).toBe("This daemon has no speech model installed.");
+  it("words a failed speech model download without its address", () => {
+    const worded = "The speech model couldn’t be downloaded. Check the connection and try again.";
+    expect(plainError("cannot download the speech model: https://huggingface.co/x: Dns Failed")).toBe(worded);
+    expect(plainError("the speech model download stopped: timed out")).toBe(worded);
   });
 });

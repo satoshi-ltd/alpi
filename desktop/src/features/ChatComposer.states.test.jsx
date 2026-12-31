@@ -137,32 +137,26 @@ describe("ChatComposer model picker by role", () => {
 });
 
 describe("ChatComposer dictation errors", () => {
-  class Rec {
-    static isTypeSupported = (t) => t === "audio/mp4";
-    constructor() { this.state = "inactive"; this.mimeType = "audio/mp4"; }
-    start() { this.state = "recording"; }
-    stop() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["x"], { type: "audio/mp4" }) }); this.onstop?.(); }
-  }
-
-  it("words a daemon refusal through the plain-error sentences, never the raw alp line", async () => {
-    globalThis.MediaRecorder = Rec;
-    globalThis.navigator.mediaDevices = { getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop() {} }] })) };
+  it("words a failed model download plainly, never with its address", async () => {
+    globalThis.AudioContext = class { close() {} };
+    globalThis.AudioWorkletNode = class {};
+    globalThis.navigator.mediaDevices = { getUserMedia: vi.fn() };
     invoke.mockImplementation(async (cmd) => {
-      if (cmd === "transcribe_status") return { available: true };
-      if (cmd === "transcribe_audio") throw "alp -32012: busy — another transcription is running";
+      if (cmd === "speech_plan") return { language: "es", bytes: 1 };
+      if (cmd === "speech_prepare") throw "cannot download the speech model: https://huggingface.co/x: Dns Failed";
       return [];
     });
     try {
       mount();
       fireEvent.click(await screen.findByRole("button", { name: "Dictate" }));
-      fireEvent.click(await screen.findByRole("button", { name: "Stop and transcribe" }));
       await waitFor(() => expect(notify).toHaveBeenCalled());
       const toast = JSON.stringify(notify.mock.calls.at(-1)[0]);
       expect(toast).toMatch(/Couldn’t transcribe/);
-      expect(toast).toMatch(/Another transcription is running on this daemon/);
-      expect(toast).not.toMatch(/alp -32012/);
+      expect(toast).toMatch(/The speech model couldn’t be downloaded/);
+      expect(toast).not.toMatch(/huggingface/);
     } finally {
-      delete globalThis.MediaRecorder;
+      delete globalThis.AudioContext;
+      delete globalThis.AudioWorkletNode;
       delete globalThis.navigator.mediaDevices;
     }
   });

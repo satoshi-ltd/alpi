@@ -54,7 +54,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "pitch": "",
             "auto_read": False,
         },
-        "stt": {"model": "base", "language": ""},
+        "stt": {"language": ""},
         "attachments": {"max_text_tokens": 0},
     },
     "tui": {
@@ -198,7 +198,6 @@ class TtsToolConfig:
 
 @dataclass
 class SttToolConfig:
-    model: str = "base"  # tiny | base | small | medium | large-v3
     language: str = ""  # "" → auto-detect
 
 
@@ -505,7 +504,6 @@ def load(home: Path) -> Config:
             auto_read=bool(tts_raw.get("auto_read", False)),
         ),
         stt=SttToolConfig(
-            model=str(stt_raw.get("model", "base") or "base"),
             language=str(stt_raw.get("language", "") or ""),
         ),
         attachments=AttachmentsToolConfig(
@@ -860,8 +858,6 @@ def _tools_delta(cfg: Config) -> dict:
     if tts_out:
         out["tts"] = tts_out
     stt_out: dict[str, Any] = {}
-    if cfg.tools.stt.model != d["stt"]["model"]:
-        stt_out["model"] = cfg.tools.stt.model
     if cfg.tools.stt.language != d["stt"]["language"]:
         stt_out["language"] = cfg.tools.stt.language
     if stt_out:

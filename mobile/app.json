@@ -4,7 +4,7 @@
     "slug": "alpi-mobile",
     "owner": "satoshi-ltd",
     "scheme": "alpi",
-    "version": "0.10.43",
+    "version": "0.10.44",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -12,7 +12,7 @@
       "supportsTablet": true,
       "requireFullScreen": false,
       "bundleIdentifier": "com.satoshilimited.alpi",
-      "buildNumber": "129",
+      "buildNumber": "130",
       "icon": {
         "light": "./assets/ios-light.png",
         "dark": "./assets/ios-dark.png",
@@ -43,7 +43,7 @@
     "android": {
       "package": "com.satoshilimited.alpi",
       "allowBackup": false,
-      "versionCode": 129,
+      "versionCode": 130,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#f0f0f0"
@@ -77,7 +77,7 @@
         "expo-camera",
         {
           "cameraPermission": "Scan the pairing QR shown by your daemon: Settings → Connections → Add device.",
-          "microphonePermission": "Alpi records what you say in the composer so your alpi daemon can turn it into text in the message field.",
+          "microphonePermission": "Alpi listens when you tap the microphone in the composer and turns what you say into text on this phone.",
           "recordAudioAndroid": false
         }
       ],
@@ -104,7 +104,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Alpi records what you say in the composer so your alpi daemon can turn it into text in the message field.",
+          "microphonePermission": "Alpi listens when you tap the microphone in the composer and turns what you say into text on this phone.",
           "recordAudioAndroid": true,
           "enableBackgroundPlayback": false
         }

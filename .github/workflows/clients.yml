@@ -14,6 +14,7 @@ on:
       - "desktop/**"
       - "mobile/**"
       - "common/**"
+      - "speech/**"
       - "alpi/providers/curated_models.yaml"
       - ".github/workflows/clients.yml"
   workflow_dispatch:
@@ -44,3 +45,6 @@ jobs:
       - name: mobile
         working-directory: mobile
         run: npm ci && npm test
+      - name: speech
+        working-directory: speech
+        run: cargo test --quiet --locked

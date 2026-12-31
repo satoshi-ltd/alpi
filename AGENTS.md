@@ -68,7 +68,7 @@ Project wiring for those tools:
 - **Task pool:** `docs/ROADMAP.md`. Only `owner: agent` tasks in Queue are
   worked on; only the creator approves a task into Queue.
 - **Products:** a task names the products it releases (`alpi`, `desktop`,
-  `mobile`; `common/` releases both clients, `design/` releases none). A task
+  `mobile`; `common/` releases both clients, `speech/` all three, `design/` none). A task
   ships as one commit whatever it releases; each product in it gets its own
   bump and changelog entry, and `design/` and `common/` ride in the same commit.
 - **Version:** `python3 scripts/bump.py <alpi|desktop|mobile> [patch|minor|major]`
@@ -244,6 +244,10 @@ import it by relative path; Metro reaches it through the explicit `watchFolders`
 in `mobile/metro.config.js`, Vite needs nothing. Nothing above it declares a
 module type, so **logic is `.mjs`** (bare Node reparses `.js` there only by
 accident) and **shared components are `.jsx`** (JSX cannot live in `.mjs`).
+
+**Speech engine.** `speech/` is one Rust crate used by all three products, so a change there releases all three. After any
+change run `python3 scripts/build_speech.py` (macOS with Xcode, the Android NDK, cargo-zigbuild and zig) and commit the
+binaries with it; `tests/core/test_speech.py` fails otherwise. `speech/vendor/` is third-party code: never edit it.
 
 **Client tests.** A change to `common/`, `desktop/` or `mobile/` runs both JS
 suites, locally via the hook and in `clients.yml` on every PR and push to main.

@@ -17,6 +17,8 @@ ALPI = (
     "tests/*",
     "scripts/*",
     "docs/*",
+    "speech/*",
+    "mobile/modules/*",
     "README.md",
     "pyproject.toml",
     "uv.lock",
@@ -31,7 +33,8 @@ ALPI = (
     "mobile/CHANGELOG.md",
 )
 KNOWLEDGE = ("alpi/knowledge/*", "docs/*")
-CLIENTS = ("desktop/*", "mobile/*", "common/*", "alpi/providers/curated_models.yaml")
+CLIENTS = ("desktop/*", "mobile/*", "common/*", "speech/*", "alpi/providers/curated_models.yaml")
+SPEECH = ("speech/*",)
 SITE = ("site/*", "common/*", "docs/*", "README.md", "QUICKSTART.md", ".github/workflows/publish-site.yml")
 MOBILE_DEPS = ("mobile/package.json", "mobile/package-lock.json")
 DESIGN = (
@@ -73,6 +76,8 @@ def plan(paths: list[str], run_all: bool = False) -> list[Step]:
     steps = [Step("release", ("python3", "scripts/check_release.py"))]
     if on(ALPI):
         steps.append(Step("alpi", ("uv", "run", "pytest", "-q", "--integration")))
+    if on(SPEECH):
+        steps.append(Step("speech", ("cargo", "test", "-q", "--locked"), "speech"))
     if on(KNOWLEDGE):
         steps.append(Step("knowledge", ("uv", "run", "python", "scripts/sync_knowledge.py")))
     if on(CLIENTS):

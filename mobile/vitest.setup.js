@@ -41,10 +41,7 @@ vi.mock("expo-router", () => ({
 vi.mock("react-native-reanimated", () => import("./tests/mocks/reanimated.js"));
 vi.mock("expo-audio", () => ({
   AudioModule: { requestRecordingPermissionsAsync: async () => ({ granted: true }) },
-  RecordingPresets: { HIGH_QUALITY: {} },
   setAudioModeAsync: async () => {},
-  useAudioRecorder: () => ({ prepareToRecordAsync: async () => {}, record: () => {}, stop: async () => {}, uri: "file:///rec.m4a" }),
-  useAudioRecorderState: () => ({ durationMillis: 0, metering: -160 }),
   createAudioPlayer: () => ({ play: () => {}, pause: () => {}, remove: () => {}, addListener: () => ({ remove: () => {} }) }),
 }));
 vi.mock("react-native-gesture-handler/ReanimatedSwipeable", async () => {
@@ -82,3 +79,4 @@ vi.mock("expo-secure-store", () => ({
   setItemAsync: vi.fn(async () => {}),
   deleteItemAsync: vi.fn(async () => {}),
 }));
+vi.mock("./modules/alpi-speech", () => ({ default: null }));

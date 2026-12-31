@@ -1,4 +1,3 @@
-export const TRANSCRIBE_TIMEOUT_MS = 360_000;
 export const MAX_RECORDING_MS = 5 * 60 * 1000;
 export const WAVE_BARS = 48;
 export const WAVE_BAR = 2;
@@ -19,6 +18,10 @@ const FLOOR_DB = -50;
 export function meteringToLevel(db) {
   if (typeof db !== 'number' || !Number.isFinite(db)) return 0;
   return Math.max(0, Math.min(1, (db - FLOOR_DB) / -FLOOR_DB));
+}
+
+export function peakToDb(peak) {
+  return peak > 0 ? 20 * Math.log10(Math.min(1, peak)) : -160;
 }
 
 export function dictationClock(seconds) {

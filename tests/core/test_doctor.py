@@ -418,7 +418,7 @@ def test_doctor_tools_group_warns_on_unavailable(
         lambda: [
             ("read_file", True, ""),
             ("browser",   False, "playwright not installed"),
-            ("stt",       False, "faster-whisper not installed"),
+            ("stt",       False, "no speech engine for linux riscv64"),
         ],
     )
 
@@ -426,7 +426,7 @@ def test_doctor_tools_group_warns_on_unavailable(
     tools_checks = [c for c in checks if c.group == "Tools"]
     statuses = {(c.name, c.status, c.detail) for c in tools_checks}
     assert ("browser", "warn", "playwright not installed") in statuses
-    assert ("stt", "warn", "faster-whisper not installed") in statuses
+    assert ("stt", "warn", "no speech engine for linux riscv64") in statuses
     assert any(
         c.name == "registry" and c.status == "info" and "1 other" in c.detail
         for c in tools_checks

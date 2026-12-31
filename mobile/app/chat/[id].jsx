@@ -522,6 +522,7 @@ function ProfileChatInner() {
   const dictation = useDictation({
     profile: id,
     onError: (e) => toast(typeof e === 'string' ? { title: e, kind: 'info' } : toastFailed('Couldn’t transcribe', e?.message || e)),
+    onWarning: (e) => toast(toastFailed('Couldn’t switch language', e?.message || e)),
   });
   const [actionTarget, setActionTarget] = useState(null);
   const [sessionsOpen, setSessionsOpen] = useState(false);

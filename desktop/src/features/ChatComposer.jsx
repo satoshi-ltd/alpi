@@ -63,6 +63,7 @@ function ChatComposer({
     connectionId,
     onText: (heard) => updateText(textRef.current.trim() ? `${textRef.current.replace(/\s+$/, "")} ${heard}` : heard),
     onError: (e) => notify(e === NO_SPEECH ? { title: NO_SPEECH, kind: "info" } : toastFailed("Couldn’t transcribe", e)),
+    onWarning: (e) => notify(toastFailed("Couldn’t switch language", e)),
   });
   const savedEffort = activeProfile?.model_reasoning_effort ?? "";
   const [effort, setEffort] = useState(savedEffort);

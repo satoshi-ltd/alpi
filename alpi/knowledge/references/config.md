@@ -120,7 +120,7 @@ The `tts` tool sends text to the online Edge TTS service and returns a cached MP
 
 ## STT
 
-`tools.stt.{model,language}` drive the `stt` tool (faster-whisper on CPU) for on-demand transcription of audio attachments. Mobile dictation uses `host.transcribe` and puts the result in the composer for editing.
+`tools.stt.language` (default `""`, detect) sets the language of the `stt` tool and `alpi transcribe FILE`, which run a local engine covering 73 languages (en, es, fr, de, it, pt, ru, zh, ja and most of Europe and Asia), but NOT Catalan, Basque or Galician: say so when asked for one of those. One language per file. The first use of a language downloads about 38 MB to `~/.alpi/cache/speech/`. There is no model size to choose; `tools.stt.model` is ignored. The apps' composer mic transcribes on the phone or computer itself while the user speaks: no audio reaches the daemon and this setting does not affect it.
 
 ## `.env`
 

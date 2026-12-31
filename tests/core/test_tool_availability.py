@@ -155,7 +155,6 @@ def test_availability_report_shape() -> None:
 
 @pytest.mark.parametrize("tool_name, pkg", [
     ("browser", "playwright"),
-    ("stt",     "faster_whisper"),
     ("tts",     "edge_tts"),
 ])
 def test_heavy_dep_tools_report_missing_when_package_unimportable(

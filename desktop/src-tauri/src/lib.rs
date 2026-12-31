@@ -2,6 +2,7 @@ mod event_dispatch;
 mod host_client;
 mod home;
 mod notifications;
+mod speech;
 mod state;
 mod tray;
 mod tray_popover;
@@ -3123,37 +3124,6 @@ async fn resolve_ctx_window(
 }
 
 #[tauri::command]
-async fn transcribe_status(profile: String, connection_id: Option<String>) -> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let params = serde_json::json!({ "profile": profile });
-        match connection_id {
-            Some(cid) => host_client::call_for(&cid, "host.transcribe.status", params),
-            None => host_client::call("host.transcribe.status", params),
-        }
-    })
-    .await
-    .map_err(|e| format!("join: {e}"))?
-}
-
-#[tauri::command]
-async fn transcribe_audio(
-    profile: String,
-    mime: String,
-    data_base64: String,
-    connection_id: Option<String>,
-) -> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let params = serde_json::json!({ "profile": profile, "mime": mime, "data_base64": data_base64 });
-        match connection_id {
-            Some(cid) => host_client::call_for(&cid, "host.transcribe", params),
-            None => host_client::call("host.transcribe", params),
-        }
-    })
-    .await
-    .map_err(|e| format!("join: {e}"))?
-}
-
-#[tauri::command]
 async fn pick_folder(app: tauri::AppHandle) -> Result<Option<String>, String> {
     let picked = tauri::async_runtime::spawn_blocking(move || {
         app.dialog().file().set_title("Select workspace").blocking_pick_folder()
@@ -4659,8 +4629,14 @@ pub fn run() {
             mcp_remove,
             profile_mcp_tools,
             resolve_ctx_window,
-            transcribe_status,
-            transcribe_audio,
+            speech::speech_plan,
+            speech::speech_prepare,
+            speech::speech_prepare_cancel,
+            speech::speech_progress,
+            speech::dictation_start,
+            speech::dictation_push,
+            speech::dictation_finish,
+            speech::dictation_cancel,
             probe_email,
             devices_list,
             devices_generate,

@@ -74,8 +74,7 @@ Three options:
 - **Edit the YAML**: open `~/.alpi/config.yaml` (or
   `~/.alpi/profiles/<name>/config.yaml` for non-default profiles)
   and change values manually. Restart whatever surface was affected.
-  Cosmetic knobs (`tui.*`, `tools.max_steps_per_turn`,
-  `tools.stt.model`) live here.
+  Cosmetic knobs (`tui.*`, `tools.max_steps_per_turn`) live here.
 - **Populate `.env` directly** (non-interactive, CI / devcontainers):
   alpi does not ship a `.env.example` — the Reference sections below
   (Core, Email — IMAP / Gmail) name every key with its
@@ -130,7 +129,6 @@ Three options:
 | `tools.tts.rate` | `""` | string (`"+10%"`, `"-20%"`) — speed | next turn |
 | `tools.tts.pitch` | `""` | string (`"+5Hz"`, `"-10Hz"`) — pitch | next turn |
 | `tools.tts.auto_read` | `false` | bool — apps auto-play each agent reply aloud | next turn |
-| `tools.stt.model` | `"base"` | `tiny` \| `base` \| `small` \| `medium` \| `large-v3` | next turn |
 | `tools.stt.language` | `""` (auto) | ISO code (`en`, `es`, ...) | next turn |
 | `tools.attachments.max_text_tokens` | `0` (auto) | int (tokens) | next turn |
 | `tools.<name>.max_result_chars` | `—` (unset) | int (-1 = unlimited) | next turn |
@@ -502,7 +500,7 @@ It does not change page rendering or OCR page count (that is the fixed
 `SCAN_MAX_PAGES` scan cap); and to feed a text file larger than 2 MiB you would
 also need a higher acceptance cap.
 
-`tools.stt.{model,language}` control the `stt` tool backed by faster-whisper running on CPU. First call downloads the model weights (~40 MB for `tiny`, ~150 MB for `base`, ~500 MB for `small`, ~1.5 GB for `medium`, ~3 GB for `large-v3`) into `~/.cache/huggingface/` and keeps them forever. Pick the smallest model that meets your accuracy bar — `base` is the sweet spot for spoken messages/voice notes; `small` or above for podcasts/meetings. `language` defaults to `""` (auto-detect); set to an ISO code (`en`, `es`, `fr`, ...) only when auto-detect fails on short clips.
+`tools.stt.language` sets the language of the `stt` tool and `alpi transcribe`, which turn an audio file into text on this machine. The engine covers 73 languages (an ISO code such as `en`, `es`, `fr` or `de`), but not Catalan, Basque or Galician; the default `""` detects which one is spoken. Set one only when detection fails on very short clips. The first use of a language downloads its model, about 38 MB, to `~/.alpi/cache/speech/`. The apps' dictation runs on their own device and does not read this setting.
 
 ### Runtime
 

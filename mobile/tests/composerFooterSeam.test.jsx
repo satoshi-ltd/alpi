@@ -36,7 +36,7 @@ vi.mock('react-native', () => {
     View,
     Text,
     Pressable,
-    ScrollView: ({ children, contentContainerStyle, keyboardShouldPersistTaps, showsVerticalScrollIndicator, ...p }) => React.createElement('div', p, children),
+    ScrollView: ({ children, contentContainerStyle, keyboardShouldPersistTaps, showsVerticalScrollIndicator, onContentSizeChange, testID, ...p }) => React.createElement('div', { ...p, 'data-testid': testID }, children),
     TextInput,
     Modal: ({ children, visible }) => (visible ? React.createElement('div', { 'data-modal': '' }, children) : null),
     useWindowDimensions: () => ({ height: 852, width: 393 }),
@@ -251,7 +251,7 @@ describe('composer bottom clearance', () => {
 });
 
 describe('composer dictation', () => {
-  it('shows the mic only when the daemon can transcribe, and lands the transcript after the typed text', () => {
+  it('shows the mic only when this phone can transcribe, and lands the transcript after the typed text', () => {
     const toggle = vi.fn();
     const { rerender } = render(<Composer placeholder="Message @doc…" dictation={{ available: false, state: 'idle', seconds: 0, level: 0, toggle }} />);
     expect(screen.queryByLabelText('Dictate')).toBeNull();
@@ -269,7 +269,7 @@ describe('composer dictation', () => {
     expect(screen.queryByPlaceholderText('Message @doc…')).toBeNull();
     expect(screen.queryByLabelText('Dictate')).toBeNull();
     expect(screen.queryByLabelText('Add')).toBeNull();
-    fireEvent.click(screen.getByLabelText('Stop and transcribe'));
+    fireEvent.click(screen.getByLabelText('Finish dictation'));
     expect(toggle).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByLabelText('Discard recording'));
     expect(cancel).toHaveBeenCalledTimes(1);
@@ -282,6 +282,15 @@ describe('composer dictation', () => {
     expect(screen.getByLabelText('Cancel transcription')).toBeTruthy();
     expect(screen.getByLabelText('Transcribing…')).toBeTruthy();
     expect(screen.queryByLabelText('Send')).toBeNull();
+  });
+
+  it('shows the words while they are spoken after the typed text, and offers to cancel a download', () => {
+    const dictation = { available: true, state: 'listening', seconds: 4, level: 0.5, toggle: vi.fn(), cancel: vi.fn(), live: { final: 'Book the lab.', open: 'for tues' } };
+    const { rerender } = render(<Composer placeholder="Message @doc…" initialText="Hi " dictation={dictation} />);
+    expect(screen.getByTestId('dictation-text').textContent).toBe('Hi Book the lab. for tues');
+    rerender(<Composer placeholder="Message @doc…" dictation={{ ...dictation, state: 'preparing', live: { final: '', open: '' }, progress: 0.42 }} />);
+    expect(screen.getByText('Downloading speech model · 42%')).toBeTruthy();
+    expect(screen.getByLabelText('Cancel download')).toBeTruthy();
   });
 
   it('cancels a recording when the composer is disabled under it', () => {

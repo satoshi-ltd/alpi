@@ -1,128 +1,196 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+import { AudioModule, setAudioModeAsync } from 'expo-audio';
 
-import { useEndpoint } from '../../lib/EndpointContext';
 import { selection } from '../../lib/haptics';
-import { MAX_RECORDING_MS, TRANSCRIBE_TIMEOUT_MS } from '../../lib/dictation';
+import { MAX_RECORDING_MS, peakToDb } from '../../lib/dictation';
+import AlpiSpeech, { fetchSpeechModel, speechPlan } from '../../lib/speechModel';
 
-const PRESET = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
 const PLAYBACK = { allowsRecording: false, playsInSilentMode: true };
-
-async function readBase64(uri) {
-  const { readAsStringAsync } = await import('expo-file-system/legacy').catch(() => import('expo-file-system'));
-  return readAsStringAsync(uri, { encoding: 'base64' });
-}
-
+const SILENT = { final: '', open: '' };
 const backToPlayback = () => setAudioModeAsync(PLAYBACK).catch(() => {});
+const locale = () => Intl.DateTimeFormat().resolvedOptions().locale ?? '';
 
-// The recorder's status is polled by DictationWave while it is mounted, never here: this hook lives on the whole chat screen.
-export function useDictation({ profile, onError }) {
-  const { call } = useEndpoint();
-  const recorder = useAudioRecorder(PRESET);
-  const [available, setAvailable] = useState(false);
+export function useDictation({ profile, onError, onWarning }) {
   const [state, setState] = useState('idle');
+  const [live, setLive] = useState(SILENT);
+  const [progress, setProgress] = useState(0);
   const stateRef = useRef('idle');
   const epoch = useRef(0);
-  const landing = useRef(null);
+  const session = useRef(null);
+  const job = useRef(null);
   const limit = useRef(null);
+  const meter = useRef({ began: 0, peak: 0 });
   const errors = useRef(onError);
   errors.current = onError;
+  const warnings = useRef(onWarning);
+  warnings.current = onWarning;
+
+  // Polled by DictationWave while it is mounted, so a level never renders the whole chat screen.
+  const recorder = useMemo(() => ({
+    getStatus: () => ({ durationMillis: meter.current.began ? Date.now() - meter.current.began : 0, metering: peakToDb(meter.current.peak) }),
+  }), []);
 
   const move = useCallback((next) => {
     stateRef.current = next;
     setState(next);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    setAvailable(false);
-    if (!profile || !call) return undefined;
-    Promise.resolve(call('host.transcribe.status', { profile }))
-      .then((r) => { if (!cancelled) setAvailable(!!r?.available); })
-      .catch(() => { if (!cancelled) setAvailable(false); });
-    return () => { cancelled = true; };
-  }, [profile, call]);
-
-  // Bumping the epoch orphans whatever is in flight: a pending start, a recording or a transcript on its way.
+  // Bumping the epoch orphans whatever is in flight: a download, a pending start, a recording or its last words.
   const abandon = useCallback(() => {
     epoch.current += 1;
     clearTimeout(limit.current);
-    landing.current = null;
+    job.current?.cancel();
+    job.current = null;
     const was = stateRef.current;
+    session.current = null;
+    meter.current = { began: 0, peak: 0 };
+    setLive(SILENT);
     move('idle');
-    if (was === 'listening') {
-      Promise.resolve(recorder.stop()).catch(() => {}).finally(backToPlayback);
-    } else if (was === 'starting') {
-      backToPlayback();
-    }
-  }, [move, recorder]);
+    if (was !== 'idle') Promise.resolve(AlpiSpeech?.cancel()).catch(() => {}).finally(backToPlayback);
+  }, [move]);
 
   useEffect(() => abandon, [abandon, profile]);
 
+  const fail = useCallback((born, e) => {
+    if (epoch.current !== born) return;
+    abandon();
+    errors.current?.(e);
+  }, [abandon]);
+
+  const download = useCallback(async (files, onProgress) => {
+    const current = fetchSpeechModel(files, onProgress);
+    job.current = current;
+    try {
+      await current.promise;
+    } finally {
+      if (job.current === current) job.current = null;
+    }
+  }, []);
+
+  // The engine heard a language it has no model for: fetch it once, however often it asks.
+  const supply = useCallback(async (s, language, blocking) => {
+    s.supplying ??= (async () => {
+      const plan = await speechPlan(language);
+      if (epoch.current !== s.born) return;
+      await download(plan.files);
+      if (epoch.current === s.born) await AlpiSpeech.retry();
+    })().finally(() => { s.supplying = null; });
+    try {
+      await s.supplying;
+    } catch (e) {
+      if (epoch.current !== s.born || !(blocking || s.blocked)) return;
+      // A retry without the model tells the engine to finish in the language it has.
+      s.missed = e;
+      await AlpiSpeech.retry().catch((failed) => fail(s.born, failed));
+    }
+  }, [download, fail]);
+
+  const hear = useCallback((s, event) => {
+    if (event.type === 'text') setLive({ final: event.final ?? '', open: event.open ?? '' });
+    else if (event.type === 'need') {
+      if (event.blocking) s.blocked = true;
+      supply(s, event.language, event.blocking);
+    } else if (event.type === 'done') {
+      const text = String(event.text ?? '').trim();
+      const { onText, missed } = s;
+      session.current = null;
+      meter.current = { began: 0, peak: 0 };
+      setLive(SILENT);
+      move('idle');
+      backToPlayback();
+      if (text) onText?.(text);
+      if (missed) (text ? warnings : errors).current?.(missed);
+      else if (!text) errors.current?.('No speech heard');
+    } else if (event.type === 'error' || event.type === 'end') {
+      fail(s.born, new Error(event.detail || 'The speech engine stopped'));
+    }
+  }, [fail, move, supply]);
+
   const stop = useCallback(async () => {
     if (stateRef.current !== 'listening') return;
-    clearTimeout(limit.current);
     const born = epoch.current;
-    const land = landing.current;
-    landing.current = null;
+    clearTimeout(limit.current);
     selection();
     move('transcribing');
-    const live = () => epoch.current === born;
     try {
-      try {
-        await recorder.stop();
-      } finally {
-        await backToPlayback();
-      }
-      const data = await readBase64(recorder.uri);
-      if (!live()) return;
-      const out = await call('host.transcribe', { profile, mime: 'audio/mp4', data_base64: data }, { timeoutMs: TRANSCRIBE_TIMEOUT_MS, alone: true });
-      if (!live()) return;
-      const text = String(out?.text ?? '').trim();
-      if (text) land?.(text);
-      else errors.current?.('No speech heard');
+      await AlpiSpeech.finish();
     } catch (e) {
-      if (live()) errors.current?.(e);
-    } finally {
-      if (live()) move('idle');
+      fail(born, e);
     }
-  }, [call, profile, recorder, move]);
+  }, [fail, move]);
 
   const stopRef = useRef(stop);
   stopRef.current = stop;
 
+  useEffect(() => {
+    if (!AlpiSpeech) return undefined;
+    const mine = (id) => session.current && session.current.id === id;
+    const subs = [
+      AlpiSpeech.addListener('speech', ({ id, event }) => {
+        const s = session.current;
+        if (!s) return;
+        // The first events can land before start() has answered with the id.
+        if (s.id == null) s.early.push([id, event]);
+        else if (s.id === id) hear(s, JSON.parse(event));
+      }),
+      AlpiSpeech.addListener('level', ({ id, peak }) => { if (mine(id)) meter.current.peak = peak; }),
+      AlpiSpeech.addListener('interrupted', ({ id }) => { if (mine(id)) stopRef.current?.(); }),
+    ];
+    return () => subs.forEach((sub) => sub.remove());
+  }, [hear]);
+
   const start = useCallback(async (onText) => {
     if (stateRef.current !== 'idle') return;
     const born = epoch.current;
+    const alive = () => epoch.current === born;
     move('starting');
     try {
       const perm = await AudioModule.requestRecordingPermissionsAsync();
-      if (epoch.current !== born) return;
+      if (!alive()) return;
       if (!perm?.granted) {
-        move('idle');
-        errors.current?.('Microphone access is off for Alpi');
+        fail(born, 'Microphone access is off for Alpi');
+        return;
+      }
+      const plan = await speechPlan('', locale());
+      if (!alive()) return;
+      if (plan.files.length) {
+        setProgress(0);
+        move('preparing');
+        await download(plan.files, (p) => { if (alive()) setProgress(p); });
+        if (!alive()) return;
+        move('starting');
+      }
+      // The user left during the download: nothing may start recording behind their back.
+      if (AppState?.currentState === 'background') {
+        abandon();
         return;
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      await recorder.prepareToRecordAsync();
-      if (epoch.current !== born) {
+      if (!alive()) {
         backToPlayback();
         return;
       }
-      recorder.record();
-      landing.current = onText;
+      const s = { id: null, born, onText, early: [], supplying: null, blocked: false, missed: null };
+      session.current = s;
+      const id = await AlpiSpeech.start(plan.language);
+      if (!alive()) {
+        // Only this one: a newer recording may already be running.
+        if (!session.current) AlpiSpeech.cancel().catch(() => {});
+        return;
+      }
+      s.id = id;
+      meter.current = { began: Date.now(), peak: 0 };
       selection();
       move('listening');
       clearTimeout(limit.current);
       limit.current = setTimeout(() => stopRef.current?.(), MAX_RECORDING_MS);
+      if (AppState?.currentState === 'background') stopRef.current?.();
+      s.early.splice(0).forEach(([from, event]) => { if (from === id && session.current === s) hear(s, JSON.parse(event)); });
     } catch (e) {
-      if (epoch.current !== born) return;
-      move('idle');
-      backToPlayback();
-      errors.current?.(e);
+      fail(born, e);
     }
-  }, [recorder, move]);
+  }, [abandon, download, fail, hear, move]);
 
   useEffect(() => {
     const sub = AppState?.addEventListener?.('change', (next) => {
@@ -133,5 +201,5 @@ export function useDictation({ profile, onError }) {
 
   const toggle = useCallback((onText) => (stateRef.current === 'listening' ? stop() : start(onText)), [start, stop]);
 
-  return { available, state, recorder, toggle, cancel: abandon };
+  return { available: !!profile && !!AlpiSpeech?.supported, state, recorder, live, progress, toggle, cancel: abandon };
 }

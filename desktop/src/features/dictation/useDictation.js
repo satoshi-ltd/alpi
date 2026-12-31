@@ -1,170 +1,175 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { peakOf, toBase64Pcm } from "./pcm.js";
 
-const RECORDER_TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 export const MAX_RECORDING_MS = 5 * 60 * 1000;
 export const NO_SPEECH = "No speech heard";
+export const PROGRESS_MS = 300;
+const SILENT = { final: "", open: "" };
 
-export function recorderType(Recorder = globalThis.MediaRecorder) {
-  if (!Recorder?.isTypeSupported) return "";
-  return RECORDER_TYPES.find((t) => Recorder.isTypeSupported(t)) ?? "";
+const AudioCtx = () => globalThis.AudioContext || globalThis.webkitAudioContext;
+
+export function canDictate() {
+  return !!(globalThis.navigator?.mediaDevices?.getUserMedia && AudioCtx() && globalThis.AudioWorkletNode);
 }
 
-export async function blobToBase64(blob) {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
-}
-
-export function useDictation({ profile, connectionId = null, onText, onError }) {
-  const [available, setAvailable] = useState(false);
+export function useDictation({ profile, connectionId = null, onText, onError, onWarning }) {
   const [state, setState] = useState("idle");
   const [seconds, setSeconds] = useState(0);
   const [heard, setHeard] = useState(0);
+  const [live, setLive] = useState(SILENT);
+  const [progress, setProgress] = useState(0);
   const session = useRef(null);
-  const pending = useRef(null);
+  const stateRef = useRef("idle");
   const epoch = useRef(0);
   const level = useRef(0);
-  const latest = useRef({ onText, onError });
-  latest.current = { onText, onError };
+  const latest = useRef({ onText, onError, onWarning });
+  latest.current = { onText, onError, onWarning };
 
-  useEffect(() => {
-    let cancelled = false;
-    setAvailable(false);
-    if (!profile || !globalThis.navigator?.mediaDevices?.getUserMedia || !globalThis.MediaRecorder) return undefined;
-    invoke("transcribe_status", { profile, connectionId: connectionId ?? null })
-      .then((r) => { if (!cancelled) setAvailable(!!r?.available); })
-      .catch(() => { if (!cancelled) setAvailable(false); });
-    return () => { cancelled = true; };
-  }, [profile, connectionId]);
+  const move = useCallback((next) => {
+    stateRef.current = next;
+    setState(next);
+  }, []);
 
-  const release = useCallback(() => {
-    const s = session.current;
-    session.current = null;
+  const hush = useCallback((s) => {
     if (!s) return;
-    cancelAnimationFrame(s.frame);
     clearInterval(s.clock);
     clearTimeout(s.limit);
-    s.stream.getTracks().forEach((t) => t.stop());
-    s.audio?.close?.().catch?.(() => {});
+    s.stream?.getTracks().forEach((t) => t.stop());
+    if (s.tap) s.tap.port.onmessage = null;
+    s.audio?.close?.()?.catch?.(() => {});
     level.current = 0;
   }, []);
 
-  // Anything in flight belongs to the epoch it started in; bumping it orphans a pending start, recording or transcript.
+  // Anything in flight belongs to the epoch it started in; bumping it orphans a download, a recording or a transcript.
   const abandon = useCallback(() => {
     epoch.current += 1;
-    pending.current = null;
     const s = session.current;
-    if (s) {
-      s.discard = true;
-      if (s.recorder.state === "recording") s.recorder.stop();
-      release();
-    }
-    setState("idle");
-  }, [release]);
+    session.current = null;
+    if (stateRef.current === "preparing") invoke("speech_prepare_cancel").catch(() => {});
+    hush(s);
+    if (s?.id != null) invoke("dictation_cancel", { id: s.id }).catch(() => {});
+    setLive(SILENT);
+    move("idle");
+  }, [hush, move]);
 
   useEffect(() => abandon, [abandon, profile, connectionId]);
 
-  const finish = useCallback(async (blob, mime, born) => {
-    const run = {};
-    pending.current = run;
-    setState("transcribing");
-    const live = () => pending.current === run && epoch.current === born;
+  const fail = useCallback((born, e) => {
+    if (epoch.current !== born) return;
+    abandon();
+    latest.current.onError?.(e);
+  }, [abandon]);
+
+  // One push at a time: the engine must hear the blocks in order, and a slow one only makes the next push bigger.
+  const pump = useCallback((s, born) => {
+    if (s.pushing || s.id == null || s.blocks.length === 0) return s.pushing;
+    const data = toBase64Pcm(s.blocks.splice(0));
+    s.pushing = invoke("dictation_push", { id: s.id, data })
+      .then((text) => {
+        s.pushing = null;
+        if (epoch.current !== born) return undefined;
+        if (text) setLive({ final: text.final ?? "", open: text.open ?? "" });
+        return pump(s, born);
+      })
+      .catch((e) => {
+        s.pushing = null;
+        fail(born, e);
+      });
+    return s.pushing;
+  }, [fail]);
+
+  const stop = useCallback(async () => {
+    const s = session.current;
+    if (!s || stateRef.current !== "listening") return;
+    const born = epoch.current;
+    move("transcribing");
+    hush(s);
     try {
-      const data = await blobToBase64(blob);
-      const out = await invoke("transcribe_audio", { profile, mime, dataBase64: data, connectionId: connectionId ?? null });
-      if (!live()) return;
+      while (epoch.current === born && (s.pushing || s.blocks.length)) await pump(s, born);
+      if (epoch.current !== born) return;
+      const out = await invoke("dictation_finish", { id: s.id });
+      if (epoch.current !== born) return;
+      session.current = null;
       const text = String(out?.text ?? "").trim();
       if (text) {
         latest.current.onText?.(text);
         setHeard((n) => n + 1);
+        if (out.warning) latest.current.onWarning?.(out.warning);
       } else latest.current.onError?.(NO_SPEECH);
+      setLive(SILENT);
+      move("idle");
     } catch (e) {
-      if (live()) latest.current.onError?.(e);
-    } finally {
-      if (live()) {
-        pending.current = null;
-        setState("idle");
-      }
+      fail(born, e);
     }
-  }, [profile, connectionId]);
+  }, [fail, hush, move, pump]);
+
+  const prepare = useCallback(async (born) => {
+    const plan = await invoke("speech_plan", { locale: globalThis.navigator?.language ?? "" });
+    if (epoch.current !== born || !plan?.bytes) return plan?.language;
+    setProgress(0);
+    move("preparing");
+    const poll = setInterval(() => {
+      invoke("speech_progress")
+        .then((p) => { if (epoch.current === born && p?.total) setProgress(Math.min(1, p.done / p.total)); })
+        .catch(() => {});
+    }, PROGRESS_MS);
+    try {
+      await invoke("speech_prepare", { language: plan.language });
+    } finally {
+      clearInterval(poll);
+    }
+    return plan.language;
+  }, [move]);
 
   const start = useCallback(async () => {
-    if (session.current || state !== "idle") return;
+    if (stateRef.current !== "idle") return;
     const born = epoch.current;
-    setState("starting");
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (e) {
-      if (epoch.current === born) {
-        setState("idle");
-        latest.current.onError?.(e);
-      }
-      return;
-    }
-    if (epoch.current !== born || session.current) {
-      stream.getTracks().forEach((t) => t.stop());
-      return;
-    }
-    const mime = recorderType();
-    let recorder;
-    try {
-      recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-    } catch (e) {
-      stream.getTracks().forEach((t) => t.stop());
-      if (epoch.current !== born) return;
-      setState("idle");
-      latest.current.onError?.(e);
-      return;
-    }
-    const chunks = [];
-    const s = { stream, recorder, frame: 0, clock: 0, limit: 0, audio: null, discard: false };
-    recorder.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
-    recorder.onstop = () => {
-      const type = (recorder.mimeType || mime || "audio/webm").split(";")[0];
-      if (session.current === s) release();
-      if (s.discard || epoch.current !== born) return;
-      finish(new Blob(chunks, { type }), type, born);
-    };
-    try {
-      const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
-      if (Ctx) {
-        const audio = new Ctx();
-        audio.resume?.().catch?.(() => {});
-        const analyser = audio.createAnalyser();
-        analyser.fftSize = 512;
-        audio.createMediaStreamSource(stream).connect(analyser);
-        const buf = new Uint8Array(analyser.fftSize);
-        const tick = () => {
-          analyser.getByteTimeDomainData(buf);
-          let peak = 0;
-          for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
-          level.current = Math.min(1, peak / 64);
-          s.frame = requestAnimationFrame(tick);
-        };
-        s.audio = audio;
-        s.frame = requestAnimationFrame(tick);
-      }
-    } catch {
-      level.current = 0;
-    }
-    const began = Date.now();
-    setSeconds(0);
-    s.clock = setInterval(() => setSeconds(Math.floor((Date.now() - began) / 1000)), 250);
-    s.limit = setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, MAX_RECORDING_MS);
+    const alive = () => epoch.current === born;
+    const s = { id: null, stream: null, audio: null, tap: null, clock: 0, limit: 0, blocks: [], pushing: null };
     session.current = s;
-    recorder.start();
-    setState("listening");
-  }, [state, release, finish]);
+    setLive(SILENT);
+    move("starting");
+    try {
+      // Built inside the click: a context created after the download would start suspended.
+      s.audio = new (AudioCtx())();
+      s.audio.resume?.()?.catch?.(() => {});
+      const language = await prepare(born);
+      if (!alive()) return;
+      move("starting");
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!alive()) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      s.stream = stream;
+      await s.audio.audioWorklet.addModule("/dictation-worklet.js");
+      if (!alive()) return;
+      await s.audio.resume?.();
+      const id = await invoke("dictation_start", { language, rate: Math.round(s.audio.sampleRate) });
+      if (!alive()) {
+        invoke("dictation_cancel", { id }).catch(() => {});
+        return;
+      }
+      s.id = id;
+      s.tap = new AudioWorkletNode(s.audio, "dictation-tap", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
+      s.tap.port.onmessage = ({ data }) => {
+        level.current = peakOf(data);
+        s.blocks.push(data);
+        pump(s, born);
+      };
+      s.audio.createMediaStreamSource(stream).connect(s.tap);
+      const began = Date.now();
+      setSeconds(0);
+      s.clock = setInterval(() => setSeconds(Math.floor((Date.now() - began) / 1000)), 250);
+      s.limit = setTimeout(() => stop(), MAX_RECORDING_MS);
+      move("listening");
+    } catch (e) {
+      fail(born, e);
+    }
+  }, [fail, move, prepare, pump, stop]);
 
-  const stop = useCallback(() => {
-    const r = session.current?.recorder;
-    if (r && r.state === "recording") r.stop();
-  }, []);
+  const toggle = useCallback(() => (stateRef.current === "listening" ? stop() : start()), [start, stop]);
 
-  const toggle = useCallback(() => (state === "listening" ? stop() : start()), [state, start, stop]);
-
-  return { available, state, seconds, level, heard, toggle, cancel: abandon };
+  return { available: !!profile && canDictate(), state, seconds, level, heard, live, progress, toggle, cancel: abandon };
 }

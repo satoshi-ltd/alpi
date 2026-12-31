@@ -4,6 +4,12 @@ What each version of the mobile app changes for the people who use it. This file
 [CHANGELOG-archive.md](CHANGELOG-archive.md). Each entry ends with the alpi version it needs; alpi has its own
 [changelog](../CHANGELOG.md).
 
+## v0.10.44 — 2026-12-31 — see your words as you dictate
+
+- Words appear in the composer while you speak, then land ready to edit. Your voice never leaves this phone.
+- The first dictation downloads a speech model (about 38 MB). It understands 73 languages, but not Catalan, Basque or Galician. 32-bit Android phones have no mic.
+- Needs alpi ≥ 0.20.28.
+
 ## v0.10.43 — 2026-12-30 — more room to read and write
 
 - The profile header floats over the conversation. Scroll into history to keep just the name between the controls.

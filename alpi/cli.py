@@ -680,19 +680,16 @@ def cmd_ctx(ctx: click.Context, model: str) -> None:
 @click.option("--language", default="", help="ISO code to force a language (default: detect).")
 @click.pass_context
 def transcribe_cmd(ctx: click.Context, audio: Path, language: str) -> None:
-    """Transcribe AUDIO with this profile's speech model, as the apps' composer mic does."""
-    from alpi.host import transcribe as transcribe_mod
+    """Transcribe AUDIO on this machine, with the engine the apps' composer mic uses."""
+    from alpi import speech
 
-    ok, reason = transcribe_mod.available()
+    ok, reason = speech.available()
     if not ok:
         raise click.ClickException(f"transcription unavailable: {reason}")
-    if audio.stat().st_size > transcribe_mod.MAX_AUDIO_BYTES:
-        raise click.ClickException(f"audio exceeds the {transcribe_mod.MAX_AUDIO_BYTES}-byte cap")
-    try:
-        out = transcribe_mod.transcribe_file(ctx.obj["home"], audio, language)
-    except RuntimeError as e:
-        raise click.ClickException(f"transcription failed: {e}") from e
-    click.echo(out["text"])
+    data, err = speech.transcribe(audio, (language or config.load(ctx.obj["home"]).tools.stt.language).strip())
+    if err or data is None:
+        raise click.ClickException(f"transcription failed: {err}")
+    click.echo(data["text"])
 
 
 @main.group("runs")

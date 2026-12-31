@@ -3,15 +3,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const h = vi.hoisted(() => ({ calls: [], status: { available: true, reason: "" }, text: "book the lab", fail: null, hang: false, land: null }));
+const h = vi.hoisted(() => ({}));
+const RESET = { calls: [], plan: { language: "es", bytes: 0 }, text: "book the lab", fail: null, hang: false, land: null, warning: null, pushed: null, prepare: null, progress: { done: 0, total: 0 } };
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(async (cmd, args) => {
     h.calls.push([cmd, args]);
-    if (cmd === "transcribe_status") return h.status;
-    if (cmd === "transcribe_audio") {
+    if (cmd === "speech_plan") return h.plan;
+    if (cmd === "speech_prepare") return h.prepare ? h.prepare() : null;
+    if (cmd === "speech_progress") return h.progress;
+    if (cmd === "dictation_start") return 7;
+    if (cmd === "dictation_push") return h.pushed ? h.pushed(args) : null;
+    if (cmd === "dictation_finish") {
       if (h.hang) return new Promise((r) => { h.land = r; });
       if (h.fail) throw h.fail;
-      return { text: h.text, language: "en" };
+      return { text: h.text, language: "en", ...(h.warning ? { warning: h.warning } : {}) };
     }
     return null;
   }),
@@ -20,62 +25,136 @@ vi.mock("@tauri-apps/api/core", () => ({
 import React from "react";
 import Composer, { landedRange } from "../../primitives/Composer.jsx";
 import DictationWave, { barCount, barHeight, SLOW_MS, timeLeft } from "../../primitives/DictationWave.jsx";
-import { blobToBase64, recorderType, useDictation } from "./useDictation.js";
+import { peakOf, toBase64Pcm } from "./pcm.js";
+import { PROGRESS_MS, useDictation } from "./useDictation.js";
 
-class FakeRecorder {
-  static isTypeSupported = (t) => t === "audio/mp4";
-  static last = null;
-  constructor(stream, opts) {
-    this.stream = stream;
-    this.mimeType = opts?.mimeType ?? "";
-    this.state = "inactive";
-    FakeRecorder.last = this;
+class FakeContext {
+  constructor() {
+    this.sampleRate = 48000;
+    this.audioWorklet = { addModule: vi.fn(async () => {}) };
+    this.close = vi.fn(async () => {});
+    this.resume = vi.fn(async () => {});
+    FakeContext.last = this;
   }
-  start() { this.state = "recording"; }
-  stop() {
-    this.state = "inactive";
-    this.ondataavailable?.({ data: new Blob(["hello"], { type: "audio/mp4" }) });
-    this.onstop?.();
-  }
+  createMediaStreamSource() { return { connect: vi.fn() }; }
 }
 
+class FakeTap {
+  constructor() {
+    this.port = { onmessage: null };
+    FakeTap.last = this;
+  }
+}
+const say = (...values) => act(async () => { FakeTap.last.port.onmessage?.({ data: Float32Array.from(values) }); });
+const called = (cmd) => h.calls.filter(([c]) => c === cmd).map(([, args]) => args);
 const track = { stop: vi.fn() };
 
 beforeEach(() => {
-  h.calls = [];
-  h.status = { available: true, reason: "" };
-  h.text = "book the lab";
-  h.fail = null;
-  h.hang = false;
-  globalThis.MediaRecorder = FakeRecorder;
+  Object.assign(h, RESET, { calls: [] });
+  globalThis.AudioContext = FakeContext;
+  globalThis.AudioWorkletNode = FakeTap;
   globalThis.navigator.mediaDevices = { getUserMedia: vi.fn(async () => ({ getTracks: () => [track] })) };
 });
 afterEach(() => {
-  delete globalThis.MediaRecorder;
+  delete globalThis.AudioContext;
+  delete globalThis.AudioWorkletNode;
   delete globalThis.navigator.mediaDevices;
   vi.clearAllMocks();
 });
 
-function Harness({ onText = vi.fn(), onError = vi.fn(), profile = "doc", disabled = false }) {
-  const d = useDictation({ profile, connectionId: "casa", onText, onError });
+function Harness({ onText = vi.fn(), onError = vi.fn(), onWarning = vi.fn(), profile = "doc", disabled = false }) {
+  const d = useDictation({ profile, connectionId: "casa", onText, onError, onWarning });
   return <Composer value="" onChange={() => {}} dictation={d} accent="#3899e2" disabled={disabled} />;
 }
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
 describe("dictation in the composer", () => {
-  it("shows the mic only when the daemon says it can transcribe", async () => {
+  it("shows the mic without asking the daemon anything", async () => {
     render(<Harness />);
     await flush();
-    expect(h.calls[0]).toEqual(["transcribe_status", { profile: "doc", connectionId: "casa" }]);
+    expect(h.calls).toEqual([]);
     expect(screen.getByRole("button", { name: "Dictate" })).toBeTruthy();
   });
 
-  it("hides the mic for an older daemon or one without a speech model", async () => {
-    h.status = { available: false, reason: "faster-whisper not installed" };
+  it("hides the mic where the webview cannot capture audio", async () => {
+    delete globalThis.AudioWorkletNode;
     render(<Harness />);
     await flush();
     expect(screen.queryByRole("button", { name: "Dictate" })).toBeNull();
+  });
+
+  it("shows the words while they are spoken, the unsettled ones apart, beside the draft", async () => {
+    h.pushed = () => ({ type: "text", final: "Book the lab.", open: "for tues" });
+    function Drafting() {
+      const d = useDictation({ profile: "doc", onText: vi.fn(), onError: vi.fn() });
+      return <Composer value="Hi " onChange={() => {}} dictation={d} />;
+    }
+    render(<Drafting />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
+    expect(document.querySelector("[data-dictation-text]")).toBeNull();
+    await say(0.5, -0.5);
+    const text = document.querySelector("[data-dictation-text]");
+    expect(text.textContent).toBe("Hi Book the lab. for tues");
+    expect(text.querySelector("span").textContent).toBe("for tues");
+    expect(document.querySelector("[data-compact]")).not.toBeNull();
+    expect(called("dictation_start")).toEqual([{ language: "es", rate: 48000 }]);
+    expect(called("dictation_push")[0]).toEqual({ id: 7, data: toBase64Pcm([Float32Array.of(0.5, -0.5)]) });
+  });
+
+  it("keeps the audio in order: one push at a time, everything heard before finishing", async () => {
+    const waiting = [];
+    h.pushed = () => new Promise((r) => { waiting.push(r); });
+    const onText = vi.fn();
+    render(<Harness onText={onText} />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
+    await say(0.1);
+    await say(0.2);
+    await say(0.3);
+    expect(called("dictation_push").length).toBe(1);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Finish dictation" })); });
+    expect(called("dictation_finish")).toEqual([]);
+    await act(async () => { waiting.shift()(null); });
+    await flush();
+    expect(called("dictation_push")[1].data).toBe(toBase64Pcm([Float32Array.of(0.2, 0.3)]));
+    await act(async () => { waiting.shift()(null); });
+    await flush();
+    expect(called("dictation_finish")).toEqual([{ id: 7 }]);
+    expect(onText).toHaveBeenCalledWith("book the lab");
+  });
+
+  it("downloads the speech model first, shows how far it is, and opens the microphone only then", async () => {
+    let ready;
+    h.plan = { language: "es", bytes: 38_000_000 };
+    h.prepare = () => new Promise((r) => { ready = r; });
+    h.progress = { done: 19_000_000, total: 38_000_000 };
+    vi.useFakeTimers();
+    try {
+      render(<Harness />);
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
+      expect(document.querySelector("[data-note]").textContent).toBe("Downloading speech model · 0%");
+      await act(async () => { await vi.advanceTimersByTimeAsync(PROGRESS_MS); });
+      expect(document.querySelector("[data-note]").textContent).toBe("Downloading speech model · 50%");
+      expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+      await act(async () => { ready(); await vi.advanceTimersByTimeAsync(0); });
+      expect(screen.getByRole("status").textContent).toBe("Recording");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops the download when it is cancelled and never opens the microphone", async () => {
+    let ready;
+    h.plan = { language: "es", bytes: 38_000_000 };
+    h.prepare = () => new Promise((r) => { ready = r; });
+    render(<Harness />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Cancel download" })); });
+    expect(called("speech_prepare_cancel").length).toBe(1);
+    await act(async () => { ready(); });
+    await flush();
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Dictate" })).toBeTruthy();
   });
 
   it("turns the pill into cancel, a full-width wave and stop, then drops the transcript in without sending", async () => {
@@ -86,14 +165,12 @@ describe("dictation in the composer", () => {
     expect(screen.getByRole("button", { name: "Discard recording" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Dictate" })).toBeNull();
     expect(screen.getByRole("status").textContent).toBe("Recording");
-    expect(document.activeElement.getAttribute("aria-label")).toBe("Stop and transcribe");
+    expect(document.activeElement.getAttribute("aria-label")).toBe("Finish dictation");
     expect(document.querySelector("textarea").hidden).toBe(true);
     expect(screen.getByRole("button", { name: "Send" }).disabled).toBe(true);
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop and transcribe" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Finish dictation" })); });
     await flush();
-    const sent = h.calls.find(([c]) => c === "transcribe_audio")[1];
-    expect(sent).toMatchObject({ profile: "doc", mime: "audio/mp4", connectionId: "casa" });
-    expect(atob(sent.dataBase64)).toBe("hello");
+    expect(called("dictation_finish")).toEqual([{ id: 7 }]);
     expect(onText).toHaveBeenCalledWith("book the lab");
     expect(track.stop).toHaveBeenCalled();
     expect(document.querySelector("textarea").hidden).toBe(false);
@@ -108,7 +185,7 @@ describe("dictation in the composer", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Discard recording" })); });
     await flush();
-    expect(h.calls.some(([c]) => c === "transcribe_audio")).toBe(false);
+    expect(called("dictation_finish").length > 0).toBe(false);
     expect(track.stop).toHaveBeenCalled();
     expect(onText).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Dictate" })).toBeTruthy();
@@ -120,7 +197,7 @@ describe("dictation in the composer", () => {
     render(<Harness onText={onText} />);
     await flush();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop and transcribe" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Finish dictation" })); });
     await flush();
     expect(screen.getByRole("status").textContent).toBe("Transcribing…");
     const spinning = screen.getByRole("button", { name: "Transcribing…" });
@@ -139,22 +216,34 @@ describe("dictation in the composer", () => {
     expect(css).toMatch(/\.input\[hidden\],\s*\.field\[hidden\] \{\s*display: none;/);
   });
 
-  it("says so when nothing was heard or the daemon failed, and lands nothing", async () => {
+  it("says so when nothing was heard or the engine failed, and lands nothing", async () => {
     const onText = vi.fn();
     const onError = vi.fn();
     h.text = "";
     render(<Harness onText={onText} onError={onError} />);
     await flush();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop and transcribe" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Finish dictation" })); });
     await flush();
     expect(onError).toHaveBeenCalledWith("No speech heard");
-    h.fail = new Error("transcription-failed");
+    h.fail = new Error("the speech engine failed");
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop and transcribe" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Finish dictation" })); });
     await flush();
     expect(onError).toHaveBeenLastCalledWith(h.fail);
     expect(onText).not.toHaveBeenCalled();
+  });
+
+  it("lands the words even when the heard language's model could not be downloaded, and says so", async () => {
+    const onText = vi.fn();
+    const onWarning = vi.fn();
+    h.warning = "cannot download the speech model: status 503";
+    render(<Harness onText={onText} onWarning={onWarning} />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Finish dictation" })); });
+    await flush();
+    expect(onText).toHaveBeenCalledWith("book the lab");
+    expect(onWarning).toHaveBeenCalledWith(h.warning);
   });
 
   it("reports a refused microphone and keeps the field", async () => {
@@ -186,12 +275,11 @@ describe("dictation in the composer", () => {
     const { rerender } = render(<Harness onText={onText} />);
     await flush();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
-    const rec = FakeRecorder.last;
     rerender(<Harness onText={onText} profile="sam" />);
     await flush();
-    expect(rec.state).toBe("inactive");
+    expect(called("dictation_cancel")).toEqual([{ id: 7 }]);
     expect(track.stop).toHaveBeenCalled();
-    expect(h.calls.some(([c]) => c === "transcribe_audio")).toBe(false);
+    expect(called("dictation_finish").length > 0).toBe(false);
     expect(onText).not.toHaveBeenCalled();
     expect(document.querySelector("textarea").hidden).toBe(false);
   });
@@ -203,7 +291,7 @@ describe("dictation in the composer", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
     unmount();
     await flush();
-    expect(h.calls.some(([c]) => c === "transcribe_audio")).toBe(false);
+    expect(called("dictation_finish").length > 0).toBe(false);
     expect(track.stop).toHaveBeenCalled();
   });
 
@@ -211,18 +299,18 @@ describe("dictation in the composer", () => {
     const { rerender } = render(<Harness />);
     await flush();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
-    await act(async () => { fireEvent.keyDown(screen.getByRole("button", { name: "Stop and transcribe" }), { key: "Escape" }); });
+    await act(async () => { fireEvent.keyDown(screen.getByRole("button", { name: "Finish dictation" }), { key: "Escape" }); });
     expect(screen.getByRole("button", { name: "Dictate" })).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
     rerender(<Harness disabled />);
     await flush();
-    expect(h.calls.some(([c]) => c === "transcribe_audio")).toBe(false);
+    expect(called("dictation_finish").length > 0).toBe(false);
     expect(document.querySelector("textarea").hidden).toBe(false);
   });
 
-  it("stops the tracks when the recorder cannot be built", async () => {
+  it("stops the tracks when the audio tap cannot be built", async () => {
     const onError = vi.fn();
-    globalThis.MediaRecorder = class { static isTypeSupported = () => false; constructor() { throw new Error("NotSupportedError"); } };
+    globalThis.AudioWorkletNode = class { constructor() { throw new Error("NotSupportedError"); } };
     render(<Harness onError={onError} />);
     await flush();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
@@ -240,7 +328,7 @@ describe("dictation in the composer", () => {
     const count = bars.children.length;
     vi.useFakeTimers();
     try {
-      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop and transcribe" })); });
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Finish dictation" })); });
       await act(async () => { await Promise.resolve(); });
       const wave = document.querySelector("[data-state=transcribing]");
       expect(wave).not.toBeNull();
@@ -272,7 +360,7 @@ describe("dictation in the composer", () => {
     render(<Live />);
     await flush();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop and transcribe" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Finish dictation" })); });
     await flush();
     const mirror = document.querySelector("[data-landed]");
     expect(mirror.getAttribute("aria-hidden")).toBe("true");
@@ -349,9 +437,9 @@ describe("dictation in the composer", () => {
     expect(barHeight(3)).toBe(24);
   });
 
-  it("picks a type the recorder supports and encodes the audio as base64", async () => {
-    expect(recorderType(FakeRecorder)).toBe("audio/mp4");
-    expect(recorderType(null)).toBe("");
-    expect(await blobToBase64(new Blob(["hi"]))).toBe(btoa("hi"));
+  it("encodes the audio as sixteen-bit samples and clips what is too loud", () => {
+    const bytes = Uint8Array.from(atob(toBase64Pcm([Float32Array.of(0, 0.5), Float32Array.of(-1, 2)])), (c) => c.charCodeAt(0));
+    expect([...new Int16Array(bytes.buffer)]).toEqual([0, 16384, -32768, 32767]);
+    expect(peakOf(Float32Array.of(0, -0.25))).toBe(0.5);
   });
 });

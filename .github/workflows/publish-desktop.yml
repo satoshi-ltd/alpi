@@ -35,6 +35,7 @@ on:
     paths:
       - "desktop/**"
       - "common/**"
+      - "speech/**"
       - ".github/workflows/publish-desktop.yml"
   workflow_dispatch:
     inputs:

@@ -1,0 +1,4 @@
+module AlpiSpeechCore {
+  header "alpi_speech.h"
+  export *
+}

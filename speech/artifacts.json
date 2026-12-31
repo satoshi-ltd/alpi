@@ -1,0 +1,17 @@
+{
+  "source": "fa2ee13a15999486e3161f00177cd1e0ce93ceb76e35f6e6f96fd4ec6894ca54",
+  "files": {
+    "alpi/speech/lib/libalpispeech-linux-arm64.so": "c8e65f122ee25e46d014f41a3c809acd81269919694e818126412bb7c93c2aef",
+    "alpi/speech/lib/libalpispeech-linux-x86_64.so": "5f90f133fcf74ed7b53ba79117fbe9e846ec7c7a61ea8a57e3bd08acd0d7a268",
+    "alpi/speech/lib/libalpispeech-macos.dylib": "c8ad2de0506385d647cf30601cc663699dceebc4f535403db8a55c0f77720fcb",
+    "mobile/modules/alpi-speech/android/src/main/jniLibs/arm64-v8a/libalpispeech.so": "cff8acf3ae03df99fd45cc73fe0515071cd27c72e373868a1ecd3f84f829d955",
+    "mobile/modules/alpi-speech/android/src/main/jniLibs/x86_64/libalpispeech.so": "a91160380364c674dc8a9b2b0949f27e32fff4f72f32f305446a2aac0826cb16",
+    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/Info.plist": "d76883773f357a2b56c7890018da1033c652decf7fb4b4a11b7ca8461bb93e91",
+    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64/Headers/alpi_speech.h": "277f4c64b9dae0005f445b316d018f588ad091383dd404da005396ffb3568608",
+    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64/Headers/module.modulemap": "d4feb3020b0516637687ea7fea0cc0597808b0b238afe1fa3dd14c05a685ef69",
+    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64/libalpispeech.a": "f79e2a560c6718da4a4f5c87cd1c27df7b6df0183a869991c47a4d4150670ea6",
+    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64_x86_64-simulator/Headers/alpi_speech.h": "277f4c64b9dae0005f445b316d018f588ad091383dd404da005396ffb3568608",
+    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64_x86_64-simulator/Headers/module.modulemap": "d4feb3020b0516637687ea7fea0cc0597808b0b238afe1fa3dd14c05a685ef69",
+    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64_x86_64-simulator/libalpispeech.a": "26f4794c4dd7d963076f1edbe7de358f6393d5af48d3fadf18609e09f9f84a07"
+  }
+}

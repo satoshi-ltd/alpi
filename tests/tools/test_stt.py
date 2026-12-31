@@ -1,12 +1,10 @@
-"""Tests for the stt tool — subprocess worker mocked."""
-
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
 
-from alpi.tools import stt as stt_mod
+from alpi import speech
 from alpi.tools.stt import Stt
 
 
@@ -16,19 +14,14 @@ def _isolate(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(home_mod, "_ROOT", tmp_path)
 
 
-def _patch_transcribe(monkeypatch, text: str = "hello world",
-                       language: str = "en", err: str = ""):
+def _patch_transcribe(monkeypatch, text: str = "hello world", language: str = "en", err: str = ""):
     captured: dict = {}
 
-    def _fake(audio_path: Path, model_name: str, lang: str) -> tuple[dict | None, str]:
-        captured["audio"] = audio_path
-        captured["model"] = model_name
-        captured["language"] = lang
-        if err:
-            return None, err
-        return {"text": text, "language": language}, ""
+    def _fake(audio: Path, lang: str = "", timeout: int = 0) -> tuple[dict | None, str]:
+        captured.update(audio=audio, language=lang)
+        return (None, err) if err else ({"text": text, "language": language}, "")
 
-    monkeypatch.setattr(stt_mod, "_transcribe", _fake)
+    monkeypatch.setattr(speech, "transcribe", _fake)
     return captured
 
 
@@ -61,7 +54,7 @@ def test_transcribes_and_includes_language(tmp_path: Path, monkeypatch) -> None:
     assert r.ok
     assert "hello world" in r.output
     assert "[lang=en]" in r.output
-    assert captured["model"] == "base"
+    assert captured["language"] == ""
 
 
 def test_language_override_passed_through(tmp_path: Path, monkeypatch) -> None:
@@ -81,9 +74,15 @@ def test_empty_transcription(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_worker_failure(tmp_path: Path, monkeypatch) -> None:
-    _patch_transcribe(monkeypatch, err="ImportError: faster_whisper not found")
+    _patch_transcribe(monkeypatch, err="the file has no audio")
     audio = _make_audio(tmp_path)
     r = Stt().run(path=str(audio))
     assert not r.ok
     assert "transcription failed" in (r.error or "").lower()
-    assert "faster_whisper" in (r.error or "")
+    assert "no audio" in (r.error or "")
+
+
+def test_unavailable_where_no_engine_ships(monkeypatch) -> None:
+    monkeypatch.setattr(speech, "library", lambda: None)
+    ok, reason = Stt.check()
+    assert not ok and "no speech engine" in reason

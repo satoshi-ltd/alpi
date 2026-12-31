@@ -7,19 +7,20 @@ import { useReduceMotion } from '../../lib/reduceMotion';
 import { useTheme } from '../../theme/ThemeContext';
 import { alpha, radii, space } from '../../theme/tokens';
 
-const ANNOUNCE = { starting: 'Starting the microphone', listening: 'Recording', transcribing: 'Transcribing…' };
+const COMPACT = 0.6;
+const ANNOUNCE = { preparing: 'Downloading the speech model', starting: 'Starting the microphone', listening: 'Recording', transcribing: 'Transcribing…' };
 
-function Bars({ bars, color, dim = 1 }) {
+function Bars({ bars, color, dim = 1, scale = 1 }) {
   return (
-    <View style={{ flex: 1, height: WAVE_MAX, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: WAVE_GAP, opacity: dim }}>
+    <View style={{ flex: 1, height: WAVE_MAX * scale, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: WAVE_GAP, opacity: dim }}>
       {bars.map((v, i) => (
-        <View key={i} style={{ width: WAVE_BAR, height: barHeight(v), borderRadius: radii.pill, backgroundColor: color }} />
+        <View key={i} style={{ width: WAVE_BAR, height: barHeight(v * scale), borderRadius: radii.pill, backgroundColor: color }} />
       ))}
     </View>
   );
 }
 
-export function DictationWave({ recorder = null, state = 'listening', level: fixedLevel = 0, seconds: fixedSeconds = 0 }) {
+export function DictationWave({ recorder = null, state = 'listening', level: fixedLevel = 0, seconds: fixedSeconds = 0, progress = 0, compact = false }) {
   const { colors, fonts, fontSizes } = useTheme();
   const reduceMotion = useReduceMotion();
   const [count, setCount] = useState(WAVE_BARS);
@@ -28,6 +29,8 @@ export function DictationWave({ recorder = null, state = 'listening', level: fix
   const [seconds, setSeconds] = useState(fixedSeconds);
   const [slow, setSlow] = useState(false);
   const working = state === 'transcribing';
+  const preparing = state === 'preparing';
+  const scale = compact ? COMPACT : 1;
   const sweep = useSharedValue(0);
 
   useEffect(() => {
@@ -61,7 +64,7 @@ export function DictationWave({ recorder = null, state = 'listening', level: fix
   const left = state === 'listening' ? timeLeft(shownSeconds) : null;
   const shown = reduceMotion && !working ? [] : recorder ? history.slice(-count) : new Array(count).fill(fixedLevel);
   const bars = [...new Array(Math.max(0, count - shown.length)).fill(0), ...shown];
-  const note = working ? (slow ? `Still transcribing · ${dictationClock(shownSeconds)} of audio` : null) : left ?? (reduceMotion ? dictationClock(shownSeconds) : null);
+  const note = preparing ? `Downloading speech model · ${Math.round(progress * 100)}%` : working ? (slow ? `Still transcribing · ${dictationClock(shownSeconds)} of audio` : null) : left ?? (reduceMotion ? dictationClock(shownSeconds) : null);
   return (
     <View
       testID="dictation-wave"
@@ -69,24 +72,24 @@ export function DictationWave({ recorder = null, state = 'listening', level: fix
       accessibilityRole="text"
       accessibilityLiveRegion="polite"
       accessibilityLabel={ANNOUNCE[state] ?? ''}
-      style={{ flex: 1, minWidth: 0, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: space.s2 }}
+      style={{ ...(compact ? { alignSelf: 'stretch' } : { flex: 1, alignSelf: 'center' }), minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: compact ? 0 : space.s2 }}
     >
-      <View
+      {preparing ? null : <View
         onLayout={(e) => {
           setWidth(e.nativeEvent.layout.width);
           setCount(barCount(e.nativeEvent.layout.width));
         }}
-        style={{ flex: 1, minWidth: 0, height: WAVE_MAX, flexDirection: 'row', overflow: 'hidden' }}
+        style={{ flex: 1, minWidth: 0, height: WAVE_MAX * scale, flexDirection: 'row', overflow: 'hidden' }}
       >
-        <Bars bars={bars} color={colors.ink3} dim={working ? alpha.muted : 1} />
+        <Bars bars={bars} color={colors.ink3} dim={working ? alpha.muted : 1} scale={scale} />
         {working && !reduceMotion && width > 0 ? (
-          <Animated.View testID="dictation-sweep" style={[{ position: 'absolute', top: 0, left: 0, width: SWEEP_BAND, height: WAVE_MAX, overflow: 'hidden' }, travel]}>
-            <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width, height: WAVE_MAX, flexDirection: 'row' }, counter]}>
-              <Bars bars={bars} color={colors.ink} />
+          <Animated.View testID="dictation-sweep" style={[{ position: 'absolute', top: 0, left: 0, width: SWEEP_BAND, height: WAVE_MAX * scale, overflow: 'hidden' }, travel]}>
+            <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width, height: WAVE_MAX * scale, flexDirection: 'row' }, counter]}>
+              <Bars bars={bars} color={colors.ink} scale={scale} />
             </Animated.View>
           </Animated.View>
         ) : null}
-      </View>
+      </View>}
       {note ? (
         <Text numberOfLines={1} style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.xs, color: colors.ink3, fontVariant: ['tabular-nums'] }}>{note}</Text>
       ) : null}
