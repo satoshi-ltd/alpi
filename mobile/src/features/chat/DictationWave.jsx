@@ -8,7 +8,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { alpha, radii, space } from '../../theme/tokens';
 
 const COMPACT = 0.6;
-const ANNOUNCE = { preparing: 'Downloading the speech model', starting: 'Starting the microphone', listening: 'Recording', transcribing: 'Transcribing…' };
+const ANNOUNCE = { starting: 'Starting the microphone', listening: 'Recording', transcribing: 'Transcribing…' };
 
 function Bars({ bars, color, dim = 1, scale = 1 }) {
   return (
@@ -20,7 +20,7 @@ function Bars({ bars, color, dim = 1, scale = 1 }) {
   );
 }
 
-export function DictationWave({ recorder = null, state = 'listening', level: fixedLevel = 0, seconds: fixedSeconds = 0, progress = 0, compact = false }) {
+export function DictationWave({ recorder = null, state = 'listening', level: fixedLevel = 0, seconds: fixedSeconds = 0, compact = false }) {
   const { colors, fonts, fontSizes } = useTheme();
   const reduceMotion = useReduceMotion();
   const [count, setCount] = useState(WAVE_BARS);
@@ -29,7 +29,6 @@ export function DictationWave({ recorder = null, state = 'listening', level: fix
   const [seconds, setSeconds] = useState(fixedSeconds);
   const [slow, setSlow] = useState(false);
   const working = state === 'transcribing';
-  const preparing = state === 'preparing';
   const scale = compact ? COMPACT : 1;
   const sweep = useSharedValue(0);
 
@@ -64,7 +63,7 @@ export function DictationWave({ recorder = null, state = 'listening', level: fix
   const left = state === 'listening' ? timeLeft(shownSeconds) : null;
   const shown = reduceMotion && !working ? [] : recorder ? history.slice(-count) : new Array(count).fill(fixedLevel);
   const bars = [...new Array(Math.max(0, count - shown.length)).fill(0), ...shown];
-  const note = preparing ? `Downloading speech model · ${Math.round(progress * 100)}%` : working ? (slow ? `Still transcribing · ${dictationClock(shownSeconds)} of audio` : null) : left ?? (reduceMotion ? dictationClock(shownSeconds) : null);
+  const note = working ? (slow ? `Still transcribing · ${dictationClock(shownSeconds)} of audio` : null) : left ?? (reduceMotion ? dictationClock(shownSeconds) : null);
   return (
     <View
       testID="dictation-wave"
@@ -74,7 +73,7 @@ export function DictationWave({ recorder = null, state = 'listening', level: fix
       accessibilityLabel={ANNOUNCE[state] ?? ''}
       style={{ ...(compact ? { alignSelf: 'stretch' } : { flex: 1, alignSelf: 'center' }), minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingHorizontal: compact ? 0 : space.s2 }}
     >
-      {preparing ? null : <View
+      <View
         onLayout={(e) => {
           setWidth(e.nativeEvent.layout.width);
           setCount(barCount(e.nativeEvent.layout.width));
@@ -89,7 +88,7 @@ export function DictationWave({ recorder = null, state = 'listening', level: fix
             </Animated.View>
           </Animated.View>
         ) : null}
-      </View>}
+      </View>
       {note ? (
         <Text numberOfLines={1} style={{ fontFamily: fonts.sans.regular, fontSize: fontSizes.xs, color: colors.ink3, fontVariant: ['tabular-nums'] }}>{note}</Text>
       ) : null}

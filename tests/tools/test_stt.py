@@ -86,3 +86,12 @@ def test_unavailable_where_no_engine_ships(monkeypatch) -> None:
     monkeypatch.setattr(speech, "library", lambda: None)
     ok, reason = Stt.check()
     assert not ok and "no speech engine" in reason
+
+
+def test_the_model_is_told_the_languages_and_that_nothing_is_downloaded() -> None:
+    from alpi.tools.stt import Stt
+
+    for name in ("English", "Spanish", "Italian", "Portuguese"):
+        assert name in Stt.description
+    assert "no download" in Stt.description and "downloads" not in Stt.description
+    assert "'en', 'es', 'it' or 'pt'" in Stt.parameters["properties"]["language"]["description"]

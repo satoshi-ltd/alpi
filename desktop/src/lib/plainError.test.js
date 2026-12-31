@@ -32,10 +32,4 @@ describe("plainError limits", () => {
       "Couldn't save notes.md: This device has too many open connections to the daemon. Wait a few seconds and try again.",
     );
   });
-
-  it("words a failed speech model download without its address", () => {
-    const worded = "The speech model couldn’t be downloaded. Check the connection and try again.";
-    expect(plainError("cannot download the speech model: https://huggingface.co/x: Dns Failed")).toBe(worded);
-    expect(plainError("the speech model download stopped: timed out")).toBe(worded);
-  });
 });

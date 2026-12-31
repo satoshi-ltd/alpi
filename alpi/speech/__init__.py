@@ -6,9 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from alpi import home as home_mod
-
 TIMEOUT_S = 600
+MODELS = Path(__file__).parent / "models"
 
 
 def library() -> Path | None:
@@ -24,15 +23,11 @@ def available() -> tuple[bool, str]:
     return True, ""
 
 
-def models_root() -> Path:
-    return home_mod.alpi_root() / "cache" / "speech"
-
-
 def transcribe(audio: Path, language: str = "", timeout: int = TIMEOUT_S) -> tuple[dict | None, str]:
     # A child process: a crash in the native engine or the audio decoder must not take the daemon with it.
     try:
         proc = subprocess.run(
-            [sys.executable, "-m", "alpi.speech.worker", str(models_root()), str(audio), language],
+            [sys.executable, "-m", "alpi.speech.worker", str(audio), language],
             capture_output=True, text=True, timeout=timeout,
         )
     except subprocess.TimeoutExpired:
@@ -45,4 +40,4 @@ def transcribe(audio: Path, language: str = "", timeout: int = TIMEOUT_S) -> tup
         return None, f"worker output not JSON: {proc.stdout[:200]!r}"
 
 
-__all__ = ["TIMEOUT_S", "available", "library", "models_root", "transcribe"]
+__all__ = ["MODELS", "TIMEOUT_S", "available", "library", "transcribe"]

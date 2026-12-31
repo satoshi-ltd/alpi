@@ -36,6 +36,7 @@ on:
       - "desktop/**"
       - "common/**"
       - "speech/**"
+      - "alpi/speech/models/**"
       - ".github/workflows/publish-desktop.yml"
   workflow_dispatch:
     inputs:

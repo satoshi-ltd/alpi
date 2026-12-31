@@ -308,7 +308,7 @@ export default function Composer({
         {recording ? (
           <>
             {spoken ? <DictationText draft={value} live={dictation.live} /> : null}
-            <DictationWave level={dictation.level} seconds={dictation.seconds} state={dictation.state} progress={dictation.progress} compact={spoken} />
+            <DictationWave level={dictation.level} seconds={dictation.seconds} state={dictation.state} compact={spoken} />
           </>
         ) : null}
         <div className={styles.field} hidden={recording}>
@@ -398,8 +398,8 @@ export default function Composer({
 }
 
 export const LANDED_MS = 1300;
-const CANCEL_LABEL = { transcribing: "Cancel transcription", preparing: "Cancel download" };
-const STOP_LABEL = { listening: "Finish dictation", starting: "Starting…", preparing: "Downloading…", transcribing: "Transcribing…" };
+const CANCEL_LABEL = { transcribing: "Cancel transcription" };
+const STOP_LABEL = { listening: "Finish dictation", starting: "Starting…", transcribing: "Transcribing…" };
 
 export function landedRange(before, after) {
   const base = before.replace(/\s+$/, "");

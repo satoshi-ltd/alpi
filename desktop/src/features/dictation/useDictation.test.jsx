@@ -4,19 +4,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const h = vi.hoisted(() => ({}));
-const RESET = { calls: [], plan: { language: "es", bytes: 0 }, text: "book the lab", fail: null, hang: false, land: null, warning: null, pushed: null, prepare: null, progress: { done: 0, total: 0 } };
+const RESET = { calls: [], text: "book the lab", fail: null, hang: false, land: null, pushed: null };
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(async (cmd, args) => {
     h.calls.push([cmd, args]);
-    if (cmd === "speech_plan") return h.plan;
-    if (cmd === "speech_prepare") return h.prepare ? h.prepare() : null;
-    if (cmd === "speech_progress") return h.progress;
     if (cmd === "dictation_start") return 7;
     if (cmd === "dictation_push") return h.pushed ? h.pushed(args) : null;
     if (cmd === "dictation_finish") {
       if (h.hang) return new Promise((r) => { h.land = r; });
       if (h.fail) throw h.fail;
-      return { text: h.text, language: "en", ...(h.warning ? { warning: h.warning } : {}) };
+      return { text: h.text, language: "en" };
     }
     return null;
   }),
@@ -24,9 +21,10 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 import React from "react";
 import Composer, { landedRange } from "../../primitives/Composer.jsx";
+import DictationText from "../../primitives/DictationText.jsx";
 import DictationWave, { barCount, barHeight, SLOW_MS, timeLeft } from "../../primitives/DictationWave.jsx";
 import { peakOf, toBase64Pcm } from "./pcm.js";
-import { PROGRESS_MS, useDictation } from "./useDictation.js";
+import { useDictation } from "./useDictation.js";
 
 class FakeContext {
   constructor() {
@@ -62,8 +60,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function Harness({ onText = vi.fn(), onError = vi.fn(), onWarning = vi.fn(), profile = "doc", disabled = false }) {
-  const d = useDictation({ profile, connectionId: "casa", onText, onError, onWarning });
+function Harness({ onText = vi.fn(), onError = vi.fn(), profile = "doc", disabled = false }) {
+  const d = useDictation({ profile, connectionId: "casa", onText, onError });
   return <Composer value="" onChange={() => {}} dictation={d} accent="#3899e2" disabled={disabled} />;
 }
 
@@ -98,7 +96,7 @@ describe("dictation in the composer", () => {
     expect(text.textContent).toBe("Hi Book the lab. for tues");
     expect(text.querySelector("span").textContent).toBe("for tues");
     expect(document.querySelector("[data-compact]")).not.toBeNull();
-    expect(called("dictation_start")).toEqual([{ language: "es", rate: 48000 }]);
+    expect(called("dictation_start")).toEqual([{ locale: navigator.language, rate: 48000 }]);
     expect(called("dictation_push")[0]).toEqual({ id: 7, data: toBase64Pcm([Float32Array.of(0.5, -0.5)]) });
   });
 
@@ -121,40 +119,6 @@ describe("dictation in the composer", () => {
     await flush();
     expect(called("dictation_finish")).toEqual([{ id: 7 }]);
     expect(onText).toHaveBeenCalledWith("book the lab");
-  });
-
-  it("downloads the speech model first, shows how far it is, and opens the microphone only then", async () => {
-    let ready;
-    h.plan = { language: "es", bytes: 38_000_000 };
-    h.prepare = () => new Promise((r) => { ready = r; });
-    h.progress = { done: 19_000_000, total: 38_000_000 };
-    vi.useFakeTimers();
-    try {
-      render(<Harness />);
-      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
-      expect(document.querySelector("[data-note]").textContent).toBe("Downloading speech model · 0%");
-      await act(async () => { await vi.advanceTimersByTimeAsync(PROGRESS_MS); });
-      expect(document.querySelector("[data-note]").textContent).toBe("Downloading speech model · 50%");
-      expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
-      await act(async () => { ready(); await vi.advanceTimersByTimeAsync(0); });
-      expect(screen.getByRole("status").textContent).toBe("Recording");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("stops the download when it is cancelled and never opens the microphone", async () => {
-    let ready;
-    h.plan = { language: "es", bytes: 38_000_000 };
-    h.prepare = () => new Promise((r) => { ready = r; });
-    render(<Harness />);
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Cancel download" })); });
-    expect(called("speech_prepare_cancel").length).toBe(1);
-    await act(async () => { ready(); });
-    await flush();
-    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Dictate" })).toBeTruthy();
   });
 
   it("turns the pill into cancel, a full-width wave and stop, then drops the transcript in without sending", async () => {
@@ -234,25 +198,13 @@ describe("dictation in the composer", () => {
     expect(onText).not.toHaveBeenCalled();
   });
 
-  it("lands the words even when the heard language's model could not be downloaded, and says so", async () => {
-    const onText = vi.fn();
-    const onWarning = vi.fn();
-    h.warning = "cannot download the speech model: status 503";
-    render(<Harness onText={onText} onWarning={onWarning} />);
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Finish dictation" })); });
-    await flush();
-    expect(onText).toHaveBeenCalledWith("book the lab");
-    expect(onWarning).toHaveBeenCalledWith(h.warning);
-  });
-
   it("reports a refused microphone and keeps the field", async () => {
     const onError = vi.fn();
-    navigator.mediaDevices.getUserMedia = vi.fn(async () => { throw new Error("NotAllowedError"); });
+    navigator.mediaDevices.getUserMedia = vi.fn(async () => { throw Object.assign(new Error("The request is not allowed by the user agent"), { name: "NotAllowedError" }); });
     render(<Harness onError={onError} />);
     await flush();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dictate" })); });
-    expect(onError).toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith("Microphone access is off for Alpi");
     expect(document.querySelector("textarea").hidden).toBe(false);
   });
 
@@ -421,6 +373,44 @@ describe("dictation in the composer", () => {
     const css = readFileSync(join(import.meta.dirname, "../../primitives/Composer.module.css"), "utf8");
     expect(css).toMatch(/\.field \{[^}]*position: relative;/);
     expect(css).toMatch(/\.mirror \{[^}]*position: absolute;\s*inset: 0;/);
+  });
+
+  it("gives the words the room: the wave shrinks beside them", () => {
+    const css = readFileSync(join(import.meta.dirname, "../../primitives/DictationWave.module.css"), "utf8");
+    const style = document.createElement("style");
+    style.textContent = css;
+    document.head.append(style);
+    try {
+      const sheet = [...style.sheet.cssRules].filter((r) => r.selectorText);
+      const flexOf = (cls, compact) => sheet.filter((r) => r.selectorText === cls || (compact && r.selectorText === `.wave[data-compact]${cls === ".wave" ? "" : ` ${cls}`}`)).map((r) => r.style.getPropertyValue("flex") || r.style.flex).filter(Boolean).at(-1);
+      expect(flexOf(".wave", true)).toMatch(/^0 0 auto/);
+      expect(flexOf(".bars", true)).toMatch(/^0 0 38px/);
+      expect(flexOf(".bars", false)).toMatch(/^1/);
+    } finally {
+      style.remove();
+    }
+  });
+
+  it("grows with the spoken words up to the same height as the typed field", () => {
+    const css = readFileSync(join(import.meta.dirname, "../../primitives/DictationText.module.css"), "utf8");
+    const field = readFileSync(join(import.meta.dirname, "../../primitives/Composer.jsx"), "utf8");
+    const cap = field.match(/Math\.min\((\d+), Math\.max\(floor, ta\.scrollHeight\)\)/)[1];
+    expect(css).toMatch(new RegExp(`\\.text \\{[^}]*box-sizing: border-box;\\s*max-height: ${cap}px;\\s*overflow-y: auto;`));
+  });
+
+  it("keeps the newest words in view when a note narrows the text", () => {
+    const real = globalThis.ResizeObserver;
+    let resized = null;
+    globalThis.ResizeObserver = class { constructor(cb) { resized = cb; } observe() {} disconnect() {} };
+    try {
+      const { container } = render(<DictationText draft="Hi" live={{ final: "Book the lab.", open: "" }} />);
+      const el = container.querySelector("[data-dictation-text]");
+      Object.defineProperty(el, "scrollHeight", { value: 640 });
+      act(() => { resized(); });
+      expect(el.scrollTop).toBe(640);
+    } finally {
+      globalThis.ResizeObserver = real;
+    }
   });
 
   it("counts down the last thirty seconds before the cap", () => {

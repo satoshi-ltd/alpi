@@ -1,17 +1,23 @@
 {
-  "source": "fa2ee13a15999486e3161f00177cd1e0ce93ceb76e35f6e6f96fd4ec6894ca54",
+  "source": "b867720810fd2ad195352de7abfa7815fcab9fe73d18a50d2ac97dcd706a3595",
   "files": {
-    "alpi/speech/lib/libalpispeech-linux-arm64.so": "c8e65f122ee25e46d014f41a3c809acd81269919694e818126412bb7c93c2aef",
-    "alpi/speech/lib/libalpispeech-linux-x86_64.so": "5f90f133fcf74ed7b53ba79117fbe9e846ec7c7a61ea8a57e3bd08acd0d7a268",
-    "alpi/speech/lib/libalpispeech-macos.dylib": "c8ad2de0506385d647cf30601cc663699dceebc4f535403db8a55c0f77720fcb",
-    "mobile/modules/alpi-speech/android/src/main/jniLibs/arm64-v8a/libalpispeech.so": "cff8acf3ae03df99fd45cc73fe0515071cd27c72e373868a1ecd3f84f829d955",
-    "mobile/modules/alpi-speech/android/src/main/jniLibs/x86_64/libalpispeech.so": "a91160380364c674dc8a9b2b0949f27e32fff4f72f32f305446a2aac0826cb16",
-    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/Info.plist": "d76883773f357a2b56c7890018da1033c652decf7fb4b4a11b7ca8461bb93e91",
-    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64/Headers/alpi_speech.h": "277f4c64b9dae0005f445b316d018f588ad091383dd404da005396ffb3568608",
+    "alpi/speech/lib/libalpispeech-linux-arm64.so": "1593fd020ba99b61d4a1dea4f4c827302987eec52b49acd7dac3bf5847646b16",
+    "alpi/speech/lib/libalpispeech-linux-x86_64.so": "2206c4b149d53238eaf602ad81df84d43f310927d8b3e554bf3edc09b72981ea",
+    "alpi/speech/lib/libalpispeech-macos.dylib": "4885220081b8d3cee49fe5ed51a946e4b50680b303049f6843509086e721f82d",
+    "alpi/speech/models/en-es-it-pt.tzf": "93d31b5893148bc52012611ad0075fd84d1b51eee5b32bac8fca39fa1c8afdf3",
+    "alpi/speech/models/silero_vad.onnx": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+    "alpi/speech/models/tinylid.bin": "fd4535843d26625a3267b5ca269e145007c62188da718672930bb409653e64bc",
+    "mobile/modules/alpi-speech/android/src/main/jniLibs/arm64-v8a/libalpispeech.so": "5734fa8a1c7b03d24bd78028db54c66d3d4fde3c51e95f4eb6bfd6910e28b76a",
+    "mobile/modules/alpi-speech/android/src/main/jniLibs/x86_64/libalpispeech.so": "3554a6e2a9e8656bbcd41ce8f0a29e7c6c556cab82526c2b18fc7b9b0485edcd",
+    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/Info.plist": "7809885a5823ec84ac55006d826cf4e238ce6e53e26209f1876882510fc94fe5",
+    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64/Headers/alpi_speech.h": "6a9ecb47f37830cf9b0b7d3d22d2ea22b86b8d3f6fbe454613c0d477f7aa0b50",
     "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64/Headers/module.modulemap": "d4feb3020b0516637687ea7fea0cc0597808b0b238afe1fa3dd14c05a685ef69",
-    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64/libalpispeech.a": "f79e2a560c6718da4a4f5c87cd1c27df7b6df0183a869991c47a4d4150670ea6",
-    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64_x86_64-simulator/Headers/alpi_speech.h": "277f4c64b9dae0005f445b316d018f588ad091383dd404da005396ffb3568608",
+    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64/libalpispeech.a": "f3e18c9ddd744ae309f9b11f727c348c45055aefc5ed106bc712988f67997d9b",
+    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64_x86_64-simulator/Headers/alpi_speech.h": "6a9ecb47f37830cf9b0b7d3d22d2ea22b86b8d3f6fbe454613c0d477f7aa0b50",
     "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64_x86_64-simulator/Headers/module.modulemap": "d4feb3020b0516637687ea7fea0cc0597808b0b238afe1fa3dd14c05a685ef69",
-    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64_x86_64-simulator/libalpispeech.a": "26f4794c4dd7d963076f1edbe7de358f6393d5af48d3fadf18609e09f9f84a07"
+    "mobile/modules/alpi-speech/ios/AlpiSpeechCore.xcframework/ios-arm64_x86_64-simulator/libalpispeech.a": "18eb686850d0ddeb8b98c34143ff45d15c6ae90ca5ddec73fcd6a9b3bf321ab2",
+    "mobile/modules/alpi-speech/ios/models/en-es-it-pt.tzf": "93d31b5893148bc52012611ad0075fd84d1b51eee5b32bac8fca39fa1c8afdf3",
+    "mobile/modules/alpi-speech/ios/models/silero_vad.onnx": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+    "mobile/modules/alpi-speech/ios/models/tinylid.bin": "fd4535843d26625a3267b5ca269e145007c62188da718672930bb409653e64bc"
   }
 }

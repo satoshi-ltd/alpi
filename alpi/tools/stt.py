@@ -21,10 +21,11 @@ class Stt(Tool):
     description = (
         "Transcribe audio to text locally. Use when the user shares a "
         "voice note or audio file and you need the transcript before "
-        "replying. No API key, no cloud calls. The first call in a "
-        "language downloads its speech model (about 35 MB). Supported: "
-        "WAV, MP3, M4A, OGG, Opus, FLAC, WebM, AAC. The language is "
-        "detected; pass `language` (ISO code) only to override. One "
+        "replying. Runs offline: no API key, no cloud calls, no download. "
+        "Understands only English, Spanish, Italian and Portuguese; "
+        "speech in any other language fails or comes back wrong. "
+        "Formats: WAV, MP3, M4A, OGG, Opus, FLAC, WebM, AAC. The "
+        "language is detected; pass `language` only to override. One "
         "language per file."
     )
     parameters = {
@@ -36,7 +37,7 @@ class Stt(Tool):
             },
             "language": {
                 "type": "string",
-                "description": "Optional ISO language code ('en', 'es', ...). Default: auto-detect.",
+                "description": "Optional: 'en', 'es', 'it' or 'pt'. Default: auto-detect.",
             },
         },
         "required": ["path"],

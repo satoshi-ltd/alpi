@@ -677,7 +677,7 @@ def cmd_ctx(ctx: click.Context, model: str) -> None:
 
 @main.command("transcribe")
 @click.argument("audio", type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.option("--language", default="", help="ISO code to force a language (default: detect).")
+@click.option("--language", default="", help="Force a language: en, es, it or pt (default: detect).")
 @click.pass_context
 def transcribe_cmd(ctx: click.Context, audio: Path, language: str) -> None:
     """Transcribe AUDIO on this machine, with the engine the apps' composer mic uses."""

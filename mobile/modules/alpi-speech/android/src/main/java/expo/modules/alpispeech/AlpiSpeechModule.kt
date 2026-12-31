@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.net.Uri
 import android.os.Process
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
@@ -17,6 +16,7 @@ import kotlin.math.max
 
 private const val RATE = 16_000
 private const val BLOCK = 1_600
+private const val MODELS = "alpi-speech"
 
 private class SpeechException(message: String) : CodedException("ERR_SPEECH", message, null)
 
@@ -92,17 +92,7 @@ class AlpiSpeechModule : Module() {
 
     Constant("supported") { SpeechCore.loaded }
 
-    AsyncFunction("plan") { language: String, locale: String ->
-      SpeechCore.plan(root(), language.toByteArray(), locale.toByteArray())?.decodeToString() ?: "{}"
-    }
-
-    AsyncFunction("install") { name: String, file: Uri ->
-      val path = file.path ?: throw SpeechException("cannot read the download")
-      SpeechCore.install(root(), name.toByteArray(), path.toByteArray())?.let { throw SpeechException(it.decodeToString()) }
-      Unit
-    }
-
-    AsyncFunction("start") { language: String -> synchronized(control) { start(language) } }
+    AsyncFunction("start") { locale: String -> synchronized(control) { start(locale) } }
 
     AsyncFunction("finish") {
       synchronized(control) {
@@ -112,27 +102,34 @@ class AlpiSpeechModule : Module() {
       Unit
     }
 
-    AsyncFunction("retry") {
-      synchronized(control) { recording?.use { SpeechCore.retry(it) } }
-      Unit
-    }
-
     AsyncFunction("cancel") { synchronized(control) { cancel() } }
 
     OnDestroy { synchronized(control) { cancel() } }
   }
 
-  private fun root(): ByteArray {
-    val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-    val dir = File(context.noBackupFilesDir, "speech")
-    dir.mkdirs()
-    return dir.absolutePath.toByteArray()
+  private val context get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+
+  private fun files(): File = File(context.noBackupFilesDir, "speech").apply { mkdirs() }
+
+  // The engine maps files and an asset is not one: they are copied out once per installed version.
+  private fun models(root: File): File {
+    val version = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+    val ready = File(root, "models-$version")
+    if (ready.isDirectory) return ready
+    root.listFiles { f -> f.name.startsWith("models-") }?.forEach { it.deleteRecursively() }
+    val part = File(root, "models-part").apply { mkdirs() }
+    for (name in context.assets.list(MODELS).orEmpty()) {
+      context.assets.open("$MODELS/$name").use { from -> File(part, name).outputStream().use { from.copyTo(it) } }
+    }
+    if (!part.renameTo(ready)) throw SpeechException("cannot unpack the speech model")
+    return ready
   }
 
   @SuppressLint("MissingPermission")
-  private fun start(language: String): Int {
+  private fun start(locale: String): Int {
     cancel()
-    val root = root()
+    val state = files()
+    val models = models(state)
     val least = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
     if (least <= 0) throw SpeechException("the microphone is not available")
     val record = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, max(least, BLOCK * 4 * 8))
@@ -143,7 +140,7 @@ class AlpiSpeechModule : Module() {
     val handle = try {
       record.startRecording()
       if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) throw SpeechException("the microphone is in use")
-      SpeechCore.start(root, language.toByteArray(), RATE).also { if (it == 0L) throw SpeechException("the speech engine did not start") }
+      SpeechCore.start(models.path.toByteArray(), state.path.toByteArray(), locale.toByteArray(), RATE).also { if (it == 0L) throw SpeechException("the speech engine did not start") }
     } catch (e: Exception) {
       record.release()
       throw e

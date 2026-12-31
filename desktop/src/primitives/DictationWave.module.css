@@ -14,14 +14,6 @@
   padding: 0 var(--sp-8);
 }
 
-.wave[data-compact] .wave[data-state="preparing"] .bars {
-  display: none;
-}
-
-.bars {
-  flex: 0 0 38px;
-}
-
 .bars {
   flex: 1;
   min-width: 0;
@@ -31,6 +23,10 @@
   gap: 3px;
   height: var(--sp-24);
   overflow: hidden;
+}
+
+.wave[data-compact] .bars {
+  flex: 0 0 38px;
 }
 
 .bar {

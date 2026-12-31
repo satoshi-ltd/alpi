@@ -3,16 +3,10 @@ from __future__ import annotations
 import ctypes
 import json
 import os
-import tempfile
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any
-
-import httpx
 
 from alpi import speech
-
-DOWNLOAD_ATTEMPTS = 3
 
 
 class SpeechError(RuntimeError):
@@ -26,12 +20,9 @@ def _load() -> ctypes.CDLL:
     lib = ctypes.CDLL(str(path))
     text, handle = ctypes.c_char_p, ctypes.c_void_p
     for name, result, args in (
-        ("plan", handle, [text, text, text]),
-        ("install", handle, [text, text, text]),
-        ("start", handle, [text, text, ctypes.c_int32, ctypes.c_uint32, ctypes.c_int32]),
+        ("start", handle, [text, text, text, text, ctypes.c_uint32, ctypes.c_int32, ctypes.POINTER(handle)]),
         ("push", None, [handle, ctypes.c_char_p, ctypes.c_size_t]),
         ("finish", None, [handle]),
-        ("retry", None, [handle]),
         ("next", handle, [handle, ctypes.c_uint32]),
         ("free", None, [handle]),
         ("text_free", None, [handle]),
@@ -42,10 +33,8 @@ def _load() -> ctypes.CDLL:
 
 
 class Engine:
-    def __init__(self, root: Path) -> None:
-        self.root = root
+    def __init__(self) -> None:
         self.lib = _load()
-        root.mkdir(parents=True, exist_ok=True)
 
     def _text(self, pointer: int | None) -> str | None:
         if not pointer:
@@ -55,40 +44,11 @@ class Engine:
         finally:
             self.lib.alpi_speech_text_free(pointer)
 
-    def ensure(self, language: str) -> str:
-        plan = json.loads(self._text(self.lib.alpi_speech_plan(os.fsencode(self.root), language.encode(), b"")) or "{}")
-        if "error" in plan:
-            raise SpeechError(plan["error"])
-        for file in plan["files"]:
-            self._fetch(file)
-        return plan["language"]
-
-    def _fetch(self, file: dict[str, Any]) -> None:
-        with tempfile.TemporaryDirectory(prefix="download-", dir=self.root) as tmp:
-            target = Path(tmp) / "file.gz"
-            for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
-                try:
-                    with httpx.stream("GET", file["url"], follow_redirects=True, timeout=30) as r, target.open("wb") as out:
-                        r.raise_for_status()
-                        for chunk in r.iter_bytes():
-                            out.write(chunk)
-                            if out.tell() > file["bytes"]:
-                                break
-                    break
-                except httpx.HTTPError as e:
-                    if attempt == DOWNLOAD_ATTEMPTS:
-                        # Never the error's own text: it carries the redirected, signed address.
-                        reason = f"status {e.response.status_code}" if isinstance(e, httpx.HTTPStatusError) else type(e).__name__
-                        raise SpeechError(f"cannot download the speech model {file['name']}: {reason}") from None
-            error = self._text(self.lib.alpi_speech_install(os.fsencode(self.root), file["name"].encode(), os.fsencode(target)))
-        if error:
-            raise SpeechError(error)
-
-    def transcribe(self, chunks: Iterable[bytes], language: str = "", *, live: bool = False) -> dict[str, str]:
-        start = self.ensure(language)
-        handle = self.lib.alpi_speech_start(os.fsencode(self.root), start.encode(), bool(language), 16_000, live)
+    def transcribe(self, chunks: Iterable[bytes], language: str = "", *, live: bool = False, locale: str = "") -> dict[str, str]:
+        error = ctypes.c_void_p()
+        handle = self.lib.alpi_speech_start(os.fsencode(speech.MODELS), b"", language.encode(), locale.encode(), 16_000, live, ctypes.byref(error))
         if not handle:
-            raise SpeechError("the speech engine did not start")
+            raise SpeechError(self._text(error.value) or "the speech engine did not start")
         try:
             for pcm in chunks:
                 self.lib.alpi_speech_push(handle, pcm, len(pcm) // 4)
@@ -98,10 +58,7 @@ class Engine:
                 kind = event.get("type")
                 if kind == "done":
                     return {"text": event["text"], "language": event["language"]}
-                if kind == "need":
-                    self.ensure(event["language"])
-                    self.lib.alpi_speech_retry(handle)
-                elif kind in ("error", "end"):
+                if kind in ("error", "end"):
                     raise SpeechError(event.get("detail") or "the speech engine stopped unexpectedly")
         finally:
             self.lib.alpi_speech_free(handle)

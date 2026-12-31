@@ -1,6 +1,6 @@
 # alpi roadmap
 
-Updated 2026-12-29. Current versions live in the changelogs. The Queue runs top to bottom; the creator
+Updated 2026-12-31. Current versions live in the changelogs. The Queue runs top to bottom; the creator
 approves the next tasks from Proposed.
 
 This is the task pool. [ARCHITECTURE.md](ARCHITECTURE.md) owns current state and
@@ -105,6 +105,11 @@ At most one agent task.
   system-only baseline on the same model. Confirm cache reads exceed the system prefix from the second
   step onward. Report missing usage as inconclusive and keep the result separate from the local test.
 
+- **SPEECH.DEVICE-VERIFY** — Dictation works with a real microphone
+  `verify · desktop, mobile · creator · high`
+  accept: with the network off, words appear while speaking on macOS, an iPhone and an Android phone, in Spanish
+  and in English; a call or leaving the app ends the dictation without losing the text.
+
 - **MOB.CLIENT-VERIFY** — Streaming, reconnection and the app lock behave on a phone
   `verify · mobile · creator · normal`
   note: dropped frames seen here reopen MOB.PERF-STREAM (discarded on 2026-12-16 for lack of a measurement).
@@ -141,6 +146,15 @@ At most one agent task.
   depends: MOB.SDK-58
   accept: an EAS build of each platform installs over the SDK 55 build, keeps the pairing, and the chat, its marks'
   motion, notifications, the camera pairing and the fold layout behave as before.
+
+### Speech model package
+
+- **SPEECH.MODEL-PACKAGE** — Publish the speech model as its own PyPI package
+  `chore · alpi · creator · high`
+  note: the model adds 38 MB to every alpi wheel and sdist. At about 60 releases a month the PyPI project reaches
+  its default 10 GB limit in about two months.
+  accept: the creator registers a PyPI project with a trusted publisher; a rarely released model package holds
+  `alpi/speech/models`, alpi depends on it, and installing alpi still needs no download beyond the package index.
 
 ## Proposed
 

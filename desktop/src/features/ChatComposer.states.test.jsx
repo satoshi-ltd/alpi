@@ -137,13 +137,28 @@ describe("ChatComposer model picker by role", () => {
 });
 
 describe("ChatComposer dictation errors", () => {
-  it("words a failed model download plainly, never with its address", async () => {
+  it("says the microphone is off and where to allow it", async () => {
     globalThis.AudioContext = class { close() {} };
     globalThis.AudioWorkletNode = class {};
-    globalThis.navigator.mediaDevices = { getUserMedia: vi.fn() };
+    globalThis.navigator.mediaDevices = { getUserMedia: vi.fn(async () => { throw Object.assign(new Error("not allowed by the user agent"), { name: "NotAllowedError" }); }) };
+    invoke.mockImplementation(async () => []);
+    try {
+      mount();
+      fireEvent.click(await screen.findByRole("button", { name: "Dictate" }));
+      await waitFor(() => expect(notify).toHaveBeenCalledWith({ title: "Microphone access is off for Alpi", hint: "Allow it in your system’s privacy settings", kind: "danger" }));
+    } finally {
+      delete globalThis.AudioContext;
+      delete globalThis.AudioWorkletNode;
+      delete globalThis.navigator.mediaDevices;
+    }
+  });
+
+  it("says the engine failed instead of leaving the composer listening", async () => {
+    globalThis.AudioContext = class { audioWorklet = { addModule: async () => {} }; close() {} };
+    globalThis.AudioWorkletNode = class {};
+    globalThis.navigator.mediaDevices = { getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop() {} }] })) };
     invoke.mockImplementation(async (cmd) => {
-      if (cmd === "speech_plan") return { language: "es", bytes: 1 };
-      if (cmd === "speech_prepare") throw "cannot download the speech model: https://huggingface.co/x: Dns Failed";
+      if (cmd === "dictation_start") throw "cannot load the speech model: truncated";
       return [];
     });
     try {
@@ -152,8 +167,8 @@ describe("ChatComposer dictation errors", () => {
       await waitFor(() => expect(notify).toHaveBeenCalled());
       const toast = JSON.stringify(notify.mock.calls.at(-1)[0]);
       expect(toast).toMatch(/Couldn’t transcribe/);
-      expect(toast).toMatch(/The speech model couldn’t be downloaded/);
-      expect(toast).not.toMatch(/huggingface/);
+      expect(toast).toMatch(/cannot load the speech model/);
+      expect(screen.getByRole("button", { name: "Dictate" })).toBeTruthy();
     } finally {
       delete globalThis.AudioContext;
       delete globalThis.AudioWorkletNode;

@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import AttachmentChips from "../primitives/AttachmentChips.jsx";
 import { PlusIcon } from "../primitives/icons.jsx";
 import ModelPicker from "./ModelPicker.jsx";
-import { NO_SPEECH, useDictation } from "./dictation/useDictation.js";
+import { NO_MICROPHONE, NO_SPEECH, useDictation } from "./dictation/useDictation.js";
 import Composer from "../primitives/Composer.jsx";
 import { IconBtn } from "../primitives/index.js";
 import { useNotify } from "../primitives/Notification.jsx";
@@ -62,8 +62,10 @@ function ChatComposer({
     profile: activeProfile?.name ?? null,
     connectionId,
     onText: (heard) => updateText(textRef.current.trim() ? `${textRef.current.replace(/\s+$/, "")} ${heard}` : heard),
-    onError: (e) => notify(e === NO_SPEECH ? { title: NO_SPEECH, kind: "info" } : toastFailed("Couldn’t transcribe", e)),
-    onWarning: (e) => notify(toastFailed("Couldn’t switch language", e)),
+    onError: (e) => notify(
+      e === NO_SPEECH ? { title: NO_SPEECH, kind: "info" }
+        : e === NO_MICROPHONE ? { title: NO_MICROPHONE, hint: "Allow it in your system’s privacy settings", kind: "danger" }
+          : toastFailed("Couldn’t transcribe", e)),
   });
   const savedEffort = activeProfile?.model_reasoning_effort ?? "";
   const [effort, setEffort] = useState(savedEffort);

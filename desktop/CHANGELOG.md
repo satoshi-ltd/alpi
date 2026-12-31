@@ -4,6 +4,12 @@ What each version of the desktop app changes for the people who use it. This fil
 [CHANGELOG-archive.md](CHANGELOG-archive.md). Each entry ends with the alpi version it needs; alpi has its own
 [changelog](../CHANGELOG.md).
 
+## v0.10.49 — 2026-12-31 — dictation works offline, with the words in view
+
+- Dictation understands English, Spanish, Italian and Portuguese, and no longer other languages. The model ships inside the app, so nothing is downloaded.
+- Words now have the room to show in the composer as you speak, beside a small level meter. In 0.10.48 they stayed hidden until you stopped.
+- Needs alpi ≥ 0.20.28.
+
 ## v0.10.48 — 2026-12-31 — see your words as you dictate
 
 - Words appear in the composer while you speak, then land ready to edit. Your voice never leaves this computer.

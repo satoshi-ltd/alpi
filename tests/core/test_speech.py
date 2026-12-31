@@ -1,20 +1,18 @@
 from __future__ import annotations
 
-import gzip
-import hashlib
 import importlib.util
 import json
+import re
+import socket
 import subprocess
 import sys
 import wave
 from pathlib import Path
 
-import httpx
 import pytest
 from click.testing import CliRunner
 
 from alpi import speech
-from alpi.speech import engine as engine_mod
 from alpi.speech.engine import Engine, SpeechError, decode
 
 REPO = Path(__file__).resolve().parents[2]
@@ -36,6 +34,7 @@ def test_every_shipped_binary_was_built_from_the_source_in_the_tree():
     spec.loader.exec_module(build)
     recorded = json.loads(build.RECORD.read_text())
     assert recorded == build.record(), "speech/ or a binary changed: run python3 scripts/build_speech.py"
+    assert {f.name: f.read_bytes() for f in speech.MODELS.iterdir()} == {f.name: f.read_bytes() for f in (build.MODULE / "ios" / "models").iterdir()}
     names = "\n".join(recorded["files"])
     for part in ("libalpispeech-macos.dylib", "linux-arm64.so", "linux-x86_64.so", "arm64-v8a", "x86_64/libalpispeech.so", "ios-arm64/", "simulator"):
         assert part in names
@@ -51,54 +50,28 @@ def test_the_library_is_chosen_by_platform_and_missing_ones_are_named(monkeypatc
 
 
 @needs_engine
-def test_the_engine_plans_a_language_and_refuses_one_without_a_model(tmp_path, monkeypatch):
-    fetched = []
-    monkeypatch.setattr(Engine, "_fetch", lambda self, file: fetched.append(file["name"]))
-    engine = Engine(tmp_path)
-    assert engine.ensure("es") == "es"
-    assert fetched == ["silero_vad.onnx", "tinylid.bin", "en-es-it-pt.tzf"]
-    with pytest.raises(SpeechError, match='no speech model for language "ca"'):
-        engine.ensure("ca")
-
-
-class _Stream:
-    def __init__(self, body: bytes) -> None:
-        self.body = body
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        return False
-
-    def raise_for_status(self) -> None:
-        pass
-
-    def iter_bytes(self):
-        yield self.body
+def test_the_engine_refuses_a_language_it_does_not_have():
+    with pytest.raises(SpeechError, match='speech in "fr" is not supported, only in en, es, it, pt'):
+        Engine().transcribe([], "fr")
 
 
 @needs_engine
-def test_a_download_is_retried_then_refused_when_its_checksum_is_wrong(tmp_path, monkeypatch):
-    tries = []
+def test_the_shipped_model_hears_silence_as_no_words(monkeypatch):
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("the speech engine opened a connection")
 
-    def stream(method, url, **_):
-        tries.append(url)
-        if len(tries) < 3:
-            raise httpx.ConnectError("offline")
-        return _Stream(gzip.compress(b"tampered"))
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(socket, "getaddrinfo", refuse)
+    assert Engine().transcribe([b"\0" * 64_000] * 3)["text"] == ""
 
-    monkeypatch.setattr(engine_mod.httpx, "stream", stream)
-    with pytest.raises(SpeechError, match="(?i)checksum|damaged|expected"):
-        Engine(tmp_path).ensure("es")
-    assert len(tries) == 3
-    assert not [p for p in tmp_path.rglob("*") if p.is_file()]
 
-    tries.clear()
-    monkeypatch.setattr(engine_mod.httpx, "stream", lambda *a, **k: (tries.append(1), (_ for _ in ()).throw(httpx.ConnectError("offline")))[1])
-    with pytest.raises(SpeechError, match="cannot download the speech model silero_vad.onnx: ConnectError$"):
-        Engine(tmp_path).ensure("es")
-    assert len(tries) == engine_mod.DOWNLOAD_ATTEMPTS
+def test_nothing_in_the_speech_code_knows_a_network_address():
+    files = [REPO / "desktop/src-tauri/src/speech.rs", REPO / "desktop/src/features/dictation/useDictation.js", REPO / "mobile/src/features/chat/useDictation.js"]
+    for root in ("speech/src", "alpi/speech", "mobile/modules/alpi-speech"):
+        files += [f for f in (REPO / root).rglob("*") if f.suffix in (".rs", ".py", ".swift", ".kt", ".js")]
+    assert len(files) > 9
+    for f in files:
+        assert not re.search(r"https?://|ureq|httpx|URLSession|HttpURLConnection|fetch\(", f.read_text()), f
 
 
 def test_audio_is_decoded_to_sixteen_kilohertz_mono_floats(tmp_path):
@@ -123,10 +96,9 @@ def test_a_worker_failure_comes_back_as_one_line(tmp_path, monkeypatch):
 def test_the_worker_reports_an_unreadable_file_without_a_traceback(tmp_path):
     bad = tmp_path / "a.wav"
     bad.write_bytes(b"not audio")
-    (tmp_path / "models").mkdir()
-    proc = subprocess.run([sys.executable, "-m", "alpi.speech.worker", str(tmp_path / "models"), str(bad), "ca"], capture_output=True, text=True, timeout=60)
+    proc = subprocess.run([sys.executable, "-m", "alpi.speech.worker", str(bad), ""], capture_output=True, text=True, timeout=60)
     assert proc.returncode == 1
-    assert proc.stderr.strip() == 'no speech model for language "ca"'
+    assert len(proc.stderr.strip().splitlines()) == 1
 
 
 def test_the_cli_uses_the_profile_language_unless_one_is_given(tmp_path, monkeypatch):

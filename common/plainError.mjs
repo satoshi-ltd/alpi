@@ -23,7 +23,6 @@ const RULES = [
   ["connect ws://\\S+: .*|connection failed to \\S+|stream open timed out after \\d+ms", UNREACHABLE],
   ["send failed: .*|websocket (?:read|write|handshake)\\b[^:]*: .*", "The connection to the daemon failed."],
   ["invalid JSON in (?:response|frame)", "The daemon sent something this app could not read."],
-  ["cannot download the speech model.*|the speech model download .*", "The speech model couldn’t be downloaded. Check the connection and try again."],
 ].map(([body, sentence, keepDetail]) => [
   new RegExp(`(^|: )(?:alp -?\\d+: )?(?:${body})(?: — (.*))?$`),
   sentence,

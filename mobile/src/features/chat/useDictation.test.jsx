@@ -6,16 +6,6 @@ const h = vi.hoisted(() => ({}));
 const appState = vi.hoisted(() => ({ listener: null, current: 'active' }));
 vi.mock('react-native', () => ({ AppState: { get currentState() { return appState.current; }, addEventListener: (_e, fn) => { appState.listener = fn; return { remove: () => { appState.listener = null; } }; } } }));
 vi.mock('../../lib/haptics', () => ({ selection: vi.fn() }));
-vi.mock('expo-file-system/legacy', () => ({
-  cacheDirectory: 'file:///cache/',
-  deleteAsync: vi.fn(async () => {}),
-  createDownloadResumable: (url, target, _o, onProgress) => {
-    const job = { url, target, onProgress, cancelAsync: vi.fn(async () => { job.settle(undefined); }) };
-    const ended = new Promise((r) => { job.settle = r; });
-    h.downloads.push(job);
-    return { cancelAsync: job.cancelAsync, downloadAsync: () => (h.holdDownloads ? ended : Promise.resolve({ status: h.httpStatus })) };
-  },
-}));
 vi.mock('expo-audio', () => ({
   AudioModule: { requestRecordingPermissionsAsync: vi.fn(async () => ({ granted: h.granted })) },
   setAudioModeAsync: vi.fn(async (mode) => { h.modes.push(mode.allowsRecording); }),
@@ -24,22 +14,18 @@ vi.mock('../../../modules/alpi-speech', () => ({
   default: {
     supported: true,
     addListener: (name, fn) => { h.listeners[name] = fn; return { remove: () => { delete h.listeners[name]; } }; },
-    plan: vi.fn(async (language) => JSON.stringify(h.plan(language))),
-    install: vi.fn(async (name) => { h.installed.push(name); }),
     start: vi.fn(async () => { h.beforeStart?.(); return h.id; }),
     finish: vi.fn(async () => {}),
-    retry: vi.fn(async () => {}),
     cancel: vi.fn(async () => {}),
   },
 }));
 
 const { default: engine } = await import('../../../modules/alpi-speech');
 const { useDictation } = await import('./useDictation');
-const file = (name) => ({ name, url: `https://models.example/${name}`, bytes: 100 });
 
 beforeEach(() => {
   appState.current = 'active';
-  Object.assign(h, { granted: true, downloads: [], listeners: {}, installed: [], modes: [], id: 7, holdDownloads: false, httpStatus: 200, beforeStart: null, plan: () => ({ language: 'es', files: [] }) });
+  Object.assign(h, { granted: true, listeners: {}, modes: [], id: 7, beforeStart: null });
 });
 afterEach(() => {
   cleanup();
@@ -48,9 +34,8 @@ afterEach(() => {
 
 const say = (event, id = 7) => act(async () => { h.listeners.speech({ id, event: JSON.stringify(event) }); });
 
-const onWarning = vi.fn();
 function Probe({ onReady, onError = vi.fn(), profile = 'doc' }) {
-  onReady(useDictation({ profile, onError, onWarning }));
+  onReady(useDictation({ profile, onError }));
   return null;
 }
 
@@ -69,7 +54,7 @@ describe('useDictation (phone)', () => {
     const onText = vi.fn();
     expect(d().available).toBe(true);
     await act(async () => { await d().toggle(onText); });
-    expect(engine.start).toHaveBeenCalledWith('es');
+    expect(engine.start).toHaveBeenCalledWith(Intl.DateTimeFormat().resolvedOptions().locale);
     expect(d().state).toBe('listening');
     await say({ type: 'text', final: 'Book the lab.', open: 'for tues' });
     expect(d().live).toEqual({ final: 'Book the lab.', open: 'for tues' });
@@ -92,94 +77,6 @@ describe('useDictation (phone)', () => {
     expect(d().live.open).toBe('hey');
   });
 
-  it('downloads the model once with its progress, then listens', async () => {
-    h.plan = () => ({ language: 'es', files: [file('a'), file('b')] });
-    h.holdDownloads = true;
-    const d = await mount();
-    let started;
-    await act(async () => { started = d().toggle(vi.fn()); await vi.waitFor(() => expect(h.downloads.length).toBe(1)); });
-    expect(d().state).toBe('preparing');
-    act(() => { h.downloads[0].onProgress({ totalBytesWritten: 50 }); });
-    expect(d().progress).toBe(0.25);
-    expect(engine.start).not.toHaveBeenCalled();
-    await act(async () => { h.downloads[0].settle({ status: 200 }); await vi.waitFor(() => expect(h.downloads.length).toBe(2)); });
-    await act(async () => { h.downloads[1].settle({ status: 200 }); await started; });
-    expect(h.installed).toEqual(['a', 'b']);
-    expect(d().state).toBe('listening');
-  });
-
-  it('cancels a download without an error and never opens the microphone', async () => {
-    h.plan = () => ({ language: 'es', files: [file('a')] });
-    h.holdDownloads = true;
-    const onError = vi.fn();
-    const d = await mount(onError);
-    let started;
-    await act(async () => { started = d().toggle(vi.fn()); await vi.waitFor(() => expect(h.downloads.length).toBe(1)); });
-    await act(async () => { d().cancel(); await started; });
-    expect(h.downloads[0].cancelAsync).toHaveBeenCalled();
-    expect(engine.start).not.toHaveBeenCalled();
-    expect(onError).not.toHaveBeenCalled();
-    expect(d().state).toBe('idle');
-  });
-
-  it('says a failed download is one, and goes back to the field', async () => {
-    h.plan = () => ({ language: 'es', files: [file('a')] });
-    h.httpStatus = 503;
-    const onError = vi.fn();
-    const d = await mount(onError);
-    await act(async () => { await d().toggle(vi.fn()); });
-    expect(onError.mock.calls[0][0].message).toBe('cannot download the speech model: status 503');
-    expect(h.installed).toEqual([]);
-    expect(d().state).toBe('idle');
-  });
-
-  it('fetches another language when the engine hears one, once, and lets it go on', async () => {
-    const d = await mount();
-    await act(async () => { await d().toggle(vi.fn()); });
-    h.plan = (language) => ({ language, files: [file(`${language}-model`)] });
-    await act(async () => {
-      h.listeners.speech({ id: 7, event: JSON.stringify({ type: 'need', language: 'en', blocking: false }) });
-      h.listeners.speech({ id: 7, event: JSON.stringify({ type: 'need', language: 'en', blocking: true }) });
-      await vi.waitFor(() => expect(engine.retry).toHaveBeenCalled());
-    });
-    expect(h.installed).toEqual(['en-model']);
-    expect(engine.retry).toHaveBeenCalledTimes(1);
-    expect(d().state).toBe('listening');
-  });
-
-  it('keeps listening when that language cannot be fetched, and finishes without it, saying why, once it is needed', async () => {
-    const onText = vi.fn();
-    const onError = vi.fn();
-    const d = await mount(onError);
-    await act(async () => { await d().toggle(onText); });
-    h.plan = (language) => ({ language, files: [file(language)] });
-    h.httpStatus = 500;
-    await say({ type: 'need', language: 'en', blocking: false });
-    await act(async () => { await vi.waitFor(() => expect(h.downloads.length).toBe(1)); });
-    await act(async () => {});
-    expect(d().state).toBe('listening');
-    await act(async () => { h.listeners.speech({ id: 7, event: JSON.stringify({ type: 'need', language: 'en', blocking: true }) }); await vi.waitFor(() => expect(engine.retry).toHaveBeenCalledTimes(1)); });
-    expect(onError).not.toHaveBeenCalled();
-    await say({ type: 'done', text: 'what it understood', language: 'es' });
-    expect(onText).toHaveBeenCalledWith('what it understood');
-    expect(onWarning.mock.lastCall[0].message).toMatch(/cannot download the speech model/);
-    expect(onError).not.toHaveBeenCalled();
-    expect(d().state).toBe('idle');
-  });
-
-  it('never opens the microphone when the user left the app during the download', async () => {
-    h.plan = () => ({ language: 'es', files: [file('a')] });
-    h.holdDownloads = true;
-    const d = await mount();
-    let started;
-    await act(async () => { started = d().toggle(vi.fn()); await vi.waitFor(() => expect(h.downloads.length).toBe(1)); });
-    appState.current = 'background';
-    await act(async () => { h.downloads[0].settle({ status: 200 }); await started; });
-    expect(h.installed).toEqual(['a']);
-    expect(engine.start).not.toHaveBeenCalled();
-    expect(d().state).toBe('idle');
-  });
-
   it('finishes at once when the app left while the microphone was opening', async () => {
     h.beforeStart = () => { appState.current = 'background'; };
     const d = await mount();
@@ -188,14 +85,12 @@ describe('useDictation (phone)', () => {
     expect(d().state).toBe('transcribing');
   });
 
-  it('starts no download for a dictation cancelled while its language was being planned', async () => {
+  it('never opens the microphone when the user left the app at the permission prompt', async () => {
     const d = await mount();
+    appState.current = 'background';
     await act(async () => { await d().toggle(vi.fn()); });
-    h.plan = (language) => ({ language, files: [file(language)] });
-    await act(async () => { h.listeners.speech({ id: 7, event: JSON.stringify({ type: 'need', language: 'en', blocking: false }) }); d().cancel(); });
-    await act(async () => {});
-    expect(h.downloads).toEqual([]);
-    expect(engine.retry).not.toHaveBeenCalled();
+    expect(engine.start).not.toHaveBeenCalled();
+    expect(d().state).toBe('idle');
   });
 
   it('says why when the microphone is refused, and never listens', async () => {

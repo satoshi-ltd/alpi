@@ -129,7 +129,7 @@ Three options:
 | `tools.tts.rate` | `""` | string (`"+10%"`, `"-20%"`) — speed | next turn |
 | `tools.tts.pitch` | `""` | string (`"+5Hz"`, `"-10Hz"`) — pitch | next turn |
 | `tools.tts.auto_read` | `false` | bool — apps auto-play each agent reply aloud | next turn |
-| `tools.stt.language` | `""` (auto) | ISO code (`en`, `es`, ...) | next turn |
+| `tools.stt.language` | `""` (auto) | `en` \| `es` \| `it` \| `pt` | next turn |
 | `tools.attachments.max_text_tokens` | `0` (auto) | int (tokens) | next turn |
 | `tools.<name>.max_result_chars` | `—` (unset) | int (-1 = unlimited) | next turn |
 | `skills.disabled` | `[]` | list of skill folder names turned off for this profile; `alpi skills set` and the apps edit it (see [SKILLS.md](SKILLS.md)) | next turn |
@@ -500,7 +500,7 @@ It does not change page rendering or OCR page count (that is the fixed
 `SCAN_MAX_PAGES` scan cap); and to feed a text file larger than 2 MiB you would
 also need a higher acceptance cap.
 
-`tools.stt.language` sets the language of the `stt` tool and `alpi transcribe`, which turn an audio file into text on this machine. The engine covers 73 languages (an ISO code such as `en`, `es`, `fr` or `de`), but not Catalan, Basque or Galician; the default `""` detects which one is spoken. Set one only when detection fails on very short clips. The first use of a language downloads its model, about 38 MB, to `~/.alpi/cache/speech/`. The apps' dictation runs on their own device and does not read this setting.
+`tools.stt.language` sets the language of the `stt` tool and `alpi transcribe`, which turn an audio file into text on this machine, offline. It is `en`, `es`, `it` or `pt`; the default `""` detects which one is spoken, so set it only when detection fails on very short clips. Other languages are not supported. The apps' dictation runs on their own device and does not read this setting.
 
 ### Runtime
 

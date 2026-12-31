@@ -247,7 +247,8 @@ accident) and **shared components are `.jsx`** (JSX cannot live in `.mjs`).
 
 **Speech engine.** `speech/` is one Rust crate used by all three products, so a change there releases all three. After any
 change run `python3 scripts/build_speech.py` (macOS with Xcode, the Android NDK, cargo-zigbuild and zig) and commit the
-binaries with it; `tests/core/test_speech.py` fails otherwise. `speech/vendor/` is third-party code: never edit it.
+binaries with it; `tests/core/test_speech.py` fails otherwise. `speech/vendor/` is third-party code: never edit it. The model files in
+`alpi/speech/models/` and `mobile/modules/alpi-speech/ios/models/` stay byte-identical. Speech never downloads anything.
 
 **Client tests.** A change to `common/`, `desktop/` or `mobile/` runs both JS
 suites, locally via the hook and in `clients.yml` on every PR and push to main.

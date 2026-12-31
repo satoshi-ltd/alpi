@@ -124,8 +124,8 @@ export function composerPlaceholder({ offline = false, disabled = false, placeho
   return placeholder;
 }
 
-const CANCEL_LABEL = { transcribing: 'Cancel transcription', preparing: 'Cancel download' };
-const STOP_LABEL = { listening: 'Finish dictation', starting: 'Starting…', preparing: 'Downloading…', transcribing: 'Transcribing…' };
+const CANCEL_LABEL = { transcribing: 'Cancel transcription' };
+const STOP_LABEL = { listening: 'Finish dictation', starting: 'Starting…', transcribing: 'Transcribing…' };
 
 export function Composer({
   placeholder = 'Message…',
@@ -320,7 +320,7 @@ export function Composer({
           {recording ? (
             <View style={{ flex: 1, minWidth: 0, alignSelf: 'center', flexDirection: spoken ? 'column' : 'row', gap: space.s2 }}>
               {spoken ? <DictationText draft={text} live={dictation.live} size={chatSize} lineHeight={lineHeight} maxHeight={maxHeight} /> : null}
-              <DictationWave recorder={dictation.recorder} state={dictation.state} level={dictation.level} seconds={dictation.seconds} progress={dictation.progress} compact={spoken} />
+              <DictationWave recorder={dictation.recorder} state={dictation.state} level={dictation.level} seconds={dictation.seconds} compact={spoken} />
             </View>
           ) : (
           <TextInput

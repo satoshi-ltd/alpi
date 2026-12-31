@@ -91,7 +91,7 @@ profile names, including `ops.eu` and `ops-eu`. Mobile reserves `new` for a rout
 Not isolated (shared globally by design):
 
 - The `alpi` binary itself (`~/.local/bin/alpi`).
-- Speech and embedding models and the update-check cache under
+- Embedding models and the update-check cache under
   `~/.alpi/cache/`.
 - Chromium for the `browser` tool (Playwright's own cache).
 - The user's shell, git config, workspace contents.

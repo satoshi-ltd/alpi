@@ -284,13 +284,10 @@ describe('composer dictation', () => {
     expect(screen.queryByLabelText('Send')).toBeNull();
   });
 
-  it('shows the words while they are spoken after the typed text, and offers to cancel a download', () => {
+  it('shows the words while they are spoken after the typed text', () => {
     const dictation = { available: true, state: 'listening', seconds: 4, level: 0.5, toggle: vi.fn(), cancel: vi.fn(), live: { final: 'Book the lab.', open: 'for tues' } };
-    const { rerender } = render(<Composer placeholder="Message @doc…" initialText="Hi " dictation={dictation} />);
+    render(<Composer placeholder="Message @doc…" initialText="Hi " dictation={dictation} />);
     expect(screen.getByTestId('dictation-text').textContent).toBe('Hi Book the lab. for tues');
-    rerender(<Composer placeholder="Message @doc…" dictation={{ ...dictation, state: 'preparing', live: { final: '', open: '' }, progress: 0.42 }} />);
-    expect(screen.getByText('Downloading speech model · 42%')).toBeTruthy();
-    expect(screen.getByLabelText('Cancel download')).toBeTruthy();
   });
 
   it('cancels a recording when the composer is disabled under it', () => {

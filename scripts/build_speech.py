@@ -36,7 +36,7 @@ def source_hash() -> str:
 
 
 def artifacts() -> list[Path]:
-    return sorted(f for root in (DAEMON, XCFRAMEWORK, JNI) for f in root.rglob("*") if f.is_file() and f.name != ".DS_Store")
+    return sorted(f for root in (DAEMON, DAEMON.parent / "models", MODULE / "ios" / "models", XCFRAMEWORK, JNI) for f in root.rglob("*") if f.is_file() and f.name != ".DS_Store")
 
 
 def record() -> dict:

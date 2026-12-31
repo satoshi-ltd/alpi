@@ -14,8 +14,11 @@ private final class Recording {
   private var handle: OpaquePointer?
   private var cancelled = false
 
-  init?(id: Int, root: String, language: String, rate: Double) {
-    guard let handle = alpi_speech_start(root, language, 0, UInt32(rate), 1) else { return nil }
+  init(id: Int, models: String, state: String, locale: String, rate: Double) throws {
+    var error: UnsafeMutablePointer<CChar>?
+    guard let handle = alpi_speech_start(models, state, nil, locale, UInt32(rate), 1, &error) else {
+      throw Exception(name: "SpeechStart", description: take(error) ?? "the speech engine did not start")
+    }
     self.id = id
     self.handle = handle
   }
@@ -67,20 +70,10 @@ public final class AlpiSpeechModule: Module {
 
     Constant("supported") { true }
 
-    AsyncFunction("plan") { (language: String, locale: String) -> String in
-      take(alpi_speech_plan(try self.root(), language, locale)) ?? "{}"
-    }
-
-    AsyncFunction("install") { (name: String, file: URL) in
-      if let error = take(alpi_speech_install(try self.root(), name, file.path)) {
-        throw Exception(name: "SpeechInstall", description: error)
-      }
-    }
-
-    AsyncFunction("start") { (language: String) -> Int in
+    AsyncFunction("start") { (locale: String) -> Int in
       try self.control.sync {
         do {
-          return try self.start(language)
+          return try self.start(locale)
         } catch {
           self.releaseSession()
           throw error
@@ -95,10 +88,6 @@ public final class AlpiSpeechModule: Module {
       }
     }
 
-    AsyncFunction("retry") {
-      self.control.sync { self.recording?.use { alpi_speech_retry($0) } }
-    }
-
     AsyncFunction("cancel") {
       self.control.sync { self.cancel() }
     }
@@ -108,16 +97,18 @@ public final class AlpiSpeechModule: Module {
     }
   }
 
-  private func root() throws -> String {
-    var dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("speech", isDirectory: true)
-    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    var values = URLResourceValues()
-    values.isExcludedFromBackup = true
-    try? dir.setResourceValues(values)
-    return dir.path
+  private func models() throws -> String {
+    guard let url = Bundle(for: AlpiSpeechModule.self).url(forResource: "AlpiSpeechModels", withExtension: "bundle") ?? Bundle.main.url(forResource: "AlpiSpeechModels", withExtension: "bundle") else {
+      throw Exception(name: "SpeechModel", description: "the speech model is missing from the app")
+    }
+    return url.path
   }
 
-  private func start(_ language: String) throws -> Int {
+  private func state() throws -> String {
+    try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).path
+  }
+
+  private func start(_ locale: String) throws -> Int {
     cancel()
     let session = AVAudioSession.sharedInstance()
     try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
@@ -127,9 +118,7 @@ public final class AlpiSpeechModule: Module {
     guard format.sampleRate > 0, format.channelCount > 0 else {
       throw Exception(name: "SpeechMicrophone", description: "the microphone is not available")
     }
-    guard let recording = Recording(id: nextId, root: try root(), language: language, rate: format.sampleRate) else {
-      throw Exception(name: "SpeechStart", description: "the speech engine did not start")
-    }
+    let recording = try Recording(id: nextId, models: try models(), state: try state(), locale: locale, rate: format.sampleRate)
     nextId += 1
     let id = recording.id
     engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in

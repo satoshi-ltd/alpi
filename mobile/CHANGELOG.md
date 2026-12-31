@@ -4,6 +4,11 @@ What each version of the mobile app changes for the people who use it. This file
 [CHANGELOG-archive.md](CHANGELOG-archive.md). Each entry ends with the alpi version it needs; alpi has its own
 [changelog](../CHANGELOG.md).
 
+## v0.10.45 — 2026-12-31 — dictation works offline from the first tap
+
+- Dictation understands English, Spanish, Italian and Portuguese, and no longer other languages. The model ships inside the app, so nothing is downloaded.
+- Needs alpi ≥ 0.20.28.
+
 ## v0.10.44 — 2026-12-31 — see your words as you dictate
 
 - Words appear in the composer while you speak, then land ready to edit. Your voice never leaves this phone.

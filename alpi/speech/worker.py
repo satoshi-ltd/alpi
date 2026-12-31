@@ -8,9 +8,9 @@ from pathlib import Path
 def main(argv: list[str]) -> int:
     from alpi.speech.engine import Engine, SpeechError, decode
 
-    root, audio, language = argv
+    audio, language = argv
     try:
-        out = Engine(Path(root)).transcribe(decode(Path(audio)), language)
+        out = Engine().transcribe(decode(Path(audio)), language)
     except (SpeechError, OSError, ValueError) as e:
         print(" ".join(str(e).split()) or type(e).__name__, file=sys.stderr)
         return 1

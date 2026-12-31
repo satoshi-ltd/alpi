@@ -4,6 +4,11 @@ What each alpi version changes for the people who use and run it. This file cove
 [CHANGELOG-archive.md](CHANGELOG-archive.md). The apps have their own: [desktop](desktop/CHANGELOG.md) and
 [mobile](mobile/CHANGELOG.md).
 
+## v0.20.34 — 2026-12-31 — speech to text without any download
+
+- Breaking: turning audio into text works in English, Spanish, Italian and Portuguese only. Clear `tools.stt.language` if it holds any other value than `en`, `es`, `it` or `pt`.
+- The speech model ships inside alpi, so nothing is downloaded and it works offline from the first use. The package grows by about 38 MB.
+
 ## v0.20.33 — 2026-12-31 — a lighter, more accurate speech engine
 
 - Breaking: dictation now runs on your phone or computer, so older apps lose the mic until updated to desktop 0.10.48 or mobile 0.10.44.

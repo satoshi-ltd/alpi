@@ -40,25 +40,12 @@ def live(phone=False):
     return f'<span style="flex: 1; min-width: 0; padding: 0 4px">{words}</span><span style="padding: 0 8px; display: inline-flex">{meter()}</span>'
 
 
-def downloading(phone=False):
-    note = f'<span style="flex: 1; min-width: 0; text-align: {"left" if phone else "right"}; font-size: 12px; color: {INK3}; padding: 0 12px; white-space: nowrap">Downloading speech model · 42%</span>'
-    return pill(note, ring("spinner", "Downloading…", phone, colour=INK3) + d_send("idle"), phone, left=ring("x", "Cancel download", phone))
-
-
 def desktop_live(accent=None):
     return lit(pill(live(), ring("square", "Finish dictation") + d_send("idle")), accent, "listening")
 
 
 def phone_live(accent=None):
     return lit(pill(live(True), ring("square", "Finish dictation", True) + d_send("idle"), True), accent, "listening")
-
-
-def desktop_downloading():
-    return downloading()
-
-
-def phone_downloading():
-    return downloading(True)
 
 
 def desktop_listening(accent=None):
